@@ -63,6 +63,27 @@ export interface Screenshot {
   bounds: Rect;
 }
 
+export interface InspectedElement {
+  /** Valid while this inspection is the latest snapshot. */
+  ref: string;
+  /** 0 for the window (or scope), 1 for its children, and so on. */
+  depth: number;
+  /** Matches this element and nothing else right now, starting from the window. */
+  selector: string;
+  info: ElementInfo;
+}
+
+export interface Inspection {
+  /** Inspections are snapshots: their refs replace the previous snapshot's. */
+  snapshotId: string;
+  /** The inspected window; absent when there is none. */
+  window?: ElementInfo;
+  /** Visible elements in tree order, the window first. */
+  elements: InspectedElement[];
+  /** The same, as an outline with a selector on every line. */
+  text: string;
+}
+
 export interface Hello {
   protocolVersion: number;
   driverVersion: string;

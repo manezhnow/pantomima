@@ -8,3 +8,5 @@
 - Engine behaviour (selectors, waiting, strictness, snapshots) belongs in `pantomima-core`, never
   in a platform backend. Backends only walk their tree and perform actions.
 - Test engine behaviour through the mock backend and `fixtures/*.json`, so tests run on any CI runner.
+- Architecture: read `ARCHITECTURE.md` before changing module boundaries or the protocol; decisions are in
+  `docs/adr`. `python3 scripts/check-architecture.py` checks crate and package boundaries.

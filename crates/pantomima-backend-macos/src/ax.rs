@@ -28,6 +28,10 @@ extern "C" {
 
 #[link(name = "CoreGraphics", kind = "framework")]
 extern "C" {
+    fn CGEventCreateKeyboardEvent(source: *const c_void, keycode: u16, key_down: bool) -> *mut c_void;
+    fn CGEventSetFlags(event: *mut c_void, flags: u64);
+    fn CGEventKeyboardSetUnicodeString(event: *mut c_void, length: std::ffi::c_ulong, text: *const u16);
+    fn CGEventPostToPid(pid: pid_t, event: *mut c_void);
     fn CGWindowListCopyWindowInfo(option: u32, relative_to_window: u32) -> CFArrayRef;
     static kCGWindowOwnerPID: CFStringRef;
     static kCGWindowLayer: CFStringRef;
@@ -298,6 +302,18 @@ impl Backend for AxBackend {
         })
     }
 
+    /// The focused application's AXFocusedWindow, asked of the system-wide element.
+    fn focused_window(&mut self) -> Result<Option<NodeId>, BackendError> {
+        let system = AXUIElement::system_wide();
+        let _ = system.set_messaging_timeout(MESSAGING_TIMEOUT);
+        let focused_app = AXAttribute::new(&CFString::from_static_string("AXFocusedApplication"));
+        let Some(app) = system.attribute(&focused_app).ok().and_then(|v| v.downcast::<AXUIElement>()) else {
+            return Ok(None);
+        };
+        let _ = app.set_messaging_timeout(MESSAGING_TIMEOUT);
+        Ok(app.attribute(&AXAttribute::focused_window()).ok().map(|w| self.remember(w)))
+    }
+
     fn perform(&mut self, node: &NodeId, action: &Action) -> Result<ActionResult, BackendError> {
         let e = self.element(node)?.clone();
         match action {
@@ -325,9 +341,19 @@ impl Backend for AxBackend {
                 };
                 Ok(ActionResult { route: ActionRoute::Semantic, effect })
             }
-            Action::Press(_) => Err(BackendError::Unsupported(
-                "key presses on macOS need scoped CGEvents, which are not implemented yet".into(),
-            )),
+            Action::Press(chord) => {
+                let key = crate::keys::parse_chord(chord).map_err(BackendError::Unsupported)?;
+                let pid = element_pid(&e)
+                    .ok_or_else(|| BackendError::Other("cannot tell which app owns this element".into()))?;
+                // Only when needed: focusing a text field again selects all of its text.
+                let focused = AXAttribute::new(&CFString::from_static_string("AXFocused"));
+                let has_focus = e.attribute(&focused).ok().and_then(|v| v.downcast::<CFBoolean>()).map(bool::from);
+                if has_focus != Some(true) {
+                    let _ = e.set_attribute(&focused, CFBoolean::true_value().as_CFType());
+                }
+                post_key(pid as pid_t, &key)?;
+                Ok(ActionResult { route: ActionRoute::BackgroundInput, effect: Effect::Unverifiable })
+            }
         }
     }
 
@@ -356,4 +382,25 @@ fn element_pid(e: &AXUIElement) -> Option<u32> {
     let mut pid: pid_t = 0;
     let status = unsafe { accessibility_sys::AXUIElementGetPid(e.as_concrete_TypeRef(), &mut pid) };
     (status == 0 && pid > 0).then_some(pid as u32)
+}
+
+/// Key down and key up, posted to one process: no other app sees them, and the
+/// target app does not have to be frontmost.
+fn post_key(pid: pid_t, key: &crate::keys::Key) -> Result<(), BackendError> {
+    let text: Vec<u16> = key.text.as_deref().unwrap_or("").encode_utf16().collect();
+    for down in [true, false] {
+        let event = unsafe { CGEventCreateKeyboardEvent(std::ptr::null(), key.code, down) };
+        if event.is_null() {
+            return Err(BackendError::Other("CGEventCreateKeyboardEvent failed".into()));
+        }
+        unsafe {
+            CGEventSetFlags(event, key.flags);
+            if !text.is_empty() {
+                CGEventKeyboardSetUnicodeString(event, text.len() as std::ffi::c_ulong, text.as_ptr());
+            }
+            CGEventPostToPid(pid, event);
+            core_foundation::base::CFRelease(event as core_foundation::base::CFTypeRef);
+        }
+    }
+    Ok(())
 }

@@ -23,6 +23,7 @@ const FOCUS_TIMEOUT: Duration = Duration::from_secs(2);
 const CALL_TIMEOUT: Duration = Duration::from_secs(2);
 
 // AT-SPI state bits (AtspiStateType).
+const STATE_ACTIVE: u32 = 1;
 const STATE_CHECKED: u32 = 4;
 const STATE_ENABLED: u32 = 8;
 const STATE_EXPANDABLE: u32 = 9;
@@ -335,6 +336,19 @@ impl Backend for AtspiBackend {
             let _ = self.store(k, f);
         }
         Ok(kids)
+    }
+
+    /// The window whose state set has ACTIVE: the one the window manager focused.
+    fn focused_window(&mut self) -> Result<Option<NodeId>, BackendError> {
+        let roots = self.roots()?;
+        let states = async_io::block_on(futures_util::future::join_all(
+            roots.iter().map(|r| self.call_async::<_, Vec<u32>>(r, ACCESSIBLE, "GetState", &())),
+        ));
+        Ok(roots
+            .into_iter()
+            .zip(states)
+            .find(|(_, s)| s.as_ref().is_ok_and(|s| s.first().is_some_and(|w| w & (1 << STATE_ACTIVE) != 0)))
+            .map(|(r, _)| r))
     }
 
     fn info(&mut self, node: &NodeId) -> Result<ElementInfo, BackendError> {

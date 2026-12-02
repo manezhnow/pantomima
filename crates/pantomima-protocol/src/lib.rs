@@ -196,6 +196,36 @@ pub struct Screenshot {
     pub bounds: Rect,
 }
 
+/// One element of an [`Inspection`].
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InspectedElement {
+    /// A ref like `s3e12`, valid while this inspection is the latest snapshot.
+    #[serde(rename = "ref")]
+    pub reference: String,
+    /// 0 for the window (or scope), 1 for its children, and so on.
+    pub depth: usize,
+    /// A selector that matches this element and nothing else right now, starting
+    /// from the window, for tests and scripts.
+    pub selector: String,
+    pub info: ElementInfo,
+}
+
+/// The tree of one window, with refs and suggested selectors (`inspect`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Inspection {
+    /// Inspections are snapshots: their refs replace the previous snapshot's.
+    pub snapshot_id: String,
+    /// The inspected window, or `None` when no window could be found.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub window: Option<ElementInfo>,
+    /// Visible elements in tree order, the window first.
+    pub elements: Vec<InspectedElement>,
+    /// The same, as an outline with a selector on every line.
+    pub text: String,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Hello {

@@ -31,6 +31,9 @@ pub struct FixtureNode {
     pub enabled: bool,
     #[serde(default)]
     pub checked: Option<bool>,
+    /// Has keyboard focus. A window with this set is the focused window.
+    #[serde(default)]
+    pub focused: bool,
     /// Hidden until this many milliseconds after the backend starts.
     #[serde(default)]
     pub appear_after_ms: Option<u64>,
@@ -78,6 +81,7 @@ struct Node {
     visible: bool,
     enabled: bool,
     checked: Option<bool>,
+    focused: bool,
     appear_after: Option<Duration>,
     enable_after: Option<Duration>,
     on_click: Option<OnClick>,
@@ -117,6 +121,7 @@ impl MockBackend {
             visible: n.visible,
             enabled: n.enabled,
             checked: n.checked,
+            focused: n.focused,
             appear_after: n.appear_after_ms.map(Duration::from_millis),
             enable_after: n.enable_after_ms.map(Duration::from_millis),
             on_click: n.on_click,
@@ -166,6 +171,7 @@ impl Backend for MockBackend {
                 visible: n.visible && self.elapsed_past(n.appear_after),
                 enabled: n.enabled && self.elapsed_past(n.enable_after),
                 checked: n.checked,
+                focused: n.focused,
                 ..States::default()
             },
             bounds: n.bounds,

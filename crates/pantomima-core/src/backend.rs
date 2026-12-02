@@ -73,6 +73,14 @@ pub trait Backend: Send {
 
     fn info(&mut self, node: &NodeId) -> Result<ElementInfo, BackendError>;
 
+    /// The top-level window that has keyboard focus, as one of [`Backend::roots`].
+    ///
+    /// `None` when the platform cannot tell; the engine then guesses from the
+    /// windows' focused states.
+    fn focused_window(&mut self) -> Result<Option<NodeId>, BackendError> {
+        Ok(None)
+    }
+
     /// Perform an action. Backends try semantic routes first and report the
     /// route they used and whether the effect was confirmed.
     fn perform(&mut self, node: &NodeId, action: &Action) -> Result<ActionResult, BackendError>;

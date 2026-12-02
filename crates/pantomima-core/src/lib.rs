@@ -6,8 +6,10 @@
 
 pub mod backend;
 pub mod engine;
+pub mod inspect;
 pub mod selector;
 
 pub use backend::{Action, Backend, BackendError, CaptureKind, Image, NodeId};
 pub use engine::{Capture, EngineError, Session, SnapshotOptions, WaitState, DEFAULT_TIMEOUT};
+pub use inspect::InspectOptions;
 pub use selector::{Selector, SelectorError};
