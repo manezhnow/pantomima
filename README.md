@@ -56,6 +56,18 @@ $ pantomima click s1e3 --json
 $ pantomima session stop
 ```
 
+To write tests, `pantomima inspect` follows the window you click and shows, for every
+element, a selector that finds it and nothing else:
+
+```console
+$ pantomima inspect
+pantomima inspect: window "Untitled - Notepad". Ctrl+C to stop.
+
+- window "Untitled - Notepad" [pid=4242] [ref=s2e1]  → window="Untitled - Notepad"
+  - textbox "Text editor" [ref=s2e2]  → testid=editor
+  - button "Save" [ref=s2e3]  → role=button[name="Save"]
+```
+
 Or give an agent the MCP server, which exposes the same engine as tools
 (`desktop_snapshot`, `desktop_click`, `desktop_fill`, `desktop_launch`, ...):
 
