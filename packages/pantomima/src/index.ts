@@ -49,10 +49,12 @@ export class Desktop extends Scope {
     return this.connection.send('windows.list');
   }
 
-  /** A window or dialog whose title contains `title` (or equals it, with `exact`). */
+  /**
+   * A top-level window or dialog whose title contains `title` (or equals it, with
+   * `exact`). Only top-level elements are checked, so this is fast on busy desktops.
+   */
   window(options: WindowOptions): Locator {
-    const match = `[name${options.exact ? '=' : '~='}${quote(options.title)}]`;
-    return this.child(`role=window${match}`);
+    return this.child(`window${options.exact ? '=' : '~='}${quote(options.title)}`);
   }
 
   /**

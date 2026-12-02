@@ -12,7 +12,8 @@ const INSTRUCTIONS = `Pantomima drives native desktop apps through the platform 
 Start with desktop_snapshot: it lists visible elements with refs such as s1e7. Act on an element
 by passing its ref (or a selector) as \`target\`. Refs belong to the latest snapshot only, so take a
 new snapshot after the UI changes. Selectors look like role=button[name="Save"], text~="welcome",
-testid=save, app=4242 >> role=textbox, joined with " >> ". Actions wait for exactly one visible,
+testid=save, window~="Notepad" >> role=textbox, app=4242 >> role=button, joined with " >> ".
+Start selectors with window= or app= when you can: they skip searching whole trees. Actions wait for exactly one visible,
 enabled match; an ambiguous target fails at once and lists the candidates.`;
 
 const target = z

@@ -6,6 +6,8 @@
 //! role=window[name~="Notepad"] >> role=textbox
 //! text="Welcome"   text~="welcome"    match on name
 //! testid=saveButton                   AutomationId / AXIdentifier / accessible-id
+//! window="Untitled - Notepad"       a top-level window or dialog by title (fast:
+//! window~="notepad"                  only top-level elements are checked)
 //! app=4242 >> role=button             top-level windows and dialogs of one process
 //! role=window[pid=4242]              elements owned by one process
 //! role=listitem >> nth=2              pick one match (negative counts from the end)
@@ -49,6 +51,8 @@ pub enum Part {
     Ref(String),
     /// Top-level elements owned by this process id.
     App(u32),
+    /// Top-level elements by name, whatever their role.
+    Window(TextMatch),
 }
 
 impl Part {
@@ -65,7 +69,7 @@ impl Part {
             }
             Part::Text(m) => m.matches(&info.name),
             Part::TestId(id) => info.test_id.as_deref() == Some(id.as_str()),
-            Part::Nth(_) | Part::Ref(_) | Part::App(_) => false,
+            Part::Nth(_) | Part::Ref(_) | Part::App(_) | Part::Window(_) => false,
         }
     }
 }
@@ -94,8 +98,8 @@ impl Selector {
             if matches!(p, Part::Ref(_)) && i != 0 {
                 return Err(SelectorError("ref= must be the first part of a selector".into()));
             }
-            if matches!(p, Part::App(_)) && i != 0 {
-                return Err(SelectorError("app= must be the first part of a selector".into()));
+            if matches!(p, Part::App(_) | Part::Window(_)) && i != 0 {
+                return Err(SelectorError("app= and window= must be the first part of a selector".into()));
             }
         }
         Ok(Selector { parts })
@@ -146,6 +150,7 @@ fn parse_part(p: &str) -> Result<Part, SelectorError> {
         "text" => Ok(Part::Text(parse_text_match(rest)?)),
         "testid" => Ok(Part::TestId(unquote(eq_value(rest)?)?)),
         "ref" => Ok(Part::Ref(eq_value(rest)?.trim().to_string())),
+        "window" => Ok(Part::Window(parse_text_match(rest)?)),
         "app" => unquote(eq_value(rest)?)?
             .parse::<u32>()
             .map(Part::App)
@@ -281,6 +286,9 @@ mod tests {
         let s = Selector::parse("app=4242 >> role=button").unwrap();
         assert_eq!(s.parts[0], Part::App(4242));
         assert!(Selector::parse("role=window >> app=4242").is_err());
+        let s = Selector::parse(r#"window~="notepad" >> role=button"#).unwrap();
+        assert_eq!(s.parts[0], Part::Window(TextMatch::Contains("notepad".into())));
+        assert!(Selector::parse(r#"role=group >> window="x""#).is_err());
     }
 
     #[test]

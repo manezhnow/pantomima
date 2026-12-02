@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 use pantomima_core::{Action, Session, SnapshotOptions, WaitState};
 use pantomima_protocol::{ActionRoute, Effect, ErrorKind};
 
-const WINDOW: &str = r#"role=window[name="Pantomima Test App"]"#;
+const WINDOW: &str = r#"window="Pantomima Test App""#;
 /// How long a state read may wait for its element.
 const T: Duration = Duration::from_secs(5);
 
