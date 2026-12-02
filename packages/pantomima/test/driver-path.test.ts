@@ -1,7 +1,7 @@
 // Finding the prebuilt driver that npm installed as an optional dependency.
 
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
@@ -10,7 +10,8 @@ import { pathToFileURL } from 'node:url';
 import { driverPackageName, findInstalledDriver } from '../src/connection.js';
 
 describe('the installed driver package', () => {
-  const project = mkdtempSync(join(tmpdir(), 'pantomima-driver-path-'));
+  // Real path: Node resolves through symlinks, and macOS's tmpdir is one (/var -> /private/var).
+  const project = realpathSync(mkdtempSync(join(tmpdir(), 'pantomima-driver-path-')));
   // Resolve as if from node_modules/pantomima/dist/src/connection.js inside `project`.
   const from = pathToFileURL(join(project, 'node_modules', 'pantomima', 'dist', 'src', 'connection.js'));
 
