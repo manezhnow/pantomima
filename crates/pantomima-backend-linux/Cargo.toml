@@ -9,3 +9,7 @@ repository.workspace = true
 [dependencies]
 pantomima-core.workspace = true
 pantomima-protocol.workspace = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+zbus = { version = "5", default-features = false, features = ["async-io", "blocking-api"] }
+serde.workspace = true

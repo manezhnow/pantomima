@@ -1,0 +1,101 @@
+//! Drives a real GTK 3 app (`fixtures/apps/gtk3_test_app.py`) through AT-SPI.
+//!
+//! These tests need a desktop session with the AT-SPI bus. Run them with
+//! `scripts/with-linux-desktop.sh cargo test -p pantomima-backend-linux --test gtk -- --test-threads=1`.
+//! Without `PANTOMIMA_LINUX_E2E=1` they return early, so a plain `cargo test` stays green on
+//! machines without a desktop.
+#![cfg(target_os = "linux")]
+
+use std::path::PathBuf;
+use std::process::{Child, Command};
+use std::time::Duration;
+
+use pantomima_core::{Action, Session, SnapshotOptions, WaitState};
+use pantomima_protocol::{ActionRoute, Effect, ErrorKind};
+
+const WINDOW: &str = r#"role=window[name="Pantomima Test App"]"#;
+
+struct App {
+    child: Child,
+}
+
+impl Drop for App {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+fn enabled() -> bool {
+    std::env::var("PANTOMIMA_LINUX_E2E").as_deref() == Ok("1")
+}
+
+/// Start the test app and a session, and wait for the app's window.
+fn start() -> (App, Session) {
+    let script = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/apps/gtk3_test_app.py");
+    let python = std::env::var("PANTOMIMA_PYTHON").unwrap_or_else(|_| "python3".into());
+    let child = Command::new(python).arg(script).spawn().expect("start the GTK test app");
+    let app = App { child };
+    let mut session = Session::new(pantomima_backend_linux::connect().expect("connect to AT-SPI"));
+    session.wait_for(WINDOW, WaitState::Visible, Duration::from_secs(10)).expect("test app window appears");
+    (app, session)
+}
+
+fn within(selector: &str) -> String {
+    format!("{WINDOW} >> {selector}")
+}
+
+#[test]
+fn reads_the_tree() {
+    if !enabled() {
+        return;
+    }
+    let (_app, mut s) = start();
+    let snap = s.snapshot(&SnapshotOptions { scope: Some(WINDOW.into()), depth: None }).unwrap();
+    for line in [
+        r#"- window "Pantomima Test App""#,
+        r#"textbox "Text editor""#,
+        r#"button "Save""#,
+        r#"button "Cancel" [disabled]"#,
+        r#"checkbox "Word wrap""#,
+        r#"text "Ready""#,
+    ] {
+        assert!(snap.text.contains(line), "missing `{line}` in\n{}", snap.text);
+    }
+    let save = s.info(&within(r#"role=button[name="Save"]"#)).unwrap();
+    assert_eq!(save.native_role.as_deref(), Some("push button"));
+    assert!(save.bounds.is_some_and(|b| b.width > 0.0 && b.height > 0.0));
+}
+
+#[test]
+fn fills_and_clicks() {
+    if !enabled() {
+        return;
+    }
+    let (_app, mut s) = start();
+    let r = s.act(&within("role=textbox"), &Action::Fill("hello".into()), Duration::from_secs(5)).unwrap();
+    assert_eq!((r.route, r.effect), (ActionRoute::Semantic, Effect::Confirmed));
+    assert_eq!(s.info(&within("role=textbox")).unwrap().value.as_deref(), Some("hello"));
+
+    s.act(&within(r#"role=button[name="Save"]"#), &Action::Click, Duration::from_secs(5)).unwrap();
+    s.wait_for(&within(r#"text="Saved: hello""#), WaitState::Visible, Duration::from_secs(5)).unwrap();
+
+    s.act(&within("role=checkbox"), &Action::Click, Duration::from_secs(5)).unwrap();
+    let deadline = std::time::Instant::now() + Duration::from_secs(5);
+    while s.info(&within("role=checkbox")).unwrap().states.checked != Some(true) {
+        assert!(std::time::Instant::now() < deadline, "checkbox never became checked");
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
+#[test]
+fn waits_for_enabled_and_refuses_disabled() {
+    if !enabled() {
+        return;
+    }
+    let (_app, mut s) = start();
+    let e = s.act(&within(r#"role=button[name="Cancel"]"#), &Action::Click, Duration::from_millis(300)).unwrap_err();
+    assert_eq!(e.kind, ErrorKind::NotActionable);
+    // Publish becomes sensitive 800 ms after start.
+    s.act(&within(r#"role=button[name="Publish"]"#), &Action::Click, Duration::from_secs(5)).unwrap();
+}

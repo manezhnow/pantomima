@@ -3,9 +3,9 @@
 Playwright-style UI automation for native apps on every platform, built for people and
 AI agents alike. Desktop first (Windows, macOS, Linux), then Android, iOS and iPadOS.
 
-> Status: early scaffold (milestone M0). The engine, protocol, TypeScript client,
-> assertions and CLI work end to end against a mock backend. The Windows, macOS and Linux
-> backends are the next milestone.
+> Status: milestone M1 in progress. The engine, protocol, TypeScript client, assertions
+> and CLI work end to end. The Linux AT-SPI backend reads real GTK apps and clicks and
+> fills through AT-SPI actions; key presses, Windows and macOS are next.
 
 ```ts
 import { pantomima } from 'pantomima';
@@ -58,7 +58,8 @@ See [docs/protocol.md](docs/protocol.md) for the wire protocol and selector synt
 | --- | --- |
 | `crates/pantomima-protocol` | Wire types shared by the driver and clients |
 | `crates/pantomima-core` | Backend trait, selector parser, engine (waiting, strictness, snapshots) |
-| `crates/pantomima-backend-{windows,macos,linux}` | Platform backends (stubs until M1) |
+| `crates/pantomima-backend-linux` | Linux backend over AT-SPI2 (D-Bus) |
+| `crates/pantomima-backend-{windows,macos}` | Windows and macOS backends (stubs, next in M1) |
 | `crates/pantomima-backend-mock` | Fixture-driven backend for tests on any machine |
 | `crates/pantomima-driver` | The `pantomima-driver` binary |
 | `packages/pantomima` | TypeScript client: `Desktop`, `Locator` |
@@ -76,6 +77,14 @@ cargo test
 pnpm install
 pnpm build
 pnpm test                   # end-to-end tests run the driver with the mock backend
+```
+
+Run the Linux backend against a real GTK app in a headless desktop (needs `xvfb`,
+`dbus`, `at-spi2-core`, `python3-gi` and `gir1.2-gtk-3.0`):
+
+```sh
+PANTOMIMA_LINUX_E2E=1 scripts/with-linux-desktop.sh \
+  cargo test -p pantomima-backend-linux --test gtk -- --test-threads=1
 ```
 
 Try the CLI against the mock app:

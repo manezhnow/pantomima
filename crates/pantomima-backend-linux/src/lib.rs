@@ -1,22 +1,32 @@
-//! Pantomima backend for the Linux AT-SPI2 (over D-Bus).
+//! Pantomima backend for Linux AT-SPI2, spoken directly over D-Bus.
 //!
-//! Status: not implemented yet; this crate fixes the seam so the driver can
-//! select it. Implementation is milestone M1.
+//! - Tree: the AT-SPI `Accessible` interface (children, role name, name, state set),
+//!   plus `Text` for values and `Component` for bounds.
+//! - Actions: the AT-SPI `Action` interface for clicks and `EditableText` for fills, both
+//!   semantic routes that need no focus. Key presses need input injection (XTest on X11,
+//!   the RemoteDesktop portal or libei on Wayland) and are not implemented yet.
 //!
-//! Plan:
-//! - Tree: AT-SPI2 Accessible and Component interfaces over D-Bus.
-//! - Actions: the AT-SPI Action and EditableText interfaces first; XTest on X11; the RemoteDesktop portal or libei on Wayland, refusing background raw input where it is not possible.
-//! - Crates to evaluate: `atspi` and `zbus`.
+//! Any toolkit with an AT-SPI bridge works: GTK, Qt, Electron and Chromium with
+//! accessibility on, Firefox, LibreOffice, Java with the ATK wrapper.
 
 use pantomima_core::{Backend, BackendError};
 
+#[cfg(target_os = "linux")]
+mod atspi;
+mod roles;
+
+pub use roles::map_role;
+
 pub const NAME: &str = "linux-atspi";
 
-/// Connect to the platform accessibility tree.
+/// Connect to the accessibility bus of the current session.
 pub fn connect() -> Result<Box<dyn Backend>, BackendError> {
-    if cfg!(target_os = "linux") {
-        Err(BackendError::Unsupported(format!("the {NAME} backend is not implemented yet (milestone M1)")))
-    } else {
-        Err(BackendError::Unsupported(format!("the {NAME} backend only runs on linux")))
+    #[cfg(target_os = "linux")]
+    {
+        Ok(Box::new(atspi::AtspiBackend::connect()?))
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        Err(BackendError::Unsupported(format!("the {NAME} backend only runs on Linux")))
     }
 }
