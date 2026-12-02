@@ -67,6 +67,9 @@ jobs:
   windows-uia:
     name: windows backend (WinForms app over UI Automation)
     runs-on: windows-latest
+  macos-ax:
+    name: macos backend (AppKit app over Accessibility)
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
 
@@ -84,3 +87,7 @@ jobs:
         env:
           PANTOMIMA_WINDOWS_E2E: "1"
         run: cargo test -p pantomima-backend-windows --test winforms -- --test-threads=1
+      - name: Drive a real AppKit app
+        env:
+          PANTOMIMA_MACOS_E2E: "1"
+        run: cargo test -p pantomima-backend-macos --test appkit -- --test-threads=1
