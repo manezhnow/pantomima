@@ -1,5 +1,5 @@
 import { PantomimaError, type Connection } from './connection.js';
-import type { ActionResult, ElementInfo, Role } from './protocol.js';
+import type { ActionResult, ElementInfo, MouseButton, Role } from './protocol.js';
 
 export interface TextOptions {
   /** Match the whole string, case-sensitively. Default: case-insensitive substring. */
@@ -13,6 +13,20 @@ export interface RoleOptions extends TextOptions {
 export interface TimeoutOptions {
   /** Milliseconds. Default 5000. */
   timeout?: number;
+}
+
+export interface ClickOptions extends TimeoutOptions {
+  /** Default `left`. Any other button is pointer input, never an accessibility action. */
+  button?: MouseButton;
+  /** Clicks in a row, 1 to 3. Default 1; more is pointer input. */
+  clickCount?: number;
+}
+
+export interface ScrollOptions extends TimeoutOptions {
+  /** Wheel notches to the right (negative: left). */
+  deltaX?: number;
+  /** Wheel notches down (negative: up). */
+  deltaY?: number;
 }
 
 export interface WaitForOptions extends TimeoutOptions {
@@ -91,8 +105,46 @@ export class Locator extends Scope {
     return this.nth(-1);
   }
 
-  click(options: TimeoutOptions = {}): Promise<ActionResult> {
-    return this.connection.send('locator.click', { selector: this.selector, timeoutMs: options.timeout });
+  /**
+   * A plain click uses the element's accessibility action when it has one, and the pointer
+   * otherwise. A right or middle click, or more than one click, always uses the pointer.
+   */
+  click(options: ClickOptions = {}): Promise<ActionResult> {
+    return this.connection.send('locator.click', {
+      selector: this.selector,
+      button: options.button,
+      clickCount: options.clickCount,
+      timeoutMs: options.timeout,
+    });
+  }
+
+  /** Two left clicks in a row with the pointer. */
+  dblclick(options: TimeoutOptions = {}): Promise<ActionResult> {
+    return this.click({ ...options, clickCount: 2 });
+  }
+
+  /** Move the pointer to the centre of the element and leave it there. */
+  hover(options: TimeoutOptions = {}): Promise<ActionResult> {
+    return this.connection.send('locator.hover', { selector: this.selector, timeoutMs: options.timeout });
+  }
+
+  /** Turn the mouse wheel over the element, in notches: `{ deltaY: 3 }` scrolls down three. */
+  scroll(options: ScrollOptions): Promise<ActionResult> {
+    return this.connection.send('locator.scroll', {
+      selector: this.selector,
+      deltaX: options.deltaX,
+      deltaY: options.deltaY,
+      timeoutMs: options.timeout,
+    });
+  }
+
+  /** Press the left button on this element, move onto `target` and release it there. */
+  dragTo(target: Locator, options: TimeoutOptions = {}): Promise<ActionResult> {
+    return this.connection.send('locator.dragTo', {
+      selector: this.selector,
+      target: target.selector,
+      timeoutMs: options.timeout,
+    });
   }
 
   fill(text: string, options: TimeoutOptions = {}): Promise<ActionResult> {

@@ -155,10 +155,58 @@ export function createServer(options: ServerOptions = {}): McpServer {
     'desktop_click',
     {
       title: 'Click',
-      description: 'Click (invoke, toggle or select) the element. Waits for one visible, enabled match.',
+      description:
+        'Click (invoke, toggle or select) the element. Waits for one visible, enabled match. ' +
+        'A right or middle click, or a double click (clickCount 2), always uses the pointer.',
+      inputSchema: {
+        target,
+        button: z.enum(['left', 'right', 'middle']).optional().describe('Default left'),
+        clickCount: z.number().int().min(1).max(3).optional().describe('Clicks in a row; 2 is a double click'),
+        timeoutMs,
+      },
+    },
+    run(async ({ target: t, button, clickCount, timeoutMs: timeout }) =>
+      acted('Clicked', await (await locate(t)).click({ button, clickCount, timeout })),
+    ),
+  );
+
+  server.registerTool(
+    'desktop_hover',
+    {
+      title: 'Hover',
+      description: 'Move the pointer onto the element and leave it there, to show a tooltip or a hover state.',
       inputSchema: { target, timeoutMs },
     },
-    run(async ({ target: t, timeoutMs: timeout }) => acted('Clicked', await (await locate(t)).click({ timeout }))),
+    run(async ({ target: t, timeoutMs: timeout }) => acted('Hovered', await (await locate(t)).hover({ timeout }))),
+  );
+
+  server.registerTool(
+    'desktop_scroll',
+    {
+      title: 'Scroll with the wheel',
+      description: 'Turn the mouse wheel over the element, in notches. Positive deltaY scrolls down, positive deltaX right.',
+      inputSchema: {
+        target,
+        deltaX: z.number().int().min(-100).max(100).optional(),
+        deltaY: z.number().int().min(-100).max(100).optional(),
+        timeoutMs,
+      },
+    },
+    run(async ({ target: t, deltaX, deltaY, timeoutMs: timeout }) =>
+      acted('Scrolled', await (await locate(t)).scroll({ deltaX, deltaY, timeout })),
+    ),
+  );
+
+  server.registerTool(
+    'desktop_drag',
+    {
+      title: 'Drag and drop',
+      description: 'Drag the element onto another with the pointer: press on target, move to dropTarget, release.',
+      inputSchema: { target, dropTarget: target, timeoutMs },
+    },
+    run(async ({ target: t, dropTarget, timeoutMs: timeout }) =>
+      acted('Dragged', await (await locate(t)).dragTo(await locate(dropTarget), { timeout })),
+    ),
   );
 
   server.registerTool(

@@ -9,6 +9,7 @@ pub mod engine;
 pub mod pointer;
 pub mod selector;
 
-pub use backend::{Action, Backend, BackendError, NodeId};
+pub use backend::{Action, Backend, BackendError, NodeId, Pointer};
 pub use engine::{EngineError, Session, SnapshotOptions, WaitState, DEFAULT_TIMEOUT};
+pub use pantomima_protocol::MouseButton;
 pub use selector::{Selector, SelectorError};

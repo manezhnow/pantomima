@@ -14,7 +14,7 @@ use core_foundation::boolean::CFBoolean;
 use core_foundation::dictionary::CFDictionary;
 use core_foundation::number::CFNumber;
 use core_foundation::string::{CFString, CFStringRef};
-use pantomima_core::{Action, Backend, BackendError, NodeId};
+use pantomima_core::{Action, Backend, BackendError, MouseButton, NodeId, Pointer};
 use pantomima_protocol::{ActionResult, ActionRoute, Effect, ElementInfo, Rect, Role, States};
 
 use crate::roles::map_role;
@@ -43,6 +43,15 @@ extern "C" {
     fn CGEventCreateMouseEvent(source: CFTypeRef, kind: u32, location: Point, button: u32) -> CFTypeRef;
     fn CGEventSetIntegerValueField(event: CFTypeRef, field: u32, value: i64);
     fn CGEventPostToPid(pid: pid_t, event: CFTypeRef);
+    fn CGEventPost(tap: u32, event: CFTypeRef);
+    fn CGEventCreateScrollWheelEvent2(
+        source: CFTypeRef,
+        units: u32,
+        wheel_count: u32,
+        wheel1: i32,
+        wheel2: i32,
+        wheel3: i32,
+    ) -> CFTypeRef;
 }
 
 const LIST_ALL: u32 = 0;
@@ -52,8 +61,24 @@ const EXCLUDE_DESKTOP_ELEMENTS: u32 = 1 << 4;
 // CGEventType, CGMouseButton and CGEventField values.
 const LEFT_MOUSE_DOWN: u32 = 1;
 const LEFT_MOUSE_UP: u32 = 2;
+const RIGHT_MOUSE_DOWN: u32 = 3;
+const RIGHT_MOUSE_UP: u32 = 4;
 const MOUSE_MOVED: u32 = 5;
+const LEFT_MOUSE_DRAGGED: u32 = 6;
+const OTHER_MOUSE_DOWN: u32 = 25;
+const OTHER_MOUSE_UP: u32 = 26;
 const LEFT_BUTTON: u32 = 0;
+const RIGHT_BUTTON: u32 = 1;
+const CENTER_BUTTON: u32 = 2;
+/// kCGHIDEventTap: where events from real devices enter the system.
+const HID_EVENT_TAP: u32 = 0;
+/// kCGScrollEventUnitLine.
+const SCROLL_UNIT_LINE: u32 = 1;
+
+/// How long a synthesized button stays down.
+const PRESS_DURATION: std::time::Duration = std::time::Duration::from_millis(30);
+/// Pause between the pointer moves of a drag.
+const DRAG_STEP_DELAY: std::time::Duration = std::time::Duration::from_millis(15);
 const MOUSE_EVENT_CLICK_STATE: u32 = 1;
 const MOUSE_EVENT_WINDOW_UNDER_POINTER: u32 = 91;
 const MOUSE_EVENT_WINDOW_UNDER_POINTER_THAT_CAN_HANDLE: u32 = 92;
@@ -243,10 +268,9 @@ impl AxBackend {
 }
 
 impl AxBackend {
-    /// Click the centre of an element that has no press action, with mouse events posted
-    /// straight to its app (CGEventPostToPid). The cursor does not move. If the app is not
-    /// frontmost or the window not main, they are raised first and the route is foreground. Refuses when the centre is off-screen or another element of the app is on top.
-    fn pointer_click(&mut self, node: &NodeId, e: &AXUIElement) -> Result<ActionResult, BackendError> {
+    /// Where pointer input for `e` goes: the centre of its bounds, and the app that owns it.
+    /// Refuses when the centre is off-screen or another element of the app is on top.
+    fn pointer_target(&mut self, node: &NodeId, e: &AXUIElement) -> Result<((f64, f64), pid_t), BackendError> {
         let info = self.info(node)?;
         let (x, y) = pantomima_core::pointer::click_point(info.bounds.as_ref(), &displays())?;
         let pid = element_pid(e).ok_or(BackendError::Gone)? as pid_t;
@@ -275,37 +299,143 @@ impl AxBackend {
             };
             return Err(covered(&what));
         }
+        Ok(((x, y), pid))
+    }
 
+    /// Click the centre of an element that has no press action.
+    fn pointer_click(&mut self, node: &NodeId, e: &AXUIElement) -> Result<ActionResult, BackendError> {
+        self.pointer(node, e, &Pointer::Click { button: MouseButton::Left, count: 1 })
+    }
+
+    /// A pointer gesture at the centre of `e`.
+    ///
+    /// Clicks and drags are mouse events posted straight to the element's app
+    /// (CGEventPostToPid): the cursor does not move. Hover and the wheel need the real
+    /// cursor (AppKit tracks hovering from where the cursor is, and sends wheel events to
+    /// the view under it), so they are posted to the HID system and the cursor moves. If
+    /// the app is not frontmost or the window not main, they are raised first, and the
+    /// route is foreground.
+    fn pointer(&mut self, node: &NodeId, e: &AXUIElement, gesture: &Pointer) -> Result<ActionResult, BackendError> {
+        let (at, pid) = self.pointer_target(node, e)?;
+        let to = match gesture {
+            Pointer::DragTo(target) => {
+                let te = self.element(target)?.clone();
+                Some(self.pointer_target(target, &te)?)
+            }
+            _ => None,
+        };
         // A window that is not key swallows the first click to become key, so bring the
         // app and the element's window forward first when they are not already.
-        let raised = raise(&app, e);
-
-        let window = window_number_at(pid, x, y);
-        let post = |kind: u32| -> Result<(), BackendError> {
-            let event = unsafe { CGEventCreateMouseEvent(std::ptr::null(), kind, Point { x, y }, LEFT_BUTTON) };
-            if event.is_null() {
-                return Err(BackendError::Other("cannot create a mouse event".into()));
+        let raised = raise(&AXUIElement::application(pid), e);
+        let to_app = Sink::App(pid, window_number_at(pid, at.0, at.1));
+        let mut route = if raised { ActionRoute::ForegroundInput } else { ActionRoute::BackgroundInput };
+        match gesture {
+            Pointer::Click { button, count } => {
+                let (down, up, b) = button_events(*button);
+                post_mouse(to_app, MOUSE_MOVED, at, LEFT_BUTTON, 0)?;
+                for n in 1..=i64::from(*count) {
+                    post_mouse(to_app, down, at, b, n)?;
+                    // Some controls track the press and ignore a release in the same instant.
+                    std::thread::sleep(PRESS_DURATION);
+                    post_mouse(to_app, up, at, b, n)?;
+                }
             }
-            unsafe {
-                CGEventSetIntegerValueField(event, MOUSE_EVENT_CLICK_STATE, 1);
+            Pointer::Hover => {
+                post_mouse(Sink::Hid, MOUSE_MOVED, at, LEFT_BUTTON, 0)?;
+                route = ActionRoute::ForegroundInput;
+            }
+            Pointer::Scroll { dx, dy } => {
+                post_mouse(Sink::Hid, MOUSE_MOVED, at, LEFT_BUTTON, 0)?;
+                // Line units: wheel 1 is positive up, wheel 2 positive left. One event per notch.
+                let notch = |d: i32| if d > 0 { -1 } else { 1 };
+                let steps = (0..dy.unsigned_abs())
+                    .map(|_| (notch(*dy), 0))
+                    .chain((0..dx.unsigned_abs()).map(|_| (0, notch(*dx))));
+                for (vertical, horizontal) in steps {
+                    post_scroll(vertical, horizontal)?;
+                }
+                route = ActionRoute::ForegroundInput;
+            }
+            Pointer::DragTo(_) => {
+                let (end, target_pid) = to.expect("resolved above");
+                // Posted events reach one app; a drop on another app needs the real cursor.
+                let sink = if target_pid == pid { to_app } else { Sink::Hid };
+                if sink == Sink::Hid {
+                    route = ActionRoute::ForegroundInput;
+                }
+                post_mouse(sink, MOUSE_MOVED, at, LEFT_BUTTON, 0)?;
+                post_mouse(sink, LEFT_MOUSE_DOWN, at, LEFT_BUTTON, 1)?;
+                let moved = pantomima_core::pointer::drag_path(at, end).into_iter().try_for_each(|p| {
+                    std::thread::sleep(DRAG_STEP_DELAY);
+                    post_mouse(sink, LEFT_MOUSE_DRAGGED, p, LEFT_BUTTON, 1)
+                });
+                std::thread::sleep(DRAG_STEP_DELAY);
+                // Release even when a move failed, so the button is never left down.
+                let released = post_mouse(sink, LEFT_MOUSE_UP, end, LEFT_BUTTON, 1);
+                moved.and(released)?;
+            }
+        }
+        Ok(ActionResult { route, effect: Effect::Unverifiable })
+    }
+}
+
+/// Where a synthesized event goes.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Sink {
+    /// Straight to one app, for the window with this window-server number when known.
+    App(pid_t, Option<i64>),
+    /// Into the HID event stream, like a real mouse: the cursor moves.
+    Hid,
+}
+
+/// Down and up event types, and the CGMouseButton, for `button`.
+fn button_events(button: MouseButton) -> (u32, u32, u32) {
+    match button {
+        MouseButton::Left => (LEFT_MOUSE_DOWN, LEFT_MOUSE_UP, LEFT_BUTTON),
+        MouseButton::Right => (RIGHT_MOUSE_DOWN, RIGHT_MOUSE_UP, RIGHT_BUTTON),
+        MouseButton::Middle => (OTHER_MOUSE_DOWN, OTHER_MOUSE_UP, CENTER_BUTTON),
+    }
+}
+
+/// Post one mouse event of `kind` at `at`. `click_state` is the click count (1, then 2 for
+/// the second click of a double click), 0 for moves.
+fn post_mouse(sink: Sink, kind: u32, at: (f64, f64), button: u32, click_state: i64) -> Result<(), BackendError> {
+    let event = unsafe { CGEventCreateMouseEvent(std::ptr::null(), kind, Point { x: at.0, y: at.1 }, button) };
+    if event.is_null() {
+        return Err(BackendError::Other("cannot create a mouse event".into()));
+    }
+    unsafe {
+        if click_state > 0 {
+            CGEventSetIntegerValueField(event, MOUSE_EVENT_CLICK_STATE, click_state);
+        }
+        match sink {
+            Sink::App(pid, window) => {
                 if let Some(w) = window {
                     // AppKit picks the target window from these fields for events posted to a pid.
                     CGEventSetIntegerValueField(event, MOUSE_EVENT_WINDOW_UNDER_POINTER, w);
                     CGEventSetIntegerValueField(event, MOUSE_EVENT_WINDOW_UNDER_POINTER_THAT_CAN_HANDLE, w);
                 }
                 CGEventPostToPid(pid, event);
-                CFRelease(event);
             }
-            Ok(())
-        };
-        post(MOUSE_MOVED)?;
-        post(LEFT_MOUSE_DOWN)?;
-        // Some controls track the press and ignore a release that arrives in the same instant.
-        std::thread::sleep(std::time::Duration::from_millis(30));
-        post(LEFT_MOUSE_UP)?;
-        let route = if raised { ActionRoute::ForegroundInput } else { ActionRoute::BackgroundInput };
-        Ok(ActionResult { route, effect: Effect::Unverifiable })
+            Sink::Hid => CGEventPost(HID_EVENT_TAP, event),
+        }
+        CFRelease(event);
     }
+    Ok(())
+}
+
+/// Turn the wheel by one line, where the cursor is.
+fn post_scroll(vertical: i32, horizontal: i32) -> Result<(), BackendError> {
+    let event =
+        unsafe { CGEventCreateScrollWheelEvent2(std::ptr::null(), SCROLL_UNIT_LINE, 2, vertical, horizontal, 0) };
+    if event.is_null() {
+        return Err(BackendError::Other("cannot create a scroll wheel event".into()));
+    }
+    unsafe {
+        CGEventPost(HID_EVENT_TAP, event);
+        CFRelease(event);
+    }
+    Ok(())
 }
 
 /// Make `app` frontmost and the window holding `e` its main window, unless they already
@@ -475,6 +605,7 @@ impl Backend for AxBackend {
                 e.perform_action(&CFString::from_static_string(chosen)).map_err(err)?;
                 Ok(ActionResult { route: ActionRoute::Semantic, effect: Effect::Unverifiable })
             }
+            Action::Pointer(gesture) => self.pointer(node, &e, gesture),
             Action::Fill(text) => {
                 let value = AXAttribute::value();
                 if !e.is_settable(&value).unwrap_or(false) {

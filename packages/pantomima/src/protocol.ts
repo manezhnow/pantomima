@@ -36,6 +36,8 @@ export interface ElementInfo {
   bounds?: Rect;
 }
 
+export type MouseButton = 'left' | 'right' | 'middle';
+
 export type ActionRoute = 'semantic' | 'background_input' | 'foreground_input';
 export type Effect = 'confirmed' | 'unverifiable' | 'suspected_noop';
 

@@ -43,10 +43,13 @@ describe('pantomima MCP server over the mock backend', () => {
     assert.deepEqual(names, [
       'desktop_click',
       'desktop_close_app',
+      'desktop_drag',
       'desktop_fill',
+      'desktop_hover',
       'desktop_inspect',
       'desktop_launch',
       'desktop_press',
+      'desktop_scroll',
       'desktop_snapshot',
       'desktop_wait_for',
       'desktop_windows',
@@ -72,6 +75,19 @@ describe('pantomima MCP server over the mock backend', () => {
     const info = JSON.parse((await call('desktop_inspect', { target: 'testid=editor' })).text);
     assert.equal(info.value, 'hello');
     assert.equal(info.pid, 101);
+  });
+
+  it('makes pointer gestures', async () => {
+    for (const [tool, args] of [
+      ['desktop_click', { target: 'testid=save', button: 'right' }],
+      ['desktop_click', { target: 'testid=save', clickCount: 2 }],
+      ['desktop_hover', { target: 'testid=save' }],
+      ['desktop_scroll', { target: 'testid=save', deltaY: 3 }],
+      ['desktop_drag', { target: 'testid=save', dropTarget: 'testid=editor' }],
+    ] as const) {
+      const r = await call(tool, args);
+      assert.match(r.text, /\(route: foreground_input, effect: unverifiable\)/, `${tool}: ${r.text}`);
+    }
   });
 
   it('reports ambiguous targets with candidates and a hint', async () => {

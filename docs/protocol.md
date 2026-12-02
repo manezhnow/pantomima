@@ -28,7 +28,10 @@ prints the reason to stderr and exits with code 2.
 | `snapshot` | `{ scope?: selector, depth?: number }` | `{ snapshotId, text }` |
 | `locator.count` | `{ selector }` | `number` |
 | `locator.info` | `{ selector, timeoutMs? }` | `ElementInfo` of the single match; waits for a match like actions do, `timeoutMs: 0` reads once |
-| `locator.click` | `{ selector, timeoutMs? }` | `ActionResult` |
+| `locator.click` | `{ selector, button?: left\|right\|middle, clickCount?: 1-3, timeoutMs? }` | `ActionResult` |
+| `locator.hover` | `{ selector, timeoutMs? }` | `ActionResult` |
+| `locator.scroll` | `{ selector, deltaX?, deltaY?, timeoutMs? }` | `ActionResult`; deltas are wheel notches, positive is right and down |
+| `locator.dragTo` | `{ selector, target: selector, timeoutMs? }` | `ActionResult` |
 | `locator.fill` | `{ selector, text, timeoutMs? }` | `ActionResult` |
 | `locator.press` | `{ selector, key, timeoutMs? }` | `ActionResult` |
 | `locator.waitFor` | `{ selector, state?: attached\|detached\|visible\|hidden, timeoutMs? }` | `null` |
@@ -73,6 +76,29 @@ its bounds:
 The click fails with `not_actionable` when the element reports no bounds, its centre is
 off-screen (on Linux: outside its window), or a hit test finds another element on top
 (Windows and macOS; AT-SPI hit tests ignore z-order, so Linux cannot check this).
+
+### Pointer gestures
+
+Some gestures only a pointer can make, so these always use pointer input at the centre of
+the element, never an accessibility action, with the same checks as the click fallback:
+
+- `locator.click` with `button: "right"` or `"middle"`, or `clickCount` 2 or 3 (a double or
+  triple click). A plain left click (`clickCount: 1`) still prefers the accessibility action.
+- `locator.hover` moves the pointer onto the element and leaves it there.
+- `locator.scroll` turns the wheel over the element, one event per notch. At least one of
+  `deltaX` and `deltaY` must be non-zero, and each is at most 100.
+- `locator.dragTo` presses the left button on the element, moves in steps to the centre of
+  the element `target` matches, and releases there. Both must be single, visible and enabled
+  matches, found within the one `timeoutMs`. The button is released even if a move fails.
+
+| Platform | Input | Route |
+| --- | --- | --- |
+| Windows | `SendInput`: moves, button events, `WHEEL`/`HWHEEL` (the cursor moves) | `foreground_input` |
+| macOS | clicks and drags: mouse events posted to the app with `CGEventPostToPid`; hover and wheel: events posted to the HID stream with `CGEventPost`, because AppKit tracks hover and routes the wheel by where the cursor really is (the cursor moves) | clicks and drags: `background_input`, or `foreground_input` when the app or window had to be raised first; hover and wheel: `foreground_input`. A drag onto another app goes through the HID stream too |
+| Linux (X11) | `DeviceEventController.GenerateMouseEvent` (`abs`, `b<n>p/r/c`), injected with XTest; the wheel is buttons 4 to 7 | `foreground_input` |
+
+The effect is `unverifiable`: whatever the gesture does is up to the app, so read the
+result back with `locator.info` or `locator.waitFor`.
 
 ## Selectors
 
@@ -146,5 +172,5 @@ minutes with no client connected.
 
 ## Not in version 1 yet
 
-Screenshots, tree-change diffs after actions, and pointer input for elements that have
-no accessibility action.
+Screenshots, tree-change diffs after actions, and pointer input at an offset from the
+centre or at screen coordinates.

@@ -1,4 +1,4 @@
-use pantomima_protocol::{ActionResult, ElementInfo};
+use pantomima_protocol::{ActionResult, ElementInfo, MouseButton};
 
 /// Opaque handle a backend uses to find an element again.
 ///
@@ -14,6 +14,23 @@ pub enum Action {
     Fill(String),
     /// A key or chord such as `Enter` or `Mod+S` (`Mod` is Ctrl, or Cmd on macOS).
     Press(String),
+    /// A pointer gesture at the centre of the element, always with synthesized pointer
+    /// input (never an accessibility action), checked like the pointer click fallback.
+    Pointer(Pointer),
+}
+
+/// Gestures that only pointer input can make.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Pointer {
+    /// Press and release `button` `count` times in a row (2 is a double click).
+    Click { button: MouseButton, count: u32 },
+    /// Move the pointer onto the element and leave it there.
+    Hover,
+    /// Turn the wheel over the element by this many notches: positive `dy` scrolls down,
+    /// positive `dx` scrolls right.
+    Scroll { dx: i32, dy: i32 },
+    /// Press the left button on the element, move to the centre of `to` and release there.
+    DragTo(NodeId),
 }
 
 #[derive(Debug, Clone, PartialEq)]

@@ -12,9 +12,9 @@ use std::io::{BufRead, Write};
 use std::time::Duration;
 
 use pantomima_core::{
-    Action, Backend, BackendError, EngineError, Session, SnapshotOptions, WaitState, DEFAULT_TIMEOUT,
+    Action, Backend, BackendError, EngineError, Pointer, Session, SnapshotOptions, WaitState, DEFAULT_TIMEOUT,
 };
-use pantomima_protocol::{ErrorData, ErrorKind, Hello, Request, Response, RpcError, PROTOCOL_VERSION};
+use pantomima_protocol::{ErrorData, ErrorKind, Hello, MouseButton, Request, Response, RpcError, PROTOCOL_VERSION};
 use serde::Deserialize;
 use serde_json::{json, Value};
 
@@ -131,7 +131,22 @@ struct SelectorParams {
     key: Option<String>,
     #[serde(default)]
     state: Option<String>,
+    #[serde(default)]
+    button: Option<MouseButton>,
+    #[serde(default)]
+    click_count: Option<u32>,
+    #[serde(default)]
+    delta_x: Option<i32>,
+    #[serde(default)]
+    delta_y: Option<i32>,
+    #[serde(default)]
+    target: Option<String>,
 }
+
+/// Most clicks `locator.click` makes in a row (a triple click selects a line or paragraph).
+const MAX_CLICK_COUNT: u32 = 3;
+/// Most wheel notches `locator.scroll` turns in one call, per axis.
+const MAX_SCROLL: i32 = 100;
 
 #[derive(Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
@@ -171,15 +186,22 @@ fn dispatch(driver: &mut Driver, method: &str, params: Value) -> Result<Value, R
             let p: SelectorParams = parse(params)?;
             Ok(to_value(&session.info(&p.selector, timeout(p.timeout_ms)).map_err(engine_error)?))
         }
-        "locator.click" | "locator.fill" | "locator.press" => {
+        "locator.click" | "locator.fill" | "locator.press" | "locator.hover" | "locator.scroll" => {
             let p: SelectorParams = parse(params)?;
             let action = match method {
-                "locator.click" => Action::Click,
+                "locator.click" => click_action(&p)?,
+                "locator.hover" => Action::Pointer(Pointer::Hover),
+                "locator.scroll" => scroll_action(&p)?,
                 "locator.fill" => Action::Fill(p.text.clone().ok_or_else(|| invalid("`text` is required"))?),
                 _ => Action::Press(p.key.clone().ok_or_else(|| invalid("`key` is required"))?),
             };
             let r = session.act(&p.selector, &action, timeout(p.timeout_ms)).map_err(engine_error)?;
             Ok(to_value(&r))
+        }
+        "locator.dragTo" => {
+            let p: SelectorParams = parse(params)?;
+            let target = p.target.as_deref().ok_or_else(|| invalid("`target` is required"))?;
+            Ok(to_value(&session.drag(&p.selector, target, timeout(p.timeout_ms)).map_err(engine_error)?))
         }
         "app.launch" => {
             let timeout_ms = params.get("timeoutMs").and_then(Value::as_u64);
@@ -213,6 +235,31 @@ fn dispatch(driver: &mut Driver, method: &str, params: Value) -> Result<Value, R
 }
 
 const LAUNCH_TIMEOUT: Duration = Duration::from_secs(30);
+
+/// A plain left click keeps the semantic route; any other button or count is a pointer gesture.
+fn click_action(p: &SelectorParams) -> Result<Action, RpcError> {
+    let button = p.button.unwrap_or_default();
+    let count = p.click_count.unwrap_or(1);
+    if !(1..=MAX_CLICK_COUNT).contains(&count) {
+        return Err(invalid(&format!("`clickCount` must be 1 to {MAX_CLICK_COUNT}, not {count}")));
+    }
+    Ok(if button == MouseButton::Left && count == 1 {
+        Action::Click
+    } else {
+        Action::Pointer(Pointer::Click { button, count })
+    })
+}
+
+fn scroll_action(p: &SelectorParams) -> Result<Action, RpcError> {
+    let (dx, dy) = (p.delta_x.unwrap_or(0), p.delta_y.unwrap_or(0));
+    if dx == 0 && dy == 0 {
+        return Err(invalid("give `deltaX` or `deltaY`, in wheel notches"));
+    }
+    if dx.abs() > MAX_SCROLL || dy.abs() > MAX_SCROLL {
+        return Err(invalid(&format!("scroll at most {MAX_SCROLL} notches per axis in one call")));
+    }
+    Ok(Action::Pointer(Pointer::Scroll { dx, dy }))
+}
 
 fn to_value<T: serde::Serialize>(v: &T) -> Value {
     serde_json::to_value(v).expect("protocol types serialize")
@@ -269,6 +316,28 @@ mod tests {
         let r =
             call(&mut s, r#"{"jsonrpc":"2.0","id":3,"method":"locator.info","params":{"selector":"testid=status"}}"#);
         assert_eq!(r["result"]["name"], "Saved");
+    }
+
+    #[test]
+    fn pointer_methods_validate_their_params() {
+        let mut s = session();
+        let ok = |r: &Value| assert_eq!(r["result"]["route"], "foreground_input", "{r}");
+        let bad = |r: &Value| assert_eq!(r["error"]["data"]["kind"], "invalid_params", "{r}");
+        let save = json!("testid=save");
+        ok(&call(&mut s, &request("locator.hover", json!({"selector": save}))));
+        ok(&call(&mut s, &request("locator.click", json!({"selector": save, "button": "right"}))));
+        ok(&call(&mut s, &request("locator.click", json!({"selector": save, "clickCount": 2}))));
+        ok(&call(&mut s, &request("locator.scroll", json!({"selector": save, "deltaY": -3}))));
+        ok(&call(&mut s, &request("locator.dragTo", json!({"selector": save, "target": "testid=editor"}))));
+        // A plain click still takes the semantic route.
+        let r = call(&mut s, &request("locator.click", json!({"selector": save, "button": "left", "clickCount": 1})));
+        assert_eq!(r["result"]["route"], "semantic", "{r}");
+
+        bad(&call(&mut s, &request("locator.click", json!({"selector": save, "button": "back"}))));
+        bad(&call(&mut s, &request("locator.click", json!({"selector": save, "clickCount": 0}))));
+        bad(&call(&mut s, &request("locator.scroll", json!({"selector": save}))));
+        bad(&call(&mut s, &request("locator.scroll", json!({"selector": save, "deltaX": 1000}))));
+        bad(&call(&mut s, &request("locator.dragTo", json!({"selector": save}))));
     }
 
     #[test]

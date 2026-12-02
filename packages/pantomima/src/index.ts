@@ -7,7 +7,17 @@ import type { ElementInfo, Hello, Launched, Snapshot } from './protocol.js';
 export { App, type LaunchOptions } from './app.js';
 
 export { Connection, PantomimaError, type DriverOptions } from './connection.js';
-export { Locator, roleSelector, textSelector, type RoleOptions, type TextOptions, type TimeoutOptions, type WaitForOptions } from './locator.js';
+export {
+  Locator,
+  roleSelector,
+  textSelector,
+  type ClickOptions,
+  type RoleOptions,
+  type ScrollOptions,
+  type TextOptions,
+  type TimeoutOptions,
+  type WaitForOptions,
+} from './locator.js';
 export * from './protocol.js';
 
 export {

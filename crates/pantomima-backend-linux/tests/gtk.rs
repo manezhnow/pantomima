@@ -10,7 +10,7 @@ use std::path::PathBuf;
 use std::process::{Child, Command};
 use std::time::Duration;
 
-use pantomima_core::{Action, Session, SnapshotOptions, WaitState};
+use pantomima_core::{Action, MouseButton, Pointer, Session, SnapshotOptions, WaitState};
 use pantomima_protocol::{ActionRoute, Effect, ErrorKind};
 
 const WINDOW: &str = r#"window="Pantomima Test App""#;
@@ -151,6 +151,55 @@ fn clicks_an_element_without_actions_with_the_pointer() {
     let r = s.act(&tile, &Action::Click, T).unwrap();
     assert_eq!((r.route, r.effect), (ActionRoute::ForegroundInput, Effect::Unverifiable));
     s.wait_for(&within(r#"text="Tile clicked""#), WaitState::Visible, T).unwrap();
+}
+
+fn status_becomes(s: &mut Session, text: &str) {
+    s.wait_for(&within(&format!("text={text:?}")), WaitState::Visible, T)
+        .unwrap_or_else(|e| panic!("status never became {text:?}: {e:?}"));
+}
+
+#[test]
+fn hovers_right_clicks_and_double_clicks() {
+    if !enabled() {
+        return;
+    }
+    let (_app, mut s) = start();
+    let pad = within(r#"role=group[name="Pointer pad"]"#);
+    // Point somewhere else first: the pointer may still be over the pad from an earlier test.
+    s.act(&within(r#"role=button[name="Save"]"#), &Action::Pointer(Pointer::Hover), T).unwrap();
+    status_becomes(&mut s, "Not hovered");
+    let r = s.act(&pad, &Action::Pointer(Pointer::Hover), T).unwrap();
+    assert_eq!((r.route, r.effect), (ActionRoute::ForegroundInput, Effect::Unverifiable));
+    status_becomes(&mut s, "Hovered");
+    s.act(&pad, &Action::Pointer(Pointer::Click { button: MouseButton::Right, count: 1 }), T).unwrap();
+    status_becomes(&mut s, "Right clicked");
+    s.act(&pad, &Action::Pointer(Pointer::Click { button: MouseButton::Left, count: 2 }), T).unwrap();
+    status_becomes(&mut s, "Double clicked");
+}
+
+#[test]
+fn scrolls_the_wheel() {
+    if !enabled() {
+        return;
+    }
+    let (_app, mut s) = start();
+    let pad = within(r#"role=group[name="Pointer pad"]"#);
+    s.act(&pad, &Action::Pointer(Pointer::Scroll { dx: 0, dy: 3 }), T).unwrap();
+    status_becomes(&mut s, "Scrolled 3");
+    s.act(&pad, &Action::Pointer(Pointer::Scroll { dx: 0, dy: -1 }), T).unwrap();
+    status_becomes(&mut s, "Scrolled 2");
+}
+
+#[test]
+fn drags_onto_a_target() {
+    if !enabled() {
+        return;
+    }
+    let (_app, mut s) = start();
+    let r =
+        s.drag(&within(r#"role=group[name="Drag source"]"#), &within(r#"role=group[name="Drop target"]"#), T).unwrap();
+    assert_eq!((r.route, r.effect), (ActionRoute::ForegroundInput, Effect::Unverifiable));
+    status_becomes(&mut s, "Dropped on target");
 }
 
 /// Not a pass/fail check: prints how long a snapshot of the test app takes, so CI

@@ -5,7 +5,7 @@
 
 use std::time::{Duration, Instant};
 
-use pantomima_core::{Action, Backend, BackendError, NodeId};
+use pantomima_core::{Action, Backend, BackendError, NodeId, Pointer};
 use pantomima_protocol::{ActionResult, ActionRoute, Effect, ElementInfo, Role, States};
 use serde::Deserialize;
 
@@ -194,6 +194,15 @@ impl Backend for MockBackend {
                 other => Err(BackendError::Unsupported(format!("cannot fill a {}", other.as_str()))),
             },
             Action::Press(_) => Ok(ActionResult { route: ActionRoute::BackgroundInput, effect: Effect::Unverifiable }),
+            // No screen to point at: gestures are only logged.
+            Action::Pointer(pointer) => {
+                if let Pointer::DragTo(to) = pointer {
+                    let to = self.idx(to)?;
+                    let entry = format!("drag {} onto {}", self.nodes[i].name, self.nodes[to].name);
+                    self.log.push(entry);
+                }
+                Ok(ActionResult { route: ActionRoute::ForegroundInput, effect: Effect::Unverifiable })
+            }
         }
     }
 }

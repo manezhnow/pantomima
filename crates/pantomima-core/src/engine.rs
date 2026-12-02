@@ -3,7 +3,7 @@ use std::time::{Duration, Instant};
 
 use pantomima_protocol::{ActionResult, ElementInfo, ErrorData, ErrorKind, Snapshot};
 
-use crate::backend::{Action, Backend, BackendError, NodeId};
+use crate::backend::{Action, Backend, BackendError, NodeId, Pointer};
 use crate::selector::{Part, Selector, SelectorError};
 
 pub const DEFAULT_TIMEOUT: Duration = Duration::from_millis(5000);
@@ -188,7 +188,22 @@ impl Session {
     /// Several matches fail at once (strict mode). No match, or a match that is
     /// hidden or disabled, is retried until the timeout.
     pub fn act(&mut self, selector: &str, action: &Action, timeout: Duration) -> Result<ActionResult, EngineError> {
+        let node = self.actionable(selector, Instant::now() + timeout, timeout)?;
+        Ok(self.backend.perform(&node, action)?)
+    }
+
+    /// Drag the element `selector` matches onto the element `target` matches, with the
+    /// pointer. Both must be single, visible and enabled matches, and both share one
+    /// `timeout`.
+    pub fn drag(&mut self, selector: &str, target: &str, timeout: Duration) -> Result<ActionResult, EngineError> {
         let deadline = Instant::now() + timeout;
+        let source = self.actionable(selector, deadline, timeout)?;
+        let to = self.actionable(target, deadline, timeout)?;
+        Ok(self.backend.perform(&source, &Action::Pointer(Pointer::DragTo(to)))?)
+    }
+
+    /// The single visible, enabled element `selector` matches, waiting until `deadline`.
+    fn actionable(&mut self, selector: &str, deadline: Instant, timeout: Duration) -> Result<NodeId, EngineError> {
         loop {
             let nodes = self.query(selector)?;
             if nodes.len() > 1 {
@@ -196,11 +211,12 @@ impl Session {
             }
             let mut last_info = None;
             if let Some(node) = nodes.first() {
-                let info = self.backend.info(node)?;
-                if info.states.visible && info.states.enabled {
-                    return Ok(self.backend.perform(node, action)?);
+                match self.backend.info(node) {
+                    Ok(info) if info.states.visible && info.states.enabled => return Ok(node.clone()),
+                    Ok(info) => last_info = Some(info),
+                    Err(BackendError::Gone) => {}
+                    Err(e) => return Err(e.into()),
                 }
-                last_info = Some(info);
             }
             if Instant::now() >= deadline {
                 return Err(match last_info {
