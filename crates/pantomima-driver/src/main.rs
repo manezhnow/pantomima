@@ -6,6 +6,8 @@
 //!
 //! Methods are listed in `docs/protocol.md`.
 
+mod apps;
+
 use std::io::{BufRead, Write};
 use std::time::Duration;
 
@@ -29,7 +31,7 @@ fn main() {
             std::process::exit(2);
         }
     };
-    let mut session = Session::new(backend);
+    let mut driver = Driver::new(Session::new(backend));
 
     let stdin = std::io::stdin();
     let mut stdout = std::io::stdout().lock();
@@ -38,7 +40,7 @@ fn main() {
         if line.trim().is_empty() {
             continue;
         }
-        let (response, stop) = handle_line(&mut session, &line);
+        let (response, stop) = handle_line(&mut driver, &line);
         if let Some(response) = response {
             let text = serde_json::to_string(&response).expect("response serializes");
             if writeln!(stdout, "{text}").and_then(|_| stdout.flush()).is_err() {
@@ -48,6 +50,19 @@ fn main() {
         if stop {
             break;
         }
+    }
+    driver.apps.close_all();
+}
+
+/// Everything one driver process owns.
+struct Driver {
+    session: Session,
+    apps: apps::Apps,
+}
+
+impl Driver {
+    fn new(session: Session) -> Self {
+        Driver { session, apps: apps::Apps::default() }
     }
 }
 
@@ -80,7 +95,7 @@ fn platform_backend() -> &'static str {
 }
 
 /// Returns the response to write (none for notifications) and whether to stop.
-fn handle_line(session: &mut Session, line: &str) -> (Option<Response>, bool) {
+fn handle_line(driver: &mut Driver, line: &str) -> (Option<Response>, bool) {
     let req: Request = match serde_json::from_str(line) {
         Ok(r) => r,
         Err(e) => {
@@ -97,7 +112,7 @@ fn handle_line(session: &mut Session, line: &str) -> (Option<Response>, bool) {
         return (Some(Response::ok(req.id, Value::Null)), true);
     }
     let id = req.id.clone();
-    let response = match dispatch(session, &req.method, req.params) {
+    let response = match dispatch(driver, &req.method, req.params) {
         Ok(v) => Response::ok(id, v),
         Err(e) => Response::err(id, e),
     };
@@ -127,7 +142,14 @@ struct SnapshotParams {
     depth: Option<usize>,
 }
 
-fn dispatch(session: &mut Session, method: &str, params: Value) -> Result<Value, RpcError> {
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct PidParams {
+    pid: u32,
+}
+
+fn dispatch(driver: &mut Driver, method: &str, params: Value) -> Result<Value, RpcError> {
+    let session = &mut driver.session;
     match method {
         "hello" => Ok(to_value(&Hello {
             protocol_version: PROTOCOL_VERSION,
@@ -159,6 +181,17 @@ fn dispatch(session: &mut Session, method: &str, params: Value) -> Result<Value,
             let r = session.act(&p.selector, &action, timeout(p.timeout_ms)).map_err(engine_error)?;
             Ok(to_value(&r))
         }
+        "app.launch" => {
+            let timeout_ms = params.get("timeoutMs").and_then(Value::as_u64);
+            let p: apps::LaunchParams = parse(params)?;
+            // Apps take longer to start than elements take to appear.
+            let t = timeout_ms.map(Duration::from_millis).unwrap_or(LAUNCH_TIMEOUT);
+            Ok(to_value(&driver.apps.launch(session, p, t).map_err(engine_error)?))
+        }
+        "app.close" => {
+            let p: PidParams = parse(params)?;
+            Ok(to_value(&driver.apps.close(p.pid).map_err(engine_error)?))
+        }
         "locator.waitFor" => {
             let p: SelectorParams = parse(params)?;
             let state = match p.state.as_deref().unwrap_or("visible") {
@@ -178,6 +211,8 @@ fn dispatch(session: &mut Session, method: &str, params: Value) -> Result<Value,
         }),
     }
 }
+
+const LAUNCH_TIMEOUT: Duration = Duration::from_secs(30);
 
 fn to_value<T: serde::Serialize>(v: &T) -> Value {
     serde_json::to_value(v).expect("protocol types serialize")
@@ -207,12 +242,12 @@ fn engine_error(e: EngineError) -> RpcError {
 mod tests {
     use super::*;
 
-    fn session() -> Session {
+    fn session() -> Driver {
         let json = include_str!("../../../fixtures/notepad.json");
-        Session::new(Box::new(pantomima_backend_mock::MockBackend::from_json(json).unwrap()))
+        Driver::new(Session::new(Box::new(pantomima_backend_mock::MockBackend::from_json(json).unwrap())))
     }
 
-    fn call(s: &mut Session, line: &str) -> Value {
+    fn call(s: &mut Driver, line: &str) -> Value {
         let (r, _) = handle_line(s, line);
         serde_json::to_value(r.unwrap()).unwrap()
     }
@@ -247,6 +282,60 @@ mod tests {
         assert_eq!(r["error"]["code"], -32601);
         let r = call(&mut s, "not json");
         assert_eq!(r["error"]["code"], -32700);
+    }
+
+    #[test]
+    fn windows_report_their_pid() {
+        let mut s = session();
+        let r = call(&mut s, r#"{"jsonrpc":"2.0","id":1,"method":"windows.list"}"#);
+        assert_eq!(r["result"][0]["pid"], 101);
+        let r = call(
+            &mut s,
+            r#"{"jsonrpc":"2.0","id":2,"method":"locator.count","params":{"selector":"role=window[pid=101] >> role=button"}}"#,
+        );
+        assert_eq!(r["result"], 4, "the dialog (pid 202) has the fifth button");
+    }
+
+    /// A process that stays up long enough to be closed.
+    fn long_running() -> Value {
+        if cfg!(windows) {
+            json!({"path": "powershell", "args": ["-NoProfile", "-Command", "Start-Sleep 30"]})
+        } else {
+            json!({"path": "sleep", "args": ["30"]})
+        }
+    }
+
+    fn request(method: &str, params: Value) -> String {
+        json!({"jsonrpc": "2.0", "id": 1, "method": method, "params": params}).to_string()
+    }
+
+    #[test]
+    fn launches_and_closes_an_app() {
+        let mut s = session();
+        let mut params = long_running();
+        params["waitForWindow"] = json!(false);
+        let r = call(&mut s, &request("app.launch", params));
+        let pid = r["result"]["pid"].as_u64().unwrap_or_else(|| panic!("{r}"));
+        assert!(r["result"].get("window").is_none());
+
+        let r = call(&mut s, &request("app.close", json!({ "pid": pid })));
+        assert!(r.get("result").is_some(), "{r}");
+        let r = call(&mut s, &request("app.close", json!({ "pid": pid })));
+        assert_eq!(r["error"]["data"]["kind"], "invalid_params");
+    }
+
+    #[test]
+    fn launch_reports_missing_programs_and_windowless_apps() {
+        let mut s = session();
+        let r = call(&mut s, &request("app.launch", json!({"path": "/no/such/program"})));
+        assert_eq!(r["error"]["data"]["kind"], "backend");
+        assert!(r["error"]["message"].as_str().unwrap().contains("cannot launch"));
+
+        // The mock desktop never shows a window for a real process.
+        let mut params = long_running();
+        params["timeoutMs"] = json!(300);
+        let r = call(&mut s, &request("app.launch", params));
+        assert_eq!(r["error"]["data"]["kind"], "timeout", "{r}");
     }
 
     #[test]

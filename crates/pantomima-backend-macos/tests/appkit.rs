@@ -111,3 +111,14 @@ fn waits_for_enabled_and_refuses_disabled() {
     // Publish becomes enabled 800 ms after launch.
     s.act(&within(r#"role=button[name="Publish"]"#), &Action::Click, Duration::from_secs(5)).unwrap();
 }
+
+#[test]
+fn reports_the_owning_pid() {
+    if !enabled() {
+        return;
+    }
+    let (app, mut s) = start();
+    let pid = app.child.id();
+    assert_eq!(s.info(WINDOW, T).unwrap().pid, Some(pid));
+    assert_eq!(s.count(&format!("app={pid} >> role=checkbox")).unwrap(), 1);
+}

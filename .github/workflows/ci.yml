@@ -73,7 +73,9 @@ jobs:
         env:
           PANTOMIMA_LINUX_E2E: "1"
           PANTOMIMA_PYTHON: /usr/bin/python3
-        run: scripts/with-linux-desktop.sh cargo test -p pantomima-backend-linux --test gtk -- --test-threads=1
+        run: |
+          scripts/with-linux-desktop.sh cargo test -p pantomima-backend-linux --test gtk -- --test-threads=1
+          scripts/with-linux-desktop.sh cargo test -p pantomima-driver --test launch_linux
 
   windows-uia:
     name: windows backend (WinForms app over UI Automation)

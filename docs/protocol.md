@@ -22,7 +22,9 @@ prints the reason to stderr and exits with code 2.
 | Method | Params | Result |
 | --- | --- | --- |
 | `hello` | none | `{ protocolVersion, driverVersion, backend, platform }` |
-| `windows.list` | none | `ElementInfo[]` for top-level windows |
+| `windows.list` | none | `ElementInfo[]` for top-level windows and dialogs |
+| `app.launch` | `{ path, args?, cwd?, env?, timeoutMs?, waitForWindow?, detach? }` | `{ pid, window? }` |
+| `app.close` | `{ pid }` | `{ exitCode }` (`null` when killed by a signal) |
 | `snapshot` | `{ scope?: selector, depth?: number }` | `{ snapshotId, text }` |
 | `locator.count` | `{ selector }` | `number` |
 | `locator.info` | `{ selector, timeoutMs? }` | `ElementInfo` of the single match; waits for a match like actions do, `timeoutMs: 0` reads once |
@@ -34,6 +36,15 @@ prints the reason to stderr and exits with code 2.
 
 Actions wait up to `timeoutMs` (default 5000) for exactly one match that is visible and
 enabled. More than one match fails at once with `strict_mode_violation`.
+
+`app.launch` starts the program and, unless `waitForWindow` is `false`, waits up to
+`timeoutMs` (default 30000) for a visible top-level element owned by the new process.
+Launched apps belong to the driver: `app.close` stops one, and the driver stops the rest when
+it shuts down. `detach: true` leaves the app running and out of the driver's hands. An app
+that hands off to an instance that is already running exits before showing a window; the
+error says so, and `windows.list` finds the existing window.
+
+`ElementInfo.pid` is the owning process id, where the platform reports one.
 
 `ActionResult` is `{ route, effect }`:
 
@@ -51,7 +62,11 @@ text="Welcome"   text~="welcome"      match on the accessible name
 testid=saveButton                     AutomationId / AXIdentifier / accessible-id
 role=listitem >> nth=2                pick one match; negative counts from the end
 ref=s3e12                             a ref from the latest snapshot
+app=4242 >> role=button               top-level windows and dialogs of one process
+role=window[pid=4242]                 elements owned by one process
 ```
+
+`ref=` and `app=` must come first in a selector.
 
 Roles are a normalized, ARIA-based vocabulary shared by every platform. See `Role` in
 `crates/pantomima-protocol/src/lib.rs`.

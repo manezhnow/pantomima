@@ -19,11 +19,11 @@ pub struct EngineError {
 }
 
 impl EngineError {
-    fn new(kind: ErrorKind, message: impl Into<String>) -> Self {
+    pub fn new(kind: ErrorKind, message: impl Into<String>) -> Self {
         EngineError { kind, message: message.into(), candidates: Vec::new(), hint: None }
     }
 
-    fn hint(mut self, hint: impl Into<String>) -> Self {
+    pub fn hint(mut self, hint: impl Into<String>) -> Self {
         self.hint = Some(hint.into());
         self
     }
@@ -101,6 +101,17 @@ impl Session {
         for part in &selector.parts {
             current = Some(match part {
                 Part::Ref(r) => vec![self.resolve_ref(r)?],
+                Part::App(pid) => {
+                    let mut mine = Vec::new();
+                    for root in self.backend.roots()? {
+                        match self.backend.info(&root) {
+                            Ok(info) if info.pid == Some(*pid) => mine.push(root),
+                            Ok(_) | Err(BackendError::Gone) => {}
+                            Err(e) => return Err(e.into()),
+                        }
+                    }
+                    mine
+                }
                 Part::Nth(n) => {
                     let set = current.unwrap_or_default();
                     let idx = if *n < 0 { set.len() as i64 + n } else { *n };

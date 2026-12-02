@@ -30,6 +30,8 @@ export interface ElementInfo {
   value?: string;
   testId?: string;
   nativeRole?: string;
+  /** Id of the process that owns the element, when the platform reports one. */
+  pid?: number;
   states: States;
   bounds?: Rect;
 }
@@ -62,4 +64,14 @@ export interface ErrorData {
   kind: ErrorKind;
   candidates?: ElementInfo[];
   hint?: string;
+}
+
+export interface Launched {
+  pid: number;
+  /** The app's first visible window, unless launched with `waitForWindow: false`. */
+  window?: ElementInfo;
+}
+
+export interface Closed {
+  exitCode: number | null;
 }

@@ -1,6 +1,9 @@
 import { Connection, type DriverOptions } from './connection.js';
 import { Locator, Scope, quote, type TextOptions } from './locator.js';
-import type { ElementInfo, Hello, Snapshot } from './protocol.js';
+import { App, type LaunchOptions } from './app.js';
+import type { ElementInfo, Hello, Launched, Snapshot } from './protocol.js';
+
+export { App, type LaunchOptions } from './app.js';
 
 export { Connection, PantomimaError, type DriverOptions } from './connection.js';
 export { Locator, roleSelector, textSelector, type RoleOptions, type TextOptions, type TimeoutOptions, type WaitForOptions } from './locator.js';
@@ -50,6 +53,28 @@ export class Desktop extends Scope {
   window(options: WindowOptions): Locator {
     const match = `[name${options.exact ? '=' : '~='}${quote(options.title)}]`;
     return this.child(`role=window${match}`);
+  }
+
+  /**
+   * Start an app and wait for its first window. The app belongs to this
+   * desktop: it is closed with `close()`, unless launched with `detach: true`.
+   */
+  async launch(path: string, options: LaunchOptions = {}): Promise<App> {
+    const launched = await this.connection.send<Launched>('app.launch', {
+      path,
+      args: options.args ?? [],
+      cwd: options.cwd,
+      env: options.env,
+      timeoutMs: options.timeout,
+      waitForWindow: options.waitForWindow,
+      detach: options.detach,
+    });
+    return new App(this.connection, launched.pid, launched.window);
+  }
+
+  /** An app that is already running, found by process id (see `ElementInfo.pid`). */
+  app(pid: number): App {
+    return new App(this.connection, pid);
   }
 
   /** A YAML outline of the visible tree. Its refs work with `getByRef` until the next snapshot. */

@@ -6,7 +6,8 @@ const USAGE = `Usage: pantomima <command> [options]
 
 Commands:
   doctor                      Check that the driver starts and which backend it uses
-  windows                     List top-level windows
+  windows                     List top-level windows, with their process ids
+  launch <path> [-- args...]  Start an app, wait for its window and print its pid
   snapshot                    Print a YAML outline of the visible tree, with refs
   click <selector>            Click the element the selector matches
   fill <selector> <text>      Replace the element's value
@@ -23,8 +24,9 @@ Options:
   -h, --help                  Show this help
 
 Selectors: role=button[name="Save"], text~="welcome", testid=save, ... >> nth=0
+Scope to one app with its pid: app=4242 >> role=button[name="Save"]
 Each call starts its own driver for now, so snapshot refs do not carry over
-between calls. A per-user daemon that keeps sessions alive is milestone M1.`;
+between calls, and launched apps keep running after the command exits.`;
 
 export async function run(argv: string[], out: (s: string) => void = console.log): Promise<number> {
   const { values, positionals } = parseArgs({
@@ -65,7 +67,7 @@ export async function run(argv: string[], out: (s: string) => void = console.log
       }
       case 'windows': {
         const windows = await desktop.windows();
-        print(windows.map((w) => `${w.role} "${w.name}"`).join('\n'), windows);
+        print(windows.map((w) => `${w.role} "${w.name}"${w.pid ? ` (pid ${w.pid})` : ''}`).join('\n'), windows);
         break;
       }
       case 'snapshot': {
@@ -74,6 +76,14 @@ export async function run(argv: string[], out: (s: string) => void = console.log
           depth: values.depth !== undefined ? Number(values.depth) : undefined,
         });
         print(snap.text.trimEnd(), snap);
+        break;
+      }
+      case 'launch': {
+        need(1, 'launch <path> [-- args...]');
+        // Without a daemon the driver exits with this command, so the app must outlive it.
+        const app = await desktop.launch(rest[0]!, { args: rest.slice(1), timeout, detach: true });
+        const title = app.launchWindow ? ` "${app.launchWindow.name}"` : '';
+        print(`launched pid ${app.pid}${title}; scope with app=${app.pid}`, { pid: app.pid, window: app.launchWindow });
         break;
       }
       case 'click': {

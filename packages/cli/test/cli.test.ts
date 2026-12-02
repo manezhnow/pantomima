@@ -36,4 +36,10 @@ describe('pantomima CLI', () => {
     const { text } = await capture(['count', 'role=button']);
     assert.equal(text, '5');
   });
+
+  it('windows shows process ids, and app= scopes to one', async () => {
+    const { text } = await capture(['windows']);
+    assert.equal(text, 'window "Untitled - Notepad" (pid 101)\ndialog "Tip of the day" (pid 202)');
+    assert.equal((await capture(['count', 'app=202 >> role=button'])).text, '1');
+  });
 });

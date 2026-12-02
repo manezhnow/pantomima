@@ -145,3 +145,15 @@ fn info_waits_for_a_match_unless_timeout_is_zero() {
     assert_eq!(e.kind, ErrorKind::StrictModeViolation);
     assert!(start.elapsed() < Duration::from_secs(1));
 }
+
+#[test]
+fn app_scopes_to_one_process() {
+    let mut s = session();
+    assert_eq!(s.count("app=101").unwrap(), 1);
+    assert_eq!(s.count("app=101 >> role=button").unwrap(), 4);
+    // The dialog is a top-level element of another process.
+    assert_eq!(s.info("app=202", T).unwrap().role, pantomima_protocol::Role::Dialog);
+    assert_eq!(s.count("app=202 >> role=button").unwrap(), 1);
+    assert_eq!(s.count("app=999").unwrap(), 0);
+    assert_eq!(s.count("role=button[pid=202]").unwrap(), 1);
+}
