@@ -113,3 +113,25 @@ fn reports_the_owning_pid() {
     assert_eq!(s.info(WINDOW, T).unwrap().pid, Some(pid));
     assert_eq!(s.info(&format!("role=window[pid={pid}] >> role=checkbox"), T).unwrap().name, "Word wrap");
 }
+
+/// Not a pass/fail check: prints how long a snapshot of the test app takes, so CI
+/// logs show the cost of a tree walk on each platform.
+#[test]
+fn snapshot_timing() {
+    if !enabled() {
+        return;
+    }
+    let (_app, mut s) = start();
+    let options = SnapshotOptions { scope: Some(WINDOW.into()), depth: None };
+    let first = s.snapshot(&options).unwrap();
+    let elements = first.text.lines().count();
+    let runs = 20;
+    let start = std::time::Instant::now();
+    for _ in 0..runs {
+        s.snapshot(&options).unwrap();
+    }
+    let per = start.elapsed() / runs;
+    let per_element = per / elements as u32;
+    println!("snapshot of {elements} elements: {per:?} per snapshot, {per_element:?} per element");
+    eprintln!("snapshot of {elements} elements: {per:?} per snapshot, {per_element:?} per element");
+}
