@@ -17,12 +17,21 @@ pub struct RecordOptions {
     pub ignore_pids: Vec<u32>,
 }
 
+/// What a recording remembers between polls.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct Recording {
+    options: RecordOptions,
+    /// The text last recorded for each field, by selector. Apps report a value
+    /// as changed again when it did not (AppKit after a click elsewhere, for one).
+    filled: std::collections::HashMap<String, String>,
+}
+
 impl Session {
     pub fn start_recording(&mut self, options: RecordOptions) -> Result<(), EngineError> {
         if self.recording.is_none() {
             self.backend.start_recording()?;
         }
-        self.recording = Some(options);
+        self.recording = Some(Recording { options, filled: Default::default() });
         Ok(())
     }
 
@@ -34,7 +43,7 @@ impl Session {
 
     /// Actions recorded since the last call, oldest first.
     pub fn recorded_actions(&mut self) -> Result<Vec<RecordedAction>, EngineError> {
-        let Some(options) = self.recording.clone() else {
+        let Some(options) = self.recording.as_ref().map(|r| r.options.clone()) else {
             return Err(EngineError::new(ErrorKind::InvalidParams, "not recording").hint("call recorder.start first"));
         };
         let events = merge(self.backend.user_events()?);
@@ -45,12 +54,15 @@ impl Session {
                 continue;
             }
             let action = match e.kind {
-                UserEventKind::ValueChanged if matches!(info.role, Role::Textbox | Role::Combobox) => RecordedAction {
-                    action: RecordedKind::Fill,
-                    selector,
-                    value: Some(info.value.clone().unwrap_or_default()),
-                    info,
-                },
+                UserEventKind::ValueChanged if matches!(info.role, Role::Textbox | Role::Combobox) => {
+                    let value = info.value.clone().unwrap_or_default();
+                    let filled = &mut self.recording.as_mut().expect("recording").filled;
+                    if filled.get(&selector) == Some(&value) {
+                        continue;
+                    }
+                    filled.insert(selector.clone(), value.clone());
+                    RecordedAction { action: RecordedKind::Fill, selector, value: Some(value), info }
+                }
                 // A slider or a progress bar moving is not something to replay as a fill.
                 UserEventKind::ValueChanged => continue,
                 UserEventKind::Clicked | UserEventKind::Toggled | UserEventKind::Selected => {

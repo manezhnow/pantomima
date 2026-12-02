@@ -267,6 +267,11 @@ fn records_actions_as_clicks_and_fills_with_selectors() {
         ]
     );
     assert!(s.recorded_actions().unwrap().is_empty(), "each action is returned once");
+    // A field reported as changed without a new value is not filled again.
+    s.act("testid=editor", &Action::Fill("hello".into()), SHORT).unwrap();
+    s.act("testid=editor", &Action::Fill("hello!".into()), SHORT).unwrap();
+    let values: Vec<Option<String>> = s.recorded_actions().unwrap().into_iter().map(|a| a.value).collect();
+    assert_eq!(values, vec![Some("hello!".to_string())]);
 
     // Events in ignored processes (the recorder's own terminal) are dropped.
     s.start_recording(RecordOptions { ignore_pids: vec![101] }).unwrap();

@@ -80,7 +80,7 @@ pub struct Session {
     /// The window the last `inspect` showed, for when focus moves to an ignored one.
     pub(crate) last_inspected: Option<NodeId>,
     /// Set while recording user actions.
-    pub(crate) recording: Option<crate::record::RecordOptions>,
+    pub(crate) recording: Option<crate::record::Recording>,
 }
 
 impl Session {
