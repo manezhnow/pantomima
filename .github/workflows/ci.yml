@@ -74,8 +74,14 @@ jobs:
           PANTOMIMA_LINUX_E2E: "1"
           PANTOMIMA_PYTHON: /usr/bin/python3
         run: |
-          scripts/with-linux-desktop.sh cargo test -p pantomima-backend-linux --test gtk -- --test-threads=1
+          scripts/with-linux-desktop.sh cargo test -p pantomima-backend-linux --test gtk -- --test-threads=1 --skip snapshot_timing
           scripts/with-linux-desktop.sh cargo test -p pantomima-driver --test launch_linux
+
+      - name: Snapshot timing
+        env:
+          PANTOMIMA_LINUX_E2E: "1"
+          PANTOMIMA_PYTHON: /usr/bin/python3
+        run: scripts/with-linux-desktop.sh cargo test -p pantomima-backend-linux --test gtk snapshot_timing -- --nocapture
 
   windows-uia:
     name: windows backend (WinForms app over UI Automation)
@@ -91,7 +97,12 @@ jobs:
       - name: Drive a real WinForms app
         env:
           PANTOMIMA_WINDOWS_E2E: "1"
-        run: cargo test -p pantomima-backend-windows --test winforms -- --test-threads=1
+        run: cargo test -p pantomima-backend-windows --test winforms -- --test-threads=1 --skip snapshot_timing
+
+      - name: Snapshot timing
+        env:
+          PANTOMIMA_WINDOWS_E2E: "1"
+        run: cargo test -p pantomima-backend-windows --test winforms snapshot_timing -- --nocapture
 
   macos-ax:
     name: macos backend (AppKit app over Accessibility)
@@ -107,4 +118,9 @@ jobs:
       - name: Drive a real AppKit app
         env:
           PANTOMIMA_MACOS_E2E: "1"
-        run: cargo test -p pantomima-backend-macos --test appkit -- --test-threads=1
+        run: cargo test -p pantomima-backend-macos --test appkit -- --test-threads=1 --skip snapshot_timing
+
+      - name: Snapshot timing
+        env:
+          PANTOMIMA_MACOS_E2E: "1"
+        run: cargo test -p pantomima-backend-macos --test appkit snapshot_timing -- --nocapture

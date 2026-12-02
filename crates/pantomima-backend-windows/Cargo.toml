@@ -12,3 +12,5 @@ pantomima-protocol.workspace = true
 
 [target.'cfg(target_os = "windows")'.dependencies]
 uiautomation = "0.25"
+# Same version as uiautomation uses, for CUIAutomation8 and IUIAutomation2 timeouts.
+windows = { version = "0.62", features = ["Win32_System_Com", "Win32_UI_Accessibility"] }

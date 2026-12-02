@@ -1,7 +1,13 @@
 use std::collections::{BTreeSet, HashMap};
 
 use accessibility::{AXAttribute, AXUIElement};
-use accessibility_sys::{kAXErrorCannotComplete, kAXErrorInvalidUIElement, pid_t};
+use std::ffi::c_void;
+
+use accessibility_sys::{
+    kAXErrorCannotComplete, kAXErrorInvalidUIElement, kAXErrorSuccess, kAXValueTypeAXError, kAXValueTypeCGPoint,
+    kAXValueTypeCGSize, pid_t, AXUIElementCopyMultipleAttributeValues, AXValueGetType, AXValueGetTypeID,
+    AXValueGetValue, AXValueRef,
+};
 use core_foundation::array::{CFArray, CFArrayRef};
 use core_foundation::base::{CFHash, CFType, TCFType};
 use core_foundation::boolean::CFBoolean;
@@ -9,7 +15,7 @@ use core_foundation::dictionary::CFDictionary;
 use core_foundation::number::CFNumber;
 use core_foundation::string::{CFString, CFStringRef};
 use pantomima_core::{Action, Backend, BackendError, NodeId};
-use pantomima_protocol::{ActionResult, ActionRoute, Effect, ElementInfo, Role, States};
+use pantomima_protocol::{ActionResult, ActionRoute, Effect, ElementInfo, Rect, Role, States};
 
 use crate::roles::map_role;
 
@@ -37,6 +43,107 @@ const CLICK_ACTIONS: &[&str] = &["AXPress", "AXPick", "AXConfirm", "AXOpen"];
 /// Elements are keyed by CFHash; equal hashes are told apart with CFEqual.
 pub struct AxBackend {
     elements: HashMap<u64, Vec<AXUIElement>>,
+    /// INFO_ATTRS as a CFArray, built once.
+    info_attrs: CFArray<CFString>,
+}
+
+/// Attributes `info` reads, fetched together with AXUIElementCopyMultipleAttributeValues.
+const INFO_ATTRS: [&str; 13] = [
+    "AXRole",
+    "AXSubrole",
+    "AXValue",
+    "AXTitle",
+    "AXDescription",
+    "AXMinimized",
+    "AXIdentifier",
+    "AXEnabled",
+    "AXFocused",
+    "AXExpanded",
+    "AXSelected",
+    "AXPosition",
+    "AXSize",
+];
+const ROLE: usize = 0;
+const SUBROLE: usize = 1;
+const VALUE: usize = 2;
+const TITLE: usize = 3;
+const DESCRIPTION: usize = 4;
+const MINIMIZED: usize = 5;
+const IDENTIFIER: usize = 6;
+const ENABLED: usize = 7;
+const FOCUSED: usize = 8;
+const EXPANDED: usize = 9;
+const SELECTED: usize = 10;
+const POSITION: usize = 11;
+const SIZE: usize = 12;
+
+#[repr(C)]
+#[derive(Default)]
+struct Point {
+    x: f64,
+    y: f64,
+}
+
+#[repr(C)]
+#[derive(Default)]
+struct Size {
+    width: f64,
+    height: f64,
+}
+
+/// Values of INFO_ATTRS, in order; `None` where the element has no such attribute.
+struct Attrs(Vec<Option<CFType>>);
+
+impl Attrs {
+    fn get(&self, i: usize) -> Option<&CFType> {
+        self.0.get(i).and_then(Option::as_ref)
+    }
+
+    fn string(&self, i: usize) -> Option<String> {
+        self.get(i).and_then(|v| v.downcast::<CFString>()).map(|s| s.to_string())
+    }
+
+    fn bool(&self, i: usize) -> Option<bool> {
+        self.get(i).and_then(|v| v.downcast::<CFBoolean>()).map(bool::from)
+    }
+
+    /// An AXValue wrapping a C struct such as CGPoint or CGSize.
+    fn ax_value<T: Default>(&self, i: usize, kind: u32) -> Option<T> {
+        let v = self.get(i)?;
+        if v.type_of() != unsafe { AXValueGetTypeID() } {
+            return None;
+        }
+        let raw = v.as_CFTypeRef() as AXValueRef;
+        let mut out = T::default();
+        let ok =
+            unsafe { AXValueGetType(raw) == kind && AXValueGetValue(raw, kind, &mut out as *mut T as *mut c_void) };
+        ok.then_some(out)
+    }
+}
+
+fn copy_attributes(e: &AXUIElement, names: &CFArray<CFString>) -> Result<Vec<Option<CFType>>, BackendError> {
+    let mut out: CFArrayRef = std::ptr::null();
+    // Options 0: a missing attribute becomes an AXError value instead of failing the call.
+    let code = unsafe {
+        AXUIElementCopyMultipleAttributeValues(e.as_concrete_TypeRef(), names.as_concrete_TypeRef(), 0, &mut out)
+    };
+    if code != kAXErrorSuccess {
+        return Err(err(accessibility::Error::Ax(code)));
+    }
+    if out.is_null() {
+        return Err(BackendError::Gone);
+    }
+    let values: CFArray<CFType> = unsafe { CFArray::wrap_under_create_rule(out) };
+    let ax_value_type = unsafe { AXValueGetTypeID() };
+    Ok(values
+        .iter()
+        .map(|v| {
+            let v: CFType = v.clone();
+            let is_error = v.type_of() == ax_value_type
+                && unsafe { AXValueGetType(v.as_CFTypeRef() as AXValueRef) } == kAXValueTypeAXError;
+            (!is_error).then_some(v)
+        })
+        .collect())
 }
 
 // The driver uses its backend from one thread at a time; AX calls are thread-safe.
@@ -51,10 +158,6 @@ fn err(e: accessibility::Error) -> BackendError {
     }
 }
 
-fn raw_attr(e: &AXUIElement, name: &'static str) -> Option<CFType> {
-    e.attribute(&AXAttribute::new(&CFString::from_static_string(name))).ok()
-}
-
 impl AxBackend {
     pub fn connect() -> Result<Self, BackendError> {
         if !unsafe { AXIsProcessTrusted() } {
@@ -64,7 +167,8 @@ impl AxBackend {
                     .into(),
             ));
         }
-        Ok(AxBackend { elements: HashMap::new() })
+        let names: Vec<CFString> = INFO_ATTRS.iter().map(|n| CFString::from_static_string(n)).collect();
+        Ok(AxBackend { elements: HashMap::new(), info_attrs: CFArray::from_CFTypes(&names) })
     }
 
     fn remember(&mut self, element: AXUIElement) -> NodeId {
@@ -111,14 +215,6 @@ impl AxBackend {
     }
 }
 
-fn string_attr(e: &AXUIElement, name: &'static str) -> Option<String> {
-    raw_attr(e, name).and_then(|v| v.downcast::<CFString>()).map(|s| s.to_string())
-}
-
-fn bool_attr(e: &AXUIElement, name: &'static str) -> Option<bool> {
-    raw_attr(e, name).and_then(|v| v.downcast::<CFBoolean>()).map(bool::from)
-}
-
 impl Backend for AxBackend {
     fn name(&self) -> &'static str {
         crate::NAME
@@ -151,16 +247,17 @@ impl Backend for AxBackend {
 
     fn info(&mut self, node: &NodeId) -> Result<ElementInfo, BackendError> {
         let e = self.element(node)?;
-        let ax_role = e.attribute(&AXAttribute::role()).map_err(err)?.to_string();
-        let subrole = string_attr(e, "AXSubrole");
+        // One round trip to the app for everything below, instead of one per attribute.
+        let attrs = Attrs(copy_attributes(e, &self.info_attrs)?);
+        let ax_role = attrs.string(ROLE).ok_or(BackendError::Gone)?;
+        let subrole = attrs.string(SUBROLE);
         let role = map_role(&ax_role, subrole.as_deref());
 
-        let raw_value = e.attribute(&AXAttribute::value()).ok();
-        let value_string = raw_value.as_ref().and_then(|v| v.downcast::<CFString>()).map(|s| s.to_string());
-        let value_number = raw_value.as_ref().and_then(|v| v.downcast::<CFNumber>()).and_then(|n| n.to_i64());
+        let value_string = attrs.string(VALUE);
+        let value_number = attrs.get(VALUE).and_then(|v| v.downcast::<CFNumber>()).and_then(|n| n.to_i64());
 
-        let title = string_attr(e, "AXTitle").filter(|s| !s.is_empty());
-        let description = string_attr(e, "AXDescription").filter(|s| !s.is_empty());
+        let title = attrs.string(TITLE).filter(|s| !s.is_empty());
+        let description = attrs.string(DESCRIPTION).filter(|s| !s.is_empty());
         let name = title
             .or(description)
             .or_else(|| if role == Role::Text { value_string.clone() } else { None })
@@ -168,13 +265,20 @@ impl Backend for AxBackend {
 
         let checked = matches!(role, Role::Checkbox | Role::Radio).then(|| value_number == Some(1));
         let value = if role == Role::Textbox || role == Role::Combobox { value_string } else { None };
-        let visible = role != Role::Window || !bool_attr(e, "AXMinimized").unwrap_or(false);
+        let visible = role != Role::Window || !attrs.bool(MINIMIZED).unwrap_or(false);
+        let bounds = match (
+            attrs.ax_value::<Point>(POSITION, kAXValueTypeCGPoint),
+            attrs.ax_value::<Size>(SIZE, kAXValueTypeCGSize),
+        ) {
+            (Some(p), Some(s)) => Some(Rect { x: p.x, y: p.y, width: s.width, height: s.height }),
+            _ => None,
+        };
 
         Ok(ElementInfo {
             role,
             name,
             value,
-            test_id: string_attr(e, "AXIdentifier").filter(|s| !s.is_empty()),
+            test_id: attrs.string(IDENTIFIER).filter(|s| !s.is_empty()),
             native_role: Some(match &subrole {
                 Some(s) => format!("{ax_role}/{s}"),
                 None => ax_role.clone(),
@@ -182,13 +286,13 @@ impl Backend for AxBackend {
             pid: element_pid(e),
             states: States {
                 visible,
-                enabled: bool_attr(e, "AXEnabled").unwrap_or(true),
-                focused: bool_attr(e, "AXFocused").unwrap_or(false),
+                enabled: attrs.bool(ENABLED).unwrap_or(true),
+                focused: attrs.bool(FOCUSED).unwrap_or(false),
                 checked,
-                expanded: bool_attr(e, "AXExpanded"),
-                selected: bool_attr(e, "AXSelected").unwrap_or(false),
+                expanded: attrs.bool(EXPANDED),
+                selected: attrs.bool(SELECTED).unwrap_or(false),
             },
-            bounds: None,
+            bounds,
         })
     }
 
