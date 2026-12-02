@@ -274,7 +274,8 @@ mod xrecord {
                     if reply.category != FROM_SERVER {
                         continue;
                     }
-                    for event in reply.data.chunks_exact(32) {
+                    // Each intercepted event is a 32-byte xEvent.
+                    for event in (0..reply.data.len() / 32).map(|i| &reply.data[i * 32..(i + 1) * 32]) {
                         let x = i16::from_ne_bytes([event[20], event[21]]) as i32;
                         let y = i16::from_ne_bytes([event[22], event[23]]) as i32;
                         match (event[0] & 0x7f, event[1]) {
