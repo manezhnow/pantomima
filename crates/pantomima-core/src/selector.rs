@@ -6,6 +6,8 @@
 //! role=window[name~="Notepad"] >> role=textbox
 //! text="Welcome"   text~="welcome"    match on name
 //! testid=saveButton                   AutomationId / AXIdentifier / accessible-id
+//! app=4242 >> role=button             top-level windows and dialogs of one process
+//! role=window[pid=4242]              elements owned by one process
 //! role=listitem >> nth=2              pick one match (negative counts from the end)
 //! ref=s3e12                           a ref from the latest snapshot
 //! ```
@@ -32,15 +34,21 @@ pub enum Attr {
     Name(TextMatch),
     Value(TextMatch),
     TestId(String),
+    Pid(u32),
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Part {
-    Role { role: Role, attrs: Vec<Attr> },
+    Role {
+        role: Role,
+        attrs: Vec<Attr>,
+    },
     Text(TextMatch),
     TestId(String),
     Nth(i64),
     Ref(String),
+    /// Top-level elements owned by this process id.
+    App(u32),
 }
 
 impl Part {
@@ -52,11 +60,12 @@ impl Part {
                         Attr::Name(m) => m.matches(&info.name),
                         Attr::Value(m) => m.matches(info.value.as_deref().unwrap_or("")),
                         Attr::TestId(id) => info.test_id.as_deref() == Some(id.as_str()),
+                        Attr::Pid(pid) => info.pid == Some(*pid),
                     })
             }
             Part::Text(m) => m.matches(&info.name),
             Part::TestId(id) => info.test_id.as_deref() == Some(id.as_str()),
-            Part::Nth(_) | Part::Ref(_) => false,
+            Part::Nth(_) | Part::Ref(_) | Part::App(_) => false,
         }
     }
 }
@@ -84,6 +93,9 @@ impl Selector {
         for (i, p) in parts.iter().enumerate() {
             if matches!(p, Part::Ref(_)) && i != 0 {
                 return Err(SelectorError("ref= must be the first part of a selector".into()));
+            }
+            if matches!(p, Part::App(_)) && i != 0 {
+                return Err(SelectorError("app= must be the first part of a selector".into()));
             }
         }
         Ok(Selector { parts })
@@ -134,6 +146,10 @@ fn parse_part(p: &str) -> Result<Part, SelectorError> {
         "text" => Ok(Part::Text(parse_text_match(rest)?)),
         "testid" => Ok(Part::TestId(unquote(eq_value(rest)?)?)),
         "ref" => Ok(Part::Ref(eq_value(rest)?.trim().to_string())),
+        "app" => unquote(eq_value(rest)?)?
+            .parse::<u32>()
+            .map(Part::App)
+            .map_err(|_| SelectorError("app= expects a process id".into())),
         "nth" => eq_value(rest)?
             .trim()
             .parse::<i64>()
@@ -177,6 +193,13 @@ fn parse_attrs(mut s: &str) -> Result<Vec<Attr>, SelectorError> {
             "testid" => Attr::TestId(match m {
                 TextMatch::Exact(v) | TextMatch::Contains(v) => v,
             }),
+            "pid" => match m {
+                TextMatch::Exact(v) | TextMatch::Contains(v) => Attr::Pid(
+                    v.trim()
+                        .parse()
+                        .map_err(|_| SelectorError(format!("[pid=...] expects a process id, got `{v}`")))?,
+                ),
+            },
             other => return Err(SelectorError(format!("unknown attribute `{other}`"))),
         });
     }
@@ -248,6 +271,16 @@ mod tests {
             Part::Role { attrs, .. } => assert_eq!(attrs[0], Attr::Name(TextMatch::Contains("Note >> pad".into()))),
             other => panic!("unexpected {other:?}"),
         }
+    }
+
+    #[test]
+    fn parses_pid_attribute() {
+        let s = Selector::parse("role=window[pid=4242]").unwrap();
+        assert_eq!(s.parts, vec![Part::Role { role: Role::Window, attrs: vec![Attr::Pid(4242)] }]);
+        assert!(Selector::parse("role=window[pid=abc]").is_err());
+        let s = Selector::parse("app=4242 >> role=button").unwrap();
+        assert_eq!(s.parts[0], Part::App(4242));
+        assert!(Selector::parse("role=window >> app=4242").is_err());
     }
 
     #[test]

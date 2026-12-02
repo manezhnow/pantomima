@@ -12,12 +12,16 @@ import { pantomima } from 'pantomima';
 import { expect } from '@pantomima/test';
 
 const desktop = await pantomima.connect();
-const win = desktop.window({ title: 'Notepad' });
+const notepad = await desktop.launch('notepad.exe'); // waits for its window
 
-await win.getByRole('textbox').fill('hello');
-await win.getByRole('button', { name: 'Save', exact: true }).click();
-await expect(win.getByRole('statusbar')).toHaveText(/saved/i);
+await notepad.getByRole('textbox').fill('hello');
+await notepad.getByRole('button', { name: 'Save', exact: true }).click();
+await expect(notepad.getByRole('statusbar')).toHaveText(/saved/i);
+await desktop.close(); // also closes the apps it launched
 ```
+
+Locators from an app only search that app's windows. To work with an app that is
+already running, use `desktop.window({ title: 'Notepad' })` or `desktop.app(pid)`.
 
 For agents, the same engine answers on the command line:
 

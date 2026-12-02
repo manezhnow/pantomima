@@ -130,6 +130,9 @@ pub struct ElementInfo {
     /// The role as the platform reports it, for debugging and native selectors.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub native_role: Option<String>,
+    /// Id of the process that owns the element, when the platform reports one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pid: Option<u32>,
     pub states: States,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bounds: Option<Rect>,

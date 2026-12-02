@@ -68,4 +68,21 @@ describe('Desktop over the mock backend', () => {
   it('waits for elements that appear later', async () => {
     await desktop.getByRole('dialog', { name: 'Tip of the day' }).waitFor({ timeout: 2000 });
   });
+
+  it('scopes locators to one app by process id', async () => {
+    const notepad = desktop.app(101);
+    assert.equal(await notepad.getByRole('button').count(), 4);
+    assert.equal((await notepad.window().info()).name, 'Untitled - Notepad');
+    assert.deepEqual((await desktop.app(202).windows()).map((w) => w.role), ['dialog']);
+  });
+
+  it('launches and closes apps', async () => {
+    const [path, args] =
+      process.platform === 'win32' ? ['powershell', ['-NoProfile', '-Command', 'Start-Sleep 30']] : ['sleep', ['30']];
+    const app = await desktop.launch(path, { args, waitForWindow: false });
+    assert.ok(app.pid > 0);
+    await app.close();
+    await assert.rejects(app.close(), { kind: 'invalid_params' });
+    await assert.rejects(desktop.launch('/no/such/program'), { kind: 'backend' });
+  });
 });

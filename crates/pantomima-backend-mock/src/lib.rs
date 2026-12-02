@@ -39,6 +39,9 @@ pub struct FixtureNode {
     pub enable_after_ms: Option<u64>,
     #[serde(default)]
     pub on_click: Option<OnClick>,
+    /// Owning process id; children inherit it from their window.
+    #[serde(default)]
+    pub pid: Option<u32>,
     #[serde(default)]
     pub children: Vec<FixtureNode>,
 }
@@ -75,6 +78,7 @@ struct Node {
     appear_after: Option<Duration>,
     enable_after: Option<Duration>,
     on_click: Option<OnClick>,
+    pid: Option<u32>,
     children: Vec<usize>,
 }
 
@@ -92,14 +96,15 @@ impl MockBackend {
         let mut backend =
             MockBackend { nodes: Vec::new(), roots: Vec::new(), started: Instant::now(), log: Vec::new() };
         for w in fixture.windows {
-            let id = backend.add(w);
+            let id = backend.add(w, None);
             backend.roots.push(id);
         }
         Ok(backend)
     }
 
-    fn add(&mut self, n: FixtureNode) -> usize {
+    fn add(&mut self, n: FixtureNode, parent_pid: Option<u32>) -> usize {
         let id = self.nodes.len();
+        let pid = n.pid.or(parent_pid);
         self.nodes.push(Node {
             role: n.role,
             name: n.name,
@@ -111,9 +116,10 @@ impl MockBackend {
             appear_after: n.appear_after_ms.map(Duration::from_millis),
             enable_after: n.enable_after_ms.map(Duration::from_millis),
             on_click: n.on_click,
+            pid,
             children: Vec::new(),
         });
-        let children: Vec<usize> = n.children.into_iter().map(|c| self.add(c)).collect();
+        let children: Vec<usize> = n.children.into_iter().map(|c| self.add(c, pid)).collect();
         self.nodes[id].children = children;
         id
     }
@@ -150,6 +156,7 @@ impl Backend for MockBackend {
             value: n.value.clone(),
             test_id: n.test_id.clone(),
             native_role: Some(format!("mock:{}", n.role.as_str())),
+            pid: n.pid,
             states: States {
                 visible: n.visible && self.elapsed_past(n.appear_after),
                 enabled: n.enabled && self.elapsed_past(n.enable_after),

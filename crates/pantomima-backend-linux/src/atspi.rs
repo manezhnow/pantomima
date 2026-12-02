@@ -38,6 +38,8 @@ const CLICK_ACTIONS: &[&str] = &["click", "press", "activate", "toggle", "jump",
 
 pub struct AtspiBackend {
     conn: Connection,
+    /// Process id of each app's bus name; it never changes while the name exists.
+    pids: std::collections::HashMap<String, Option<u32>>,
 }
 
 /// A node is the D-Bus name of the app that owns it plus its object path.
@@ -68,7 +70,7 @@ impl AtspiBackend {
         let conn = zbus::blocking::connection::Builder::address(address.as_str())
             .and_then(|b| b.method_timeout(CALL_TIMEOUT).build())
             .map_err(|e| BackendError::Other(format!("cannot connect to the accessibility bus at {address}: {e}")))?;
-        Ok(AtspiBackend { conn })
+        Ok(AtspiBackend { conn, pids: Default::default() })
     }
 
     /// `AT_SPI_BUS_ADDRESS` if set, otherwise ask `org.a11y.Bus` on the session bus.
@@ -107,6 +109,26 @@ impl AtspiBackend {
 
     fn string_property(&self, node: &NodeId, iface: &str, name: &str) -> Option<String> {
         self.property(node, iface, name).ok().and_then(|v| String::try_from(v).ok())
+    }
+
+    fn pid(&mut self, node: &NodeId) -> Option<u32> {
+        let (bus, _) = split(node).ok()?;
+        if let Some(pid) = self.pids.get(bus) {
+            return *pid;
+        }
+        let pid = self
+            .conn
+            .call_method(
+                Some("org.freedesktop.DBus"),
+                "/org/freedesktop/DBus",
+                Some("org.freedesktop.DBus"),
+                "GetConnectionUnixProcessID",
+                &(bus,),
+            )
+            .ok()
+            .and_then(|r| r.body().deserialize::<u32>().ok());
+        self.pids.insert(bus.to_string(), pid);
+        pid
     }
 
     fn children_of(&self, node: &NodeId) -> Result<Vec<NodeId>, BackendError> {
@@ -189,6 +211,7 @@ impl Backend for AtspiBackend {
             value,
             test_id,
             native_role: Some(role_name.clone()),
+            pid: self.pid(node),
             states: States {
                 visible: has(STATE_VISIBLE) && has(STATE_SHOWING),
                 enabled: has(STATE_ENABLED) || has(STATE_SENSITIVE),

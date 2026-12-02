@@ -105,6 +105,7 @@ impl Backend for UiaBackend {
             value,
             test_id,
             native_role: e.get_localized_control_type().ok().or_else(|| Some(format!("control type {control_type}"))),
+            pid: e.get_process_id().ok().filter(|p| *p != 0),
             states: States {
                 visible: !e.is_offscreen().unwrap_or(false),
                 enabled: e.is_enabled().unwrap_or(true),

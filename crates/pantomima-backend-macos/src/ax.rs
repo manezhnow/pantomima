@@ -179,6 +179,7 @@ impl Backend for AxBackend {
                 Some(s) => format!("{ax_role}/{s}"),
                 None => ax_role.clone(),
             }),
+            pid: element_pid(e),
             states: States {
                 visible,
                 enabled: bool_attr(e, "AXEnabled").unwrap_or(true),
@@ -223,4 +224,10 @@ impl Backend for AxBackend {
             )),
         }
     }
+}
+
+fn element_pid(e: &AXUIElement) -> Option<u32> {
+    let mut pid: pid_t = 0;
+    let status = unsafe { accessibility_sys::AXUIElementGetPid(e.as_concrete_TypeRef(), &mut pid) };
+    (status == 0 && pid > 0).then_some(pid as u32)
 }
