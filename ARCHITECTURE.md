@@ -68,7 +68,9 @@ no client knows which backend is running.
 9. Every new `Action` or state is implemented in the mock backend, with a fixture, so its
    engine and client tests run on any runner. Each real backend gets an e2e test against
    `fixtures/apps`, or the PR says which platform is not supported yet and returns
-   `unsupported` there.
+   `unsupported` there. On Windows the main e2e target is the WPF app (`tests/wpf.rs`, native
+   UIA providers, as in the apps Pantomima is for); the WinForms app (`tests/winforms.rs`) stays
+   as the check for legacy apps behind the MSAA proxy.
 10. Native roles map onto the shared `Role` list in each backend's `roles.rs`. A new role is a
     protocol change (rule 2).
 
