@@ -8,13 +8,20 @@ use uiautomation::inputs::Keyboard;
 use uiautomation::patterns::{
     UIExpandCollapsePattern, UIInvokePattern, UISelectionItemPattern, UITogglePattern, UIValuePattern,
 };
-use uiautomation::types::{TreeScope, UIProperty};
+use uiautomation::types::{Point, TreeScope, UIProperty};
 use uiautomation::variants::Value;
 use uiautomation::{UIAutomation, UIElement};
 use windows::core::Interface;
 use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED};
 use windows::Win32::UI::Accessibility::{CUIAutomation, CUIAutomation8, IUIAutomation, IUIAutomation2};
-use windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
+use windows::Win32::UI::HiDpi::{SetProcessDpiAwarenessContext, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2};
+use windows::Win32::UI::Input::KeyboardAndMouse::{
+    SendInput, INPUT, INPUT_0, INPUT_MOUSE, MOUSEEVENTF_ABSOLUTE, MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP,
+    MOUSEEVENTF_MOVE, MOUSEEVENTF_VIRTUALDESK, MOUSEINPUT, MOUSE_EVENT_FLAGS,
+};
+use windows::Win32::UI::WindowsAndMessaging::{
+    GetForegroundWindow, GetSystemMetrics, SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN,
+};
 
 use crate::roles::map_control_type;
 
@@ -27,6 +34,9 @@ const TRANSACTION_TIMEOUT: Duration = Duration::from_secs(5);
 const CACHE_TTL: Duration = Duration::from_millis(250);
 
 const CHECKBOX: i32 = 50002;
+
+/// Deeper than any real UI tree; stops a walk up a broken tree.
+const MAX_DEPTH: usize = 64;
 
 /// Every property `info` reads. Fetching them through a cache request costs one
 /// cross-process call per parent (for all of its children) instead of about
@@ -160,6 +170,11 @@ fn runtime_id(e: &UIElement) -> Option<String> {
 
 impl UiaBackend {
     pub fn connect() -> Result<Self, BackendError> {
+        // Physical pixels everywhere: UIA bounds and SendInput then agree on every monitor.
+        // Fails harmlessly when the process already chose its awareness.
+        unsafe {
+            let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+        }
         let automation = create_automation()?;
         let children_request = cache_request(&automation, TreeScope::Children)?;
         let element_request = cache_request(&automation, TreeScope::Element)?;
@@ -185,6 +200,50 @@ impl UiaBackend {
         let element = entry.element.build_updated_cache(&self.element_request).map_err(err)?;
         self.elements.insert(node.0.clone(), Cached { element: element.clone(), fetched: Instant::now() });
         Ok(element)
+    }
+
+    /// The element and its ancestors in the control view, up to the desktop.
+    fn ancestors(&self, element: &UIElement) -> Vec<UIElement> {
+        let mut chain = vec![element.clone()];
+        let Ok(walker) = self.automation.get_control_view_walker() else {
+            return chain;
+        };
+        while chain.len() < MAX_DEPTH {
+            match walker.get_parent(chain.last().expect("never empty")) {
+                Ok(p) => chain.push(p),
+                Err(_) => break,
+            }
+        }
+        chain
+    }
+
+    /// Click the centre of an element that has no pattern for it, with real mouse input
+    /// (SendInput). Refuses when the centre is off-screen or another element is on top.
+    fn pointer_click(&mut self, node: &NodeId) -> Result<ActionResult, BackendError> {
+        let e = self.fresh(node)?;
+        let bounds = e.get_cached_bounding_rectangle().ok().map(|r| Rect {
+            x: r.get_left() as f64,
+            y: r.get_top() as f64,
+            width: (r.get_right() - r.get_left()) as f64,
+            height: (r.get_bottom() - r.get_top()) as f64,
+        });
+        let screen = virtual_screen();
+        let (x, y) = pantomima_core::pointer::click_point(bounds.as_ref(), &[screen])?;
+        let (x, y) = (x.floor() as i32, y.floor() as i32);
+
+        use pantomima_core::pointer::{classify_hit, covered, Hit};
+        let hit = self.automation.element_from_point(Point::new(x, y)).map_err(err)?;
+        let same = |a: &UIElement, b: &UIElement| self.automation.compare_elements(a, b).unwrap_or(false);
+        if classify_hit(&self.ancestors(&hit), &self.ancestors(&e), same) == Hit::Covered {
+            let kind = hit.get_localized_control_type().unwrap_or_default();
+            let what = match hit.get_name().unwrap_or_default() {
+                name if name.is_empty() => format!("a {kind}"),
+                name => format!("{kind} \"{name}\""),
+            };
+            return Err(covered(&what));
+        }
+        click_at(x, y, &screen)?;
+        Ok(ActionResult { route: ActionRoute::ForegroundInput, effect: Effect::Unverifiable })
     }
 
     /// Children in the control view, with their properties, in one call.
@@ -327,9 +386,8 @@ impl Backend for UiaBackend {
                     p.expand().map_err(err)?;
                     return semantic(Effect::Unverifiable);
                 }
-                Err(BackendError::Unsupported(
-                    "this element has no Invoke, Toggle, SelectionItem or ExpandCollapse pattern; pointer input is not implemented yet".into(),
-                ))
+                // No pattern: click it with the mouse, like a person would.
+                self.pointer_click(node)
             }
             Action::Fill(text) => {
                 let p = e
@@ -355,6 +413,43 @@ impl Backend for UiaBackend {
             }
         }
     }
+}
+
+/// The bounding box of all monitors, in physical pixels.
+fn virtual_screen() -> Rect {
+    let metric = |m| unsafe { GetSystemMetrics(m) } as f64;
+    Rect {
+        x: metric(SM_XVIRTUALSCREEN),
+        y: metric(SM_YVIRTUALSCREEN),
+        width: metric(SM_CXVIRTUALSCREEN),
+        height: metric(SM_CYVIRTUALSCREEN),
+    }
+}
+
+/// Move the mouse to (x, y) and click the left button, in one SendInput call so no
+/// other input can come in between.
+fn click_at(x: i32, y: i32, screen: &Rect) -> Result<(), BackendError> {
+    // Absolute virtual-desktop coordinates are normalized to 0..=65535.
+    let normalize =
+        |v: i32, origin: f64, size: f64| (((v as f64 - origin) * 65535.0) / (size - 1.0).max(1.0)).round() as i32;
+    let event = |flags: MOUSE_EVENT_FLAGS, dx: i32, dy: i32| INPUT {
+        r#type: INPUT_MOUSE,
+        Anonymous: INPUT_0 { mi: MOUSEINPUT { dx, dy, mouseData: 0, dwFlags: flags, time: 0, dwExtraInfo: 0 } },
+    };
+    let (dx, dy) = (normalize(x, screen.x, screen.width), normalize(y, screen.y, screen.height));
+    let inputs = [
+        event(MOUSEEVENTF_MOVE | MOUSEEVENTF_ABSOLUTE | MOUSEEVENTF_VIRTUALDESK, dx, dy),
+        event(MOUSEEVENTF_LEFTDOWN, 0, 0),
+        event(MOUSEEVENTF_LEFTUP, 0, 0),
+    ];
+    let sent = unsafe { SendInput(&inputs, std::mem::size_of::<INPUT>() as i32) };
+    if sent as usize != inputs.len() {
+        return Err(BackendError::Other(format!(
+            "SendInput delivered {sent} of {} mouse events; is the desktop locked, or the app elevated?",
+            inputs.len()
+        )));
+    }
+    Ok(())
 }
 
 /// `Mod+S` -> `{ctrl}s`, `Enter` -> `{enter}`, `Shift+Tab` -> `{shift}{tab}`.

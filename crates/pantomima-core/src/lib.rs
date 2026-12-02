@@ -7,6 +7,7 @@
 pub mod backend;
 pub mod engine;
 pub mod inspect;
+pub mod pointer;
 pub mod selector;
 
 pub use backend::{Action, Backend, BackendError, NodeId};
