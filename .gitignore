@@ -1,0 +1,6 @@
+/target
+node_modules/
+dist/
+.pantomima/
+*.log
+.DS_Store
