@@ -15,6 +15,7 @@ use uiautomation::{UIAutomation, UIElement};
 use windows::core::Interface;
 use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED};
 use windows::Win32::UI::Accessibility::{CUIAutomation, CUIAutomation8, IUIAutomation, IUIAutomation2};
+use windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
 
 use crate::roles::map_control_type;
 
@@ -472,6 +473,22 @@ impl Backend for UiaBackend {
             },
             bounds,
         })
+    }
+
+    /// The foreground window (GetForegroundWindow), as UI Automation sees it.
+    fn focused_window(&mut self) -> Result<Option<NodeId>, BackendError> {
+        let hwnd = unsafe { GetForegroundWindow() };
+        if hwnd.is_invalid() {
+            return Ok(None);
+        }
+        let element = match self.automation.element_from_handle_build_cache(hwnd.into(), &self.element_request) {
+            Ok(e) => e,
+            Err(_) => return Ok(None),
+        };
+        Ok(runtime_id(&element).map(|id| {
+            self.elements.insert(id.clone(), Cached { element, fetched: Instant::now() });
+            NodeId(id)
+        }))
     }
 
     fn perform(&mut self, node: &NodeId, action: &Action) -> Result<ActionResult, BackendError> {

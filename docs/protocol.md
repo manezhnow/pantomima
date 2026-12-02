@@ -26,6 +26,7 @@ prints the reason to stderr and exits with code 2.
 | `app.launch` | `{ path, args?, cwd?, env?, timeoutMs?, waitForWindow?, detach? }` | `{ pid, window? }` |
 | `app.close` | `{ pid }` | `{ exitCode }` (`null` when killed by a signal) |
 | `snapshot` | `{ scope?: selector, depth?: number }` | `{ snapshotId, text }` |
+| `inspect` | `{ scope?: selector, depth?: number, ignorePids?: number[] }` | `Inspection` (see below) |
 | `locator.count` | `{ selector }` | `number` |
 | `locator.info` | `{ selector, timeoutMs? }` | `ElementInfo` of the single match; waits for a match like actions do, `timeoutMs: 0` reads once |
 | `locator.click` | `{ selector, timeoutMs? }` | `ActionResult` |
@@ -111,6 +112,35 @@ Roles are a normalized, ARIA-based vocabulary shared by every platform. See `Rol
 
 Only visible elements appear. A ref carries the id of its snapshot (`s1`), and a ref from
 an older snapshot fails with `stale_ref` instead of acting on the wrong element.
+
+## Inspections
+
+`inspect` is a snapshot of one window (the focused one, or `scope`) that also suggests a
+selector for every element: the shortest that matches it and nothing else right now,
+checked against the whole window, hidden elements included. In order of preference: a
+test id, a role and name, a role; then the same under the nearest ancestor that has a
+unique selector; then `nth=`. Selectors start from the window: `window="Title"` when the
+title is unique among top-level windows, otherwise `app=<pid>` or the title with `nth=`.
+
+```json
+{
+  "snapshotId": "s4",
+  "window": { "role": "window", "name": "Untitled - Notepad", "pid": 101, "states": { "...": "..." } },
+  "elements": [
+    { "ref": "s4e1", "depth": 0, "selector": "window=\"Untitled - Notepad\"", "info": { "...": "..." } },
+    { "ref": "s4e7", "depth": 2, "selector": "window=\"Untitled - Notepad\" >> testid=save", "info": { "...": "..." } }
+  ],
+  "text": "- window \"Untitled - Notepad\" [pid=101] [ref=s4e1]  → window=\"Untitled - Notepad\"\n..."
+}
+```
+
+`elements` lists visible elements in tree order, cut at `depth`; `text` is the same tree as
+an outline, each line ending with the selector relative to the window. Its refs replace the
+previous snapshot's. The focused window is the platform's (`GetForegroundWindow`, the
+focused application's `AXFocusedWindow`, the AT-SPI window with the `active` state), or
+else the first visible window that reports focus, or else the first visible window. While
+a window of a process in `ignorePids` has focus (the terminal running the inspector), the
+window inspected last is inspected again; with none, `window` is absent and `elements` empty.
 
 ## Errors
 

@@ -313,6 +313,18 @@ impl Backend for AxBackend {
         })
     }
 
+    /// The focused application's AXFocusedWindow, asked of the system-wide element.
+    fn focused_window(&mut self) -> Result<Option<NodeId>, BackendError> {
+        let system = AXUIElement::system_wide();
+        let _ = system.set_messaging_timeout(MESSAGING_TIMEOUT);
+        let focused_app = AXAttribute::new(&CFString::from_static_string("AXFocusedApplication"));
+        let Some(app) = system.attribute(&focused_app).ok().and_then(|v| v.downcast::<AXUIElement>()) else {
+            return Ok(None);
+        };
+        let _ = app.set_messaging_timeout(MESSAGING_TIMEOUT);
+        Ok(app.attribute(&AXAttribute::focused_window()).ok().map(|w| self.remember(w)))
+    }
+
     fn perform(&mut self, node: &NodeId, action: &Action) -> Result<ActionResult, BackendError> {
         let e = self.element(node)?.clone();
         match action {

@@ -36,6 +36,9 @@ pub struct FixtureNode {
     /// `Some` makes the element expandable.
     #[serde(default)]
     pub expanded: Option<bool>,
+    /// Has keyboard focus. A window with this set is the focused window.
+    #[serde(default)]
+    pub focused: bool,
     /// Hidden until this many milliseconds after the backend starts.
     #[serde(default)]
     pub appear_after_ms: Option<u64>,
@@ -82,6 +85,7 @@ struct Node {
     checked: Option<bool>,
     selected: bool,
     expanded: Option<bool>,
+    focused: bool,
     appear_after: Option<Duration>,
     enable_after: Option<Duration>,
     on_click: Option<OnClick>,
@@ -123,6 +127,7 @@ impl MockBackend {
             checked: n.checked,
             selected: n.selected,
             expanded: n.expanded,
+            focused: n.focused,
             appear_after: n.appear_after_ms.map(Duration::from_millis),
             enable_after: n.enable_after_ms.map(Duration::from_millis),
             on_click: n.on_click,
@@ -192,7 +197,7 @@ impl Backend for MockBackend {
                 checked: n.checked,
                 selected: n.selected,
                 expanded: n.expanded,
-                ..States::default()
+                focused: n.focused,
             },
             bounds: None,
         })
