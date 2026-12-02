@@ -51,7 +51,8 @@ export interface Snapshot {
 
 /** A PNG of an element or a window, from `element.screenshot` or `window.screenshot`. */
 export interface Screenshot {
-  mimeType: 'image/png';
+  /** `image/png` for now. */
+  mimeType: string;
   /** The image, base64-encoded. */
   data: string;
   /** Size of the image in pixels. */
