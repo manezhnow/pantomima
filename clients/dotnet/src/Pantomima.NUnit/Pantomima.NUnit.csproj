@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Pantomima.NUnit</RootNamespace>
+    <PackageId>Pantomima.NUnit</PackageId>
+    <Description>NUnit base classes for Pantomima: a driver per fixture, and a fresh app per test.</Description>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Pantomima/Pantomima.csproj" />
+    <PackageReference Include="NUnit" />
+  </ItemGroup>
+</Project>
