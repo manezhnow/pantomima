@@ -63,8 +63,8 @@ selected option.
 Selection on the parent, `AXSelected` (or a press, for tabs) on macOS.
 `locator.selectOption` selects the child with exactly the name `option` inside a combobox,
 list or tab list. A combobox or macOS pop-up button whose options only exist while it is open
-is opened for the choice and closed again. An unknown option fails with `backend` and lists
-the options in the message.
+is opened for the choice and closed again. An unknown option fails with `not_actionable`, and
+the hint lists the options.
 
 `locator.expand` and `locator.collapse` open and close comboboxes, menus and tree items
 (UIA ExpandCollapse, `AXExpanded` or the pop-up menu on macOS, AT-SPI actions on Linux).

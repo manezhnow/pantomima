@@ -196,7 +196,8 @@ fn selects_pop_up_options() {
     s.wait_for(&within(r#"text="Size: Large""#), WaitState::Visible, T).unwrap();
 
     let e = s.act(&size, &Action::SelectOption("Huge".into()), T).unwrap_err();
-    assert!(e.message.contains("Medium"), "{}", e.message);
+    assert_eq!(e.kind, ErrorKind::NotActionable, "{e:?}");
+    assert!(e.hint.as_deref().is_some_and(|h| h.contains("Medium")), "{e:?}");
 }
 
 #[test]

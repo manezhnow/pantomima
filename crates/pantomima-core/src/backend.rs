@@ -30,6 +30,11 @@ pub enum BackendError {
     Unsupported(String),
     /// The element no longer exists.
     Gone,
+    /// `SelectOption` found no option with this name; `options` are the names it saw.
+    NoSuchOption {
+        option: String,
+        options: Vec<String>,
+    },
     Other(String),
 }
 
@@ -38,6 +43,9 @@ impl std::fmt::Display for BackendError {
         match self {
             BackendError::Unsupported(m) => write!(f, "unsupported: {m}"),
             BackendError::Gone => write!(f, "element is gone"),
+            BackendError::NoSuchOption { option, options } => {
+                write!(f, "no option named `{option}`; options are {options:?}")
+            }
             BackendError::Other(m) => write!(f, "{m}"),
         }
     }

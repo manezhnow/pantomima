@@ -319,7 +319,10 @@ impl UiaBackend {
             if let Some(p) = opened {
                 let _ = p.collapse();
             }
-            return Err(BackendError::Other(format!("no option named `{option}`; options are {names:?}")));
+            return Err(BackendError::NoSuchOption {
+                option: option.to_string(),
+                options: names.iter().map(|n| n.to_string()).collect(),
+            });
         };
         let selection = item.get_pattern::<UISelectionItemPattern>().ok();
         match &selection {
@@ -619,7 +622,10 @@ fn keyboard_select(e: &UIElement, option: &str) -> Result<ActionResult, BackendE
                 }
                 current = next;
             }
-            return Err(BackendError::Other(format!("no option named `{option}`; options are {seen:?}")));
+            return Err(BackendError::NoSuchOption {
+                option: option.to_string(),
+                options: seen.iter().map(|n| n.to_string()).collect(),
+            });
         }
         seen.push(now);
     }

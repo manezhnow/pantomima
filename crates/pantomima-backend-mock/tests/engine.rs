@@ -189,8 +189,8 @@ fn selects_items_and_options() {
     assert_eq!(s.info("role=combobox", T).unwrap().value.as_deref(), Some("Large"));
 
     let e = s.act("role=combobox", &Action::SelectOption("Huge".into()), SHORT).unwrap_err();
-    assert_eq!(e.kind, ErrorKind::Backend);
-    assert!(e.message.contains("Medium"), "{}", e.message);
+    assert_eq!(e.kind, ErrorKind::NotActionable, "{e:?}");
+    assert!(e.hint.as_deref().is_some_and(|h| h.contains("Medium")), "{e:?}");
 }
 
 #[test]

@@ -397,7 +397,10 @@ impl AtspiBackend {
         }
         let Some((container, item, index)) = target else {
             seen.retain(|n| !n.is_empty());
-            return Err(BackendError::Other(format!("no option named `{option}`; options are {seen:?}")));
+            return Err(BackendError::NoSuchOption {
+                option: option.to_string(),
+                options: seen.iter().map(|n| n.to_string()).collect(),
+            });
         };
         if !self.interfaces(&container).iter().any(|i| i == SELECTION) {
             return Err(BackendError::Unsupported("this element has no AT-SPI Selection interface".into()));

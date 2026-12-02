@@ -207,7 +207,8 @@ fn selects_combobox_options_and_expands() {
     step("waited");
     let e = s.act(&size, &Action::SelectOption("Huge".into()), T).unwrap_err();
     step("huge");
-    assert!(e.message.contains("Medium"), "{}", e.message);
+    assert_eq!(e.kind, ErrorKind::NotActionable, "{e:?}");
+    assert!(e.hint.as_deref().is_some_and(|h| h.contains("Medium")), "{e:?}");
     assert_eq!(s.info(&size, T).unwrap().value.as_deref(), Some("Large"), "a failed choice restores the old one");
     step("expand");
 

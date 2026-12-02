@@ -477,7 +477,10 @@ fn select_option(e: &AXUIElement, option: &str) -> Result<ActionResult, BackendE
         let Some(item) = items.iter().find(|i| name_of(i) == option) else {
             let names: Vec<String> = items.iter().map(name_of).filter(|n| !n.is_empty()).collect();
             let _ = menu.perform_action(&CFString::from_static_string("AXCancel"));
-            return Err(BackendError::Other(format!("no option named `{option}`; options are {names:?}")));
+            return Err(BackendError::NoSuchOption {
+                option: option.to_string(),
+                options: names.iter().map(|n| n.to_string()).collect(),
+            });
         };
         item.perform_action(&CFString::from_static_string("AXPress")).map_err(err)?;
         // A pull-down menu keeps its title; a pop-up button shows the chosen item.
@@ -499,7 +502,10 @@ fn select_option(e: &AXUIElement, option: &str) -> Result<ActionResult, BackendE
         Some(item) => select(item),
         None => {
             let names: Vec<String> = candidates.iter().map(name_of).filter(|n| !n.is_empty()).collect();
-            Err(BackendError::Other(format!("no option named `{option}`; options are {names:?}")))
+            Err(BackendError::NoSuchOption {
+                option: option.to_string(),
+                options: names.iter().map(|n| n.to_string()).collect(),
+            })
         }
     }
 }

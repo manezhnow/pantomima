@@ -246,7 +246,10 @@ impl Backend for MockBackend {
                 let found = candidates.iter().copied().find(|c| &self.nodes[*c].name == option);
                 let Some(item) = found else {
                     let names: Vec<&str> = candidates.iter().map(|c| self.nodes[*c].name.as_str()).collect();
-                    return Err(BackendError::Other(format!("no option named `{option}`; options are {names:?}")));
+                    return Err(BackendError::NoSuchOption {
+                        option: option.to_string(),
+                        options: names.iter().map(|n| n.to_string()).collect(),
+                    });
                 };
                 self.select(item);
                 Ok(ActionResult { route: ActionRoute::Semantic, effect: Effect::Confirmed })
