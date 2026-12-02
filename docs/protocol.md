@@ -62,11 +62,14 @@ text="Welcome"   text~="welcome"      match on the accessible name
 testid=saveButton                     AutomationId / AXIdentifier / accessible-id
 role=listitem >> nth=2                pick one match; negative counts from the end
 ref=s3e12                             a ref from the latest snapshot
+window="Untitled - Notepad"           a top-level window or dialog by title; window~= contains
 app=4242 >> role=button               top-level windows and dialogs of one process
 role=window[pid=4242]                 elements owned by one process
 ```
 
-`ref=` and `app=` must come first in a selector.
+`ref=`, `window=` and `app=` must come first in a selector. `window=` and `app=` only
+check top-level elements, so they are much cheaper than `role=window[name=...]`, which
+searches every subtree.
 
 Roles are a normalized, ARIA-based vocabulary shared by every platform. See `Role` in
 `crates/pantomima-protocol/src/lib.rs`.

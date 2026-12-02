@@ -157,3 +157,14 @@ fn app_scopes_to_one_process() {
     assert_eq!(s.count("app=999").unwrap(), 0);
     assert_eq!(s.count("role=button[pid=202]").unwrap(), 1);
 }
+
+#[test]
+fn window_matches_top_level_elements_by_title() {
+    let mut s = session();
+    assert_eq!(s.count(r#"window="Untitled - Notepad""#).unwrap(), 1);
+    assert_eq!(s.count(r#"window~="notepad" >> role=button"#).unwrap(), 4);
+    // Any role: the dialog is top-level too.
+    assert_eq!(s.info(r#"window~="tip""#, T).unwrap().role, pantomima_protocol::Role::Dialog);
+    // Only top-level elements: "Actions" is a group inside the window.
+    assert_eq!(s.count(r#"window="Actions""#).unwrap(), 0);
+}

@@ -101,17 +101,8 @@ impl Session {
         for part in &selector.parts {
             current = Some(match part {
                 Part::Ref(r) => vec![self.resolve_ref(r)?],
-                Part::App(pid) => {
-                    let mut mine = Vec::new();
-                    for root in self.backend.roots()? {
-                        match self.backend.info(&root) {
-                            Ok(info) if info.pid == Some(*pid) => mine.push(root),
-                            Ok(_) | Err(BackendError::Gone) => {}
-                            Err(e) => return Err(e.into()),
-                        }
-                    }
-                    mine
-                }
+                Part::App(pid) => self.top_level(|info| info.pid == Some(*pid))?,
+                Part::Window(m) => self.top_level(|info| m.matches(&info.name))?,
                 Part::Nth(n) => {
                     let set = current.unwrap_or_default();
                     let idx = if *n < 0 { set.len() as i64 + n } else { *n };
@@ -325,6 +316,19 @@ impl Session {
 
     /// Matching descendants of `scopes`, or of the whole desktop (roots
     /// included) when `scopes` is `None`. Tree order, no duplicates.
+    /// Top-level elements that pass `keep`, without walking any subtree.
+    fn top_level(&mut self, keep: impl Fn(&ElementInfo) -> bool) -> Result<Vec<NodeId>, EngineError> {
+        let mut out = Vec::new();
+        for root in self.backend.roots()? {
+            match self.backend.info(&root) {
+                Ok(info) if keep(&info) => out.push(root),
+                Ok(_) | Err(BackendError::Gone) => {}
+                Err(e) => return Err(e.into()),
+            }
+        }
+        Ok(out)
+    }
+
     fn find_matching(&mut self, part: &Part, scopes: Option<Vec<NodeId>>) -> Result<Vec<NodeId>, EngineError> {
         let mut out = Vec::new();
         let mut seen = std::collections::HashSet::new();
