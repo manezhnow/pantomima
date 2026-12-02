@@ -10,10 +10,18 @@ pub struct NodeId(pub String);
 #[derive(Debug, Clone, PartialEq)]
 pub enum Action {
     Click,
-    /// Replace the element's value with this text.
+    /// Replace the element's value with this text. On a slider, the text is a number.
     Fill(String),
     /// A key or chord such as `Enter` or `Mod+S` (`Mod` is Ctrl, or Cmd on macOS).
     Press(String),
+    /// Select this item: a list item, tab, tree item or option.
+    Select,
+    /// Select the option with exactly this name inside a combobox, list or tab list.
+    SelectOption(String),
+    /// Open a combobox, menu or tree item.
+    Expand,
+    /// Close a combobox, menu or tree item.
+    Collapse,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -22,6 +30,11 @@ pub enum BackendError {
     Unsupported(String),
     /// The element no longer exists.
     Gone,
+    /// `SelectOption` found no option with this name; `options` are the names it saw.
+    NoSuchOption {
+        option: String,
+        options: Vec<String>,
+    },
     /// The element exists but cannot take this action, for example a pointer click
     /// on an element that is off-screen or covered.
     NotActionable(String),
@@ -33,6 +46,9 @@ impl std::fmt::Display for BackendError {
         match self {
             BackendError::Unsupported(m) => write!(f, "unsupported: {m}"),
             BackendError::Gone => write!(f, "element is gone"),
+            BackendError::NoSuchOption { option, options } => {
+                write!(f, "no option named `{option}`; options are {options:?}")
+            }
             BackendError::NotActionable(m) => write!(f, "{m}"),
             BackendError::Other(m) => write!(f, "{m}"),
         }

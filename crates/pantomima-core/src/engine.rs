@@ -43,6 +43,10 @@ impl From<BackendError> for EngineError {
     fn from(e: BackendError) -> Self {
         match e {
             BackendError::Unsupported(m) => EngineError::new(ErrorKind::Unsupported, m),
+            BackendError::NoSuchOption { option, options } => {
+                EngineError::new(ErrorKind::NotActionable, format!("no option named `{option}`"))
+                    .hint(format!("the options are: {}", options.join(", ")))
+            }
             BackendError::NotActionable(m) => EngineError::new(ErrorKind::NotActionable, m),
             other => EngineError::new(ErrorKind::Backend, other.to_string()),
         }

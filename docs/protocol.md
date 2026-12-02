@@ -33,6 +33,10 @@ prints the reason to stderr and exits with code 2.
 | `locator.click` | `{ selector, timeoutMs? }` | `ActionResult` |
 | `locator.fill` | `{ selector, text, timeoutMs? }` | `ActionResult` |
 | `locator.press` | `{ selector, key, timeoutMs? }` | `ActionResult` |
+| `locator.select` | `{ selector, timeoutMs? }` | `ActionResult` |
+| `locator.selectOption` | `{ selector, option, timeoutMs? }` | `ActionResult` |
+| `locator.expand` | `{ selector, timeoutMs? }` | `ActionResult` |
+| `locator.collapse` | `{ selector, timeoutMs? }` | `ActionResult` |
 | `locator.waitFor` | `{ selector, state?: attached\|detached\|visible\|hidden, timeoutMs? }` | `null` |
 | `shutdown` | none | `null`, then the driver exits |
 
@@ -52,6 +56,23 @@ error says so, and `windows.list` finds the existing window.
 single character, or modifiers joined with `+` (`Mod+S`, `Shift+Tab`). `Mod` is Ctrl on
 Windows and Linux and Cmd on macOS. The element gets keyboard focus first, unless it
 already has it. On Linux, keys go through the AT-SPI registry, which needs X11 with XTest.
+
+`locator.fill` on a slider takes a number as its text (`"75"`) and sets the slider's value.
+A slider's `ElementInfo.value` is that number as a string, and a combobox's value is its
+selected option.
+
+`locator.select` selects a list item, table row, tab or tree item: UIA SelectionItem, AT-SPI
+Selection on the parent, `AXSelected` (or a press, for tabs) on macOS.
+`locator.selectOption` selects the child with exactly the name `option` inside a combobox,
+list or tab list. A combobox or macOS pop-up button whose options only exist while it is open
+is opened for the choice and closed again. An unknown option fails with `not_actionable`, and
+the hint lists the options.
+
+`locator.expand` and `locator.collapse` open and close comboboxes, menus and tree items
+(UIA ExpandCollapse, `AXExpanded` or the pop-up menu on macOS, AT-SPI actions on Linux).
+They report `confirmed` once `states.expanded` reads back as asked. Closing a GTK menu
+sends Escape, so that one reports `foreground_input`. An element that cannot expand fails
+with `unsupported`.
 
 `ActionResult` is `{ route, effect }`:
 

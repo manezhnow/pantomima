@@ -1,4 +1,5 @@
 use std::collections::{BTreeSet, HashMap};
+use std::time::{Duration, Instant};
 
 use accessibility::{AXAttribute, AXUIElement};
 use std::ffi::c_void;
@@ -64,6 +65,9 @@ const MAX_DEPTH: usize = 64;
 
 /// Seconds an unresponsive app may take before a call fails.
 const MESSAGING_TIMEOUT: f32 = 2.0;
+
+/// How long to wait for a selection, value or menu to change after an action.
+const SETTLE_TIMEOUT: Duration = Duration::from_millis(2000);
 
 /// Actions that mean "click", in order of preference.
 const CLICK_ACTIONS: &[&str] = &["AXPress", "AXPick", "AXConfirm", "AXOpen"];
@@ -398,17 +402,25 @@ impl Backend for AxBackend {
         let role = map_role(&ax_role, subrole.as_deref());
 
         let value_string = attrs.string(VALUE);
-        let value_number = attrs.get(VALUE).and_then(|v| v.downcast::<CFNumber>()).and_then(|n| n.to_i64());
+        let number = attrs.get(VALUE).and_then(|v| v.downcast::<CFNumber>());
+        let value_number = number.as_ref().and_then(|n| n.to_i64());
+        let value_float = number.as_ref().and_then(|n| n.to_f64());
 
         let title = attrs.string(TITLE).filter(|s| !s.is_empty());
         let description = attrs.string(DESCRIPTION).filter(|s| !s.is_empty());
         let name = title
             .or(description)
             .or_else(|| if role == Role::Text { value_string.clone() } else { None })
+            // Table and outline rows carry no title; like VoiceOver, name them by their text.
+            .or_else(|| matches!(role, Role::Row | Role::Treeitem).then(|| row_text(e)).flatten())
             .unwrap_or_default();
 
         let checked = matches!(role, Role::Checkbox | Role::Radio).then(|| value_number == Some(1));
-        let value = if role == Role::Textbox || role == Role::Combobox { value_string } else { None };
+        let value = match role {
+            Role::Textbox | Role::Combobox => value_string,
+            Role::Slider | Role::Progressbar => value_float.map(format_number),
+            _ => None,
+        };
         let visible = role != Role::Window || !attrs.bool(MINIMIZED).unwrap_or(false);
         let bounds = match (
             attrs.ax_value::<Point>(POSITION, kAXValueTypeCGPoint),
@@ -434,7 +446,8 @@ impl Backend for AxBackend {
                 focused: attrs.bool(FOCUSED).unwrap_or(false),
                 checked,
                 expanded: attrs.bool(EXPANDED),
-                selected: attrs.bool(SELECTED).unwrap_or(false),
+                // Tab buttons have no AXSelected; their AXValue is 1 for the selected tab.
+                selected: attrs.bool(SELECTED).unwrap_or(role == Role::Tab && value_number == Some(1)),
             },
             bounds,
         })
@@ -463,6 +476,7 @@ impl Backend for AxBackend {
                 e.perform_action(&CFString::from_static_string(chosen)).map_err(err)?;
                 Ok(ActionResult { route: ActionRoute::Semantic, effect: Effect::Unverifiable })
             }
+            Action::Fill(text) if string_attr(&e, "AXRole").as_deref() == Some("AXSlider") => set_number(&e, text),
             Action::Fill(text) => {
                 let value = AXAttribute::value();
                 if !e.is_settable(&value).unwrap_or(false) {
@@ -490,6 +504,10 @@ impl Backend for AxBackend {
                 post_key(pid as pid_t, &key)?;
                 Ok(ActionResult { route: ActionRoute::BackgroundInput, effect: Effect::Unverifiable })
             }
+            Action::Select => select(&e),
+            Action::SelectOption(option) => select_option(&e, option),
+            Action::Expand => expand(&e, true),
+            Action::Collapse => expand(&e, false),
         }
     }
 }
@@ -498,6 +516,219 @@ fn element_pid(e: &AXUIElement) -> Option<u32> {
     let mut pid: pid_t = 0;
     let status = unsafe { accessibility_sys::AXUIElementGetPid(e.as_concrete_TypeRef(), &mut pid) };
     (status == 0 && pid > 0).then_some(pid as u32)
+}
+
+fn attr(name: &'static str) -> AXAttribute<CFType> {
+    AXAttribute::new(&CFString::from_static_string(name))
+}
+
+fn string_attr(e: &AXUIElement, name: &'static str) -> Option<String> {
+    e.attribute(&attr(name)).ok().and_then(|v| v.downcast::<CFString>()).map(|s| s.to_string())
+}
+
+fn bool_attr(e: &AXUIElement, name: &'static str) -> Option<bool> {
+    e.attribute(&attr(name)).ok().and_then(|v| v.downcast::<CFBoolean>()).map(bool::from)
+}
+
+fn number_attr(e: &AXUIElement, name: &'static str) -> Option<f64> {
+    e.attribute(&attr(name)).ok().and_then(|v| v.downcast::<CFNumber>()).and_then(|n| n.to_f64())
+}
+
+fn children_of(e: &AXUIElement) -> Vec<AXUIElement> {
+    e.attribute(&AXAttribute::children()).map(|k| k.iter().map(|c| c.clone()).collect()).unwrap_or_default()
+}
+
+/// The name `info` would report: title, else description, else a static text's value.
+fn name_of(e: &AXUIElement) -> String {
+    let non_empty = |s: Option<String>| s.filter(|s| !s.is_empty());
+    let role = string_attr(e, "AXRole");
+    non_empty(string_attr(e, "AXTitle"))
+        .or_else(|| non_empty(string_attr(e, "AXDescription")))
+        .or_else(|| (role.as_deref() == Some("AXStaticText")).then(|| string_attr(e, "AXValue")).flatten())
+        .or_else(|| (role.as_deref() == Some("AXRow")).then(|| row_text(e)).flatten())
+        .unwrap_or_default()
+}
+
+/// The first static text in a row's cells (row > cell > text), joined across cells.
+fn row_text(row: &AXUIElement) -> Option<String> {
+    let mut parts = Vec::new();
+    for cell in children_of(row) {
+        let texts = if string_attr(&cell, "AXRole").as_deref() == Some("AXStaticText") {
+            vec![cell]
+        } else {
+            children_of(&cell)
+        };
+        if let Some(t) = texts
+            .iter()
+            .filter(|t| string_attr(t, "AXRole").as_deref() == Some("AXStaticText"))
+            .find_map(|t| string_attr(t, "AXValue").filter(|v| !v.is_empty()))
+        {
+            parts.push(t);
+        }
+    }
+    (!parts.is_empty()).then(|| parts.join(" "))
+}
+
+/// `20` rather than `20.0` for whole numbers.
+fn format_number(n: f64) -> String {
+    if n.fract() == 0.0 && n.abs() < 1e15 {
+        format!("{}", n as i64)
+    } else {
+        n.to_string()
+    }
+}
+
+/// Poll `check` until it holds or SETTLE_TIMEOUT passes: apps apply changes asynchronously.
+fn settles(mut check: impl FnMut() -> bool) -> bool {
+    let deadline = Instant::now() + SETTLE_TIMEOUT;
+    loop {
+        if check() {
+            return true;
+        }
+        if Instant::now() >= deadline {
+            return false;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
+fn semantic(ok: bool) -> Result<ActionResult, BackendError> {
+    Ok(ActionResult {
+        route: ActionRoute::Semantic,
+        effect: if ok { Effect::Confirmed } else { Effect::SuspectedNoop },
+    })
+}
+
+/// Perform an action that may open a menu. The app runs the menu's event loop before it
+/// answers, so the call can time out although the menu opened; the caller checks the result.
+fn perform_opening(e: &AXUIElement, action: &'static str) -> Result<(), BackendError> {
+    match e.perform_action(&CFString::from_static_string(action)) {
+        Ok(()) => Ok(()),
+        Err(accessibility::Error::Ax(code)) if code == kAXErrorCannotComplete => Ok(()),
+        Err(other) => Err(err(other)),
+    }
+}
+
+fn has_action(e: &AXUIElement, name: &str) -> bool {
+    e.action_names().map(|names| names.iter().any(|n| n.to_string() == name)).unwrap_or(false)
+}
+
+fn is_selected(e: &AXUIElement) -> bool {
+    bool_attr(e, "AXSelected").unwrap_or_else(|| {
+        string_attr(e, "AXSubrole").as_deref() == Some("AXTabButton") && number_attr(e, "AXValue") == Some(1.0)
+    })
+}
+
+/// Select a table row, list item or outline row (AXSelected), or a tab (AXPress).
+fn select(e: &AXUIElement) -> Result<ActionResult, BackendError> {
+    if is_selected(e) {
+        return semantic(true);
+    }
+    let selected = attr("AXSelected");
+    if e.is_settable(&selected).unwrap_or(false) {
+        e.set_attribute(&selected, CFBoolean::true_value().as_CFType()).map_err(err)?;
+    } else if string_attr(e, "AXSubrole").as_deref() == Some("AXTabButton") || has_action(e, "AXPick") {
+        let action = if has_action(e, "AXPick") { "AXPick" } else { "AXPress" };
+        e.perform_action(&CFString::from_static_string(action)).map_err(err)?;
+    } else {
+        return Err(BackendError::Unsupported(
+            "this element's AXSelected is not settable and it is not a tab; try click instead".into(),
+        ));
+    }
+    semantic(settles(|| is_selected(e)))
+}
+
+/// The open menu of a pop-up button or menu button, if it shows one.
+fn open_menu(e: &AXUIElement) -> Option<AXUIElement> {
+    children_of(e).into_iter().find(|c| string_attr(c, "AXRole").as_deref() == Some("AXMenu"))
+}
+
+fn is_menu_owner(e: &AXUIElement) -> bool {
+    matches!(string_attr(e, "AXRole").as_deref(), Some("AXPopUpButton" | "AXMenuButton" | "AXMenuBarItem"))
+}
+
+/// Select the child named `option`: a pop-up button's menu item, a table row, a tab.
+fn select_option(e: &AXUIElement, option: &str) -> Result<ActionResult, BackendError> {
+    if is_menu_owner(e) {
+        if open_menu(e).is_none() {
+            perform_opening(e, "AXPress")?;
+        }
+        let mut menu = None;
+        settles(|| {
+            menu = open_menu(e);
+            menu.is_some()
+        });
+        let menu = menu.ok_or_else(|| BackendError::Other("the pop-up menu did not open".into()))?;
+        let items = children_of(&menu);
+        let Some(item) = items.iter().find(|i| name_of(i) == option) else {
+            let names: Vec<String> = items.iter().map(name_of).filter(|n| !n.is_empty()).collect();
+            let _ = menu.perform_action(&CFString::from_static_string("AXCancel"));
+            return Err(BackendError::NoSuchOption {
+                option: option.to_string(),
+                options: names.iter().map(|n| n.to_string()).collect(),
+            });
+        };
+        item.perform_action(&CFString::from_static_string("AXPress")).map_err(err)?;
+        // A pull-down menu keeps its title; a pop-up button shows the chosen item.
+        return semantic(settles(|| open_menu(e).is_none() && string_attr(e, "AXValue").is_none_or(|v| v == option)));
+    }
+    // Tables keep their rows among columns and headers; tab groups list their tabs in AXTabs.
+    let mut candidates = children_of(e);
+    if let Some(tabs) = e.attribute(&attr("AXTabs")).ok().and_then(|t| t.downcast::<CFArray>()) {
+        candidates = tabs
+            .iter()
+            .filter(|t| !t.is_null())
+            // SAFETY: AXTabs holds AXUIElements; get-rule retains each one.
+            .map(|t| unsafe { AXUIElement::wrap_under_get_rule(*t as accessibility_sys::AXUIElementRef) })
+            .collect();
+    }
+    let grandchildren: Vec<AXUIElement> = candidates.iter().flat_map(children_of).collect();
+    candidates.extend(grandchildren);
+    match candidates.iter().find(|c| name_of(c) == option) {
+        Some(item) => select(item),
+        None => {
+            let names: Vec<String> = candidates.iter().map(name_of).filter(|n| !n.is_empty()).collect();
+            Err(BackendError::NoSuchOption {
+                option: option.to_string(),
+                options: names.iter().map(|n| n.to_string()).collect(),
+            })
+        }
+    }
+}
+
+/// Open or close a combo box, disclosure row, or pop-up menu.
+fn expand(e: &AXUIElement, open: bool) -> Result<ActionResult, BackendError> {
+    for name in ["AXExpanded", "AXDisclosing"] {
+        let a = attr(name);
+        if e.is_settable(&a).unwrap_or(false) {
+            if bool_attr(e, name) != Some(open) {
+                e.set_attribute(&a, CFBoolean::from(open).as_CFType()).map_err(err)?;
+            }
+            return semantic(settles(|| bool_attr(e, name) == Some(open)));
+        }
+    }
+    if is_menu_owner(e) {
+        match (open, open_menu(e)) {
+            (true, None) => perform_opening(e, "AXPress")?,
+            (false, Some(menu)) => menu.perform_action(&CFString::from_static_string("AXCancel")).map_err(err)?,
+            _ => {}
+        }
+        return semantic(settles(|| open_menu(e).is_some() == open));
+    }
+    Err(BackendError::Unsupported("this element has no settable AXExpanded and opens no menu".into()))
+}
+
+/// Set a slider's AXValue to a number.
+fn set_number(e: &AXUIElement, text: &str) -> Result<ActionResult, BackendError> {
+    let wanted: f64 =
+        text.trim().parse().map_err(|_| BackendError::Unsupported(format!("a slider takes a number, not `{text}`")))?;
+    let value = AXAttribute::value();
+    if !e.is_settable(&value).unwrap_or(false) {
+        return Err(BackendError::Unsupported("this slider's AXValue is not settable".into()));
+    }
+    e.set_attribute(&value, CFNumber::from(wanted).as_CFType()).map_err(err)?;
+    // Apps clamp and round to their step, so read back what they settled on.
+    semantic(settles(|| number_attr(e, "AXValue").is_some_and(|v| (v - wanted).abs() < 1e-6)))
 }
 
 /// Key down and key up, posted to one process: no other app sees them, and the

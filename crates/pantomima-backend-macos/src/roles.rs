@@ -7,7 +7,9 @@ pub fn map_role(role: &str, subrole: Option<&str>) -> Role {
         ("AXWindow", _) | ("AXDrawer", _) => Role::Window,
         ("AXApplication", _) => Role::Application,
         ("AXRadioButton", Some("AXTabButton")) => Role::Tab,
-        ("AXButton" | "AXPopUpButton" | "AXMenuButton" | "AXDisclosureTriangle", _) => Role::Button,
+        // A pop-up button picks one of several options, like an HTML <select>.
+        ("AXPopUpButton", _) => Role::Combobox,
+        ("AXButton" | "AXMenuButton" | "AXDisclosureTriangle", _) => Role::Button,
         ("AXCheckBox", _) => Role::Checkbox,
         ("AXRadioButton", _) => Role::Radio,
         ("AXTextField" | "AXTextArea" | "AXSecureTextField", _) => Role::Textbox,
@@ -46,6 +48,12 @@ mod tests {
         assert_eq!(map_role("AXWindow", Some("AXDialog")), Role::Dialog);
         assert_eq!(map_role("AXRadioButton", Some("AXTabButton")), Role::Tab);
         assert_eq!(map_role("AXTextField", Some("AXSearchField")), Role::Textbox);
+        assert_eq!(map_role("AXPopUpButton", None), Role::Combobox);
+        assert_eq!(map_role("AXTabGroup", None), Role::Tablist);
+        assert_eq!(map_role("AXSlider", None), Role::Slider);
+        assert_eq!(map_role("AXTable", None), Role::Table);
+        assert_eq!(map_role("AXRow", Some("AXTableRow")), Role::Row);
+        assert_eq!(map_role("AXMenuItem", None), Role::Menuitem);
         assert_eq!(map_role("AXUnknownThing", None), Role::Unknown);
     }
 }
