@@ -30,12 +30,14 @@ public sealed class ExpectTests(NotepadFixture fixture) : IClassFixture<NotepadF
     [Fact]
     public async Task Supports_regexes_and_negation()
     {
-        await Desktop.GetByTestId("editor").FillAsync("draft 42");
-        await Expect(Desktop.GetByTestId("editor")).ToHaveValueAsync(new Regex(@"draft \d+"));
-        await Desktop.GetByTestId("save").ClickAsync();
-        await Expect(Desktop.GetByTestId("status")).ToHaveTextAsync(new Regex("saved", RegexOptions.IgnoreCase));
-        await Expect(Desktop.GetByTestId("status")).Not.ToHaveTextAsync("Ready");
-        await Expect(Desktop.GetByRole(Role.Link)).Not.ToBeVisibleAsync();
+        // Changes the app, so it gets its own desktop: tests in a class run in any order.
+        await using var desktop = await Desktop.ConnectAsync(new() { Backend = Backend.Mock, Fixture = Repo.Notepad });
+        await desktop.GetByTestId("editor").FillAsync("draft 42");
+        await Expect(desktop.GetByTestId("editor")).ToHaveValueAsync(new Regex(@"draft \d+"));
+        await desktop.GetByTestId("save").ClickAsync();
+        await Expect(desktop.GetByTestId("status")).ToHaveTextAsync(new Regex("saved", RegexOptions.IgnoreCase));
+        await Expect(desktop.GetByTestId("status")).Not.ToHaveTextAsync("Ready");
+        await Expect(desktop.GetByRole(Role.Link)).Not.ToBeVisibleAsync();
     }
 
     [Fact]
