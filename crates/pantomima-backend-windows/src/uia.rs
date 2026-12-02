@@ -9,7 +9,7 @@ use uiautomation::patterns::{
     UIExpandCollapsePattern, UIInvokePattern, UIRangeValuePattern, UISelectionItemPattern, UITogglePattern,
     UIValuePattern,
 };
-use uiautomation::types::{ExpandCollapseState, TreeScope, UIProperty};
+use uiautomation::types::{ControlType, ExpandCollapseState, TreeScope, UIProperty};
 use uiautomation::variants::Value;
 use uiautomation::{UIAutomation, UIElement};
 use windows::core::Interface;
@@ -247,6 +247,7 @@ impl UiaBackend {
             let next: Vec<UIElement> = level.iter().flat_map(|p| self.walk_children(p)).collect();
             out.extend(
                 next.iter()
+                    .filter(|i| i.get_control_type().is_ok_and(|t| t != ControlType::Button))
                     .filter(|i| {
                         i.get_pattern::<UISelectionItemPattern>().is_ok() || i.get_pattern::<UIInvokePattern>().is_ok()
                     })
@@ -266,27 +267,63 @@ impl UiaBackend {
         self.options(e).into_iter().filter_map(|i| i.get_name().ok()).filter(|n| !n.is_empty()).collect()
     }
 
+    /// How to open `e`: its ExpandCollapse pattern, or for a combobox without one (WinForms,
+    /// through the MSAA proxy) its drop-down button, named "Open" while closed and "Close"
+    /// while open.
+    fn opener(&self, e: &UIElement) -> Option<Opener> {
+        if let Ok(p) = e.get_pattern::<UIExpandCollapsePattern>() {
+            if expand_state(&p).is_some() {
+                return Some(Opener::Pattern(p));
+            }
+        }
+        if e.get_control_type().ok()? != ControlType::ComboBox {
+            return None;
+        }
+        self.walk_children(e)
+            .into_iter()
+            .find(|c| {
+                c.get_control_type().is_ok_and(|t| t == ControlType::Button)
+                    && c.get_name().is_ok_and(|n| n == "Open" || n == "Close")
+            })
+            .map(Opener::Button)
+    }
+
+    /// Top-level windows of `e`'s process: a combobox's drop-down list can be one of them.
+    fn popups_of(&self, e: &UIElement) -> Vec<UIElement> {
+        let Ok(pid) = e.get_process_id() else { return Vec::new() };
+        let Ok(root) = self.automation.get_root_element() else { return Vec::new() };
+        self.walk_children(&root).into_iter().filter(|w| w.get_process_id().is_ok_and(|p| p == pid)).collect()
+    }
+
     fn select_option(&self, e: &UIElement, option: &str) -> Result<ActionResult, BackendError> {
         let mut item = self.find_option(e, option)?;
         // A combobox may only create its items once its list opens.
         let mut opened = None;
         if item.is_none() {
-            if let Ok(p) = e.get_pattern::<UIExpandCollapsePattern>() {
-                if expand_state(&p) == Some(false) {
-                    p.expand().map_err(err)?;
-                    opened = Some(p);
+            if let Some(opener) = self.opener(e) {
+                if opener.is_open() == Some(false) {
+                    opener.set(true)?;
                     let deadline = Instant::now() + SETTLE_TIMEOUT;
                     while item.is_none() && Instant::now() < deadline {
                         std::thread::sleep(Duration::from_millis(50));
                         item = self.find_option(e, option)?;
+                        if item.is_none() {
+                            for popup in self.popups_of(e) {
+                                item = self.find_option(&popup, option)?;
+                                if item.is_some() {
+                                    break;
+                                }
+                            }
+                        }
                     }
+                    opened = Some(opener);
                 }
             }
         }
         let Some(item) = item else {
             let names = self.option_names(e);
-            if let Some(p) = opened {
-                let _ = p.collapse();
+            if let Some(o) = opened {
+                let _ = o.set(false);
             }
             return Err(BackendError::Other(format!("no option named `{option}`; options are {names:?}")));
         };
@@ -295,15 +332,15 @@ impl UiaBackend {
             Some(p) => p.select().map_err(err)?,
             None => item.get_pattern::<UIInvokePattern>().map_err(err)?.invoke().map_err(err)?,
         }
-        if let Some(p) = opened {
-            if expand_state(&p) == Some(true) {
-                let _ = p.collapse();
+        if let Some(o) = opened {
+            if o.is_open() == Some(true) {
+                let _ = o.set(false);
             }
         }
         let value = e.get_pattern::<UIValuePattern>().ok();
         let ok = settles(|| {
-            selection.as_ref().is_some_and(|p| p.is_selected().unwrap_or(false))
-                || value.as_ref().is_some_and(|v| v.get_value().is_ok_and(|v| v == option))
+            value.as_ref().is_some_and(|v| v.get_value().is_ok_and(|v| v == option))
+                || selection.as_ref().is_some_and(|p| p.is_selected().unwrap_or(false))
         });
         semantic(confirmed_if(ok))
     }
@@ -507,18 +544,11 @@ impl Backend for UiaBackend {
             Action::SelectOption(option) => self.select_option(&e, option),
             Action::Expand | Action::Collapse => {
                 let open = matches!(action, Action::Expand);
-                if let Ok(p) = e.get_pattern::<UIExpandCollapsePattern>() {
-                    let Some(now) = expand_state(&p) else {
-                        return Err(BackendError::Unsupported("this element has nothing to expand".into()));
-                    };
-                    if now != open {
-                        if open {
-                            p.expand().map_err(err)?;
-                        } else {
-                            p.collapse().map_err(err)?;
-                        }
+                if let Some(opener) = self.opener(&e) {
+                    if opener.is_open() != Some(open) {
+                        opener.set(open)?;
                     }
-                    return semantic(confirmed_if(settles(|| expand_state(&p) == Some(open))));
+                    return semantic(confirmed_if(settles(|| opener.is_open() == Some(open))));
                 }
                 // Menu items without ExpandCollapse open their menu when invoked.
                 let is_menu_item = cached_i32(&e, UIProperty::ControlType) == Some(MENU_ITEM);
@@ -530,6 +560,28 @@ impl Backend for UiaBackend {
                     _ => Err(BackendError::Unsupported("this element has no ExpandCollapse pattern".into())),
                 }
             }
+        }
+    }
+}
+
+enum Opener {
+    Pattern(UIExpandCollapsePattern),
+    Button(UIElement),
+}
+
+impl Opener {
+    fn is_open(&self) -> Option<bool> {
+        match self {
+            Opener::Pattern(p) => expand_state(p),
+            Opener::Button(b) => b.get_name().ok().map(|n| n == "Close"),
+        }
+    }
+
+    fn set(&self, open: bool) -> Result<(), BackendError> {
+        match self {
+            Opener::Pattern(p) if open => p.expand().map_err(err),
+            Opener::Pattern(p) => p.collapse().map_err(err),
+            Opener::Button(b) => b.get_pattern::<UIInvokePattern>().map_err(err)?.invoke().map_err(err),
         }
     }
 }
