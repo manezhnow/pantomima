@@ -1,0 +1,101 @@
+//! Drives a real WinForms app (`fixtures/apps/winforms_test_app.ps1`) through UI Automation.
+//!
+//! Needs an interactive desktop session. Run with
+//! `PANTOMIMA_WINDOWS_E2E=1 cargo test -p pantomima-backend-windows --test winforms -- --test-threads=1`.
+//! Without `PANTOMIMA_WINDOWS_E2E=1` they return early, so a plain `cargo test` stays green.
+#![cfg(target_os = "windows")]
+
+use std::path::PathBuf;
+use std::process::{Child, Command};
+use std::time::{Duration, Instant};
+
+use pantomima_core::{Action, Session, SnapshotOptions, WaitState};
+use pantomima_protocol::{ActionRoute, Effect, ErrorKind};
+
+const WINDOW: &str = r#"role=window[name="Pantomima Test App"]"#;
+
+struct App {
+    child: Child,
+}
+
+impl Drop for App {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+fn enabled() -> bool {
+    std::env::var("PANTOMIMA_WINDOWS_E2E").as_deref() == Ok("1")
+}
+
+fn start() -> (App, Session) {
+    let script = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/apps/winforms_test_app.ps1");
+    let child = Command::new("powershell")
+        .args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-File"])
+        .arg(script)
+        .spawn()
+        .expect("start the WinForms test app");
+    let app = App { child };
+    let mut session = Session::new(pantomima_backend_windows::connect().expect("connect to UI Automation"));
+    session.wait_for(WINDOW, WaitState::Visible, Duration::from_secs(30)).expect("test app window appears");
+    (app, session)
+}
+
+fn within(selector: &str) -> String {
+    format!("{WINDOW} >> {selector}")
+}
+
+#[test]
+fn reads_the_tree() {
+    if !enabled() {
+        return;
+    }
+    let (_app, mut s) = start();
+    let snap = s.snapshot(&SnapshotOptions { scope: Some(WINDOW.into()), depth: None }).unwrap();
+    for line in [
+        r#"- window "Pantomima Test App""#,
+        r#"textbox "Text editor""#,
+        r#"button "Save""#,
+        r#"button "Cancel" [disabled]"#,
+        r#"checkbox "Word wrap""#,
+        r#"text "Ready""#,
+    ] {
+        assert!(snap.text.contains(line), "missing `{line}` in\n{}", snap.text);
+    }
+    let save = s.info(&within("testid=save")).unwrap();
+    assert_eq!(save.name, "Save");
+    assert!(save.bounds.is_some_and(|b| b.width > 0.0 && b.height > 0.0));
+}
+
+#[test]
+fn fills_clicks_and_toggles() {
+    if !enabled() {
+        return;
+    }
+    let (_app, mut s) = start();
+    let r = s.act(&within("role=textbox"), &Action::Fill("hello".into()), Duration::from_secs(5)).unwrap();
+    assert_eq!((r.route, r.effect), (ActionRoute::Semantic, Effect::Confirmed));
+
+    s.act(&within(r#"role=button[name="Save"]"#), &Action::Click, Duration::from_secs(5)).unwrap();
+    s.wait_for(&within(r#"text="Saved: hello""#), WaitState::Visible, Duration::from_secs(5)).unwrap();
+
+    let r = s.act(&within("role=checkbox"), &Action::Click, Duration::from_secs(5)).unwrap();
+    assert_eq!(r.effect, Effect::Confirmed);
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while s.info(&within("role=checkbox")).unwrap().states.checked != Some(true) {
+        assert!(Instant::now() < deadline, "checkbox never became checked");
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
+#[test]
+fn waits_for_enabled_and_refuses_disabled() {
+    if !enabled() {
+        return;
+    }
+    let (_app, mut s) = start();
+    let e = s.act(&within(r#"role=button[name="Cancel"]"#), &Action::Click, Duration::from_millis(300)).unwrap_err();
+    assert_eq!(e.kind, ErrorKind::NotActionable);
+    s.act(&within(r#"role=button[name="Publish"]"#), &Action::Click, Duration::from_secs(10)).unwrap();
+}

@@ -52,3 +52,19 @@ jobs:
 
       - name: TypeScript end-to-end tests
         run: pnpm test
+
+  windows-uia:
+    name: windows backend (WinForms app over UI Automation)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust
+        run: rustup toolchain install stable --profile minimal && rustup default stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Drive a real WinForms app
+        env:
+          PANTOMIMA_WINDOWS_E2E: "1"
+        run: cargo test -p pantomima-backend-windows --test winforms -- --test-threads=1
