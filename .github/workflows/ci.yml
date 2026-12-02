@@ -53,6 +53,20 @@ jobs:
       - name: TypeScript end-to-end tests
         run: pnpm test
 
+  linux-atspi:
+    name: linux backend (GTK app over AT-SPI)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install desktop test dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xvfb dbus dbus-x11 at-spi2-core libatk-bridge2.0-0 python3-gi gir1.2-gtk-3.0
+
+  windows-uia:
+    name: windows backend (WinForms app over UI Automation)
+    runs-on: windows-latest
   macos-ax:
     name: macos backend (AppKit app over Accessibility)
     runs-on: macos-latest
@@ -64,6 +78,15 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
 
+      - name: Drive a real GTK app
+        env:
+          PANTOMIMA_LINUX_E2E: "1"
+          PANTOMIMA_PYTHON: /usr/bin/python3
+        run: scripts/with-linux-desktop.sh cargo test -p pantomima-backend-linux --test gtk -- --test-threads=1
+      - name: Drive a real WinForms app
+        env:
+          PANTOMIMA_WINDOWS_E2E: "1"
+        run: cargo test -p pantomima-backend-windows --test winforms -- --test-threads=1
       - name: Drive a real AppKit app
         env:
           PANTOMIMA_MACOS_E2E: "1"
