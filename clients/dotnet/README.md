@@ -37,6 +37,9 @@ Targets .NET 10. Packages:
   `Assertions.SetDefaultExpectTimeout(ms)`.
 - **Apps are scoped.** Locators from an `App` search only that process's windows. For an app that
   is already running, use `desktop.Window("Title")` or `desktop.App(pid)`.
+- **Screenshots**: `locator.ScreenshotAsync(new() { Path = "save.png" })` takes a PNG of one
+  element, `locator.WindowScreenshotAsync()` or `app.ScreenshotAsync()` of a whole window, and
+  `CaptureAsync()` returns the raw `Screenshot` with its size, scale and bounds.
 - **Every action reports how it got there**: `ActionResult.Route` (`Semantic`, `BackgroundInput`,
   `ForegroundInput`) and `ActionResult.Effect` (`Confirmed`, `Unverifiable`, `SuspectedNoop`).
 - **Not in .NET yet:** the driver's `locator.select`, `locator.selectOption`, `locator.expand` and

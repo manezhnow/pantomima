@@ -1,6 +1,6 @@
 use std::time::{Duration, Instant};
 
-use pantomima_core::{Action, Backend, BackendError, NodeId};
+use pantomima_core::{Action, Backend, BackendError, CaptureKind, Image, NodeId};
 use pantomima_protocol::{ActionResult, ActionRoute, Effect, ElementInfo, Rect, Role, States};
 use zbus::blocking::Connection;
 use zbus::zvariant::{OwnedObjectPath, OwnedValue};
@@ -77,6 +77,8 @@ pub struct AtspiBackend {
     interfaces: std::collections::HashMap<NodeId, Vec<String>>,
     /// Process id of each app's bus name; it never changes while the name exists.
     pids: std::collections::HashMap<String, Option<u32>>,
+    /// The X server, connected on the first screenshot.
+    screen: Option<crate::x11::Screen>,
 }
 
 /// A node is the D-Bus name of the app that owns it plus its object path.
@@ -126,6 +128,7 @@ impl AtspiBackend {
             last_action: Instant::now(),
             interfaces: Default::default(),
             pids: Default::default(),
+            screen: None,
         })
     }
 
@@ -743,5 +746,15 @@ impl Backend for AtspiBackend {
             Action::Expand => self.expand(node, true),
             Action::Collapse => self.expand(node, false),
         }
+    }
+
+    /// Elements and windows alike are their screen extents, cut out of the root window.
+    fn capture(&mut self, node: &NodeId, _kind: CaptureKind) -> Result<Image, BackendError> {
+        let (x, y, width, height): (i32, i32, i32, i32) = self.call(node, COMPONENT, "GetExtents", &(0u32,))?;
+        if self.screen.is_none() {
+            self.screen = Some(crate::x11::Screen::connect()?);
+        }
+        let bounds = Rect { x: x as f64, y: y as f64, width: width as f64, height: height as f64 };
+        self.screen.as_ref().expect("connected above").capture(bounds)
     }
 }

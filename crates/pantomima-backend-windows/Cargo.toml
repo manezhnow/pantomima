@@ -13,11 +13,17 @@ pantomima-protocol.workspace = true
 [target.'cfg(target_os = "windows")'.dependencies]
 uiautomation = "0.25"
 # Same version as uiautomation uses, for CUIAutomation8 and IUIAutomation2 timeouts.
-# SendInput, screen metrics and DPI awareness for the pointer fallback.
+# SendInput, screen metrics and DPI awareness for the pointer fallback; GDI and PrintWindow for screenshots.
 windows = { version = "0.62", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_Storage_Xps",
     "Win32_System_Com",
     "Win32_UI_Accessibility",
     "Win32_UI_HiDpi",
     "Win32_UI_Input_KeyboardAndMouse",
     "Win32_UI_WindowsAndMessaging",
 ] }
+
+[dev-dependencies]
+png = "0.18"

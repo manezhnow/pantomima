@@ -15,7 +15,7 @@ use core_foundation::boolean::CFBoolean;
 use core_foundation::dictionary::CFDictionary;
 use core_foundation::number::CFNumber;
 use core_foundation::string::{CFString, CFStringRef};
-use pantomima_core::{Action, Backend, BackendError, NodeId};
+use pantomima_core::{Action, Backend, BackendError, CaptureKind, Image, NodeId};
 use pantomima_protocol::{ActionResult, ActionRoute, Effect, ElementInfo, Rect, Role, States};
 
 use crate::roles::map_role;
@@ -23,6 +23,8 @@ use crate::roles::map_role;
 #[link(name = "ApplicationServices", kind = "framework")]
 extern "C" {
     fn AXIsProcessTrusted() -> bool;
+    /// Private but long-stable: the CGWindowID behind an AX window.
+    fn _AXUIElementGetWindow(element: accessibility_sys::AXUIElementRef, window_id: *mut u32) -> i32;
 }
 
 #[repr(C)]
@@ -510,6 +512,26 @@ impl Backend for AxBackend {
             Action::Collapse => expand(&e, false),
         }
     }
+
+    /// ScreenCaptureKit capture of the element's window, cropped to the element.
+    fn capture(&mut self, node: &NodeId, _kind: CaptureKind) -> Result<Image, BackendError> {
+        let bounds = self.info(node)?.bounds.ok_or_else(|| BackendError::Other("the element has no bounds".into()))?;
+        let e = self.element(node)?.clone();
+        // A window has no AXWindow of its own.
+        let window = e.attribute(&AXAttribute::window()).unwrap_or(e);
+        let window_node = self.remember(window.clone());
+        let frame = self
+            .info(&window_node)?
+            .bounds
+            .ok_or_else(|| BackendError::Other("the element's window has no bounds".into()))?;
+        crate::capture::capture(window_id(&window), element_pid(&window), frame, bounds)
+    }
+}
+
+fn window_id(e: &AXUIElement) -> Option<u32> {
+    let mut id = 0u32;
+    let status = unsafe { _AXUIElementGetWindow(e.as_concrete_TypeRef(), &mut id) };
+    (status == kAXErrorSuccess && id != 0).then_some(id)
 }
 
 fn element_pid(e: &AXUIElement) -> Option<u32> {

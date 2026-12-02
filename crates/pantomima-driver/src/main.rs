@@ -11,10 +11,12 @@ mod apps;
 use std::io::{BufRead, Write};
 use std::time::Duration;
 
+use base64::Engine as _;
 use pantomima_core::{
-    Action, Backend, BackendError, EngineError, InspectOptions, Session, SnapshotOptions, WaitState, DEFAULT_TIMEOUT,
+    Action, Backend, BackendError, CaptureKind, EngineError, InspectOptions, Session, SnapshotOptions, WaitState,
+    DEFAULT_TIMEOUT,
 };
-use pantomima_protocol::{ErrorData, ErrorKind, Hello, Request, Response, RpcError, PROTOCOL_VERSION};
+use pantomima_protocol::{ErrorData, ErrorKind, Hello, Request, Response, RpcError, Screenshot, PROTOCOL_VERSION};
 use serde::Deserialize;
 use serde_json::{json, Value};
 
@@ -211,6 +213,19 @@ fn dispatch(driver: &mut Driver, method: &str, params: Value) -> Result<Value, R
             let r = session.act(&p.selector, &action, timeout(p.timeout_ms)).map_err(engine_error)?;
             Ok(to_value(&r))
         }
+        "element.screenshot" | "window.screenshot" => {
+            let p: SelectorParams = parse(params)?;
+            let kind = if method == "window.screenshot" { CaptureKind::Window } else { CaptureKind::Element };
+            let c = session.screenshot(&p.selector, kind, timeout(p.timeout_ms)).map_err(engine_error)?;
+            Ok(to_value(&Screenshot {
+                mime_type: "image/png".into(),
+                data: base64::engine::general_purpose::STANDARD.encode(&c.png),
+                width: c.width,
+                height: c.height,
+                scale: c.scale,
+                bounds: c.bounds,
+            }))
+        }
         "app.launch" => {
             let timeout_ms = params.get("timeoutMs").and_then(Value::as_u64);
             let p: apps::LaunchParams = parse(params)?;
@@ -366,6 +381,23 @@ mod tests {
         params["timeoutMs"] = json!(300);
         let r = call(&mut s, &request("app.launch", params));
         assert_eq!(r["error"]["data"]["kind"], "timeout", "{r}");
+    }
+
+    #[test]
+    fn screenshots_come_back_as_base64_pngs() {
+        let mut s = session();
+        let r = call(&mut s, &request("element.screenshot", json!({"selector": "testid=save"})));
+        let shot = &r["result"];
+        assert_eq!(shot["mimeType"], "image/png", "{r}");
+        assert_eq!((shot["width"].as_u64(), shot["height"].as_u64()), (Some(80), Some(24)));
+        assert_eq!(shot["bounds"], json!({"x": 120.0, "y": 500.0, "width": 80.0, "height": 24.0}));
+        let png = base64::engine::general_purpose::STANDARD.decode(shot["data"].as_str().unwrap()).unwrap();
+        assert_eq!(&png[..8], b"\x89PNG\r\n\x1a\n");
+
+        let r = call(&mut s, &request("window.screenshot", json!({"selector": "app=101"})));
+        assert_eq!(r["result"]["width"], 640, "{r}");
+        let r = call(&mut s, &request("window.screenshot", json!({"selector": "testid=save"})));
+        assert_eq!(r["error"]["data"]["kind"], "invalid_params");
     }
 
     #[test]

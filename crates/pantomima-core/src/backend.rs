@@ -1,4 +1,4 @@
-use pantomima_protocol::{ActionResult, ElementInfo};
+use pantomima_protocol::{ActionResult, ElementInfo, Rect};
 
 /// Opaque handle a backend uses to find an element again.
 ///
@@ -22,6 +22,28 @@ pub enum Action {
     Expand,
     /// Close a combobox, menu or tree item.
     Collapse,
+}
+
+/// What a screenshot shows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CaptureKind {
+    /// The element's bounds, cut out of its window (or the screen).
+    Element,
+    /// A whole top-level window or dialog.
+    Window,
+}
+
+/// Raw pixels from a backend; the engine turns them into a PNG.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Image {
+    pub width: u32,
+    pub height: u32,
+    /// `width * height` pixels, 4 bytes each (red, green, blue, alpha), row by row from the top.
+    pub rgba: Vec<u8>,
+    /// Image pixels per unit of `bounds` (2 on a Retina display).
+    pub scale: f64,
+    /// The area the pixels show, in the coordinates of `ElementInfo.bounds`.
+    pub bounds: Rect,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -84,4 +106,11 @@ pub trait Backend: Send {
     /// element with no accessibility action falls back to pointer input at the
     /// centre of its bounds (see [`crate::pointer`]).
     fn perform(&mut self, node: &NodeId, action: &Action) -> Result<ActionResult, BackendError>;
+
+    /// Capture the element's pixels, or its whole window for `CaptureKind::Window` (the engine
+    /// only asks that for top-level elements).
+    fn capture(&mut self, node: &NodeId, kind: CaptureKind) -> Result<Image, BackendError> {
+        let _ = (node, kind);
+        Err(BackendError::Unsupported(format!("the {} backend cannot take screenshots yet", self.name())))
+    }
 }

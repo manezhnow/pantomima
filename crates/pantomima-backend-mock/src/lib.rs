@@ -5,8 +5,8 @@
 
 use std::time::{Duration, Instant};
 
-use pantomima_core::{Action, Backend, BackendError, NodeId};
-use pantomima_protocol::{ActionResult, ActionRoute, Effect, ElementInfo, Role, States};
+use pantomima_core::{Action, Backend, BackendError, CaptureKind, Image, NodeId};
+use pantomima_protocol::{ActionResult, ActionRoute, Effect, ElementInfo, Rect, Role, States};
 use serde::Deserialize;
 
 #[derive(Debug, Deserialize)]
@@ -50,6 +50,9 @@ pub struct FixtureNode {
     /// Owning process id; children inherit it from their window.
     #[serde(default)]
     pub pid: Option<u32>,
+    /// Screen bounds; screenshots need them.
+    #[serde(default)]
+    pub bounds: Option<Rect>,
     #[serde(default)]
     pub children: Vec<FixtureNode>,
 }
@@ -90,6 +93,7 @@ struct Node {
     enable_after: Option<Duration>,
     on_click: Option<OnClick>,
     pid: Option<u32>,
+    bounds: Option<Rect>,
     parent: Option<usize>,
     children: Vec<usize>,
 }
@@ -132,6 +136,7 @@ impl MockBackend {
             enable_after: n.enable_after_ms.map(Duration::from_millis),
             on_click: n.on_click,
             pid,
+            bounds: n.bounds,
             parent,
             children: Vec::new(),
         });
@@ -199,7 +204,7 @@ impl Backend for MockBackend {
                 expanded: n.expanded,
                 focused: n.focused,
             },
-            bounds: None,
+            bounds: n.bounds,
         })
     }
 
@@ -270,5 +275,23 @@ impl Backend for MockBackend {
                 Ok(ActionResult { route: ActionRoute::Semantic, effect: Effect::Confirmed })
             }
         }
+    }
+
+    /// A flat picture: the element's colour (from its index) inside a one-pixel dark border.
+    fn capture(&mut self, node: &NodeId, kind: CaptureKind) -> Result<Image, BackendError> {
+        let i = self.idx(node)?;
+        self.log.push(format!("capture {kind:?} of {}", self.nodes[i].name));
+        let bounds = self.nodes[i].bounds.ok_or_else(|| BackendError::Other("the fixture gives no bounds".into()))?;
+        let (width, height) = (bounds.width.round() as u32, bounds.height.round() as u32);
+        let fill = [(40 * i % 256) as u8, 160, 200, 255];
+        let border = [20, 20, 20, 255];
+        let mut rgba = Vec::with_capacity(width as usize * height as usize * 4);
+        for y in 0..height {
+            for x in 0..width {
+                let edge = x == 0 || y == 0 || x + 1 == width || y + 1 == height;
+                rgba.extend_from_slice(if edge { &border } else { &fill });
+            }
+        }
+        Ok(Image { width, height, rgba, scale: 1.0, bounds })
     }
 }

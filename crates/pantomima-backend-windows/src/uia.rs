@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
-use pantomima_core::{Action, Backend, BackendError, NodeId};
+use pantomima_core::{Action, Backend, BackendError, CaptureKind, Image, NodeId};
 use pantomima_protocol::{ActionResult, ActionRoute, Effect, ElementInfo, Rect, States};
 use uiautomation::core::UICacheRequest;
 use uiautomation::inputs::Keyboard;
@@ -13,6 +13,7 @@ use uiautomation::types::{ControlType, ExpandCollapseState, Point, TreeScope, UI
 use uiautomation::variants::Value;
 use uiautomation::{UIAutomation, UIElement};
 use windows::core::Interface;
+use windows::Win32::Foundation::HWND;
 use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED};
 use windows::Win32::UI::Accessibility::{CUIAutomation, CUIAutomation8, IUIAutomation, IUIAutomation2};
 use windows::Win32::UI::HiDpi::{SetProcessDpiAwarenessContext, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2};
@@ -21,7 +22,8 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
     MOUSEEVENTF_MOVE, MOUSEEVENTF_VIRTUALDESK, MOUSEINPUT, MOUSE_EVENT_FLAGS,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    GetForegroundWindow, GetSystemMetrics, SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN,
+    GetAncestor, GetForegroundWindow, GetSystemMetrics, GA_ROOT, SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN,
+    SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN,
 };
 
 use crate::roles::map_control_type;
@@ -265,6 +267,25 @@ impl UiaBackend {
         let element = entry.element.build_updated_cache(&self.element_request).map_err(err)?;
         self.elements.insert(node.0.clone(), Cached { element: element.clone(), fetched: Instant::now() });
         Ok(element)
+    }
+
+    /// The top-level window that holds the element: the nearest window handle up the tree,
+    /// then its root ancestor.
+    fn top_level_window(&self, element: &UIElement) -> Result<HWND, BackendError> {
+        let walker = self.automation.get_control_view_walker().map_err(err)?;
+        let mut current = element.clone();
+        // Deep trees are rare; a cycle or a broken provider must not loop forever.
+        for _ in 0..64 {
+            if let Ok(handle) = current.get_native_window_handle() {
+                let hwnd: HWND = handle.into();
+                if !hwnd.is_invalid() {
+                    let root = unsafe { GetAncestor(hwnd, GA_ROOT) };
+                    return Ok(if root.is_invalid() { hwnd } else { root });
+                }
+            }
+            current = walker.get_parent(&current).map_err(err)?;
+        }
+        Err(BackendError::Other("found no window handle above the element".into()))
     }
 
     /// The element and its ancestors in the control view, up to the desktop.
@@ -669,6 +690,15 @@ impl Backend for UiaBackend {
                 }
             }
         }
+    }
+
+    /// PrintWindow of the element's top-level window, cut to the element's bounds (for a
+    /// window, its own bounds).
+    fn capture(&mut self, node: &NodeId, _kind: CaptureKind) -> Result<Image, BackendError> {
+        let bounds = self.info(node)?.bounds.ok_or_else(|| BackendError::Other("the element has no bounds".into()))?;
+        let element = self.element(node)?.clone();
+        let hwnd = self.top_level_window(&element)?;
+        crate::capture::capture(hwnd, bounds)
     }
 }
 
