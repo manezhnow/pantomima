@@ -49,6 +49,20 @@ export interface Snapshot {
   text: string;
 }
 
+/** A PNG of an element or a window, from `element.screenshot` or `window.screenshot`. */
+export interface Screenshot {
+  mimeType: 'image/png';
+  /** The image, base64-encoded. */
+  data: string;
+  /** Size of the image in pixels. */
+  width: number;
+  height: number;
+  /** Image pixels per unit of `bounds`: 2 on a Retina display, where bounds are in points. */
+  scale: number;
+  /** The area captured, in the same screen coordinates as `ElementInfo.bounds`. */
+  bounds: Rect;
+}
+
 export interface Hello {
   protocolVersion: number;
   driverVersion: string;

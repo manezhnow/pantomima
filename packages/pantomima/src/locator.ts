@@ -1,5 +1,7 @@
+import { writeFile } from 'node:fs/promises';
+
 import { PantomimaError, type Connection } from './connection.js';
-import type { ActionResult, ElementInfo, Role } from './protocol.js';
+import type { ActionResult, ElementInfo, Role, Screenshot } from './protocol.js';
 
 export interface TextOptions {
   /** Match the whole string, case-sensitively. Default: case-insensitive substring. */
@@ -17,6 +19,16 @@ export interface TimeoutOptions {
 
 export interface WaitForOptions extends TimeoutOptions {
   state?: 'attached' | 'detached' | 'visible' | 'hidden';
+}
+
+export interface ScreenshotOptions extends TimeoutOptions {
+  /** Also write the PNG to this file. */
+  path?: string;
+}
+
+export interface CaptureOptions extends TimeoutOptions {
+  /** Capture the whole top-level window or dialog the locator matches. */
+  window?: boolean;
 }
 
 export function quote(s: string): string {
@@ -110,6 +122,36 @@ export class Locator extends Scope {
       state: options.state ?? 'visible',
       timeoutMs: options.timeout,
     });
+  }
+
+  /**
+   * A PNG of the element's bounds. Waits like actions do for one visible match; disabled
+   * elements are fine. With `path`, the PNG is also written to that file.
+   */
+  screenshot(options: ScreenshotOptions = {}): Promise<Buffer> {
+    return this.savePng({ timeout: options.timeout }, options.path);
+  }
+
+  /**
+   * A PNG of the whole top-level window or dialog this locator matches (start the selector
+   * with `window=` or `app=`). On Windows and macOS, other windows covering it do not show.
+   */
+  windowScreenshot(options: ScreenshotOptions = {}): Promise<Buffer> {
+    return this.savePng({ timeout: options.timeout, window: true }, options.path);
+  }
+
+  /** The screenshot as the driver sends it: base64 PNG data plus its size, scale and bounds. */
+  capture(options: CaptureOptions = {}): Promise<Screenshot> {
+    return this.connection.send(options.window ? 'window.screenshot' : 'element.screenshot', {
+      selector: this.selector,
+      timeoutMs: options.timeout,
+    });
+  }
+
+  private async savePng(options: CaptureOptions, path?: string): Promise<Buffer> {
+    const png = Buffer.from((await this.capture(options)).data, 'base64');
+    if (path !== undefined) await writeFile(path, png);
+    return png;
   }
 
   count(): Promise<number> {

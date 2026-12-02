@@ -5,12 +5,17 @@
 //! - Actions: the Invoke, Toggle, SelectionItem and ExpandCollapse patterns for clicks and
 //!   the Value pattern for fills, all semantic routes that need no focus. Key presses use
 //!   `SendInput` after focusing the element, so they are foreground input.
+//! - Screenshots: `PrintWindow` of the element's top-level window, cut to the element's
+//!   bounds; `BitBlt` from the screen when PrintWindow fails. The driver is per-monitor DPI
+//!   aware, so bounds and pixels are both physical pixels.
 //! - Uses the `uiautomation` crate, which wraps windows-rs.
 //!
 //! Next: a CacheRequest per query so one cross-process call fetches every property.
 
 use pantomima_core::{Backend, BackendError};
 
+#[cfg(target_os = "windows")]
+mod capture;
 mod roles;
 #[cfg(target_os = "windows")]
 mod uia;

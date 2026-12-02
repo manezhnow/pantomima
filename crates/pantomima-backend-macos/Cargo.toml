@@ -14,3 +14,13 @@ pantomima-protocol.workspace = true
 accessibility = "0.2"
 accessibility-sys = "0.2"
 core-foundation = "0.10"
+# ScreenCaptureKit for screenshots (macOS 14+).
+objc2 = "0.6"
+block2 = "0.6"
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSArray", "NSEnumerator", "NSError", "NSString"] }
+objc2-core-foundation = { version = "0.3", default-features = false, features = ["std", "CFCGTypes"] }
+objc2-core-graphics = { version = "0.3", default-features = false, features = ["std", "CGImage", "CGContext", "CGBitmapContext", "CGColorSpace", "CGDirectDisplay"] }
+objc2-screen-capture-kit = { version = "0.3", default-features = false, features = ["std", "SCShareableContent", "SCScreenshotManager", "SCStream", "block2", "libc", "objc2-core-graphics", "objc2-core-foundation"] }
+
+[dev-dependencies]
+png = "0.18"

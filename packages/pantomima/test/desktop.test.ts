@@ -2,7 +2,9 @@
 // Needs `cargo build` first so target/debug/pantomima-driver exists.
 
 import assert from 'node:assert/strict';
-import { dirname, resolve } from 'node:path';
+import { mkdtemp, readFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
@@ -74,6 +76,21 @@ describe('Desktop over the mock backend', () => {
     assert.equal(await notepad.getByRole('button').count(), 4);
     assert.equal((await notepad.window().info()).name, 'Untitled - Notepad');
     assert.deepEqual((await desktop.app(202).windows()).map((w) => w.role), ['dialog']);
+  });
+
+  it('takes element and window screenshots as PNGs of their bounds', async () => {
+    const path = join(await mkdtemp(join(tmpdir(), 'pantomima-')), 'save.png');
+    const png = await desktop.getByTestId('save').screenshot({ path });
+    assert.equal(png.subarray(1, 4).toString(), 'PNG');
+    // IHDR: width and height, big-endian, right after the signature and chunk header.
+    assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [80, 24]);
+    assert.deepEqual(await readFile(path), png);
+
+    const shot = await desktop.window({ title: 'Notepad' }).capture({ window: true });
+    assert.deepEqual([shot.mimeType, shot.width, shot.height, shot.scale], ['image/png', 640, 480, 1]);
+    assert.deepEqual(shot.bounds, { x: 100, y: 80, width: 640, height: 480 });
+    assert.equal((await desktop.app(101).screenshot()).readUInt32BE(16), 640);
+    await assert.rejects(desktop.getByTestId('save').windowScreenshot(), { kind: 'invalid_params' });
   });
 
   it('launches and closes apps', async () => {

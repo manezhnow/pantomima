@@ -5,6 +5,8 @@
 //! - Actions: `AXPress` (or `AXPick`, `AXConfirm`, `AXOpen`) for clicks and a settable
 //!   `AXValue` for fills, semantic routes that need no focus. Key presses (scoped CGEvents) and
 //!   bounds (`AXPosition` and `AXSize`) are not implemented yet.
+//! - Screenshots: ScreenCaptureKit (macOS 14+) captures the element's window, even when it is
+//!   covered, cropped to the element. This needs the Screen Recording permission.
 //! - Permissions: the process that runs the driver must be trusted for Accessibility
 //!   (System Settings > Privacy & Security > Accessibility). A signed `Pantomima.app`
 //!   helper that owns this permission is planned.
@@ -13,6 +15,8 @@ use pantomima_core::{Backend, BackendError};
 
 #[cfg(target_os = "macos")]
 mod ax;
+#[cfg(target_os = "macos")]
+mod capture;
 mod roles;
 
 pub use roles::map_role;

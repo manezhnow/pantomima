@@ -1,5 +1,5 @@
 import type { Connection } from './connection.js';
-import { Locator, Scope } from './locator.js';
+import { Locator, Scope, type ScreenshotOptions } from './locator.js';
 import type { Closed, ElementInfo } from './protocol.js';
 
 export interface LaunchOptions {
@@ -36,6 +36,11 @@ export class App extends Scope {
   /** The app's top-level window or dialog; strict, so it fails if the app has several. */
   window(): Locator {
     return new Locator(this.connection, `app=${this.pid}`);
+  }
+
+  /** A PNG of the app's top-level window or dialog; strict, like `window()`. */
+  screenshot(options: ScreenshotOptions = {}): Promise<Buffer> {
+    return this.window().windowScreenshot(options);
   }
 
   /** The app's top-level windows and dialogs, right now. */

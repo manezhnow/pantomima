@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
-import { dirname, resolve } from 'node:path';
+import { mkdtemp, readFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
@@ -41,6 +43,27 @@ describe('pantomima CLI', () => {
     const { text } = await capture(['windows']);
     assert.equal(text, 'window "Untitled - Notepad" (pid 101)\ndialog "Tip of the day" (pid 202)');
     assert.equal((await capture(['count', 'app=202 >> role=button'])).text, '1');
+  });
+
+  it('screenshot writes a PNG of the element or its window', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'pantomima-cli-'));
+    const file = join(dir, 'save.png');
+    const { code, text } = await capture(['screenshot', 'testid=save', '-o', file]);
+    assert.equal(code, 0);
+    assert.equal(text, `saved ${file} (80x24 px)`);
+    const png = await readFile(file);
+    assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [80, 24]);
+
+    const window = join(dir, 'window.png');
+    const json = JSON.parse((await capture(['screenshot', 'app=101', '--window', '--output', window, '--json'])).text);
+    assert.deepEqual(json, {
+      path: window,
+      mimeType: 'image/png',
+      width: 640,
+      height: 480,
+      scale: 1,
+      bounds: { x: 100, y: 80, width: 640, height: 480 },
+    });
   });
 
   it('keeps refs between commands in a session', async () => {

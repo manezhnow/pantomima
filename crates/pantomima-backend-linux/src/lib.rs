@@ -5,6 +5,7 @@
 //! - Actions: the AT-SPI `Action` interface for clicks and `EditableText` for fills, both
 //!   semantic routes that need no focus. Key presses need input injection (XTest on X11,
 //!   the RemoteDesktop portal or libei on Wayland) and are not implemented yet.
+//! - Screenshots: `GetImage` of the element's (or window's) screen extents on X11.
 //!
 //! Any toolkit with an AT-SPI bridge works: GTK, Qt, Electron and Chromium with
 //! accessibility on, Firefox, LibreOffice, Java with the ATK wrapper.
@@ -16,6 +17,8 @@ mod atspi;
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 mod keys;
 mod roles;
+#[cfg(target_os = "linux")]
+mod x11;
 
 pub use roles::map_role;
 

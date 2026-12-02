@@ -1,4 +1,6 @@
 import { spawn } from 'node:child_process';
+import { writeFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
@@ -24,6 +26,7 @@ Commands:
   fill <selector> <text>      Replace the element's value
   press <selector> <key>      Press a key or chord such as Enter or Mod+S
   count <selector>            Count matching elements
+  screenshot <selector>       Save a PNG of the element (--window: of the whole window)
   session start|stop|status   Keep one driver running between commands (see below)
 
 Options:
@@ -32,6 +35,8 @@ Options:
   --scope <selector>          snapshot: limit to this element's subtree
   --depth <n>                 snapshot: levels to include
   --timeout <ms>              Action timeout (default 5000)
+  -o, --output <file>         screenshot: where to write the PNG (default screenshot.png)
+  --window                    screenshot: capture the top-level window or dialog the selector matches
   --session <name>            Use this session (default: \`default\`, if it is running)
   --no-session                Start a driver just for this command
   --json                      Machine-readable output
@@ -56,6 +61,8 @@ export async function run(argv: string[], out: (s: string) => void = console.log
       scope: { type: 'string' },
       depth: { type: 'string' },
       timeout: { type: 'string' },
+      output: { type: 'string', short: 'o' },
+      window: { type: 'boolean', default: false },
       session: { type: 'string' },
       'no-session': { type: 'boolean', default: false },
       'idle-timeout': { type: 'string' },
@@ -136,6 +143,15 @@ export async function run(argv: string[], out: (s: string) => void = console.log
         need(1, 'count <selector>');
         const n = await desktop.locator(target(rest[0]!)).count();
         print(String(n), { count: n });
+        break;
+      }
+      case 'screenshot': {
+        need(1, 'screenshot <selector> [-o file.png] [--window]');
+        const path = resolve(values.output ?? 'screenshot.png');
+        const shot = await desktop.locator(target(rest[0]!)).capture({ timeout, window: values.window });
+        await writeFile(path, Buffer.from(shot.data, 'base64'));
+        const { data: _, ...meta } = shot;
+        print(`saved ${path} (${shot.width}x${shot.height} px)`, { path, ...meta });
         break;
       }
       default:

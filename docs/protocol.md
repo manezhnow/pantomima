@@ -31,6 +31,8 @@ prints the reason to stderr and exits with code 2.
 | `locator.click` | `{ selector, timeoutMs? }` | `ActionResult` |
 | `locator.fill` | `{ selector, text, timeoutMs? }` | `ActionResult` |
 | `locator.press` | `{ selector, key, timeoutMs? }` | `ActionResult` |
+| `element.screenshot` | `{ selector, timeoutMs? }` | `Screenshot` of the single match's bounds |
+| `window.screenshot` | `{ selector, timeoutMs? }` | `Screenshot` of the top-level window or dialog the selector matches |
 | `locator.waitFor` | `{ selector, state?: attached\|detached\|visible\|hidden, timeoutMs? }` | `null` |
 | `shutdown` | none | `null`, then the driver exits |
 
@@ -56,6 +58,29 @@ already has it. On Linux, keys go through the AT-SPI registry, which needs X11 w
 - `route`: `semantic` (an accessibility action), `background_input` (synthesized input
   without taking focus) or `foreground_input` (the window was raised first).
 - `effect`: `confirmed` (read back from the tree), `unverifiable` or `suspected_noop`.
+
+## Screenshots
+
+`element.screenshot` and `window.screenshot` wait up to `timeoutMs` (default 5000) for
+exactly one visible match with bounds, like actions do; disabled elements are fine.
+`window.screenshot` only takes a top-level window or dialog (start the selector with
+`window=` or `app=`) and fails with `invalid_params` otherwise. The result is:
+
+```json
+{ "mimeType": "image/png", "data": "<base64>", "width": 160, "height": 48, "scale": 2,
+  "bounds": { "x": 120, "y": 500, "width": 80, "height": 24 } }
+```
+
+`width` and `height` are the image size in pixels, `scale` is image pixels per unit of
+`bounds` (2 on a Retina display, where bounds are in points) and `bounds` is the area
+captured, in the coordinates of `ElementInfo.bounds`. An element that sticks out of its
+window, or off the screen, is cut to the visible part.
+
+| Platform | How | Notes |
+| --- | --- | --- |
+| Windows | `PrintWindow` of the element's top-level window, cropped; `BitBlt` from the screen as a fallback | Covered windows are captured as they are. The driver is per-monitor DPI aware, so bounds are physical pixels |
+| macOS 14+ | ScreenCaptureKit (`SCScreenshotManager`) of the element's window, cropped | Covered windows are captured as they are. Needs the Screen Recording permission |
+| Linux | X11 `GetImage` of the element's screen extents on the root window | Whatever covers the element shows. Wayland is not supported yet |
 
 ## Selectors
 
@@ -129,5 +154,5 @@ minutes with no client connected.
 
 ## Not in version 1 yet
 
-Screenshots, tree-change diffs after actions, and pointer input for elements that have
-no accessibility action.
+Tree-change diffs after actions, and pointer input for elements that have no
+accessibility action.

@@ -10,7 +10,7 @@ use std::process::{Child, Command};
 use std::sync::OnceLock;
 use std::time::Duration;
 
-use pantomima_core::{Action, Session, SnapshotOptions, WaitState};
+use pantomima_core::{Action, Capture, CaptureKind, Session, SnapshotOptions, WaitState};
 use pantomima_protocol::{ActionRoute, Effect, ErrorKind};
 
 const WINDOW: &str = r#"window="Pantomima Test App""#;
@@ -122,6 +122,50 @@ fn reports_the_owning_pid() {
     let pid = app.child.id();
     assert_eq!(s.info(WINDOW, T).unwrap().pid, Some(pid));
     assert_eq!(s.count(&format!("app={pid} >> role=checkbox")).unwrap(), 1);
+}
+
+/// Width, height and the number of distinct colours of a PNG.
+fn decode(png_bytes: &[u8]) -> (u32, u32, usize) {
+    let mut reader = png::Decoder::new(std::io::Cursor::new(png_bytes)).read_info().expect("a valid PNG");
+    let mut buf = vec![0; reader.output_buffer_size().expect("a sane PNG size")];
+    let frame = reader.next_frame(&mut buf).expect("PNG pixels");
+    buf.truncate(frame.buffer_size());
+    let step = frame.color_type.samples();
+    let colours: std::collections::HashSet<&[u8]> = buf.chunks_exact(step).collect();
+    (frame.width, frame.height, colours.len())
+}
+
+/// The screenshot is a PNG of the element's bounds, at the display's scale, with something drawn in it.
+fn assert_matches_bounds(shot: &Capture, bounds: pantomima_protocol::Rect, what: &str) {
+    let (w, h, colours) = decode(&shot.png);
+    assert_eq!((w, h), (shot.width, shot.height), "{what}: PNG size and reported size differ");
+    let expected = ((bounds.width * shot.scale).round(), (bounds.height * shot.scale).round());
+    let close = |a: u32, b: f64| (a as f64 - b).abs() <= 1.0;
+    assert!(
+        close(w, expected.0) && close(h, expected.1),
+        "{what}: {w}x{h} px at scale {} for bounds {bounds:?}",
+        shot.scale
+    );
+    assert!(colours > 1, "{what}: the screenshot is a single colour");
+}
+
+#[test]
+fn takes_screenshots_of_elements_and_windows() {
+    if !enabled() {
+        return;
+    }
+    let (_app, mut s) = start();
+    let save = within(r#"role=button[name="Save"]"#);
+    let bounds = s.info(&save, T).unwrap().bounds.expect("the Save button has bounds");
+    let shot = s.screenshot(&save, CaptureKind::Element, T).unwrap();
+    assert_matches_bounds(&shot, bounds, "Save button");
+
+    let bounds = s.info(WINDOW, T).unwrap().bounds.expect("the window has bounds");
+    let shot = s.screenshot(WINDOW, CaptureKind::Window, T).unwrap();
+    assert_matches_bounds(&shot, bounds, "window");
+
+    let e = s.screenshot(&save, CaptureKind::Window, T).unwrap_err();
+    assert_eq!(e.kind, ErrorKind::InvalidParams);
 }
 
 /// Not a pass/fail check: prints how long a snapshot of the test app takes, so CI
