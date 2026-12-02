@@ -118,6 +118,33 @@ public sealed class Locator : LocatorScope
         }).ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// A PNG of the element's bounds. Waits like actions do for one visible match; disabled
+    /// elements are fine. With <c>Path</c>, the PNG is also written to that file.
+    /// </summary>
+    public Task<byte[]> ScreenshotAsync(ScreenshotOptions? options = null) =>
+        SavePngAsync(new CaptureOptions { Timeout = options?.Timeout }, options?.Path);
+
+    /// <summary>
+    /// A PNG of the whole top-level window or dialog this locator matches (start the selector
+    /// with <c>window=</c> or <c>app=</c>). On Windows and macOS, windows covering it do not show.
+    /// </summary>
+    public Task<byte[]> WindowScreenshotAsync(ScreenshotOptions? options = null) =>
+        SavePngAsync(new CaptureOptions { Window = true, Timeout = options?.Timeout }, options?.Path);
+
+    /// <summary>The screenshot as the driver sends it: base64 PNG data plus its size, scale and bounds.</summary>
+    public Task<Screenshot> CaptureAsync(CaptureOptions? options = null) =>
+        Connection.SendAsync<Screenshot>(
+            options?.Window == true ? "window.screenshot" : "element.screenshot",
+            new { selector = Selector, timeoutMs = options?.Timeout });
+
+    private async Task<byte[]> SavePngAsync(CaptureOptions options, string? path)
+    {
+        var png = (await CaptureAsync(options).ConfigureAwait(false)).ToBytes();
+        if (path is not null) await File.WriteAllBytesAsync(path, png).ConfigureAwait(false);
+        return png;
+    }
+
     /// <summary>How many elements match right now.</summary>
     public Task<int> CountAsync() => Connection.SendAsync<int>("locator.count", new { selector = Selector });
 

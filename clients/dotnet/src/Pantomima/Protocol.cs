@@ -123,6 +123,19 @@ public sealed record ActionResult(ActionRoute Route, Effect Effect);
 /// <param name="Text">The outline.</param>
 public sealed record Snapshot(string SnapshotId, string Text);
 
+/// <summary>A PNG of an element or a window, from <c>element.screenshot</c> or <c>window.screenshot</c>.</summary>
+/// <param name="MimeType"><c>image/png</c> for now.</param>
+/// <param name="Data">The image, base64-encoded.</param>
+/// <param name="Width">Image width in pixels.</param>
+/// <param name="Height">Image height in pixels.</param>
+/// <param name="Scale">Image pixels per unit of <paramref name="Bounds"/>: 2 on a Retina display, where bounds are in points.</param>
+/// <param name="Bounds">The area captured, in the same screen coordinates as <see cref="ElementInfo.Bounds"/>.</param>
+public sealed record Screenshot(string MimeType, string Data, int Width, int Height, double Scale, Rect Bounds)
+{
+    /// <summary>The decoded image bytes.</summary>
+    public byte[] ToBytes() => Convert.FromBase64String(Data);
+}
+
 /// <summary>What the driver says about itself.</summary>
 public sealed record Hello(int ProtocolVersion, string DriverVersion, string Backend, string Platform);
 
