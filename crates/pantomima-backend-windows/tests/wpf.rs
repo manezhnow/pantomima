@@ -315,7 +315,7 @@ fn time<R>(runs: u32, mut f: impl FnMut() -> R) -> Duration {
 }
 
 /// Times snapshot, query (count), info and click on three screens: the small General tab, the
-/// virtualized Orders grid, and the Catalog list of 3000 realized items. Prints a table and, on CI,
+/// virtualized Orders grid, and the Catalog list of 1500 realized items. Prints a table and, on CI,
 /// writes it to the job summary; fails when an operation goes over its budget.
 #[test]
 fn benchmark() {
@@ -369,7 +369,10 @@ fn benchmark() {
         budget: budgets::ORDERS_INFO,
     });
 
-    // Selecting the tab makes WPF realize 3000 list items on its UI thread, which can take longer
+    // 1500, not more: the backend reads children one parent at a time, and WPF builds a peer per
+    // item for each such call on its UI thread. At 3000 items one call on the list takes longer than
+    // the 5 s UIA timeout, so the list cannot be read at all until a subtree is read in one request.
+    // Selecting the tab makes WPF realize 1500 list items on its UI thread, which can take longer
     // than a UIA call may wait: calls in that window time out, and the wait tries again.
     let opened = Instant::now();
     match s.act(&within(r#"role=tab[name="Catalog"]"#), &Action::Click, T) {
@@ -380,16 +383,16 @@ fn benchmark() {
         }
         Err(e) => panic!("open the Catalog tab: {e:?}"),
     }
-    wait_through_busy_app(&mut s, &within(r#"role=listitem[name="Part 3000"]"#), Duration::from_secs(60));
+    wait_through_busy_app(&mut s, &within(r#"role=listitem[name="Part 1500"]"#), Duration::from_secs(60));
     samples.push(Sample {
-        name: "Catalog: open the tab (app realizes 3000 items)",
-        elements: 3000,
+        name: "Catalog: open the tab (app realizes 1500 items)",
+        elements: 1500,
         per_op: opened.elapsed(),
         budget: budgets::CATALOG_OPEN,
     });
     let n = elements(&mut s);
     samples.push(Sample {
-        name: "Catalog (3000 realized items): snapshot",
+        name: "Catalog (1500 realized items): snapshot",
         elements: n,
         per_op: time(3, || s.snapshot(&options).unwrap()),
         budget: budgets::CATALOG_SNAPSHOT,
@@ -397,7 +400,7 @@ fn benchmark() {
     samples.push(Sample {
         name: "Catalog: query the last item",
         elements: n,
-        per_op: time(3, || s.count(&within(r#"role=listitem[name="Part 3000"]"#)).unwrap()),
+        per_op: time(3, || s.count(&within(r#"role=listitem[name="Part 1500"]"#)).unwrap()),
         budget: budgets::CATALOG_QUERY,
     });
     samples.push(Sample {

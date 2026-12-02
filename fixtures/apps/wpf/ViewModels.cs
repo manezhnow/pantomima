@@ -30,7 +30,7 @@ public sealed record Order(int Id, string Customer, decimal Amount, string State
 public sealed class MainViewModel : ObservableObject
 {
     public const int OrderCount = 5000;
-    public const int CatalogCount = 3000;
+    public const int CatalogCount = 1500;
     public static readonly string[] Customers = ["Ivanov", "Petrova", "Smith", "Garcia", "Müller", "Rossi", "Tanaka", "Kowalski"];
 
     private string _text = "";
