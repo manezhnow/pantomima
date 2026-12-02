@@ -52,3 +52,25 @@ jobs:
 
       - name: TypeScript end-to-end tests
         run: pnpm test
+
+  linux-atspi:
+    name: linux backend (GTK app over AT-SPI)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install desktop test dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xvfb dbus dbus-x11 at-spi2-core libatk-bridge2.0-0 python3-gi gir1.2-gtk-3.0
+
+      - name: Install Rust
+        run: rustup toolchain install stable --profile minimal && rustup default stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Drive a real GTK app
+        env:
+          PANTOMIMA_LINUX_E2E: "1"
+          PANTOMIMA_PYTHON: /usr/bin/python3
+        run: scripts/with-linux-desktop.sh cargo test -p pantomima-backend-linux --test gtk -- --test-threads=1
