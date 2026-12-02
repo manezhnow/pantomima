@@ -74,6 +74,9 @@ pub struct UiaBackend {
     /// Elements seen so far, by runtime id, with their cached properties.
     elements: HashMap<String, Cached>,
     last_action: Instant,
+    /// Drop-down buttons of WinForms comboboxes, by the combobox's runtime id: once the
+    /// drop-down is open, the walk can no longer reach the button.
+    drop_buttons: std::cell::RefCell<HashMap<String, UIElement>>,
 }
 
 // The driver uses its backend from one thread at a time, and COM is initialized
@@ -221,6 +224,7 @@ impl UiaBackend {
             element_request,
             elements: HashMap::new(),
             last_action: Instant::now(),
+            drop_buttons: Default::default(),
         })
     }
 
@@ -280,13 +284,22 @@ impl UiaBackend {
         if e.get_control_type().ok()? != ControlType::ComboBox {
             return None;
         }
+        let key = runtime_id(e);
+        if let Some(button) = key.as_ref().and_then(|k| self.drop_buttons.borrow().get(k).cloned()) {
+            if button.get_name().is_ok() {
+                return Some(Opener::Button(button));
+            }
+        }
         // Stop at the button: walking on into an open WinForms drop-down overflows the MSAA
         // proxy's stack.
-        self.walk_until(e, |c| {
+        let button = self.walk_until(e, |c| {
             c.get_control_type().is_ok_and(|t| t == ControlType::Button)
                 && c.get_name().is_ok_and(|n| n == "Open" || n == "Close")
-        })
-        .map(Opener::Button)
+        })?;
+        if let Some(k) = key {
+            self.drop_buttons.borrow_mut().insert(k, button.clone());
+        }
+        Some(Opener::Button(button))
     }
 
     fn select_option(&self, e: &UIElement, option: &str) -> Result<ActionResult, BackendError> {
