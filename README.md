@@ -3,9 +3,10 @@
 Playwright-style UI automation for native apps on every platform, built for people and
 AI agents alike. Desktop first (Windows, macOS, Linux), then Android, iOS and iPadOS.
 
-> Status: milestone M1 in progress. The engine, protocol, TypeScript client, assertions
-> and CLI work end to end. The Linux AT-SPI backend reads real GTK apps and clicks and
-> fills through AT-SPI actions; key presses, Windows and macOS are next.
+> Status: milestone M1 in progress. The engine, protocol, TypeScript client, assertions,
+> CLI and MCP server work end to end, and real apps are driven on Windows (UI Automation),
+> macOS (Accessibility) and Linux (AT-SPI), each tested in CI. Key presses work on Windows
+> and Linux (X11); macOS key presses are next.
 
 ```ts
 import { pantomima } from 'pantomima';
@@ -26,12 +27,15 @@ already running, use `desktop.window({ title: 'Notepad' })` or `desktop.app(pid)
 For agents, the same engine answers on the command line:
 
 ```console
-$ pantomima snapshot
+$ pantomima session start          # one driver for the commands that follow
+$ pantomima snapshot --scope 'window~="Notepad"'
 - window "Untitled - Notepad" [ref=s1e1]:
   - textbox "Text editor" [ref=s1e2]
   - button "Save" [ref=s1e3]
-$ pantomima click 'role=button[name="Save"]' --json
+$ pantomima fill s1e2 'hello'      # refs from the last snapshot keep working
+$ pantomima click s1e3 --json
 {"route":"semantic","effect":"confirmed"}
+$ pantomima session stop
 ```
 
 Or give an agent the MCP server, which exposes the same engine as tools

@@ -318,7 +318,11 @@ impl Backend for UiaBackend {
                 })
             }
             Action::Press(key) => {
-                e.set_focus().map_err(err)?;
+                // Only when needed: focusing a text field again can select all of
+                // its text, and the next key would replace it.
+                if !e.has_keyboard_focus().unwrap_or(false) {
+                    e.set_focus().map_err(err)?;
+                }
                 Keyboard::new()
                     .send_keys(&to_send_keys(key))
                     .map_err(|e| BackendError::Other(format!("SendInput: {e}")))?;

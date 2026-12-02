@@ -46,6 +46,11 @@ error says so, and `windows.list` finds the existing window.
 
 `ElementInfo.pid` is the owning process id, where the platform reports one.
 
+`locator.press` takes a key or a chord: `Enter`, `Tab`, `Escape`, `ArrowDown`, `F5`, a
+single character, or modifiers joined with `+` (`Mod+S`, `Shift+Tab`). `Mod` is Ctrl on
+Windows and Linux and Cmd on macOS. The element gets keyboard focus first, unless it
+already has it. On Linux, keys go through the AT-SPI registry, which needs X11 with XTest.
+
 `ActionResult` is `{ route, effect }`:
 
 - `route`: `semantic` (an accessibility action), `background_input` (synthesized input

@@ -13,6 +13,8 @@ use pantomima_core::{Backend, BackendError};
 
 #[cfg(target_os = "linux")]
 mod atspi;
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+mod keys;
 mod roles;
 
 pub use roles::map_role;
