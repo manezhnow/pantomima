@@ -77,10 +77,7 @@ fn eventually(s: &mut Session, selector: &str, what: &str, check: impl Fn(&Eleme
 }
 
 fn status_is(s: &mut Session, text: &str) {
-    if let Err(e) = s.wait_for(&within(&format!(r#"testid=status[name="{text}"]"#)), WaitState::Visible, T) {
-        let now = s.info(&within("testid=status"), T).map(|i| i.name).unwrap_or_default();
-        panic!("status never became {text:?}, it is {now:?}: {e:?}");
-    }
+    eventually(s, &within("testid=status"), &format!("{text:?}"), |i| i.name == text);
 }
 
 /// Select a tab by clicking it (SelectionItem) and wait for its content to come into the tree.
@@ -235,15 +232,14 @@ fn confirms_a_modal_dialog() {
     if !enabled() {
         return;
     }
-    let (app, mut s) = start();
-    let pid = app.child.id();
+    let (_app, mut s) = start();
     open_tab(&mut s, "Orders", "testid=deleteOrder");
     // ShowDialog blocks the click handler, not the UIA call: WPF's Invoke returns at once.
     s.act(&within("testid=deleteOrder"), &Action::Click, T).unwrap();
-    let dialog = format!(r#"app={pid} >> window="Confirm delete""#);
-    s.wait_for(&dialog, WaitState::Visible, T).unwrap();
+    let dialog = r#"window="Confirm delete""#;
+    s.wait_for(dialog, WaitState::Visible, T).unwrap();
     s.act(&format!("{dialog} >> testid=confirmDelete"), &Action::Click, T).unwrap();
-    s.wait_for(&dialog, WaitState::Detached, T).unwrap();
+    s.wait_for(dialog, WaitState::Detached, T).unwrap();
     status_is(&mut s, "Deleted order 1");
 }
 
