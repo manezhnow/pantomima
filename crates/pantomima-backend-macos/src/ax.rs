@@ -80,6 +80,8 @@ const SCROLL_UNIT_LINE: u32 = 1;
 const PRESS_DURATION: std::time::Duration = std::time::Duration::from_millis(30);
 /// How long the window server gets to move the cursor before the next event.
 const MOVE_SETTLE: std::time::Duration = std::time::Duration::from_millis(50);
+/// Pause between wheel notches, so each reaches the app as its own event.
+const WHEEL_NOTCH_DELAY: std::time::Duration = std::time::Duration::from_millis(50);
 /// Pause between the pointer moves of a drag.
 const DRAG_STEP_DELAY: std::time::Duration = std::time::Duration::from_millis(15);
 const MOUSE_EVENT_CLICK_STATE: u32 = 1;
@@ -347,6 +349,8 @@ impl AxBackend {
                     .chain((0..dx.unsigned_abs()).map(|_| (0, notch(*dx))));
                 for (vertical, horizontal) in steps {
                     post_scroll(at, vertical, horizontal)?;
+                    // The window server merges wheel events that arrive together into one.
+                    std::thread::sleep(WHEEL_NOTCH_DELAY);
                 }
             }
             Pointer::DragTo(_) => {
