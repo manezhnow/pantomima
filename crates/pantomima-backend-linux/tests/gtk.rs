@@ -265,6 +265,20 @@ fn sets_slider_values() {
     assert_eq!(e.kind, ErrorKind::Unsupported);
 }
 
+#[test]
+fn clicks_an_element_without_actions_with_the_pointer() {
+    if !enabled() {
+        return;
+    }
+    let (_app, mut s) = start();
+    let tile = within(r#"role=group[name="Color tile"]"#);
+    let info = s.info(&tile, T).unwrap();
+    assert!(info.bounds.is_some_and(|b| b.width > 0.0 && b.height > 0.0), "{info:?}");
+    let r = s.act(&tile, &Action::Click, T).unwrap();
+    assert_eq!((r.route, r.effect), (ActionRoute::ForegroundInput, Effect::Unverifiable));
+    s.wait_for(&within(r#"text="Tile clicked""#), WaitState::Visible, T).unwrap();
+}
+
 /// Not a pass/fail check: prints how long a snapshot of the test app takes, so CI
 /// logs show the cost of a tree walk on each platform.
 #[test]

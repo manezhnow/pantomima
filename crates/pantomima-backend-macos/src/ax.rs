@@ -6,11 +6,11 @@ use std::ffi::c_void;
 
 use accessibility_sys::{
     kAXErrorCannotComplete, kAXErrorInvalidUIElement, kAXErrorSuccess, kAXValueTypeAXError, kAXValueTypeCGPoint,
-    kAXValueTypeCGSize, pid_t, AXUIElementCopyMultipleAttributeValues, AXValueGetType, AXValueGetTypeID,
-    AXValueGetValue, AXValueRef,
+    kAXValueTypeCGSize, pid_t, AXUIElementCopyElementAtPosition, AXUIElementCopyMultipleAttributeValues,
+    AXUIElementRef, AXValueGetType, AXValueGetTypeID, AXValueGetValue, AXValueRef,
 };
 use core_foundation::array::{CFArray, CFArrayRef};
-use core_foundation::base::{CFHash, CFType, TCFType};
+use core_foundation::base::{CFHash, CFRelease, CFType, CFTypeRef, TCFType};
 use core_foundation::boolean::CFBoolean;
 use core_foundation::dictionary::CFDictionary;
 use core_foundation::number::CFNumber;
@@ -25,6 +25,13 @@ extern "C" {
     fn AXIsProcessTrusted() -> bool;
 }
 
+#[repr(C)]
+#[derive(Clone, Copy, Default)]
+struct CGRect {
+    origin: Point,
+    size: Size,
+}
+
 #[link(name = "CoreGraphics", kind = "framework")]
 extern "C" {
     fn CGEventCreateKeyboardEvent(source: *const c_void, keycode: u16, key_down: bool) -> *mut c_void;
@@ -34,10 +41,27 @@ extern "C" {
     fn CGWindowListCopyWindowInfo(option: u32, relative_to_window: u32) -> CFArrayRef;
     static kCGWindowOwnerPID: CFStringRef;
     static kCGWindowLayer: CFStringRef;
+    fn CGGetActiveDisplayList(max: u32, displays: *mut u32, count: *mut u32) -> i32;
+    fn CGDisplayBounds(display: u32) -> CGRect;
+    fn CGEventCreateMouseEvent(source: *const c_void, kind: u32, location: Point, button: u32) -> *mut c_void;
+    fn CGEventSetIntegerValueField(event: *mut c_void, field: u32, value: i64);
+    fn CGEventPost(tap: u32, event: *mut c_void);
 }
 
 const LIST_ALL: u32 = 0;
 const EXCLUDE_DESKTOP_ELEMENTS: u32 = 1 << 4;
+
+// CGEventType, CGMouseButton and CGEventField values.
+const LEFT_MOUSE_DOWN: u32 = 1;
+const LEFT_MOUSE_UP: u32 = 2;
+const MOUSE_MOVED: u32 = 5;
+const LEFT_BUTTON: u32 = 0;
+const MOUSE_EVENT_CLICK_STATE: u32 = 1;
+/// kCGHIDEventTap: where events from real input devices enter the window server.
+const HID_EVENT_TAP: u32 = 0;
+
+/// Deeper than any real UI tree; stops a walk up a broken tree.
+const MAX_DEPTH: usize = 64;
 
 /// Seconds an unresponsive app may take before a call fails.
 const MESSAGING_TIMEOUT: f32 = 2.0;
@@ -86,14 +110,14 @@ const POSITION: usize = 11;
 const SIZE: usize = 12;
 
 #[repr(C)]
-#[derive(Default)]
+#[derive(Clone, Copy, Default)]
 struct Point {
     x: f64,
     y: f64,
 }
 
 #[repr(C)]
-#[derive(Default)]
+#[derive(Clone, Copy, Default)]
 struct Size {
     width: f64,
     height: f64,
@@ -223,6 +247,122 @@ impl AxBackend {
     }
 }
 
+impl AxBackend {
+    /// Click the centre of an element that has no press action with mouse events posted to
+    /// the HID system (`CGEventPost`), like a real mouse: the cursor moves. AppKit does not
+    /// act on mouse events posted to a process (`CGEventPostToPid`), so those are not used.
+    /// The app and the element's window are raised first when they are not frontmost.
+    /// Refuses when the centre is off-screen or another element, of any app, is on top.
+    fn pointer_click(&mut self, node: &NodeId, e: &AXUIElement) -> Result<ActionResult, BackendError> {
+        let info = self.info(node)?;
+        let (x, y) = pantomima_core::pointer::click_point(info.bounds.as_ref(), &displays())?;
+        let pid = element_pid(e).ok_or(BackendError::Gone)? as pid_t;
+
+        // A window that is not key swallows the first click to become key. Raise before the
+        // hit test, so it sees the window order the click will meet.
+        let app = AXUIElement::application(pid);
+        let _ = app.set_messaging_timeout(MESSAGING_TIMEOUT);
+        raise(&app, e);
+
+        use pantomima_core::pointer::{classify_hit, covered, Hit};
+        let system = AXUIElement::system_wide();
+        let _ = system.set_messaging_timeout(MESSAGING_TIMEOUT);
+        let mut hit: AXUIElementRef = std::ptr::null_mut();
+        let code =
+            unsafe { AXUIElementCopyElementAtPosition(system.as_concrete_TypeRef(), x as f32, y as f32, &mut hit) };
+        if code != kAXErrorSuccess || hit.is_null() {
+            return Err(covered("something the Accessibility API cannot see"));
+        }
+        let hit = unsafe { AXUIElement::wrap_under_create_rule(hit) };
+        if classify_hit(&ancestors(&hit), &ancestors(e), |a, b| a == b) == Hit::Covered {
+            let attr = |name: &'static str| {
+                hit.attribute(&AXAttribute::new(&CFString::from_static_string(name)))
+                    .ok()
+                    .and_then(|v| v.downcast::<CFString>())
+                    .map(|s| s.to_string())
+                    .filter(|s| !s.is_empty())
+            };
+            let role = attr("AXRole").unwrap_or_else(|| "an element".into());
+            let what = match attr("AXTitle").or_else(|| attr("AXDescription")) {
+                Some(name) => format!("{role} \"{name}\""),
+                None => role,
+            };
+            return Err(covered(&what));
+        }
+
+        let post = |kind: u32, click_state: i64| -> Result<(), BackendError> {
+            let event = unsafe { CGEventCreateMouseEvent(std::ptr::null(), kind, Point { x, y }, LEFT_BUTTON) };
+            if event.is_null() {
+                return Err(BackendError::Other("cannot create a mouse event".into()));
+            }
+            unsafe {
+                if click_state > 0 {
+                    CGEventSetIntegerValueField(event, MOUSE_EVENT_CLICK_STATE, click_state);
+                }
+                CGEventPost(HID_EVENT_TAP, event);
+                CFRelease(event as CFTypeRef);
+            }
+            Ok(())
+        };
+        post(MOUSE_MOVED, 0)?;
+        // Let the window server move the cursor before the press.
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        post(LEFT_MOUSE_DOWN, 1)?;
+        // Some controls track the press and ignore a release that arrives in the same instant.
+        std::thread::sleep(std::time::Duration::from_millis(30));
+        post(LEFT_MOUSE_UP, 1)?;
+        Ok(ActionResult { route: ActionRoute::ForegroundInput, effect: Effect::Unverifiable })
+    }
+}
+
+/// Make `app` frontmost and the window holding `e` its main window, unless they already
+/// are, and wait (up to a second) until they are.
+fn raise(app: &AXUIElement, e: &AXUIElement) {
+    let window = e.attribute(&AXAttribute::window()).ok();
+    let is = |el: &AXUIElement, attr: AXAttribute<CFBoolean>| el.attribute(&attr).map(bool::from).unwrap_or(true);
+    let ready = || is(app, AXAttribute::frontmost()) && window.as_ref().is_none_or(|w| is(w, AXAttribute::main()));
+    if ready() {
+        return;
+    }
+    let _ = app.set_attribute(&AXAttribute::frontmost(), CFBoolean::true_value());
+    if let Some(w) = &window {
+        let _ = w.set_attribute(&AXAttribute::main(), CFBoolean::true_value());
+        let _ = w.perform_action(&CFString::from_static_string("AXRaise"));
+    }
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(1);
+    while !ready() && std::time::Instant::now() < deadline {
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+}
+
+/// The element and its ancestors, up to its application.
+fn ancestors(e: &AXUIElement) -> Vec<AXUIElement> {
+    let mut chain = vec![e.clone()];
+    while chain.len() < MAX_DEPTH {
+        match chain.last().expect("never empty").attribute(&AXAttribute::parent()) {
+            Ok(p) => chain.push(p),
+            Err(_) => break,
+        }
+    }
+    chain
+}
+
+/// Bounds of every active display, in the global top-left-origin coordinates AX uses.
+fn displays() -> Vec<Rect> {
+    let mut ids = [0u32; 16];
+    let mut count = 0u32;
+    if unsafe { CGGetActiveDisplayList(ids.len() as u32, ids.as_mut_ptr(), &mut count) } != 0 {
+        return Vec::new();
+    }
+    ids[..count as usize]
+        .iter()
+        .map(|id| {
+            let r = unsafe { CGDisplayBounds(*id) };
+            Rect { x: r.origin.x, y: r.origin.y, width: r.size.width, height: r.size.height }
+        })
+        .collect()
+}
+
 impl Backend for AxBackend {
     fn name(&self) -> &'static str {
         crate::NAME
@@ -330,11 +470,9 @@ impl Backend for AxBackend {
         match action {
             Action::Click => {
                 let names: Vec<String> = e.action_names().map_err(err)?.iter().map(|n| n.to_string()).collect();
-                let chosen = CLICK_ACTIONS.iter().find(|a| names.iter().any(|n| n == *a)).ok_or_else(|| {
-                    BackendError::Unsupported(format!(
-                        "this element has no press action (it offers {names:?}); pointer input is not implemented yet"
-                    ))
-                })?;
+                let Some(chosen) = CLICK_ACTIONS.iter().find(|a| names.iter().any(|n| n == *a)) else {
+                    return self.pointer_click(node, &e);
+                };
                 e.perform_action(&CFString::from_static_string(chosen)).map_err(err)?;
                 Ok(ActionResult { route: ActionRoute::Semantic, effect: Effect::Unverifiable })
             }

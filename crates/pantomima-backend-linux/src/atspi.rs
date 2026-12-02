@@ -18,6 +18,12 @@ const SELECTION: &str = "org.a11y.atspi.Selection";
 const VALUE: &str = "org.a11y.atspi.Value";
 const PROPERTIES: &str = "org.freedesktop.DBus.Properties";
 const DEVICE_EVENT_CONTROLLER: &str = "org.a11y.atspi.DeviceEventController";
+const DEVICE_EVENT_CONTROLLER_PATH: &str = "/org/a11y/atspi/registry/deviceeventcontroller";
+const NULL_PATH: &str = "/org/a11y/atspi/null";
+/// AT-SPI coordinate type for screen coordinates.
+const SCREEN_COORDS: u32 = 0;
+/// Deeper than any real widget tree; stops a cycle in a broken tree.
+const MAX_DEPTH: usize = 64;
 
 /// How long to wait for an element to take focus before pressing keys.
 const FOCUS_TIMEOUT: Duration = Duration::from_secs(2);
@@ -302,7 +308,7 @@ impl AtspiBackend {
             .unwrap_or_default()
     }
 
-    fn parent(&self, node: &NodeId) -> Result<NodeId, BackendError> {
+    fn parent_node(&self, node: &NodeId) -> Result<NodeId, BackendError> {
         let v: OwnedValue = self.call(node, PROPERTIES, "Get", &(ACCESSIBLE, "Parent"))?;
         let (bus, path): (String, OwnedObjectPath) =
             v.try_into().map_err(|e| BackendError::Other(format!("AT-SPI Parent: {e}")))?;
@@ -357,7 +363,7 @@ impl AtspiBackend {
         if self.is_selected(node) {
             return Ok(ActionResult { route: ActionRoute::Semantic, effect: Effect::Confirmed });
         }
-        let parent = self.parent(node)?;
+        let parent = self.parent_node(node)?;
         if !self.interfaces(&parent).iter().any(|i| i == SELECTION) {
             return Err(BackendError::Unsupported(
                 "this element's parent has no AT-SPI Selection interface; try click instead".into(),
@@ -502,7 +508,7 @@ impl AtspiBackend {
         const KEY_SYM: u32 = 3;
         const LOCK_MODIFIERS: u32 = 5;
         const UNLOCK_MODIFIERS: u32 = 6;
-        let dec = node_id(REGISTRY, "/org/a11y/atspi/registry/deviceeventcontroller");
+        let dec = node_id(REGISTRY, DEVICE_EVENT_CONTROLLER_PATH);
         let send = |code: u32, kind: u32| -> Result<(), BackendError> {
             self.call::<_, ()>(&dec, DEVICE_EVENT_CONTROLLER, "GenerateKeyboardEvent", &(code as i32, "", kind))
                 .map_err(|e| match e {
@@ -539,7 +545,70 @@ impl AtspiBackend {
         self.call::<_, String>(node, TEXT, "GetText", &(0i32, -1i32)).ok()
     }
 
+    fn parent(&self, node: &NodeId) -> Option<NodeId> {
+        let (bus, path) = split(node).ok()?;
+        let reply = self
+            .conn
+            .call_method(Some(bus), path, Some("org.freedesktop.DBus.Properties"), "Get", &(ACCESSIBLE, "Parent"))
+            .ok()?;
+        let value: OwnedValue = reply.body().deserialize().ok()?;
+        let (bus, path) = <(String, OwnedObjectPath)>::try_from(value).ok()?;
+        (path.as_str() != NULL_PATH).then(|| node_id(&bus, path.as_str()))
+    }
+
+    /// The node's top-level window: its last ancestor below the application.
+    fn top_level(&self, node: &NodeId) -> NodeId {
+        let mut current = node.clone();
+        for _ in 0..MAX_DEPTH {
+            match self.parent(&current) {
+                Some(p) if !p.0.ends_with(ROOT_PATH) => current = p,
+                _ => break,
+            }
+        }
+        current
+    }
+
+    /// Click the centre of an element that has no AT-SPI action, with a pointer event that
+    /// the registry daemon injects through XTest. The real pointer moves.
+    fn pointer_click(&mut self, node: &NodeId) -> Result<ActionResult, BackendError> {
+        let info = async_io::block_on(self.fetch(node, self.interfaces.get(node).cloned()))?.0;
+        // The registry's own desktop extents are a fixed 1024x768, not the X screen, so
+        // the screen check is left to the window: the point must hit inside it.
+        let (x, y) = pantomima_core::pointer::click_point(info.bounds.as_ref(), &[])?;
+        let (x, y) = (x.round() as i32, y.round() as i32);
+        // Only the window is checked: AT-SPI hit tests ignore z-order (a GTK overlay
+        // reports the widget underneath), so they cannot tell whether something covers it.
+        let window = self.top_level(node);
+        let extents: Result<(i32, i32, i32, i32), _> = self.call(&window, COMPONENT, "GetExtents", &(SCREEN_COORDS,));
+        if let Ok((wx, wy, ww, wh)) = extents {
+            if ww > 0 && wh > 0 && (x < wx || y < wy || x >= wx + ww || y >= wy + wh) {
+                return Err(BackendError::NotActionable(format!(
+                    "the element's centre ({x}, {y}) is outside its window; scroll it into view"
+                )));
+            }
+        }
+        let dec = node_id(REGISTRY, DEVICE_EVENT_CONTROLLER_PATH);
+        // "b1c": press and release button 1 at (x, y).
+        self.call::<_, ()>(&dec, DEVICE_EVENT_CONTROLLER, "GenerateMouseEvent", &(x, y, "b1c")).map_err(
+            |e| match e {
+                BackendError::Gone => BackendError::Unsupported(
+                    "the AT-SPI registry cannot synthesize pointer input here (it needs X11 with XTest)".into(),
+                ),
+                other => other,
+            },
+        )?;
+        Ok(ActionResult { route: ActionRoute::ForegroundInput, effect: Effect::Unverifiable })
+    }
+
     fn click_action(&self, node: &NodeId) -> Result<Option<i32>, BackendError> {
+        // Asking an object without the interface makes ATK log a critical warning.
+        let has_action = match self.interfaces.get(node) {
+            Some(i) => i.iter().any(|i| i == ACTION),
+            None => self.interfaces(node).iter().any(|i| i == ACTION),
+        };
+        if !has_action {
+            return Ok(None);
+        }
         let actions: Vec<(String, String, String)> = match self.call(node, ACTION, "GetActions", &()) {
             Ok(a) => a,
             Err(BackendError::Gone) => return Ok(None),
@@ -621,11 +690,9 @@ impl Backend for AtspiBackend {
         self.last_action = Instant::now();
         match action {
             Action::Click => {
-                let index = self.click_action(node)?.ok_or_else(|| {
-                    BackendError::Unsupported(
-                        "this element exposes no AT-SPI action; pointer input is not implemented yet".into(),
-                    )
-                })?;
+                let Some(index) = self.click_action(node)? else {
+                    return self.pointer_click(node);
+                };
                 let ok: bool = self.call(node, ACTION, "DoAction", &(index,))?;
                 let effect = if ok { Effect::Unverifiable } else { Effect::SuspectedNoop };
                 Ok(ActionResult { route: ActionRoute::Semantic, effect })

@@ -2,6 +2,28 @@
 // Mirrors the GTK and WinForms test apps. Run: swift fixtures/apps/appkit_test_app.swift
 import AppKit
 
+/// A view with only a click handler and no accessibility action, like many custom
+/// controls: clicking it needs pointer input.
+final class Tile: NSView {
+    let onClick: () -> Void
+
+    init(label: String, onClick: @escaping () -> Void) {
+        self.onClick = onClick
+        super.init(frame: NSRect(x: 0, y: 0, width: 120, height: 30))
+        wantsLayer = true
+        layer?.backgroundColor = NSColor.systemBlue.cgColor
+        setAccessibilityElement(true)
+        setAccessibilityRole(.group)
+        setAccessibilityLabel(label)
+    }
+
+    required init?(coder: NSCoder) { fatalError("not used") }
+
+    override var intrinsicContentSize: NSSize { NSSize(width: 120, height: 30) }
+
+    override func mouseDown(with event: NSEvent) { onClick() }
+}
+
 final class Delegate: NSObject, NSApplicationDelegate, NSTableViewDataSource, NSTableViewDelegate,
     NSTabViewDelegate
 {
@@ -35,6 +57,23 @@ final class Delegate: NSObject, NSApplicationDelegate, NSTableViewDataSource, NS
         publish.isEnabled = false
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { publish.isEnabled = true }
         let wrap = NSButton(checkboxWithTitle: "Word wrap", target: nil, action: nil)
+
+        let status = self.status
+        let tile = Tile(label: "Color tile") { status.stringValue = "Tile clicked" }
+
+        // The same, but covered by a button: a pointer click would hit the button instead.
+        let covered = NSView(frame: NSRect(x: 0, y: 0, width: 120, height: 30))
+        covered.translatesAutoresizingMaskIntoConstraints = false
+        covered.widthAnchor.constraint(equalToConstant: 120).isActive = true
+        covered.heightAnchor.constraint(equalToConstant: 30).isActive = true
+        let hiddenTile = Tile(label: "Hidden tile") { status.stringValue = "Hidden tile clicked" }
+        let cover = NSButton(title: "Cover", target: nil, action: nil)
+        for view in [hiddenTile, cover] {
+            view.frame = covered.bounds
+            view.autoresizingMask = [.width, .height]
+            covered.addSubview(view)  // Later subviews draw on top.
+        }
+
 
         // Richer widgets, after the status label: a menu, a list, a pop-up button, tabs and a
         // slider. Each reports what happened in the status label.
@@ -88,7 +127,7 @@ final class Delegate: NSObject, NSApplicationDelegate, NSTableViewDataSource, NS
         slider.action = #selector(volumeChanged(_:))
 
         let stack = NSStackView(views: [
-            editor, save, cancel, publish, wrap, status, edit, scroll, size, tabs, slider,
+            editor, save, cancel, publish, wrap, tile, covered, status, edit, scroll, size, tabs, slider,
         ])
         stack.orientation = .vertical
         stack.alignment = .leading

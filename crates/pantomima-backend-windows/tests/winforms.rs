@@ -236,6 +236,34 @@ fn sets_slider_values() {
     assert_eq!(e.kind, ErrorKind::Unsupported);
 }
 
+#[test]
+fn clicks_an_element_without_actions_with_the_pointer() {
+    if !enabled() {
+        return;
+    }
+    let (_app, mut s) = start();
+    let tile = within(r#"text="Color tile""#);
+    let info = s.info(&tile, T).unwrap();
+    assert!(info.bounds.is_some_and(|b| b.width > 0.0 && b.height > 0.0), "{info:?}");
+    let r = s.act(&tile, &Action::Click, T).unwrap();
+    assert_eq!((r.route, r.effect), (ActionRoute::ForegroundInput, Effect::Unverifiable));
+    s.wait_for(&within(r#"text="Tile clicked""#), WaitState::Visible, T).unwrap();
+}
+
+#[test]
+fn refuses_a_pointer_click_on_a_covered_element() {
+    if !enabled() {
+        return;
+    }
+    let (_app, mut s) = start();
+    let e = s.act(&within(r#"text="Hidden tile""#), &Action::Click, T).unwrap_err();
+    assert_eq!(e.kind, ErrorKind::NotActionable, "{e:?}");
+    assert!(e.message.contains("Cover"), "{}", e.message);
+    // Give a click that slipped through time to land, then check it did not.
+    std::thread::sleep(Duration::from_millis(300));
+    assert_eq!(s.count(&within(r#"text="Hidden tile clicked""#)).unwrap(), 0);
+}
+
 /// Not a pass/fail check: prints how long a snapshot of the test app takes, so CI
 /// logs show the cost of a tree walk on each platform.
 #[test]

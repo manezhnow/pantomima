@@ -41,6 +41,31 @@ $timer.Start()
 $wrap = New-Object System.Windows.Forms.CheckBox
 $wrap.Text = "Word wrap"
 
+# A control with only a click handler and no UIA pattern, like many custom controls:
+# clicking it needs pointer input.
+$tile = New-Object System.Windows.Forms.Panel
+$tile.AccessibleName = "Color tile"
+$tile.BackColor = [System.Drawing.Color]::SteelBlue
+$tile.Width = 120
+$tile.Height = 30
+$tile.Add_Click({ $status.Text = "Tile clicked" })
+
+# The same, but covered by a button: a pointer click would hit the button instead.
+$covered = New-Object System.Windows.Forms.Panel
+$covered.Width = 120
+$covered.Height = 30
+$hiddenTile = New-Object System.Windows.Forms.Panel
+$hiddenTile.AccessibleName = "Hidden tile"
+$hiddenTile.Dock = "Fill"
+$hiddenTile.Add_Click({ $status.Text = "Hidden tile clicked" })
+$cover = New-Object System.Windows.Forms.Button
+$cover.Text = "Cover"
+$cover.Dock = "Fill"
+$covered.Controls.Add($hiddenTile)
+$covered.Controls.Add($cover)
+$cover.BringToFront()
+
+
 # Richer widgets, after the status label: a menu, a list, a combobox, tabs and a slider.
 # Each reports what happened in the status label.
 $menu = New-Object System.Windows.Forms.MenuStrip
@@ -92,7 +117,7 @@ $volume.Value = 20
 $volume.Width = 300
 $volume.Add_ValueChanged({ $status.Text = "Volume: " + $volume.Value })
 
-foreach ($c in @($editor, $save, $cancel, $publish, $wrap, $status, $fruits, $size, $tabs, $volume)) {
+foreach ($c in @($editor, $save, $cancel, $publish, $wrap, $tile, $covered, $status, $fruits, $size, $tabs, $volume)) {
     $panel.Controls.Add($c)
 }
 $form.Controls.Add($panel)

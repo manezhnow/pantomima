@@ -35,6 +35,9 @@ pub enum BackendError {
         option: String,
         options: Vec<String>,
     },
+    /// The element exists but cannot take this action, for example a pointer click
+    /// on an element that is off-screen or covered.
+    NotActionable(String),
     Other(String),
 }
 
@@ -46,6 +49,7 @@ impl std::fmt::Display for BackendError {
             BackendError::NoSuchOption { option, options } => {
                 write!(f, "no option named `{option}`; options are {options:?}")
             }
+            BackendError::NotActionable(m) => write!(f, "{m}"),
             BackendError::Other(m) => write!(f, "{m}"),
         }
     }
@@ -76,6 +80,8 @@ pub trait Backend: Send {
     }
 
     /// Perform an action. Backends try semantic routes first and report the
-    /// route they used and whether the effect was confirmed.
+    /// route they used and whether the effect was confirmed. A click on an
+    /// element with no accessibility action falls back to pointer input at the
+    /// centre of its bounds (see [`crate::pointer`]).
     fn perform(&mut self, node: &NodeId, action: &Action) -> Result<ActionResult, BackendError>;
 }

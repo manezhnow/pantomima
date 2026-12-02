@@ -47,6 +47,7 @@ impl From<BackendError> for EngineError {
                 EngineError::new(ErrorKind::NotActionable, format!("no option named `{option}`"))
                     .hint(format!("the options are: {}", options.join(", ")))
             }
+            BackendError::NotActionable(m) => EngineError::new(ErrorKind::NotActionable, m),
             other => EngineError::new(ErrorKind::Backend, other.to_string()),
         }
     }

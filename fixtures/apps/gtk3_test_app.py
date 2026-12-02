@@ -31,6 +31,13 @@ GLib.timeout_add(800, lambda: publish.set_sensitive(True) and False)
 
 wrap = Gtk.CheckButton(label="Word wrap")
 
+# A widget with only a click handler and no accessibility action, like many custom
+# controls: clicking it needs pointer input.
+tile = Gtk.EventBox()
+tile.add(Gtk.Label(label="Tile"))
+tile.get_accessible().set_name("Color tile")
+tile.connect("button-press-event", lambda *_: status.set_text("Tile clicked"))
+
 # Richer widgets, after the status label: a menu, a list, a combobox, tabs and a slider.
 # Each reports what happened in the status label.
 menubar = Gtk.MenuBar()
@@ -71,7 +78,7 @@ volume.get_accessible().set_name("Volume")
 volume.set_value(20)
 volume.connect("value-changed", lambda s: status.set_text("Volume: %d" % s.get_value()))
 
-for widget in (editor, save, cancel, publish, wrap, status, fruits, size, tabs, volume):
+for widget in (editor, save, cancel, publish, wrap, tile, status, fruits, size, tabs, volume):
     box.add(widget)
 
 outer.add(menubar)
