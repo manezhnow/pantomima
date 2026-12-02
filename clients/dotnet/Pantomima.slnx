@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Pantomima.NUnit/Pantomima.NUnit.csproj" />
+    <Project Path="src/Pantomima.Xunit/Pantomima.Xunit.csproj" />
+    <Project Path="src/Pantomima/Pantomima.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Pantomima.E2E.Tests/Pantomima.E2E.Tests.csproj" />
+    <Project Path="tests/Pantomima.NUnit.Tests/Pantomima.NUnit.Tests.csproj" />
+    <Project Path="tests/Pantomima.Tests/Pantomima.Tests.csproj" />
+  </Folder>
+</Solution>
