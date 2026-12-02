@@ -27,6 +27,7 @@ const TRANSACTION_TIMEOUT: Duration = Duration::from_secs(5);
 const CACHE_TTL: Duration = Duration::from_millis(250);
 
 const CHECKBOX: i32 = 50002;
+const COMBOBOX: i32 = 50003;
 const MENU_ITEM: i32 = 50011;
 const SLIDER: i32 = 50015;
 
@@ -348,12 +349,18 @@ impl UiaBackend {
     /// the MSAA proxy) return no children to a cache request; for those, walk the control
     /// view one sibling at a time. `parent_id` names children that have no runtime id.
     fn children_of(&mut self, parent: &UIElement, parent_id: &str) -> Result<Vec<NodeId>, BackendError> {
+        // A combobox without ExpandCollapse is a WinForms one, through the MSAA proxy: asking
+        // for its children while its drop-down is open overflows the proxy's stack, and while
+        // closed it has none worth reporting (its items are unreachable, its button is internal).
+        if cached_i32(parent, UIProperty::ControlType) == Some(COMBOBOX)
+            && !cached_bool(parent, UIProperty::IsExpandCollapsePatternAvailable).unwrap_or(false)
+        {
+            return Ok(Vec::new());
+        }
         let updated = parent.build_updated_cache(&self.children_request).map_err(err)?;
         // A null array (no children) comes back as an error.
         let mut children = updated.get_cached_children().unwrap_or_default();
-        // Not into a combobox: walking an open WinForms drop-down overflows the MSAA proxy's
-        // stack, and its items are not reachable while it is closed anyway.
-        if children.is_empty() && parent.get_control_type().is_ok_and(|t| t != ControlType::ComboBox) {
+        if children.is_empty() {
             children = self.walk_children(parent);
         }
         let now = Instant::now();
