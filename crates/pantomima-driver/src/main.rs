@@ -147,7 +147,7 @@ fn dispatch(session: &mut Session, method: &str, params: Value) -> Result<Value,
         }
         "locator.info" => {
             let p: SelectorParams = parse(params)?;
-            Ok(to_value(&session.info(&p.selector).map_err(engine_error)?))
+            Ok(to_value(&session.info(&p.selector, timeout(p.timeout_ms)).map_err(engine_error)?))
         }
         "locator.click" | "locator.fill" | "locator.press" => {
             let p: SelectorParams = parse(params)?;

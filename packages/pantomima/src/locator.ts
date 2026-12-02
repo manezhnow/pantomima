@@ -1,4 +1,4 @@
-import type { Connection } from './connection.js';
+import { PantomimaError, type Connection } from './connection.js';
 import type { ActionResult, ElementInfo, Role } from './protocol.js';
 
 export interface TextOptions {
@@ -116,9 +116,12 @@ export class Locator extends Scope {
     return this.connection.send('locator.count', { selector: this.selector });
   }
 
-  /** Everything the driver knows about the single matching element, right now. */
-  info(): Promise<ElementInfo> {
-    return this.connection.send('locator.info', { selector: this.selector });
+  /**
+   * Everything the driver knows about the single matching element. Waits up to
+   * `timeout` ms (default 5000) for a match to appear; `timeout: 0` reads once.
+   */
+  info(options: { timeout?: number } = {}): Promise<ElementInfo> {
+    return this.connection.send('locator.info', { selector: this.selector, timeoutMs: options.timeout });
   }
 
   async name(): Promise<string> {
@@ -130,7 +133,13 @@ export class Locator extends Scope {
   }
 
   async isVisible(): Promise<boolean> {
-    return (await this.count()) > 0 && (await this.info()).states.visible;
+    // Like Playwright, isVisible() never waits: a missing element is just not visible.
+    try {
+      return (await this.info({ timeout: 0 })).states.visible;
+    } catch (e) {
+      if (e instanceof PantomimaError && e.kind === 'timeout') return false;
+      throw e;
+    }
   }
 
   async isEnabled(): Promise<boolean> {

@@ -24,7 +24,7 @@ function matches(actual: string, expected: Matcher): boolean {
 
 async function tryInfo(locator: Locator): Promise<ElementInfo | undefined> {
   try {
-    return (await locator.count()) === 1 ? await locator.info() : undefined;
+    return (await locator.count()) === 1 ? await locator.info({ timeout: 0 }) : undefined;
   } catch {
     return undefined;
   }

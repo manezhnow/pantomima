@@ -14,6 +14,8 @@ use pantomima_core::{Action, Session, SnapshotOptions, WaitState};
 use pantomima_protocol::{ActionRoute, Effect, ErrorKind};
 
 const WINDOW: &str = r#"role=window[name="Pantomima Test App"]"#;
+/// How long a state read may wait for its element.
+const T: Duration = Duration::from_secs(5);
 
 struct App {
     child: Child,
@@ -62,7 +64,7 @@ fn reads_the_tree() {
     ] {
         assert!(snap.text.contains(line), "missing `{line}` in\n{}", snap.text);
     }
-    let save = s.info(&within(r#"role=button[name="Save"]"#)).unwrap();
+    let save = s.info(&within(r#"role=button[name="Save"]"#), T).unwrap();
     // at-spi2-core renamed "push button" to "button"; both map to Role::Button.
     assert!(matches!(save.native_role.as_deref(), Some("push button" | "button")), "{:?}", save.native_role);
     assert!(save.bounds.is_some_and(|b| b.width > 0.0 && b.height > 0.0));
@@ -76,14 +78,14 @@ fn fills_and_clicks() {
     let (_app, mut s) = start();
     let r = s.act(&within("role=textbox"), &Action::Fill("hello".into()), Duration::from_secs(5)).unwrap();
     assert_eq!((r.route, r.effect), (ActionRoute::Semantic, Effect::Confirmed));
-    assert_eq!(s.info(&within("role=textbox")).unwrap().value.as_deref(), Some("hello"));
+    assert_eq!(s.info(&within("role=textbox"), T).unwrap().value.as_deref(), Some("hello"));
 
     s.act(&within(r#"role=button[name="Save"]"#), &Action::Click, Duration::from_secs(5)).unwrap();
     s.wait_for(&within(r#"text="Saved: hello""#), WaitState::Visible, Duration::from_secs(5)).unwrap();
 
     s.act(&within("role=checkbox"), &Action::Click, Duration::from_secs(5)).unwrap();
     let deadline = std::time::Instant::now() + Duration::from_secs(5);
-    while s.info(&within("role=checkbox")).unwrap().states.checked != Some(true) {
+    while s.info(&within("role=checkbox"), T).unwrap().states.checked != Some(true) {
         assert!(std::time::Instant::now() < deadline, "checkbox never became checked");
         std::thread::sleep(Duration::from_millis(50));
     }

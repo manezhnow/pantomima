@@ -116,14 +116,36 @@ impl Session {
         Ok(self.query(selector)?.len())
     }
 
-    /// Info for the single element the selector matches, without waiting.
-    pub fn info(&mut self, selector: &str) -> Result<ElementInfo, EngineError> {
-        let nodes = self.query(selector)?;
-        match nodes.len() {
-            0 => Err(EngineError::new(ErrorKind::Timeout, format!("no element matches `{selector}`"))
-                .hint("take a snapshot to see what is on screen")),
-            1 => Ok(self.backend.info(&nodes[0])?),
-            _ => Err(self.strict_violation(selector, &nodes)),
+    /// Info for the single element the selector matches.
+    ///
+    /// Waits up to `timeout` for a match to appear, like Playwright's
+    /// `isChecked()` or `inputValue()`: a tree walk can miss an element for a
+    /// moment while the app is busy redrawing. Several matches fail at once
+    /// (strict mode). A zero timeout reads once and never waits.
+    pub fn info(&mut self, selector: &str, timeout: Duration) -> Result<ElementInfo, EngineError> {
+        let deadline = Instant::now() + timeout;
+        loop {
+            let nodes = self.query(selector)?;
+            match nodes.len() {
+                0 => {}
+                1 => match self.backend.info(&nodes[0]) {
+                    Ok(info) => return Ok(info),
+                    Err(BackendError::Gone) => {}
+                    Err(e) => return Err(e.into()),
+                },
+                _ => return Err(self.strict_violation(selector, &nodes)),
+            }
+            if Instant::now() >= deadline {
+                let message = if timeout.is_zero() {
+                    format!("no element matches `{selector}`")
+                } else {
+                    format!("timed out after {}ms: no element matches `{selector}`", timeout.as_millis())
+                };
+                return Err(
+                    EngineError::new(ErrorKind::Timeout, message).hint("take a snapshot to see what is on screen")
+                );
+            }
+            std::thread::sleep(POLL_INTERVAL);
         }
     }
 
