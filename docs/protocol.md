@@ -25,7 +25,7 @@ prints the reason to stderr and exits with code 2.
 | `windows.list` | none | `ElementInfo[]` for top-level windows |
 | `snapshot` | `{ scope?: selector, depth?: number }` | `{ snapshotId, text }` |
 | `locator.count` | `{ selector }` | `number` |
-| `locator.info` | `{ selector }` | `ElementInfo` of the single match, no waiting |
+| `locator.info` | `{ selector, timeoutMs? }` | `ElementInfo` of the single match; waits for a match like actions do, `timeoutMs: 0` reads once |
 | `locator.click` | `{ selector, timeoutMs? }` | `ActionResult` |
 | `locator.fill` | `{ selector, text, timeoutMs? }` | `ActionResult` |
 | `locator.press` | `{ selector, key, timeoutMs? }` | `ActionResult` |

@@ -12,6 +12,8 @@ fn session() -> Session {
 }
 
 const SHORT: Duration = Duration::from_millis(150);
+/// How long a state read may wait for its element.
+const T: Duration = Duration::from_secs(5);
 
 #[test]
 fn lists_windows() {
@@ -29,7 +31,7 @@ fn queries_by_role_name_text_and_testid() {
     assert_eq!(s.count(r#"role=window[name~="notepad"] >> role=button"#).unwrap(), 4);
     assert_eq!(s.count("testid=editor").unwrap(), 1);
     assert_eq!(s.count(r#"text="Ready""#).unwrap(), 1);
-    assert_eq!(s.info("role=menuitem >> nth=-1").unwrap().name, "Edit");
+    assert_eq!(s.info("role=menuitem >> nth=-1", T).unwrap().name, "Edit");
 }
 
 #[test]
@@ -37,13 +39,13 @@ fn click_and_fill_report_route_and_effect() {
     let mut s = session();
     let r = s.act(r#"role=button[name="Save"]"#, &Action::Click, SHORT).unwrap();
     assert_eq!((r.route, r.effect), (ActionRoute::Semantic, Effect::Confirmed));
-    assert_eq!(s.info("testid=status").unwrap().name, "Saved");
+    assert_eq!(s.info("testid=status", T).unwrap().name, "Saved");
 
     s.act("testid=editor", &Action::Fill("hello".into()), SHORT).unwrap();
-    assert_eq!(s.info("testid=editor").unwrap().value.as_deref(), Some("hello"));
+    assert_eq!(s.info("testid=editor", T).unwrap().value.as_deref(), Some("hello"));
 
     s.act("role=checkbox", &Action::Click, SHORT).unwrap();
-    assert_eq!(s.info("role=checkbox").unwrap().states.checked, Some(true));
+    assert_eq!(s.info("role=checkbox", T).unwrap().states.checked, Some(true));
 }
 
 #[test]
@@ -102,7 +104,7 @@ fn snapshot_renders_visible_tree_with_refs() {
     assert_eq!(snap.text, expected);
 
     s.act("ref=s1e7", &Action::Click, SHORT).unwrap();
-    assert_eq!(s.info("testid=status").unwrap().name, "Saved");
+    assert_eq!(s.info("testid=status", T).unwrap().name, "Saved");
 }
 
 #[test]
@@ -121,4 +123,25 @@ fn snapshot_can_be_scoped_and_depth_limited() {
     let snap =
         s.snapshot(&SnapshotOptions { scope: Some(r#"role=group[name="Actions"]"#.into()), depth: Some(0) }).unwrap();
     assert_eq!(snap.text, "- group \"Actions\" [ref=s1e1]\n");
+}
+
+#[test]
+fn info_waits_for_a_match_unless_timeout_is_zero() {
+    let mut s = session();
+    let start = Instant::now();
+    let e = s.info("role=slider", Duration::ZERO).unwrap_err();
+    assert_eq!(e.kind, ErrorKind::Timeout);
+    assert!(start.elapsed() < SHORT, "a zero timeout must not wait");
+
+    let start = Instant::now();
+    let e = s.info("role=slider", SHORT).unwrap_err();
+    assert_eq!(e.kind, ErrorKind::Timeout);
+    assert!(start.elapsed() >= SHORT, "should have retried until the timeout");
+    assert!(e.message.contains("timed out after 150ms"), "{}", e.message);
+
+    // Strict mode still fails at once, without waiting out the timeout.
+    let start = Instant::now();
+    let e = s.info("role=button", T).unwrap_err();
+    assert_eq!(e.kind, ErrorKind::StrictModeViolation);
+    assert!(start.elapsed() < Duration::from_secs(1));
 }

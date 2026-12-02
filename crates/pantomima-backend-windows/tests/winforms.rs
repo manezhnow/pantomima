@@ -13,6 +13,8 @@ use pantomima_core::{Action, Session, SnapshotOptions, WaitState};
 use pantomima_protocol::{ActionRoute, Effect, ErrorKind};
 
 const WINDOW: &str = r#"role=window[name="Pantomima Test App"]"#;
+/// How long a state read may wait for its element.
+const T: Duration = Duration::from_secs(5);
 
 struct App {
     child: Child,
@@ -63,7 +65,7 @@ fn reads_the_tree() {
     ] {
         assert!(snap.text.contains(line), "missing `{line}` in\n{}", snap.text);
     }
-    let save = s.info(&within("testid=save")).unwrap();
+    let save = s.info(&within("testid=save"), T).unwrap();
     assert_eq!(save.name, "Save");
     assert!(save.bounds.is_some_and(|b| b.width > 0.0 && b.height > 0.0));
 }
@@ -83,7 +85,7 @@ fn fills_clicks_and_toggles() {
     let r = s.act(&within("role=checkbox"), &Action::Click, Duration::from_secs(5)).unwrap();
     assert_eq!(r.effect, Effect::Confirmed);
     let deadline = Instant::now() + Duration::from_secs(5);
-    while s.info(&within("role=checkbox")).unwrap().states.checked != Some(true) {
+    while s.info(&within("role=checkbox"), T).unwrap().states.checked != Some(true) {
         assert!(Instant::now() < deadline, "checkbox never became checked");
         std::thread::sleep(Duration::from_millis(50));
     }
