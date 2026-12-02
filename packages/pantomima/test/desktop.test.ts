@@ -56,6 +56,17 @@ describe('Desktop over the mock backend', () => {
     });
   });
 
+  it('inspects the focused window with selectors that find each element', async () => {
+    const inspection = await desktop.inspect();
+    assert.equal(inspection.window?.name, 'Untitled - Notepad');
+    const save = inspection.elements.find((e) => e.info.name === 'Save');
+    assert.equal(save?.selector, 'window="Untitled - Notepad" >> testid=save');
+    for (const e of inspection.elements) assert.equal(await desktop.locator(e.selector).count(), 1, e.selector);
+    assert.match(inspection.text, /- button "Save" \[ref=s\d+e\d+\]  → testid=save/);
+    const scoped = await desktop.inspect({ scope: desktop.getByRole('group'), depth: 1 });
+    assert.equal(scoped.elements[0]?.selector, 'role=group');
+  });
+
   it('acts on refs from the latest snapshot', async () => {
     const snap = await desktop.snapshot({ scope: desktop.getByRole('group'), depth: 1 });
     const line = snap.text.split('\n').find((l) => l.includes('checkbox "Word wrap"'));

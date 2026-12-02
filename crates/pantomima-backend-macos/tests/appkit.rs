@@ -10,7 +10,7 @@ use std::process::{Child, Command};
 use std::sync::OnceLock;
 use std::time::Duration;
 
-use pantomima_core::{Action, Session, SnapshotOptions, WaitState};
+use pantomima_core::{Action, InspectOptions, Session, SnapshotOptions, WaitState};
 use pantomima_protocol::{ActionRoute, Effect, ErrorKind};
 
 const WINDOW: &str = r#"window="Pantomima Test App""#;
@@ -144,4 +144,23 @@ fn snapshot_timing() {
     let per_element = per / elements as u32;
     println!("snapshot of {elements} elements: {per:?} per snapshot, {per_element:?} per element");
     eprintln!("snapshot of {elements} elements: {per:?} per snapshot, {per_element:?} per element");
+}
+
+#[test]
+fn inspect_suggests_selectors_that_find_each_element() {
+    if !enabled() {
+        return;
+    }
+    let (_app, mut s) = start();
+    let i = s.inspect(&InspectOptions { scope: Some(WINDOW.into()), ..Default::default() }).unwrap();
+    assert_eq!(i.window.as_ref().map(|w| w.name.as_str()), Some("Pantomima Test App"));
+    assert!(i.elements.len() > 5, "{}", i.text);
+    for e in &i.elements {
+        assert_eq!(s.count(&e.selector).unwrap(), 1, "`{}` in\n{}", e.selector, i.text);
+    }
+    let save = i.elements.iter().find(|e| e.info.name == "Save").expect("a Save button");
+    assert!(save.selector.starts_with(WINDOW), "{}", save.selector);
+    // Which window has focus on a CI runner is up to the runner; asking must work.
+    let focused = s.focused_window().unwrap();
+    eprintln!("focused window: {:?}", focused.map(|_| s.inspect(&InspectOptions::default()).unwrap().window));
 }
