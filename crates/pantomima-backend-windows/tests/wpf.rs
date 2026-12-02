@@ -263,13 +263,29 @@ fn inspect_suggests_selectors_that_find_each_element() {
     assert!(save.selector.starts_with(WINDOW), "{}", save.selector);
 }
 
+/// Benchmark budgets, all in one place so backend work (one subtree read instead of a call per
+/// node) can tighten them. Generous on purpose: CI runners vary, so these catch order-of-magnitude
+/// regressions and the job summary shows the trend.
+mod budgets {
+    use std::time::Duration;
+
+    pub const GENERAL_SNAPSHOT: Duration = Duration::from_secs(2);
+    pub const GENERAL_QUERY: Duration = Duration::from_secs(1);
+    pub const GENERAL_CLICK: Duration = Duration::from_secs(1);
+    pub const ORDERS_SNAPSHOT: Duration = Duration::from_secs(10);
+    pub const ORDERS_QUERY: Duration = Duration::from_secs(5);
+    pub const ORDERS_INFO: Duration = Duration::from_secs(5);
+    pub const CATALOG_SNAPSHOT: Duration = Duration::from_secs(60);
+    pub const CATALOG_QUERY: Duration = Duration::from_secs(60);
+    pub const CATALOG_CLICK: Duration = Duration::from_secs(60);
+}
+
 /// One timed operation, for the benchmark report.
 struct Sample {
     name: &'static str,
     elements: usize,
     per_op: Duration,
-    /// Fails the run when exceeded. Generous on purpose: CI runners vary; this catches order-of-magnitude
-    /// regressions, the numbers in the report show the trend.
+    /// Fails the run when exceeded (see `budgets`).
     budget: Duration,
 }
 
@@ -300,19 +316,19 @@ fn benchmark() {
         name: "General: snapshot",
         elements: n,
         per_op: time(10, || s.snapshot(&options).unwrap()),
-        budget: Duration::from_secs(2),
+        budget: budgets::GENERAL_SNAPSHOT,
     });
     samples.push(Sample {
         name: "General: query by test id",
         elements: n,
         per_op: time(10, || s.count(&within("testid=wrap")).unwrap()),
-        budget: Duration::from_secs(1),
+        budget: budgets::GENERAL_QUERY,
     });
     samples.push(Sample {
         name: "General: click",
         elements: n,
         per_op: time(10, || s.act(&within("testid=save"), &Action::Click, T).unwrap()),
-        budget: Duration::from_secs(1),
+        budget: budgets::GENERAL_CLICK,
     });
 
     open_tab(&mut s, "Orders", "testid=orders");
@@ -322,19 +338,19 @@ fn benchmark() {
         name: "Orders (virtualized 5000 rows): snapshot",
         elements: n,
         per_op: time(5, || s.snapshot(&options).unwrap()),
-        budget: Duration::from_secs(10),
+        budget: budgets::ORDERS_SNAPSHOT,
     });
     samples.push(Sample {
         name: "Orders: query by text",
         elements: n,
         per_op: time(5, || s.count(&within(r#"text="Kowalski""#)).unwrap()),
-        budget: Duration::from_secs(5),
+        budget: budgets::ORDERS_QUERY,
     });
     samples.push(Sample {
         name: "Orders: info",
         elements: n,
         per_op: time(5, || s.info(&within("testid=find"), T).unwrap()),
-        budget: Duration::from_secs(5),
+        budget: budgets::ORDERS_INFO,
     });
 
     open_tab(&mut s, "Catalog", r#"role=listitem[name="Part 3000"]"#);
@@ -343,13 +359,13 @@ fn benchmark() {
         name: "Catalog (3000 realized items): snapshot",
         elements: n,
         per_op: time(3, || s.snapshot(&options).unwrap()),
-        budget: Duration::from_secs(60),
+        budget: budgets::CATALOG_SNAPSHOT,
     });
     samples.push(Sample {
         name: "Catalog: query the last item",
         elements: n,
         per_op: time(3, || s.count(&within(r#"role=listitem[name="Part 3000"]"#)).unwrap()),
-        budget: Duration::from_secs(60),
+        budget: budgets::CATALOG_QUERY,
     });
     samples.push(Sample {
         name: "Catalog: click the last item",
@@ -357,7 +373,7 @@ fn benchmark() {
         per_op: time(3, || {
             s.act(&within(r#"role=listitem[name="Part 3000"]"#), &Action::Click, Duration::from_secs(60)).unwrap()
         }),
-        budget: Duration::from_secs(60),
+        budget: budgets::CATALOG_CLICK,
     });
 
     let mut report = String::from("### WPF benchmark\n\n| Operation | Elements | Time per op | Per element | Budget |\n| --- | ---: | ---: | ---: | ---: |\n");
