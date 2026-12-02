@@ -67,13 +67,12 @@ its bounds:
 | Platform | Input | Route |
 | --- | --- | --- |
 | Windows | `SendInput` (the cursor moves) | `foreground_input` |
-| macOS | mouse events posted to the app with `CGEventPostToPid` | `background_input` |
+| macOS | mouse events posted to the app with `CGEventPostToPid` | `background_input`, or `foreground_input` when the app or window had to be raised first |
 | Linux (X11) | `DeviceEventController.GenerateMouseEvent`, injected with XTest | `foreground_input` |
 
 The click fails with `not_actionable` when the element reports no bounds, its centre is
 off-screen (on Linux: outside its window), or a hit test finds another element on top
-(Windows and macOS; AT-SPI hit tests ignore z-order, so Linux cannot check this). A macOS
-window that is not key may take the first click to become key, as it would for a person.
+(Windows and macOS; AT-SPI hit tests ignore z-order, so Linux cannot check this).
 
 ## Selectors
 

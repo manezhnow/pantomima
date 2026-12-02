@@ -134,7 +134,9 @@ fn clicks_an_element_without_actions_with_the_pointer() {
     let info = s.info(&tile, T).unwrap();
     assert!(info.bounds.is_some_and(|b| b.width > 0.0 && b.height > 0.0), "{info:?}");
     let r = s.act(&tile, &Action::Click, T).unwrap();
-    assert_eq!((r.route, r.effect), (ActionRoute::BackgroundInput, Effect::Unverifiable));
+    // Background when the app is already frontmost; foreground when it had to be raised.
+    assert!(matches!(r.route, ActionRoute::BackgroundInput | ActionRoute::ForegroundInput), "{r:?}");
+    assert_eq!(r.effect, Effect::Unverifiable);
     s.wait_for(&within(r#"text="Tile clicked""#), WaitState::Visible, T).unwrap();
 }
 

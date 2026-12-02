@@ -244,8 +244,8 @@ impl AxBackend {
 
 impl AxBackend {
     /// Click the centre of an element that has no press action, with mouse events posted
-    /// straight to its app (CGEventPostToPid). The cursor does not move and the app is not
-    /// activated. Refuses when the centre is off-screen or another element of the app is on top.
+    /// straight to its app (CGEventPostToPid). The cursor does not move. If the app is not
+    /// frontmost or the window not main, they are raised first and the route is foreground. Refuses when the centre is off-screen or another element of the app is on top.
     fn pointer_click(&mut self, node: &NodeId, e: &AXUIElement) -> Result<ActionResult, BackendError> {
         let info = self.info(node)?;
         let (x, y) = pantomima_core::pointer::click_point(info.bounds.as_ref(), &displays())?;
@@ -276,6 +276,10 @@ impl AxBackend {
             return Err(covered(&what));
         }
 
+        // A window that is not key swallows the first click to become key, so bring the
+        // app and the element's window forward first when they are not already.
+        let raised = raise(&app, e);
+
         let window = window_number_at(pid, x, y);
         let post = |kind: u32| -> Result<(), BackendError> {
             let event = unsafe { CGEventCreateMouseEvent(std::ptr::null(), kind, Point { x, y }, LEFT_BUTTON) };
@@ -299,8 +303,30 @@ impl AxBackend {
         // Some controls track the press and ignore a release that arrives in the same instant.
         std::thread::sleep(std::time::Duration::from_millis(30));
         post(LEFT_MOUSE_UP)?;
-        Ok(ActionResult { route: ActionRoute::BackgroundInput, effect: Effect::Unverifiable })
+        let route = if raised { ActionRoute::ForegroundInput } else { ActionRoute::BackgroundInput };
+        Ok(ActionResult { route, effect: Effect::Unverifiable })
     }
+}
+
+/// Make `app` frontmost and the window holding `e` its main window, unless they already
+/// are, and wait (up to a second) until they are. Returns whether anything had to change.
+fn raise(app: &AXUIElement, e: &AXUIElement) -> bool {
+    let window = e.attribute(&AXAttribute::window()).ok();
+    let is = |el: &AXUIElement, attr: AXAttribute<CFBoolean>| el.attribute(&attr).map(bool::from).unwrap_or(true);
+    let ready = || is(app, AXAttribute::frontmost()) && window.as_ref().is_none_or(|w| is(w, AXAttribute::main()));
+    if ready() {
+        return false;
+    }
+    let _ = app.set_attribute(&AXAttribute::frontmost(), CFBoolean::true_value());
+    if let Some(w) = &window {
+        let _ = w.set_attribute(&AXAttribute::main(), CFBoolean::true_value());
+        let _ = w.perform_action(&CFString::from_static_string("AXRaise"));
+    }
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(1);
+    while !ready() && std::time::Instant::now() < deadline {
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    true
 }
 
 /// The element and its ancestors, up to its application.
