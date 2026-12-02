@@ -369,9 +369,9 @@ fn benchmark() {
         budget: budgets::ORDERS_INFO,
     });
 
-    // 1500, not more: the backend reads children one parent at a time, and WPF builds a peer per
-    // item for each such call on its UI thread. At 3000 items one call on the list takes longer than
-    // the 5 s UIA timeout, so the list cannot be read at all until a subtree is read in one request.
+    // 1500, not more: the backend reads children one parent at a time, and WPF builds the list's
+    // item peers on its UI thread to answer. With 3000 items, calls kept outlasting the 5 s UIA
+    // timeout on CI for a minute, so the list could not be read until a subtree is read in one request.
     // Selecting the tab makes WPF realize 1500 list items on its UI thread, which can take longer
     // than a UIA call may wait: calls in that window time out, and the wait tries again.
     let opened = Instant::now();
