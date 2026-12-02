@@ -1,0 +1,60 @@
+name: Test runner
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-runner-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  gtk-suite:
+    name: "@pantomima/test suite (GTK app over AT-SPI)"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install desktop test dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xvfb dbus dbus-x11 at-spi2-core libatk-bridge2.0-0 python3-gi gir1.2-gtk-3.0
+
+      - name: Install Rust
+        run: rustup toolchain install stable --profile minimal && rustup default stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Build driver
+        run: cargo build -p pantomima-driver
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install packages
+        run: pnpm install --frozen-lockfile
+
+      - name: Build packages
+        run: pnpm build
+
+      - name: Run the example suite
+        env:
+          PANTOMIMA_PYTHON: /usr/bin/python3
+          PANTOMIMA_TEST_OUTPUT_DIR: ${{ github.workspace }}/test-results
+        run: scripts/with-linux-desktop.sh pnpm --filter @pantomima/test test:e2e
+
+      - name: Upload failure artifacts
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: test-results
+          if-no-files-found: ignore

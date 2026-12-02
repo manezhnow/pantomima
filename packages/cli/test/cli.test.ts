@@ -42,4 +42,22 @@ describe('pantomima CLI', () => {
     assert.equal(text, 'window "Untitled - Notepad" (pid 101)\ndialog "Tip of the day" (pid 202)');
     assert.equal((await capture(['count', 'app=202 >> role=button'])).text, '1');
   });
+
+  it('keeps refs between commands in a session', async () => {
+    const session = ['--session', `cli-test-${process.pid}`];
+    const started = await capture(['session', 'start', ...session]);
+    assert.match(started.text, /started \(backend mock, pid \d+\)/);
+    try {
+      const snap = await capture(['snapshot', '--scope', 'role=group', '--depth', '1', ...session]);
+      const ref = snap.text.match(/checkbox "Word wrap" \[ref=(\w+)\]/)?.[1];
+      assert.ok(ref, snap.text);
+      // A new command, a new client: the ref still resolves in the session.
+      assert.equal((await capture(['click', ref, ...session])).code, 0);
+      const status = JSON.parse((await capture(['session', 'status', '--json', ...session])).text);
+      assert.equal(status.running, true);
+    } finally {
+      assert.match((await capture(['session', 'stop', ...session])).text, /stopped/);
+    }
+    assert.equal((await capture(['session', 'status', ...session])).code, 1);
+  });
 });
