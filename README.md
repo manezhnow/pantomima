@@ -21,18 +21,39 @@ await expect(notepad.getByRole('statusbar')).toHaveText(/saved/i);
 await desktop.close(); // also closes the apps it launched
 ```
 
+For test suites, `@pantomima/test` is a Playwright Test-style runner on top of `node:test`.
+Each test gets a fresh app, its apps are closed when it ends, and a failing test leaves the
+accessibility tree (and a screenshot, once the client can take one) in `test-results/`:
+
+```ts
+import { expect, test } from '@pantomima/test';
+
+test.use({ app: { path: 'notepad.exe' } });
+
+test('saves', async ({ app }) => {
+  await app.getByRole('textbox').fill('hello');
+  await app.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(app.getByRole('statusbar')).toHaveText(/saved/i);
+});
+```
+
+Run it with `node --test`. See [`packages/test`](packages/test/README.md).
+
 Locators from an app only search that app's windows. To work with an app that is
 already running, use `desktop.window({ title: 'Notepad' })` or `desktop.app(pid)`.
 
 For agents, the same engine answers on the command line:
 
 ```console
-$ pantomima snapshot
+$ pantomima session start          # one driver for the commands that follow
+$ pantomima snapshot --scope 'window~="Notepad"'
 - window "Untitled - Notepad" [ref=s1e1]:
   - textbox "Text editor" [ref=s1e2]
   - button "Save" [ref=s1e3]
-$ pantomima click 'role=button[name="Save"]' --json
+$ pantomima fill s1e2 'hello'      # refs from the last snapshot keep working
+$ pantomima click s1e3 --json
 {"route":"semantic","effect":"confirmed"}
+$ pantomima session stop
 ```
 
 Or give an agent the MCP server, which exposes the same engine as tools
@@ -75,7 +96,7 @@ See [docs/protocol.md](docs/protocol.md) for the wire protocol and selector synt
 | `crates/pantomima-backend-mock` | Fixture-driven backend for tests on any machine |
 | `crates/pantomima-driver` | The `pantomima-driver` binary |
 | `packages/pantomima` | TypeScript client: `Desktop`, `Locator` |
-| `packages/test` | `@pantomima/test`: retrying `expect` assertions |
+| `packages/test` | `@pantomima/test`: test runner with app fixtures, retrying `expect` and failure artifacts |
 | `packages/cli` | `@pantomima/cli`: the `pantomima` command |
 | `packages/mcp` | `@pantomima/mcp`: MCP server with desktop tools for agents |
 | `fixtures/` | Mock apps used by tests |
