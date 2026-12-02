@@ -7,7 +7,16 @@ name: Release
 on:
   push:
     tags: ["v*"]
+  # Only PRs that can change what gets packed: macOS runners are scarce (see macos.yml).
   pull_request:
+    paths:
+      - ".github/workflows/release.yml"
+      - "scripts/npm/**"
+      - "packages/pantomima/**"
+      - "crates/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "fixtures/notepad.json"
 
 permissions:
   contents: read
@@ -41,7 +50,7 @@ jobs:
           echo "Packing version $version"
 
   driver:
-    name: driver ${{ matrix.npm }}
+    name: driver ${{ matrix.name }}
     needs: version
     runs-on: ${{ matrix.os }}
     strategy:
@@ -49,16 +58,20 @@ jobs:
       matrix:
         include:
           # 22.04 keeps the glibc floor at 2.35 for the Linux binaries.
-          - { npm: linux-x64, target: x86_64-unknown-linux-gnu, os: ubuntu-22.04 }
-          - { npm: linux-arm64, target: aarch64-unknown-linux-gnu, os: ubuntu-22.04, linker: aarch64-linux-gnu-gcc }
-          - { npm: darwin-x64, target: x86_64-apple-darwin, os: macos-latest }
-          - { npm: darwin-arm64, target: aarch64-apple-darwin, os: macos-latest }
-          - { npm: win32-x64, target: x86_64-pc-windows-msvc, os: windows-latest }
+          - { name: linux-x64, targets: x86_64-unknown-linux-gnu, os: ubuntu-22.04 }
+          - { name: linux-arm64, targets: aarch64-unknown-linux-gnu, os: ubuntu-22.04, linker: aarch64-linux-gnu-gcc }
+          # macOS runners are scarce, so one job builds both macOS targets.
+          - { name: darwin, targets: x86_64-apple-darwin aarch64-apple-darwin, os: macos-latest }
+          - { name: win32-x64, targets: x86_64-pc-windows-msvc, os: windows-latest }
     steps:
       - uses: actions/checkout@v4
 
       - name: Install Rust
-        run: rustup toolchain install stable --profile minimal --target ${{ matrix.target }} && rustup default stable
+        shell: bash
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          for target in ${{ matrix.targets }}; do rustup target add "$target"; done
 
       - name: Install the cross linker
         if: matrix.linker
@@ -69,29 +82,31 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
         with:
-          key: release-${{ matrix.target }}
-
-      - name: Build pantomima-driver
-        run: cargo build --release --locked -p pantomima-driver --target ${{ matrix.target }}
+          key: release-${{ matrix.name }}
 
       - uses: actions/setup-node@v4
         with:
           node-version: 22
 
-      - name: Lay out and pack @pantomima/driver-${{ matrix.npm }}
+      - name: Build, lay out and pack the driver packages
         shell: bash
         run: |
-          exe=pantomima-driver
-          [[ "${{ matrix.target }}" == *windows* ]] && exe=pantomima-driver.exe
-          dir="$(node scripts/npm/driver-package.mjs --target ${{ matrix.target }} \
-            --binary "target/${{ matrix.target }}/release/$exe" \
-            --version "${{ needs.version.outputs.version }}" --out npm-dist)"
           mkdir -p tarballs
-          (cd "$dir" && npm pack --pack-destination "$GITHUB_WORKSPACE/tarballs")
+          for target in ${{ matrix.targets }}; do
+            echo "::group::$target"
+            cargo build --release --locked -p pantomima-driver --target "$target"
+            exe=pantomima-driver
+            [[ "$target" == *windows* ]] && exe=pantomima-driver.exe
+            dir="$(node scripts/npm/driver-package.mjs --target "$target" \
+              --binary "target/$target/release/$exe" \
+              --version "${{ needs.version.outputs.version }}" --out npm-dist)"
+            (cd "$dir" && npm pack --pack-destination "$GITHUB_WORKSPACE/tarballs")
+            echo "::endgroup::"
+          done
 
       - uses: actions/upload-artifact@v4
         with:
-          name: npm-driver-${{ matrix.npm }}
+          name: npm-driver-${{ matrix.name }}
           path: tarballs/*.tgz
           if-no-files-found: error
 
