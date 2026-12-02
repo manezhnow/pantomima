@@ -21,6 +21,16 @@ await expect(notepad.getByRole('statusbar')).toHaveText(/saved/i);
 await desktop.close(); // also closes the apps it launched
 ```
 
+The same in C# (.NET 10, with xUnit and NUnit fixtures; see [clients/dotnet](clients/dotnet/README.md)):
+
+```csharp
+await using var desktop = await Desktop.ConnectAsync();
+await using var app = await desktop.LaunchAsync(@"C:\MyApp\MyApp.exe");
+await app.GetByTestId("editor").FillAsync("hello");
+await app.GetByRole(Role.Button, new() { Name = "Save", Exact = true }).ClickAsync();
+await Expect(app.GetByTestId("status")).ToHaveTextAsync("Saved: hello");
+```
+
 Locators from an app only search that app's windows. To work with an app that is
 already running, use `desktop.window({ title: 'Notepad' })` or `desktop.app(pid)`.
 
@@ -45,7 +55,7 @@ $ claude mcp add pantomima -- node /path/to/pantomima/packages/mcp/dist/src/main
 ## How it fits together
 
 ```text
- TypeScript client · @pantomima/test · pantomima CLI · MCP server · (Python client: later)
+ TypeScript client · @pantomima/test · .NET client · pantomima CLI · MCP server · (Python: later)
                                │  JSON-RPC over stdio
                      pantomima-driver (Rust)
      pantomima-core: selectors, strict mode, auto-waiting, snapshots with refs
@@ -78,7 +88,8 @@ See [docs/protocol.md](docs/protocol.md) for the wire protocol and selector synt
 | `packages/test` | `@pantomima/test`: retrying `expect` assertions |
 | `packages/cli` | `@pantomima/cli`: the `pantomima` command |
 | `packages/mcp` | `@pantomima/mcp`: MCP server with desktop tools for agents |
-| `fixtures/` | Mock apps used by tests |
+| `clients/dotnet` | .NET client (`Pantomima`, `Pantomima.Xunit`, `Pantomima.NUnit`); see its [README](clients/dotnet/README.md) |
+| `fixtures/` | Mock apps and real test apps (GTK, WinForms, WPF, AppKit in Swift and C#) used by tests |
 
 ## Development
 

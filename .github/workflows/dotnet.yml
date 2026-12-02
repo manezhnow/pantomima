@@ -1,0 +1,144 @@
+name: .NET client
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: "1"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+
+jobs:
+  mock:
+    name: dotnet ${{ matrix.os }} (mock backend)
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust
+        run: rustup toolchain install stable --profile minimal && rustup default stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Build driver
+        run: cargo build -p pantomima-driver
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Format
+        if: matrix.os == 'ubuntu-latest'
+        working-directory: clients/dotnet
+        run: dotnet format --verify-no-changes
+
+      - name: Test
+        working-directory: clients/dotnet
+        run: dotnet test
+
+      - name: Pack
+        if: matrix.os == 'ubuntu-latest'
+        working-directory: clients/dotnet
+        run: dotnet pack -c Release -o artifacts
+
+  linux-gtk:
+    name: dotnet e2e (GTK app over AT-SPI)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install desktop test dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xvfb dbus dbus-x11 at-spi2-core libatk-bridge2.0-0 python3-gi gir1.2-gtk-3.0
+
+      - name: Install Rust
+        run: rustup toolchain install stable --profile minimal && rustup default stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Build driver
+        run: cargo build -p pantomima-driver
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Drive the GTK test app from C#
+        env:
+          PANTOMIMA_E2E_APP: /usr/bin/python3
+        run: |
+          export PANTOMIMA_E2E_ARGS="$PWD/fixtures/apps/gtk3_test_app.py"
+          dotnet build clients/dotnet/tests/Pantomima.E2E.Tests
+          scripts/with-linux-desktop.sh dotnet test clients/dotnet/tests/Pantomima.E2E.Tests --no-build
+
+  windows-wpf:
+    name: dotnet e2e (WPF app over UI Automation)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust
+        run: rustup toolchain install stable --profile minimal && rustup default stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Build driver
+        run: cargo build -p pantomima-driver
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build the WPF test app
+        run: dotnet build fixtures/apps/wpf -c Release
+
+      - name: Drive the WPF test app from C#
+        shell: pwsh
+        run: |
+          $env:PANTOMIMA_E2E_APP = "$PWD\fixtures\apps\wpf\bin\Release\net10.0-windows\PantomimaWpfTestApp.exe"
+          dotnet test clients/dotnet/tests/Pantomima.E2E.Tests
+
+  macos-appkit:
+    name: dotnet e2e (AppKit app in C# over Accessibility)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust
+        run: rustup toolchain install stable --profile minimal && rustup default stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Build driver
+        run: cargo build -p pantomima-driver
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Pick the newest Xcode
+        run: |
+          xcode=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)
+          echo "Using $xcode"
+          sudo xcode-select -s "$xcode"
+
+      - name: Install the macOS workload
+        run: dotnet workload install macos
+
+      - name: Build the AppKit test app
+        run: dotnet build fixtures/apps/macos-dotnet -c Release
+
+      - name: Drive the AppKit test app from C#
+        run: |
+          export PANTOMIMA_E2E_APP=$(find "$PWD/fixtures/apps/macos-dotnet/bin/Release" -path "*.app/Contents/MacOS/PantomimaMacTestApp" | head -1)
+          echo "App: $PANTOMIMA_E2E_APP"
+          dotnet test clients/dotnet/tests/Pantomima.E2E.Tests
