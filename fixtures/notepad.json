@@ -4,6 +4,7 @@
       "role": "window",
       "pid": 101,
       "name": "Untitled - Notepad",
+      "bounds": { "x": 100, "y": 80, "width": 640, "height": 480 },
       "children": [
         {
           "role": "menubar",
@@ -22,6 +23,7 @@
               "role": "button",
               "name": "Save",
               "testId": "save",
+              "bounds": { "x": 120, "y": 500, "width": 80, "height": 24 },
               "onClick": { "setName": { "testId": "status", "name": "Saved" } }
             },
             { "role": "button", "name": "Save As" },
@@ -38,6 +40,7 @@
       "role": "dialog",
       "pid": 202,
       "name": "Tip of the day",
+      "bounds": { "x": 300, "y": 200, "width": 320, "height": 160 },
       "appearAfterMs": 300,
       "children": [{ "role": "button", "name": "Close" }]
     }

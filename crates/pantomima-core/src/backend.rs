@@ -1,4 +1,4 @@
-use pantomima_protocol::{ActionResult, ElementInfo, MouseButton};
+use pantomima_protocol::{ActionResult, ElementInfo, MouseButton, Rect};
 
 /// Opaque handle a backend uses to find an element again.
 ///
@@ -10,10 +10,18 @@ pub struct NodeId(pub String);
 #[derive(Debug, Clone, PartialEq)]
 pub enum Action {
     Click,
-    /// Replace the element's value with this text.
+    /// Replace the element's value with this text. On a slider, the text is a number.
     Fill(String),
     /// A key or chord such as `Enter` or `Mod+S` (`Mod` is Ctrl, or Cmd on macOS).
     Press(String),
+    /// Select this item: a list item, tab, tree item or option.
+    Select,
+    /// Select the option with exactly this name inside a combobox, list or tab list.
+    SelectOption(String),
+    /// Open a combobox, menu or tree item.
+    Expand,
+    /// Close a combobox, menu or tree item.
+    Collapse,
     /// A pointer gesture at the centre of the element, always with synthesized pointer
     /// input (never an accessibility action), checked like the pointer click fallback.
     Pointer(Pointer),
@@ -33,12 +41,39 @@ pub enum Pointer {
     DragTo(NodeId),
 }
 
+/// What a screenshot shows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CaptureKind {
+    /// The element's bounds, cut out of its window (or the screen).
+    Element,
+    /// A whole top-level window or dialog.
+    Window,
+}
+
+/// Raw pixels from a backend; the engine turns them into a PNG.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Image {
+    pub width: u32,
+    pub height: u32,
+    /// `width * height` pixels, 4 bytes each (red, green, blue, alpha), row by row from the top.
+    pub rgba: Vec<u8>,
+    /// Image pixels per unit of `bounds` (2 on a Retina display).
+    pub scale: f64,
+    /// The area the pixels show, in the coordinates of `ElementInfo.bounds`.
+    pub bounds: Rect,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum BackendError {
     /// The platform or this backend cannot do this yet.
     Unsupported(String),
     /// The element no longer exists.
     Gone,
+    /// `SelectOption` found no option with this name; `options` are the names it saw.
+    NoSuchOption {
+        option: String,
+        options: Vec<String>,
+    },
     /// The element exists but cannot take this action, for example a pointer click
     /// on an element that is off-screen or covered.
     NotActionable(String),
@@ -50,6 +85,9 @@ impl std::fmt::Display for BackendError {
         match self {
             BackendError::Unsupported(m) => write!(f, "unsupported: {m}"),
             BackendError::Gone => write!(f, "element is gone"),
+            BackendError::NoSuchOption { option, options } => {
+                write!(f, "no option named `{option}`; options are {options:?}")
+            }
             BackendError::NotActionable(m) => write!(f, "{m}"),
             BackendError::Other(m) => write!(f, "{m}"),
         }
@@ -85,4 +123,11 @@ pub trait Backend: Send {
     /// element with no accessibility action falls back to pointer input at the
     /// centre of its bounds (see [`crate::pointer`]).
     fn perform(&mut self, node: &NodeId, action: &Action) -> Result<ActionResult, BackendError>;
+
+    /// Capture the element's pixels, or its whole window for `CaptureKind::Window` (the engine
+    /// only asks that for top-level elements).
+    fn capture(&mut self, node: &NodeId, kind: CaptureKind) -> Result<Image, BackendError> {
+        let _ = (node, kind);
+        Err(BackendError::Unsupported(format!("the {} backend cannot take screenshots yet", self.name())))
+    }
 }

@@ -1,9 +1,9 @@
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
-use pantomima_protocol::{ActionResult, ElementInfo, ErrorData, ErrorKind, Snapshot};
+use pantomima_protocol::{ActionResult, ElementInfo, ErrorData, ErrorKind, Rect, Snapshot};
 
-use crate::backend::{Action, Backend, BackendError, NodeId, Pointer};
+use crate::backend::{Action, Backend, BackendError, CaptureKind, Image, NodeId, Pointer};
 use crate::selector::{Part, Selector, SelectorError};
 
 pub const DEFAULT_TIMEOUT: Duration = Duration::from_millis(5000);
@@ -43,6 +43,10 @@ impl From<BackendError> for EngineError {
     fn from(e: BackendError) -> Self {
         match e {
             BackendError::Unsupported(m) => EngineError::new(ErrorKind::Unsupported, m),
+            BackendError::NoSuchOption { option, options } => {
+                EngineError::new(ErrorKind::NotActionable, format!("no option named `{option}`"))
+                    .hint(format!("the options are: {}", options.join(", ")))
+            }
             BackendError::NotActionable(m) => EngineError::new(ErrorKind::NotActionable, m),
             other => EngineError::new(ErrorKind::Backend, other.to_string()),
         }
@@ -69,6 +73,18 @@ pub struct SnapshotOptions {
     pub scope: Option<String>,
     /// Levels below the scope (or the windows) to include. `None` = all.
     pub depth: Option<usize>,
+}
+
+/// A screenshot, encoded as PNG.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Capture {
+    pub png: Vec<u8>,
+    pub width: u32,
+    pub height: u32,
+    /// Image pixels per unit of `bounds` (2 on a Retina display).
+    pub scale: f64,
+    /// The area captured, in the coordinates of `ElementInfo.bounds`.
+    pub bounds: Rect,
 }
 
 /// One driver session: a backend plus the state that lives between calls
@@ -206,29 +222,77 @@ impl Session {
 
     /// The single visible, enabled element `selector` matches, waiting until `deadline`.
     fn actionable(&mut self, selector: &str, deadline: Instant, timeout: Duration) -> Result<NodeId, EngineError> {
+        let (node, _) = self.wait_ready(selector, deadline, timeout, |info| {
+            if !info.states.visible {
+                Some("not visible")
+            } else if !info.states.enabled {
+                Some("disabled")
+            } else {
+                None
+            }
+        })?;
+        Ok(node)
+    }
+
+    /// A PNG of the single matching element, or of the top-level window or dialog it is
+    /// (`CaptureKind::Window`). Waits like actions do for one visible match with bounds;
+    /// disabled elements are fine.
+    pub fn screenshot(&mut self, selector: &str, kind: CaptureKind, timeout: Duration) -> Result<Capture, EngineError> {
+        let (node, _) = self.wait_ready(selector, Instant::now() + timeout, timeout, |info| match info.bounds {
+            _ if !info.states.visible => Some("not visible"),
+            Some(b) if b.width >= 1.0 && b.height >= 1.0 => None,
+            Some(_) => Some("empty (zero width or height)"),
+            None => Some("without bounds"),
+        })?;
+        if kind == CaptureKind::Window && !self.backend.roots()?.contains(&node) {
+            return Err(EngineError::new(
+                ErrorKind::InvalidParams,
+                format!("`{selector}` is not a top-level window or dialog"),
+            )
+            .hint("start the selector with window= or app=, or take an element screenshot instead"));
+        }
+        let image = self.backend.capture(&node, kind)?;
+        encode_png(&image)
+            .map_err(|e| EngineError::new(ErrorKind::Backend, format!("cannot encode the screenshot: {e}")))
+    }
+
+    /// Wait until exactly one element matches and `not_ready` has no objection to it.
+    ///
+    /// `not_ready` says why an element cannot be used yet ("disabled"). Several matches
+    /// fail at once (strict mode); no match, or one that is not ready, is retried until
+    /// `deadline`. `timeout` is only for the error message.
+    fn wait_ready(
+        &mut self,
+        selector: &str,
+        deadline: Instant,
+        timeout: Duration,
+        not_ready: impl Fn(&ElementInfo) -> Option<&'static str>,
+    ) -> Result<(NodeId, ElementInfo), EngineError> {
         loop {
             let nodes = self.query(selector)?;
             if nodes.len() > 1 {
                 return Err(self.strict_violation(selector, &nodes));
             }
-            let mut last_info = None;
+            let mut last = None;
             if let Some(node) = nodes.first() {
+                // An element that went away since the query is retried like no match.
                 match self.backend.info(node) {
-                    Ok(info) if info.states.visible && info.states.enabled => return Ok(node.clone()),
-                    Ok(info) => last_info = Some(info),
+                    Ok(info) => match not_ready(&info) {
+                        None => return Ok((node.clone(), info)),
+                        Some(why) => last = Some((info, why)),
+                    },
                     Err(BackendError::Gone) => {}
                     Err(e) => return Err(e.into()),
                 }
             }
             if Instant::now() >= deadline {
-                return Err(match last_info {
+                return Err(match last {
                     None => EngineError::new(
                         ErrorKind::Timeout,
                         format!("timed out after {}ms: no element matches `{selector}`", timeout.as_millis()),
                     )
                     .hint("take a snapshot to see what is on screen"),
-                    Some(info) => {
-                        let why = if !info.states.visible { "not visible" } else { "disabled" };
+                    Some((info, why)) => {
                         let mut e = EngineError::new(
                             ErrorKind::NotActionable,
                             format!("timed out after {}ms: `{selector}` is {why}", timeout.as_millis()),
@@ -426,4 +490,26 @@ pub(crate) fn outline(info: &ElementInfo) -> String {
 
 pub(crate) fn quote(s: &str) -> String {
     format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\""))
+}
+
+fn encode_png(image: &Image) -> Result<Capture, String> {
+    let expected = image.width as usize * image.height as usize * 4;
+    if image.width == 0 || image.height == 0 || image.rgba.len() != expected {
+        return Err(format!(
+            "the backend returned {} bytes for a {}x{} image",
+            image.rgba.len(),
+            image.width,
+            image.height
+        ));
+    }
+    let mut png = Vec::new();
+    let mut encoder = png::Encoder::new(&mut png, image.width, image.height);
+    encoder.set_color(png::ColorType::Rgba);
+    encoder.set_depth(png::BitDepth::Eight);
+    // Screenshots are big and flat; fast compression keeps them quick to take.
+    encoder.set_compression(png::Compression::Fast);
+    let mut writer = encoder.write_header().map_err(|e| e.to_string())?;
+    writer.write_image_data(&image.rgba).map_err(|e| e.to_string())?;
+    writer.finish().map_err(|e| e.to_string())?;
+    Ok(Capture { png, width: image.width, height: image.height, scale: image.scale, bounds: image.bounds })
 }

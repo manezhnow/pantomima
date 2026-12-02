@@ -8,7 +8,8 @@ AI agents alike. Desktop first (Windows, macOS, Linux), then Android, iOS and iP
 > macOS (Accessibility) and Linux (AT-SPI), each tested in CI. Key presses work on Windows
 > and Linux (X11), and on macOS. Elements without an accessibility action
 > are clicked with the pointer on all three, and pointer gestures (hover, right and double
-> click, the wheel, drag and drop) work on all three.
+> click, the wheel, drag and drop) work on all three. Element and window screenshots work on
+> all three (Linux on X11).
 
 ```ts
 import { pantomima } from 'pantomima';
@@ -67,6 +68,7 @@ $ pantomima snapshot --scope 'window~="Notepad"'
 $ pantomima fill s1e2 'hello'      # refs from the last snapshot keep working
 $ pantomima click s1e3 --json
 {"route":"semantic","effect":"confirmed"}
+$ pantomima screenshot 'window~="Notepad"' --window -o notepad.png
 $ pantomima session stop
 ```
 
@@ -83,7 +85,7 @@ pantomima inspect: window "Untitled - Notepad". Ctrl+C to stop.
 ```
 
 Or give an agent the MCP server, which exposes the same engine as tools
-(`desktop_snapshot`, `desktop_click`, `desktop_fill`, `desktop_launch`, ...):
+(`desktop_snapshot`, `desktop_click`, `desktop_fill`, `desktop_screenshot`, ...):
 
 ```console
 $ claude mcp add pantomima -- node /path/to/pantomima/packages/mcp/dist/src/main.js
@@ -171,7 +173,7 @@ node packages/cli/dist/src/main.js snapshot --backend mock --fixture fixtures/no
 2. **M1 Vertical slice**: real Windows, macOS and Linux backends; launch and attach; a
    per-user daemon for CLI sessions; the MCP server.
 3. **M2 Breadth**: full role map, menus, lists, trees, tables, scrolling, dialogs,
-   screenshots, tree diffs after actions.
+   screenshots (done), tree diffs after actions.
 4. **M3 Tooling**: inspector, codegen, traces and viewer, agent session export to tests.
 5. **M4 Ecosystem**: Python client, generated bindings, prebuilt binaries on npm and pip.
 6. **M5 Mobile**: Android, then iOS and iPadOS.

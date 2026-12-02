@@ -1,0 +1,46 @@
+{
+  "windows": [
+    {
+      "role": "window",
+      "pid": 303,
+      "name": "Settings",
+      "children": [
+        {
+          "role": "list",
+          "name": "Fruits",
+          "children": [
+            { "role": "listitem", "name": "Apple" },
+            { "role": "listitem", "name": "Banana" },
+            { "role": "listitem", "name": "Cherry" }
+          ]
+        },
+        {
+          "role": "combobox",
+          "name": "Size",
+          "value": "Small",
+          "expanded": false,
+          "children": [
+            {
+              "role": "list",
+              "name": "Size",
+              "children": [
+                { "role": "listitem", "name": "Small", "selected": true },
+                { "role": "listitem", "name": "Medium" },
+                { "role": "listitem", "name": "Large" }
+              ]
+            }
+          ]
+        },
+        {
+          "role": "tablist",
+          "name": "Sections",
+          "children": [
+            { "role": "tab", "name": "General", "selected": true },
+            { "role": "tab", "name": "Advanced" }
+          ]
+        },
+        { "role": "slider", "name": "Volume", "value": "20" }
+      ]
+    }
+  ]
+}

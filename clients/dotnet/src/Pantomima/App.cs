@@ -27,6 +27,9 @@ public sealed class App : LocatorScope, IAsyncDisposable
     /// <summary>The app's top-level window or dialog; strict, so it fails if the app has several.</summary>
     public Locator Window() => new(Connection, $"app={Pid}");
 
+    /// <summary>A PNG of the app's top-level window or dialog; strict, like <see cref="Window"/>.</summary>
+    public Task<byte[]> ScreenshotAsync(ScreenshotOptions? options = null) => Window().WindowScreenshotAsync(options);
+
     /// <summary>The app's top-level windows and dialogs, right now.</summary>
     public async Task<IReadOnlyList<ElementInfo>> WindowsAsync()
     {

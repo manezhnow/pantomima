@@ -49,6 +49,7 @@ describe('pantomima MCP server over the mock backend', () => {
       'desktop_inspect',
       'desktop_launch',
       'desktop_press',
+      'desktop_screenshot',
       'desktop_scroll',
       'desktop_snapshot',
       'desktop_wait_for',
@@ -101,6 +102,24 @@ describe('pantomima MCP server over the mock backend', () => {
   it('waits for elements that appear later', async () => {
     const r = await call('desktop_wait_for', { target: 'role=dialog[name="Tip of the day"]', timeoutMs: 2000 });
     assert.equal(r.isError, false, r.text);
+  });
+
+  it('returns screenshots as PNG images', async () => {
+    const r = (await client.callTool({ name: 'desktop_screenshot', arguments: { target: 'testid=save' } })) as CallToolResult;
+    assert.equal(r.isError, undefined);
+    const [image, caption] = r.content;
+    assert.equal(image?.type, 'image');
+    if (image?.type !== 'image') return;
+    assert.equal(image.mimeType, 'image/png');
+    const png = Buffer.from(image.data, 'base64');
+    assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [80, 24]);
+    assert.deepEqual(caption, { type: 'text', text: 'Screenshot of testid=save: 80x24 px, screen area 80x24 at (120, 500).' });
+
+    const win = (await client.callTool({ name: 'desktop_screenshot', arguments: { target: 'app=101', window: true } })) as CallToolResult;
+    assert.equal(win.content[0]?.type, 'image');
+    const bad = await call('desktop_screenshot', { target: 'testid=save', window: true });
+    assert.equal(bad.isError, true);
+    assert.match(bad.text, /^invalid_params: /);
   });
 
   it('turns bare refs into ref selectors only', () => {

@@ -5,8 +5,8 @@
 
 use std::time::{Duration, Instant};
 
-use pantomima_core::{Action, Backend, BackendError, NodeId, Pointer};
-use pantomima_protocol::{ActionResult, ActionRoute, Effect, ElementInfo, Role, States};
+use pantomima_core::{Action, Backend, BackendError, CaptureKind, Image, NodeId, Pointer};
+use pantomima_protocol::{ActionResult, ActionRoute, Effect, ElementInfo, Rect, Role, States};
 use serde::Deserialize;
 
 #[derive(Debug, Deserialize)]
@@ -31,6 +31,11 @@ pub struct FixtureNode {
     pub enabled: bool,
     #[serde(default)]
     pub checked: Option<bool>,
+    #[serde(default)]
+    pub selected: bool,
+    /// `Some` makes the element expandable.
+    #[serde(default)]
+    pub expanded: Option<bool>,
     /// Has keyboard focus. A window with this set is the focused window.
     #[serde(default)]
     pub focused: bool,
@@ -45,6 +50,9 @@ pub struct FixtureNode {
     /// Owning process id; children inherit it from their window.
     #[serde(default)]
     pub pid: Option<u32>,
+    /// Screen bounds; screenshots need them.
+    #[serde(default)]
+    pub bounds: Option<Rect>,
     #[serde(default)]
     pub children: Vec<FixtureNode>,
 }
@@ -78,11 +86,15 @@ struct Node {
     visible: bool,
     enabled: bool,
     checked: Option<bool>,
+    selected: bool,
+    expanded: Option<bool>,
     focused: bool,
     appear_after: Option<Duration>,
     enable_after: Option<Duration>,
     on_click: Option<OnClick>,
     pid: Option<u32>,
+    bounds: Option<Rect>,
+    parent: Option<usize>,
     children: Vec<usize>,
 }
 
@@ -100,13 +112,13 @@ impl MockBackend {
         let mut backend =
             MockBackend { nodes: Vec::new(), roots: Vec::new(), started: Instant::now(), log: Vec::new() };
         for w in fixture.windows {
-            let id = backend.add(w, None);
+            let id = backend.add(w, None, None);
             backend.roots.push(id);
         }
         Ok(backend)
     }
 
-    fn add(&mut self, n: FixtureNode, parent_pid: Option<u32>) -> usize {
+    fn add(&mut self, n: FixtureNode, parent: Option<usize>, parent_pid: Option<u32>) -> usize {
         let id = self.nodes.len();
         let pid = n.pid.or(parent_pid);
         self.nodes.push(Node {
@@ -117,20 +129,42 @@ impl MockBackend {
             visible: n.visible,
             enabled: n.enabled,
             checked: n.checked,
+            selected: n.selected,
+            expanded: n.expanded,
             focused: n.focused,
             appear_after: n.appear_after_ms.map(Duration::from_millis),
             enable_after: n.enable_after_ms.map(Duration::from_millis),
             on_click: n.on_click,
             pid,
+            bounds: n.bounds,
+            parent,
             children: Vec::new(),
         });
-        let children: Vec<usize> = n.children.into_iter().map(|c| self.add(c, pid)).collect();
+        let children: Vec<usize> = n.children.into_iter().map(|c| self.add(c, Some(id), pid)).collect();
         self.nodes[id].children = children;
         id
     }
 
     fn idx(&self, node: &NodeId) -> Result<usize, BackendError> {
         node.0.parse::<usize>().ok().filter(|i| *i < self.nodes.len()).ok_or(BackendError::Gone)
+    }
+
+    /// Select one item and deselect its siblings; a combobox shows the selected option as its value.
+    fn select(&mut self, item: usize) {
+        if let Some(parent) = self.nodes[item].parent {
+            for sibling in self.nodes[parent].children.clone() {
+                self.nodes[sibling].selected = false;
+            }
+            // Options of a combobox may sit in a list inside it.
+            let owner = [Some(parent), self.nodes[parent].parent]
+                .into_iter()
+                .flatten()
+                .find(|p| self.nodes[*p].role == Role::Combobox);
+            if let Some(combo) = owner {
+                self.nodes[combo].value = Some(self.nodes[item].name.clone());
+            }
+        }
+        self.nodes[item].selected = true;
     }
 
     fn elapsed_past(&self, d: Option<Duration>) -> bool {
@@ -166,10 +200,11 @@ impl Backend for MockBackend {
                 visible: n.visible && self.elapsed_past(n.appear_after),
                 enabled: n.enabled && self.elapsed_past(n.enable_after),
                 checked: n.checked,
+                selected: n.selected,
+                expanded: n.expanded,
                 focused: n.focused,
-                ..States::default()
             },
-            bounds: None,
+            bounds: n.bounds,
         })
     }
 
@@ -197,6 +232,14 @@ impl Backend for MockBackend {
                     self.nodes[i].value = Some(text.clone());
                     Ok(ActionResult { route: ActionRoute::Semantic, effect: Effect::Confirmed })
                 }
+                Role::Slider => {
+                    let n: f64 = text
+                        .trim()
+                        .parse()
+                        .map_err(|_| BackendError::Unsupported(format!("a slider takes a number, not `{text}`")))?;
+                    self.nodes[i].value = Some(n.to_string());
+                    Ok(ActionResult { route: ActionRoute::Semantic, effect: Effect::Confirmed })
+                }
                 other => Err(BackendError::Unsupported(format!("cannot fill a {}", other.as_str()))),
             },
             Action::Press(_) => Ok(ActionResult { route: ActionRoute::BackgroundInput, effect: Effect::Unverifiable }),
@@ -209,6 +252,55 @@ impl Backend for MockBackend {
                 }
                 Ok(ActionResult { route: ActionRoute::ForegroundInput, effect: Effect::Unverifiable })
             }
+            Action::Select => {
+                self.select(i);
+                Ok(ActionResult { route: ActionRoute::Semantic, effect: Effect::Confirmed })
+            }
+            Action::SelectOption(option) => {
+                // Options are children, or grandchildren (a combobox's popup list).
+                let mut candidates = self.nodes[i].children.clone();
+                for c in self.nodes[i].children.clone() {
+                    candidates.extend(self.nodes[c].children.iter().copied());
+                }
+                let found = candidates.iter().copied().find(|c| &self.nodes[*c].name == option);
+                let Some(item) = found else {
+                    let names: Vec<&str> = candidates.iter().map(|c| self.nodes[*c].name.as_str()).collect();
+                    return Err(BackendError::NoSuchOption {
+                        option: option.to_string(),
+                        options: names.iter().map(|n| n.to_string()).collect(),
+                    });
+                };
+                self.select(item);
+                Ok(ActionResult { route: ActionRoute::Semantic, effect: Effect::Confirmed })
+            }
+            Action::Expand | Action::Collapse => {
+                if self.nodes[i].expanded.is_none() {
+                    return Err(BackendError::Unsupported(format!(
+                        "a {} cannot expand or collapse",
+                        self.nodes[i].role.as_str()
+                    )));
+                }
+                self.nodes[i].expanded = Some(matches!(action, Action::Expand));
+                Ok(ActionResult { route: ActionRoute::Semantic, effect: Effect::Confirmed })
+            }
         }
+    }
+
+    /// A flat picture: the element's colour (from its index) inside a one-pixel dark border.
+    fn capture(&mut self, node: &NodeId, kind: CaptureKind) -> Result<Image, BackendError> {
+        let i = self.idx(node)?;
+        self.log.push(format!("capture {kind:?} of {}", self.nodes[i].name));
+        let bounds = self.nodes[i].bounds.ok_or_else(|| BackendError::Other("the fixture gives no bounds".into()))?;
+        let (width, height) = (bounds.width.round() as u32, bounds.height.round() as u32);
+        let fill = [(40 * i % 256) as u8, 160, 200, 255];
+        let border = [20, 20, 20, 255];
+        let mut rgba = Vec::with_capacity(width as usize * height as usize * 4);
+        for y in 0..height {
+            for x in 0..width {
+                let edge = x == 0 || y == 0 || x + 1 == width || y + 1 == height;
+                rgba.extend_from_slice(if edge { &border } else { &fill });
+            }
+        }
+        Ok(Image { width, height, rgba, scale: 1.0, bounds })
     }
 }

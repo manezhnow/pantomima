@@ -246,6 +246,35 @@ export function createServer(options: ServerOptions = {}): McpServer {
   );
 
   server.registerTool(
+    'desktop_screenshot',
+    {
+      title: 'Screenshot',
+      description:
+        'A PNG of one element, or with window: true of the whole top-level window or dialog the target matches (e.g. app=4242). Use it to check what the accessibility tree cannot show: layout, images, colours, rendering.',
+      inputSchema: {
+        target,
+        window: z.boolean().optional().describe('Capture the whole window or dialog the target matches (default false)'),
+        timeoutMs,
+      },
+      annotations: { readOnlyHint: true },
+    },
+    run(async ({ target: t, window, timeoutMs: timeout }) => {
+      const shot = await (await locate(t)).capture({ window, timeout });
+      const { x, y, width, height } = shot.bounds;
+      const scale = shot.scale === 1 ? '' : ` at scale ${shot.scale}`;
+      return {
+        content: [
+          { type: 'image', data: shot.data, mimeType: shot.mimeType },
+          {
+            type: 'text',
+            text: `Screenshot of ${t}: ${shot.width}x${shot.height} px${scale}, screen area ${width}x${height} at (${x}, ${y}).`,
+          },
+        ],
+      };
+    }),
+  );
+
+  server.registerTool(
     'desktop_inspect',
     {
       title: 'Inspect an element',

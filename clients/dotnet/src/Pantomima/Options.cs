@@ -70,3 +70,21 @@ public sealed record SnapshotOptions
     /// <summary>Levels below the scope (or the windows) to include.</summary>
     public int? Depth { get; init; }
 }
+
+/// <summary>Options for <see cref="Locator.ScreenshotAsync"/> and <see cref="Locator.WindowScreenshotAsync"/>.</summary>
+public sealed record ScreenshotOptions
+{
+    /// <summary>Also write the PNG to this file.</summary>
+    public string? Path { get; init; }
+    /// <summary>Milliseconds to wait for one visible match. Default 5000.</summary>
+    public int? Timeout { get; init; }
+}
+
+/// <summary>Options for <see cref="Locator.CaptureAsync"/>.</summary>
+public sealed record CaptureOptions
+{
+    /// <summary>Capture the whole top-level window or dialog the locator matches.</summary>
+    public bool Window { get; init; }
+    /// <summary>Milliseconds to wait for one visible match. Default 5000.</summary>
+    public int? Timeout { get; init; }
+}

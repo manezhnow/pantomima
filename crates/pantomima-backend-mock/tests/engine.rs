@@ -3,7 +3,7 @@
 use std::time::{Duration, Instant};
 
 use pantomima_backend_mock::MockBackend;
-use pantomima_core::{Action, InspectOptions, MouseButton, Pointer, Session, SnapshotOptions, WaitState};
+use pantomima_core::{Action, CaptureKind, InspectOptions, MouseButton, Pointer, Session, SnapshotOptions, WaitState};
 use pantomima_protocol::{ActionRoute, Effect, ErrorKind};
 
 fn session() -> Session {
@@ -198,6 +198,91 @@ fn window_matches_top_level_elements_by_title() {
     assert_eq!(s.info(r#"window~="tip""#, T).unwrap().role, pantomima_protocol::Role::Dialog);
     // Only top-level elements: "Actions" is a group inside the window.
     assert_eq!(s.count(r#"window="Actions""#).unwrap(), 0);
+}
+
+/// Width, height and RGBA pixels of a PNG.
+fn decode(png_bytes: &[u8]) -> (u32, u32, Vec<u8>) {
+    let mut reader = png::Decoder::new(std::io::Cursor::new(png_bytes)).read_info().unwrap();
+    let mut buf = vec![0; reader.output_buffer_size().unwrap()];
+    let frame = reader.next_frame(&mut buf).unwrap();
+    buf.truncate(frame.buffer_size());
+    (frame.width, frame.height, buf)
+}
+
+#[test]
+fn screenshots_are_pngs_of_the_bounds() {
+    let mut s = session();
+    let shot = s.screenshot("testid=save", CaptureKind::Element, SHORT).unwrap();
+    assert_eq!((shot.width, shot.height, shot.scale), (80, 24, 1.0));
+    assert_eq!(shot.bounds, s.info("testid=save", T).unwrap().bounds.unwrap());
+    let (w, h, pixels) = decode(&shot.png);
+    assert_eq!((w, h, pixels.len()), (80, 24, 80 * 24 * 4));
+
+    let shot = s.screenshot(r#"window="Untitled - Notepad""#, CaptureKind::Window, SHORT).unwrap();
+    assert_eq!((shot.width, shot.height), (640, 480));
+    assert_eq!(&shot.png[1..4], b"PNG");
+}
+
+#[test]
+fn window_screenshots_need_a_top_level_element() {
+    let mut s = session();
+    let e = s.screenshot("testid=save", CaptureKind::Window, SHORT).unwrap_err();
+    assert_eq!(e.kind, ErrorKind::InvalidParams);
+    assert!(e.hint.unwrap().contains("window="));
+}
+
+#[test]
+fn screenshots_wait_for_bounds_and_stay_strict() {
+    let mut s = session();
+    // The editor has no bounds in the fixture: it never becomes ready.
+    let e = s.screenshot("testid=editor", CaptureKind::Element, SHORT).unwrap_err();
+    assert_eq!(e.kind, ErrorKind::NotActionable);
+    assert!(e.message.contains("without bounds"), "{}", e.message);
+    let e = s.screenshot("role=button", CaptureKind::Element, SHORT).unwrap_err();
+    assert_eq!(e.kind, ErrorKind::StrictModeViolation);
+    // The dialog appears after 300 ms; the screenshot waits for it.
+    let shot = s.screenshot(r#"window="Tip of the day""#, CaptureKind::Window, Duration::from_secs(2)).unwrap();
+    assert_eq!((shot.width, shot.height), (320, 160));
+}
+
+fn widgets() -> Session {
+    let json = include_str!("../../../fixtures/widgets.json");
+    Session::new(Box::new(MockBackend::from_json(json).unwrap()))
+}
+
+#[test]
+fn selects_items_and_options() {
+    let mut s = widgets();
+    s.act(r#"role=listitem[name="Banana"]"#, &Action::Select, SHORT).unwrap();
+    assert!(s.info(r#"role=listitem[name="Banana"]"#, T).unwrap().states.selected);
+
+    s.act(r#"role=tab[name="Advanced"]"#, &Action::Select, SHORT).unwrap();
+    assert!(s.info(r#"role=tab[name="Advanced"]"#, T).unwrap().states.selected);
+    assert!(!s.info(r#"role=tab[name="General"]"#, T).unwrap().states.selected);
+
+    let r = s.act("role=combobox", &Action::SelectOption("Large".into()), SHORT).unwrap();
+    assert_eq!(r.effect, Effect::Confirmed);
+    assert_eq!(s.info("role=combobox", T).unwrap().value.as_deref(), Some("Large"));
+
+    let e = s.act("role=combobox", &Action::SelectOption("Huge".into()), SHORT).unwrap_err();
+    assert_eq!(e.kind, ErrorKind::NotActionable, "{e:?}");
+    assert!(e.hint.as_deref().is_some_and(|h| h.contains("Medium")), "{e:?}");
+}
+
+#[test]
+fn expands_collapses_and_sets_slider_values() {
+    let mut s = widgets();
+    s.act("role=combobox", &Action::Expand, SHORT).unwrap();
+    assert_eq!(s.info("role=combobox", T).unwrap().states.expanded, Some(true));
+    s.act("role=combobox", &Action::Collapse, SHORT).unwrap();
+    assert_eq!(s.info("role=combobox", T).unwrap().states.expanded, Some(false));
+    let e = s.act("role=slider", &Action::Expand, SHORT).unwrap_err();
+    assert_eq!(e.kind, ErrorKind::Unsupported);
+
+    s.act("role=slider", &Action::Fill("75".into()), SHORT).unwrap();
+    assert_eq!(s.info("role=slider", T).unwrap().value.as_deref(), Some("75"));
+    let e = s.act("role=slider", &Action::Fill("loud".into()), SHORT).unwrap_err();
+    assert_eq!(e.kind, ErrorKind::Unsupported);
 }
 
 fn inspect(s: &mut Session, options: &InspectOptions) -> pantomima_protocol::Inspection {
