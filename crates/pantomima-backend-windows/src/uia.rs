@@ -279,25 +279,29 @@ impl UiaBackend {
         if e.get_control_type().ok()? != ControlType::ComboBox {
             return None;
         }
-        self.walk_children(e)
-            .into_iter()
-            .find(|c| {
-                c.get_control_type().is_ok_and(|t| t == ControlType::Button)
-                    && c.get_name().is_ok_and(|n| n == "Open" || n == "Close")
-            })
-            .map(Opener::Button)
+        // Stop at the button: walking on into an open WinForms drop-down overflows the MSAA
+        // proxy's stack.
+        self.walk_until(e, |c| {
+            c.get_control_type().is_ok_and(|t| t == ControlType::Button)
+                && c.get_name().is_ok_and(|n| n == "Open" || n == "Close")
+        })
+        .map(Opener::Button)
     }
 
     fn select_option(&self, e: &UIElement, option: &str) -> Result<ActionResult, BackendError> {
         diag("select_option: find");
+        let opener = self.opener(e);
+        if let Some(Opener::Button(_)) = opener {
+            // WinForms: its open drop-down can't be walked, so step through the items with the keyboard.
+            return keyboard_select(e, option);
+        }
         let mut item = self.find_option(e, option)?;
         diag("select_option: found?");
         // A combobox may only create its items once its list opens.
         let mut opened = None;
         if item.is_none() {
-            let o = self.opener(e);
             diag("select_option: opener");
-            match o {
+            match opener {
                 Some(Opener::Pattern(p)) if expand_state(&p) == Some(false) => {
                     p.expand().map_err(err)?;
                     let deadline = Instant::now() + SETTLE_TIMEOUT;
@@ -307,9 +311,6 @@ impl UiaBackend {
                     }
                     opened = Some(p);
                 }
-                // Walking a WinForms combobox's open drop-down overflows the MSAA proxy's
-                // stack, so step through its items with the keyboard instead.
-                Some(Opener::Button(_)) => return keyboard_select(e, option),
                 _ => {}
             }
         }
@@ -347,7 +348,9 @@ impl UiaBackend {
         let updated = parent.build_updated_cache(&self.children_request).map_err(err)?;
         // A null array (no children) comes back as an error.
         let mut children = updated.get_cached_children().unwrap_or_default();
-        if children.is_empty() {
+        // Not into a combobox: walking an open WinForms drop-down overflows the MSAA proxy's
+        // stack, and its items are not reachable while it is closed anyway.
+        if children.is_empty() && parent.get_control_type().is_ok_and(|t| t != ControlType::ComboBox) {
             children = self.walk_children(parent);
         }
         let now = Instant::now();
@@ -361,18 +364,27 @@ impl UiaBackend {
     }
 
     fn walk_children(&self, parent: &UIElement) -> Vec<UIElement> {
-        let Ok(walker) = self.automation.get_control_view_walker() else { return Vec::new() };
         let mut out = Vec::new();
-        let mut next = walker.get_first_child_build_cache(parent, &self.element_request).ok();
-        while let Some(child) = next {
-            next = walker.get_next_sibling_build_cache(&child, &self.element_request).ok();
-            out.push(child);
-            // A provider that loops back on itself must not hang the walk.
-            if out.len() >= 10_000 {
-                break;
-            }
-        }
+        self.walk_until(parent, |c| {
+            out.push(c.clone());
+            false
+        });
         out
+    }
+
+    /// Walk `parent`'s children in order and stop at the first one `stop` accepts.
+    fn walk_until(&self, parent: &UIElement, mut stop: impl FnMut(&UIElement) -> bool) -> Option<UIElement> {
+        let walker = self.automation.get_control_view_walker().ok()?;
+        let mut next = walker.get_first_child_build_cache(parent, &self.element_request).ok();
+        // A provider that loops back on itself must not hang the walk.
+        for _ in 0..10_000 {
+            let child = next?;
+            if stop(&child) {
+                return Some(child);
+            }
+            next = walker.get_next_sibling_build_cache(&child, &self.element_request).ok();
+        }
+        None
     }
 }
 
