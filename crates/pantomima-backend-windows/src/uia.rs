@@ -122,9 +122,14 @@ impl Backend for UiaBackend {
         let semantic = |effect| Ok(ActionResult { route: ActionRoute::Semantic, effect });
         match action {
             Action::Click => {
-                if let Ok(p) = e.get_pattern::<UIInvokePattern>() {
-                    p.invoke().map_err(err)?;
-                    return semantic(Effect::Unverifiable);
+                // Checkboxes toggle; some (WinForms through the MSAA proxy) also expose
+                // Invoke, which gives no way to confirm the result.
+                let is_checkbox = e.get_control_type().map(|t| t as i32 == 50002).unwrap_or(false);
+                if !is_checkbox {
+                    if let Ok(p) = e.get_pattern::<UIInvokePattern>() {
+                        p.invoke().map_err(err)?;
+                        return semantic(Effect::Unverifiable);
+                    }
                 }
                 if let Ok(p) = e.get_pattern::<UITogglePattern>() {
                     let before = p.get_toggle_state().ok();
@@ -135,6 +140,12 @@ impl Backend for UiaBackend {
                     } else {
                         Effect::SuspectedNoop
                     });
+                }
+                if is_checkbox {
+                    if let Ok(p) = e.get_pattern::<UIInvokePattern>() {
+                        p.invoke().map_err(err)?;
+                        return semantic(Effect::Unverifiable);
+                    }
                 }
                 if let Ok(p) = e.get_pattern::<UISelectionItemPattern>() {
                     p.select().map_err(err)?;
