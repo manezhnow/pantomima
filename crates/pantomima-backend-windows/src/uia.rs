@@ -288,42 +288,31 @@ impl UiaBackend {
             .map(Opener::Button)
     }
 
-    /// Top-level windows of `e`'s process: a combobox's drop-down list can be one of them.
-    fn popups_of(&self, e: &UIElement) -> Vec<UIElement> {
-        let Ok(pid) = e.get_process_id() else { return Vec::new() };
-        let Ok(root) = self.automation.get_root_element() else { return Vec::new() };
-        self.walk_children(&root).into_iter().filter(|w| w.get_process_id().is_ok_and(|p| p == pid)).collect()
-    }
-
     fn select_option(&self, e: &UIElement, option: &str) -> Result<ActionResult, BackendError> {
         let mut item = self.find_option(e, option)?;
         // A combobox may only create its items once its list opens.
         let mut opened = None;
         if item.is_none() {
-            if let Some(opener) = self.opener(e) {
-                if opener.is_open() == Some(false) {
-                    opener.set(true)?;
+            match self.opener(e) {
+                Some(Opener::Pattern(p)) if expand_state(&p) == Some(false) => {
+                    p.expand().map_err(err)?;
                     let deadline = Instant::now() + SETTLE_TIMEOUT;
                     while item.is_none() && Instant::now() < deadline {
                         std::thread::sleep(Duration::from_millis(50));
                         item = self.find_option(e, option)?;
-                        if item.is_none() {
-                            for popup in self.popups_of(e) {
-                                item = self.find_option(&popup, option)?;
-                                if item.is_some() {
-                                    break;
-                                }
-                            }
-                        }
                     }
-                    opened = Some(opener);
+                    opened = Some(p);
                 }
+                // Walking a WinForms combobox's open drop-down overflows the MSAA proxy's
+                // stack, so step through its items with the keyboard instead.
+                Some(Opener::Button(_)) => return keyboard_select(e, option),
+                _ => {}
             }
         }
         let Some(item) = item else {
             let names = self.option_names(e);
-            if let Some(o) = opened {
-                let _ = o.set(false);
+            if let Some(p) = opened {
+                let _ = p.collapse();
             }
             return Err(BackendError::Other(format!("no option named `{option}`; options are {names:?}")));
         };
@@ -332,9 +321,9 @@ impl UiaBackend {
             Some(p) => p.select().map_err(err)?,
             None => item.get_pattern::<UIInvokePattern>().map_err(err)?.invoke().map_err(err)?,
         }
-        if let Some(o) = opened {
-            if o.is_open() == Some(true) {
-                let _ = o.set(false);
+        if let Some(p) = opened {
+            if expand_state(&p) == Some(true) {
+                let _ = p.collapse();
             }
         }
         let value = e.get_pattern::<UIValuePattern>().ok();
@@ -562,6 +551,57 @@ impl Backend for UiaBackend {
             }
         }
     }
+}
+
+/// Pick `option` in a closed drop-down list combobox with Home and Down, reading its value
+/// after each key. Each key selects an item, as a person's would.
+fn keyboard_select(e: &UIElement, option: &str) -> Result<ActionResult, BackendError> {
+    let value = e
+        .get_pattern::<UIValuePattern>()
+        .map_err(|_| BackendError::Unsupported("this combobox has no Value pattern to read its choice".into()))?;
+    let read = || value.get_value().unwrap_or_default();
+    let original = read();
+    if original == option {
+        return Ok(ActionResult { route: ActionRoute::ForegroundInput, effect: Effect::Confirmed });
+    }
+    e.set_focus().map_err(err)?;
+    let keyboard = Keyboard::new();
+    let press = |k: &str| keyboard.send_keys(k).map_err(|e| BackendError::Other(format!("SendInput: {e}")));
+    // Wait for the combobox to show a value other than `before`.
+    let changed = |before: &str| -> String {
+        let mut now = read();
+        settles(|| {
+            now = read();
+            now != before
+        });
+        now
+    };
+    press("{home}")?;
+    // Home on the first item changes nothing, so give it a moment instead of waiting for a change.
+    std::thread::sleep(Duration::from_millis(150));
+    let mut seen = vec![read()];
+    while seen.last().map(String::as_str) != Some(option) {
+        let last = seen.last().cloned().unwrap_or_default();
+        press("{down}")?;
+        let now = changed(&last);
+        if now == last {
+            // The last item: put the original choice back and report what exists.
+            press("{home}")?;
+            std::thread::sleep(Duration::from_millis(150));
+            let mut current = read();
+            while current != original && !current.is_empty() {
+                press("{down}")?;
+                let next = changed(&current);
+                if next == current {
+                    break;
+                }
+                current = next;
+            }
+            return Err(BackendError::Other(format!("no option named `{option}`; options are {seen:?}")));
+        }
+        seen.push(now);
+    }
+    Ok(ActionResult { route: ActionRoute::ForegroundInput, effect: Effect::Confirmed })
 }
 
 enum Opener {

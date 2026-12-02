@@ -191,12 +191,16 @@ fn selects_combobox_options_and_expands() {
     }
     let (_app, mut s) = start();
     let size = within("role=combobox");
+    // WinForms comboboxes have no ExpandCollapse and their open list can't be walked, so the
+    // backend picks the option with the keyboard.
     let r = s.act(&size, &Action::SelectOption("Large".into()), T).unwrap();
-    assert_eq!((r.route, r.effect), (ActionRoute::Semantic, Effect::Confirmed));
+    assert_eq!((r.route, r.effect), (ActionRoute::ForegroundInput, Effect::Confirmed));
+    s.wait_for(&within(r#"text="Size: Large""#), WaitState::Visible, T).unwrap();
     assert_eq!(s.info(&size, T).unwrap().value.as_deref(), Some("Large"));
 
     let e = s.act(&size, &Action::SelectOption("Huge".into()), T).unwrap_err();
     assert!(e.message.contains("Medium"), "{}", e.message);
+    assert_eq!(s.info(&size, T).unwrap().value.as_deref(), Some("Large"), "a failed choice restores the old one");
 
     let r = s.act(&size, &Action::Expand, T).unwrap();
     assert_eq!(r.effect, Effect::Confirmed);
