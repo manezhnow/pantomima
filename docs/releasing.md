@@ -16,9 +16,9 @@ declares its `os` and `cpu`, so npm installs only the one for the machine. The o
 dependencies are added at release time by `scripts/npm/prepare-client.mjs`; the workspace
 `package.json` doesn't carry them, because local builds use `target/` instead.
 
-The client looks for the driver in this order: `driverPath`, `PANTOMIMA_DRIVER`, a local build in
-`target/debug` or `target/release`, the installed `@pantomima/driver-<os>-<arch>` package, and
-finally `pantomima-driver` on `PATH`.
+The client looks for the driver in this order: `driverPath`, `PANTOMIMA_DRIVER`, the installed
+`@pantomima/driver-<os>-<arch>` package, a local build in `target/debug` or `target/release`, and
+finally `pantomima-driver` on `PATH`. The other clients use the same order.
 
 ## On every pull request
 

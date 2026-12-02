@@ -28,8 +28,8 @@ export interface DriverOptions {
   /** Path to a mock fixture (JSON), for `backend: 'mock'`. */
   fixture?: string;
   /**
-   * Path to the `pantomima-driver` binary. Defaults to `PANTOMIMA_DRIVER`, then a local build,
-   * then the prebuilt `@pantomima/driver-<os>-<arch>` package, then `pantomima-driver` on `PATH`.
+   * Path to the `pantomima-driver` binary. Defaults to `PANTOMIMA_DRIVER`, then the prebuilt
+   * `@pantomima/driver-<os>-<arch>` package, then a local build, then `pantomima-driver` on `PATH`.
    */
   driverPath?: string;
 }
@@ -114,6 +114,9 @@ export class Connection {
 function resolveDriverPath(explicit?: string): string {
   if (explicit) return explicit;
   if (process.env.PANTOMIMA_DRIVER) return process.env.PANTOMIMA_DRIVER;
+  // The prebuilt driver npm installed with this package. A dev checkout has none.
+  const installed = findInstalledDriver(import.meta.url);
+  if (installed) return installed;
   const exe = driverExecutable(process.platform);
   // Development layout: packages/pantomima/dist/src -> repo root target/.
   const here = dirname(fileURLToPath(import.meta.url));
@@ -121,7 +124,7 @@ function resolveDriverPath(explicit?: string): string {
     const candidate = resolve(here, '..', '..', '..', '..', 'target', profile, exe);
     if (existsSync(candidate)) return candidate;
   }
-  return findInstalledDriver(import.meta.url) ?? exe;
+  return exe;
 }
 
 function driverExecutable(platform: NodeJS.Platform): string {
