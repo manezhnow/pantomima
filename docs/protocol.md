@@ -72,7 +72,7 @@ its bounds:
 | Platform | Input | Route |
 | --- | --- | --- |
 | Windows | `SendInput` (the cursor moves) | `foreground_input` |
-| macOS | mouse events posted to the app with `CGEventPostToPid` | `background_input`, or `foreground_input` when the app or window had to be raised first |
+| macOS | mouse events posted to the HID stream with `CGEventPost`, after raising the app and window (the cursor moves; AppKit does not act on mouse events posted to a process) | `foreground_input` |
 | Linux (X11) | `DeviceEventController.GenerateMouseEvent`, injected with XTest | `foreground_input` |
 
 The click fails with `not_actionable` when the element reports no bounds, its centre is
@@ -96,7 +96,7 @@ the element, never an accessibility action, with the same checks as the click fa
 | Platform | Input | Route |
 | --- | --- | --- |
 | Windows | `SendInput`: moves, button events, `WHEEL`/`HWHEEL` (the cursor moves) | `foreground_input` |
-| macOS | clicks and drags: mouse events posted to the app with `CGEventPostToPid`; hover and wheel: events posted to the HID stream with `CGEventPost`, because AppKit tracks hover and routes the wheel by where the cursor really is (the cursor moves) | clicks and drags: `background_input`, or `foreground_input` when the app or window had to be raised first; hover and wheel: `foreground_input`. A drag onto another app goes through the HID stream too |
+| macOS | mouse and line-unit wheel events posted to the HID stream with `CGEventPost`, after raising the app and window (the cursor moves) | `foreground_input` |
 | Linux (X11) | `DeviceEventController.GenerateMouseEvent` (`abs`, `b<n>p/r/c`), injected with XTest; the wheel is buttons 4 to 7 | `foreground_input` |
 
 The effect is `unverifiable`: whatever the gesture does is up to the app, so read the

@@ -5,9 +5,9 @@
 //! - Actions: `AXPress` (or `AXPick`, `AXConfirm`, `AXOpen`) for clicks and a settable
 //!   `AXValue` for fills, semantic routes that need no focus. Key presses focus the element
 //!   (`AXFocused`) and post CGEvents to the app's process only (`CGEventPostToPid`).
-//! - Pointer: elements without a press action are clicked, and right and double clicks and
-//!   drags made, with mouse events posted to their app (`CGEventPostToPid`). Hover and the
-//!   wheel are posted to the HID stream, so the cursor moves.
+//! - Pointer: clicks on elements without a press action, and hover, right and double clicks,
+//!   the wheel and drags, are events posted to the HID stream (`CGEventPost`) after raising
+//!   the app, so the cursor moves. AppKit does not act on mouse events posted to a process.
 //! - Permissions: the process that runs the driver must be trusted for Accessibility
 //!   (System Settings > Privacy & Security > Accessibility). A signed `Pantomima.app`
 //!   helper that owns this permission is planned.

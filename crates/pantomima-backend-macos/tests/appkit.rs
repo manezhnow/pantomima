@@ -159,9 +159,7 @@ fn clicks_an_element_without_actions_with_the_pointer() {
     let info = s.info(&tile, T).unwrap();
     assert!(info.bounds.is_some_and(|b| b.width > 0.0 && b.height > 0.0), "{info:?}");
     let r = s.act(&tile, &Action::Click, T).unwrap();
-    // Background when the app is already frontmost; foreground when it had to be raised.
-    assert!(matches!(r.route, ActionRoute::BackgroundInput | ActionRoute::ForegroundInput), "{r:?}");
-    assert_eq!(r.effect, Effect::Unverifiable);
+    assert_eq!((r.route, r.effect), (ActionRoute::ForegroundInput, Effect::Unverifiable));
     s.wait_for(&within(r#"text="Tile clicked""#), WaitState::Visible, T).unwrap();
 }
 
@@ -195,7 +193,6 @@ fn hovers_right_clicks_and_double_clicks() {
     s.act(&within(r#"role=button[name="Save"]"#), &Action::Pointer(Pointer::Hover), T).unwrap();
     status_becomes(&mut s, "Not hovered");
     let r = s.act(&pad, &Action::Pointer(Pointer::Hover), T).unwrap();
-    // Hover moves the real cursor.
     assert_eq!((r.route, r.effect), (ActionRoute::ForegroundInput, Effect::Unverifiable));
     status_becomes(&mut s, "Hovered");
     s.act(&pad, &Action::Pointer(Pointer::Click { button: MouseButton::Right, count: 1 }), T).unwrap();
@@ -224,9 +221,7 @@ fn drags_onto_a_target() {
     }
     let (_app, mut s) = start();
     let r = s.drag(&within(r#"text="Drag source""#), &within(r#"text="Drop target""#), T).unwrap();
-    // Posted to the app: background, unless the app had to be raised first.
-    assert!(matches!(r.route, ActionRoute::BackgroundInput | ActionRoute::ForegroundInput), "{r:?}");
-    assert_eq!(r.effect, Effect::Unverifiable);
+    assert_eq!((r.route, r.effect), (ActionRoute::ForegroundInput, Effect::Unverifiable));
     status_becomes(&mut s, "Dropped on target");
 }
 

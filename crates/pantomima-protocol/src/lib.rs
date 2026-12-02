@@ -145,10 +145,10 @@ pub enum ActionRoute {
     /// An accessibility pattern or action (UIA Invoke, AXPress, AT-SPI Action).
     Semantic,
     /// Synthesized input delivered to the app without taking focus or moving the cursor
-    /// (macOS pointer clicks posted to the app's process).
+    /// (macOS key presses posted to the app's process).
     BackgroundInput,
-    /// Real input the user would notice: keys sent to the focused element, or a pointer
-    /// click that moves the cursor (Windows SendInput, X11 XTest).
+    /// Real input the user would notice: keys sent to the focused element, or pointer
+    /// input that moves the cursor (Windows SendInput, macOS HID events, X11 XTest).
     ForegroundInput,
 }
 
