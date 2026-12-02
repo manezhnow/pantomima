@@ -53,9 +53,20 @@ jobs:
         working-directory: clients/dotnet
         run: dotnet test
 
-      - name: Pick the newest Xcode
+      # The newest Xcode on a runner can be a partial install without the macOS SDK,
+      # so pick the newest one that has it.
+      - name: Pick the newest Xcode with a macOS SDK
         run: |
-          xcode=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)
+          echo "Default: $(xcode-select -p)"
+          xcode=""
+          for candidate in $(ls -d /Applications/Xcode_*.app | sort -rV); do
+            if [ -d "$candidate/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk" ]; then
+              xcode="$candidate"
+              break
+            fi
+            echo "Skipping $candidate: no macOS SDK"
+          done
+          if [ -z "$xcode" ]; then echo "No Xcode with a macOS SDK" >&2; exit 1; fi
           echo "Using $xcode"
           sudo xcode-select -s "$xcode"
 
