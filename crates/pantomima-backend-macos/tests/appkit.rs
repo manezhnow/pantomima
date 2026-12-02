@@ -10,7 +10,7 @@ use std::process::{Child, Command};
 use std::sync::OnceLock;
 use std::time::Duration;
 
-use pantomima_core::{Action, MouseButton, Pointer, Session, SnapshotOptions, WaitState};
+use pantomima_core::{Action, InspectOptions, MouseButton, Pointer, Session, SnapshotOptions, WaitState};
 use pantomima_protocol::{ActionRoute, Effect, ErrorKind};
 
 const WINDOW: &str = r#"window="Pantomima Test App""#;
@@ -122,6 +122,31 @@ fn reports_the_owning_pid() {
     let pid = app.child.id();
     assert_eq!(s.info(WINDOW, T).unwrap().pid, Some(pid));
     assert_eq!(s.count(&format!("app={pid} >> role=checkbox")).unwrap(), 1);
+}
+
+#[test]
+fn presses_keys() {
+    if !enabled() {
+        return;
+    }
+    let (_app, mut s) = start();
+    let editor = within("role=textbox");
+    s.act(&editor, &Action::Fill(String::new()), T).unwrap();
+    let r = s.act(&editor, &Action::Press("x".into()), T).unwrap();
+    assert_eq!(r.route, ActionRoute::BackgroundInput);
+    s.act(&editor, &Action::Press("Shift+y".into()), T).unwrap();
+    let deadline = std::time::Instant::now() + T;
+    while s.info(&editor, T).unwrap().value.as_deref() != Some("xY") {
+        assert!(
+            std::time::Instant::now() < deadline,
+            "typed text never arrived: {:?}",
+            s.info(&editor, T).unwrap().value
+        );
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    // Enter fires the field's action, which the app reports in its status label.
+    s.act(&editor, &Action::Press("Enter".into()), T).unwrap();
+    s.wait_for(&within(r#"text="Entered: xY""#), WaitState::Visible, T).unwrap();
 }
 
 #[test]
@@ -237,4 +262,26 @@ fn snapshot_timing() {
     let per_element = per / elements as u32;
     println!("snapshot of {elements} elements: {per:?} per snapshot, {per_element:?} per element");
     eprintln!("snapshot of {elements} elements: {per:?} per snapshot, {per_element:?} per element");
+}
+
+#[test]
+fn inspect_suggests_selectors_that_find_each_element() {
+    if !enabled() {
+        return;
+    }
+    let (_app, mut s) = start();
+    let i = s.inspect(&InspectOptions { scope: Some(WINDOW.into()), ..Default::default() }).unwrap();
+    assert_eq!(i.window.as_ref().map(|w| w.name.as_str()), Some("Pantomima Test App"));
+    assert!(i.elements.len() > 5, "{}", i.text);
+    // AppKit's title bar buttons have unnamed children that come back as new,
+    // distinct elements from one read to the next, so only named elements are
+    // held to a unique match.
+    for e in i.elements.iter().filter(|e| !e.info.name.is_empty() || e.info.test_id.is_some()) {
+        assert_eq!(s.count(&e.selector).unwrap(), 1, "`{}` in\n{}", e.selector, i.text);
+    }
+    let save = i.elements.iter().find(|e| e.info.name == "Save").expect("a Save button");
+    assert!(save.selector.starts_with(WINDOW), "{}", save.selector);
+    // Which window has focus on a CI runner is up to the runner; asking must work.
+    let focused = s.focused_window().unwrap();
+    eprintln!("focused window: {:?}", focused.map(|_| s.inspect(&InspectOptions::default()).unwrap().window));
 }

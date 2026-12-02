@@ -2,7 +2,7 @@ import { Connection, PantomimaError, type DriverOptions } from './connection.js'
 import { sessionSocketPath } from './session.js';
 import { Locator, Scope, quote, type TextOptions } from './locator.js';
 import { App, type LaunchOptions } from './app.js';
-import type { ElementInfo, Hello, Launched, Snapshot } from './protocol.js';
+import type { ElementInfo, Hello, Inspection, Launched, Snapshot } from './protocol.js';
 
 export { App, type LaunchOptions } from './app.js';
 
@@ -42,6 +42,18 @@ export interface SnapshotOptions {
   scope?: Locator;
   /** Levels below the scope (or the windows) to include. */
   depth?: number;
+}
+
+export interface InspectOptions {
+  /** Inspect this element instead of the focused window. */
+  scope?: Locator;
+  /** Levels below the window to include. Selectors stay unique across the whole window. */
+  depth?: number;
+  /**
+   * Never inspect windows of these processes (such as your terminal): while one of
+   * them has focus, the window inspected last is shown again.
+   */
+  ignorePids?: number[];
 }
 
 /** The whole desktop of one machine, reached through one driver. */
@@ -117,6 +129,18 @@ export class Desktop extends Scope {
   /** A YAML outline of the visible tree. Its refs work with `getByRef` until the next snapshot. */
   snapshot(options: SnapshotOptions = {}): Promise<Snapshot> {
     return this.connection.send('snapshot', { scope: options.scope?.selector, depth: options.depth });
+  }
+
+  /**
+   * The focused window's tree with refs (as in `snapshot`) and, for every element,
+   * a selector that matches it and nothing else, to paste into tests.
+   */
+  inspect(options: InspectOptions = {}): Promise<Inspection> {
+    return this.connection.send('inspect', {
+      scope: options.scope?.selector,
+      depth: options.depth,
+      ignorePids: options.ignorePids ?? [],
+    });
   }
 
   close(): Promise<void> {

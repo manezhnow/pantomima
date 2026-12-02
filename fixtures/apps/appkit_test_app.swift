@@ -90,6 +90,8 @@ final class Delegate: NSObject, NSApplicationDelegate {
         editor.setAccessibilityLabel("Text editor")
         editor.setAccessibilityIdentifier("editor")
         status.setAccessibilityIdentifier("status")
+        editor.target = self
+        editor.action = #selector(entered(_:))
 
         let save = NSButton(title: "Save", target: self, action: #selector(save(_:)))
         save.setAccessibilityIdentifier("save")
@@ -135,6 +137,10 @@ final class Delegate: NSObject, NSApplicationDelegate {
         window.contentView = stack
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
+    }
+
+    @objc func entered(_ sender: Any?) {
+        status.stringValue = "Entered: " + editor.stringValue
     }
 
     @objc func save(_ sender: Any?) {

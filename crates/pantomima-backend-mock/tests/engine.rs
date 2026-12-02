@@ -3,7 +3,7 @@
 use std::time::{Duration, Instant};
 
 use pantomima_backend_mock::MockBackend;
-use pantomima_core::{Action, MouseButton, Pointer, Session, SnapshotOptions, WaitState};
+use pantomima_core::{Action, InspectOptions, MouseButton, Pointer, Session, SnapshotOptions, WaitState};
 use pantomima_protocol::{ActionRoute, Effect, ErrorKind};
 
 fn session() -> Session {
@@ -198,4 +198,82 @@ fn window_matches_top_level_elements_by_title() {
     assert_eq!(s.info(r#"window~="tip""#, T).unwrap().role, pantomima_protocol::Role::Dialog);
     // Only top-level elements: "Actions" is a group inside the window.
     assert_eq!(s.count(r#"window="Actions""#).unwrap(), 0);
+}
+
+fn inspect(s: &mut Session, options: &InspectOptions) -> pantomima_protocol::Inspection {
+    s.inspect(options).unwrap()
+}
+
+#[test]
+fn inspect_shows_the_focused_window_with_unique_selectors() {
+    let mut s = session();
+    let i = inspect(&mut s, &InspectOptions::default());
+    assert_eq!(i.window.as_ref().unwrap().name, "Untitled - Notepad");
+    let line = |name: &str| i.text.lines().find(|l| l.contains(name)).unwrap_or_else(|| panic!("{}", i.text)).trim();
+    assert_eq!(
+        line("Untitled"),
+        r#"- window "Untitled - Notepad" [pid=101] [ref=s1e1]  → window="Untitled - Notepad""#
+    );
+    assert_eq!(line("\"Save\""), r#"- button "Save" [ref=s1e7]  → testid=save"#);
+    assert_eq!(line("Save As"), r#"- button "Save As" [ref=s1e8]  → role=button[name="Save As"]"#);
+    assert!(!i.text.contains("Hidden helper"), "hidden elements are not shown");
+
+    // Every suggestion finds its element and nothing else, and so does its ref.
+    for e in &i.elements {
+        assert_eq!(s.count(&e.selector).unwrap(), 1, "{} for {:?}", e.selector, e.info.name);
+        assert_eq!(s.info(&format!("ref={}", e.reference), T).unwrap(), e.info);
+    }
+    let save = i.elements.iter().find(|e| e.info.name == "Save").unwrap();
+    assert_eq!(save.selector, r#"window="Untitled - Notepad" >> testid=save"#);
+    assert_eq!(save.depth, 2);
+}
+
+#[test]
+fn inspect_falls_back_to_parents_and_nth() {
+    let json = r#"{"windows": [
+        {"role": "window", "name": "Twins", "pid": 7, "children": [
+            {"role": "group", "name": "Left", "children": [{"role": "button", "name": "OK"}, {"role": "button"}]},
+            {"role": "group", "name": "Right", "children": [{"role": "button", "name": "OK"}, {"role": "button"}]}
+        ]},
+        {"role": "window", "name": "Twins", "pid": 8, "focused": true, "children": [{"role": "text"}, {"role": "text"}]}
+    ]}"#;
+    let mut s = Session::new(Box::new(MockBackend::from_json(json).unwrap()));
+    let i = inspect(&mut s, &InspectOptions::default());
+    assert_eq!(i.window.as_ref().unwrap().pid, Some(8), "the window that reports focus wins");
+    let selectors: Vec<&str> = i.elements.iter().map(|e| e.selector.as_str()).collect();
+    assert_eq!(selectors, vec!["app=8", "app=8 >> role=text >> nth=0", "app=8 >> role=text >> nth=1"]);
+
+    let i = inspect(&mut s, &InspectOptions { scope: Some("app=7".into()), ..Default::default() });
+    let selectors: Vec<&str> = i.elements.iter().map(|e| e.selector.as_str()).collect();
+    assert_eq!(
+        selectors,
+        vec![
+            "app=7",
+            r#"app=7 >> role=group[name="Left"]"#,
+            r#"app=7 >> role=group[name="Left"] >> role=button[name="OK"]"#,
+            r#"app=7 >> role=group[name="Left"] >> role=button >> nth=1"#,
+            r#"app=7 >> role=group[name="Right"]"#,
+            r#"app=7 >> role=group[name="Right"] >> role=button[name="OK"]"#,
+            r#"app=7 >> role=group[name="Right"] >> role=button >> nth=1"#,
+        ]
+    );
+    for e in &i.elements {
+        assert_eq!(s.count(&e.selector).unwrap(), 1, "{}", e.selector);
+    }
+}
+
+#[test]
+fn inspect_skips_ignored_processes_and_limits_depth() {
+    let mut s = session();
+    let i = inspect(&mut s, &InspectOptions { depth: Some(1), ..Default::default() });
+    assert!(i.elements.iter().all(|e| e.depth <= 1));
+    assert!(i.elements.iter().any(|e| e.info.name == "Actions"));
+    assert!(!i.elements.iter().any(|e| e.info.name == "Save"));
+
+    // Focus is on pid 101 (the first visible window): ignoring it keeps the last one.
+    let i = inspect(&mut s, &InspectOptions { ignore_pids: vec![101], ..Default::default() });
+    assert_eq!(i.window.unwrap().pid, Some(101), "nothing else was inspected before, so it stays");
+    let mut fresh = session();
+    let i = inspect(&mut fresh, &InspectOptions { ignore_pids: vec![101], ..Default::default() });
+    assert!(i.window.is_none() && i.elements.is_empty() && i.text.is_empty());
 }

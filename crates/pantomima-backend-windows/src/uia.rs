@@ -21,7 +21,7 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
     MOUSEEVENTF_RIGHTUP, MOUSEEVENTF_VIRTUALDESK, MOUSEEVENTF_WHEEL, MOUSEINPUT, MOUSE_EVENT_FLAGS,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    GetSystemMetrics, SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN,
+    GetForegroundWindow, GetSystemMetrics, SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN,
 };
 
 use crate::roles::map_control_type;
@@ -374,6 +374,22 @@ impl Backend for UiaBackend {
             },
             bounds,
         })
+    }
+
+    /// The foreground window (GetForegroundWindow), as UI Automation sees it.
+    fn focused_window(&mut self) -> Result<Option<NodeId>, BackendError> {
+        let hwnd = unsafe { GetForegroundWindow() };
+        if hwnd.is_invalid() {
+            return Ok(None);
+        }
+        let element = match self.automation.element_from_handle_build_cache(hwnd.into(), &self.element_request) {
+            Ok(e) => e,
+            Err(_) => return Ok(None),
+        };
+        Ok(runtime_id(&element).map(|id| {
+            self.elements.insert(id.clone(), Cached { element, fetched: Instant::now() });
+            NodeId(id)
+        }))
     }
 
     fn perform(&mut self, node: &NodeId, action: &Action) -> Result<ActionResult, BackendError> {
