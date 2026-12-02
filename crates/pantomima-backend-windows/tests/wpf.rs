@@ -80,12 +80,13 @@ fn status_is(s: &mut Session, text: &str) {
     eventually(s, &within("testid=status"), &format!("{text:?}"), |i| i.name == text);
 }
 
-/// Wait for `selector`, retrying while UIA calls time out because the app's UI thread is busy.
+/// Wait for `selector` to be in the tree (it may be scrolled out of view), retrying while UIA calls
+/// time out because the app's UI thread is busy.
 fn wait_through_busy_app(s: &mut Session, selector: &str, timeout: Duration) {
     let deadline = Instant::now() + timeout;
     loop {
         let left = deadline.saturating_duration_since(Instant::now());
-        match s.wait_for(selector, WaitState::Visible, left) {
+        match s.wait_for(selector, WaitState::Attached, left) {
             Ok(()) => return,
             Err(e) if e.kind == ErrorKind::Backend && e.message.contains("timed out") && !left.is_zero() => {
                 eprintln!("app busy: {}", e.message);
