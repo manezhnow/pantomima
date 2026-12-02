@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Pantomima.Xunit</RootNamespace>
+    <PackageId>Pantomima.Xunit</PackageId>
+    <Description>xUnit v3 fixtures for Pantomima: one driver per test class, and an app launched for it.</Description>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Pantomima/Pantomima.csproj" />
+    <PackageReference Include="xunit.v3.extensibility.core" />
+  </ItemGroup>
+</Project>

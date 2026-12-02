@@ -86,6 +86,14 @@ fn err(e: uiautomation::Error) -> BackendError {
     // UIA_E_ELEMENTNOTAVAILABLE (0x80040201): the element is gone.
     if e.code() == 0x80040201u32 as i32 {
         BackendError::Gone
+    } else if e.code() == 0x80131505u32 as i32 {
+        // UIA_E_TIMEOUT: the app's UI thread did not answer, for example while it builds a big list.
+        BackendError::Other(format!(
+            "UI Automation timed out: the app did not answer within {} s; its UI thread may be busy",
+            TRANSACTION_TIMEOUT.as_secs()
+        ))
+    } else if e.to_string().trim().is_empty() {
+        BackendError::Other(format!("UI Automation error 0x{:08X}", e.code() as u32))
     } else {
         BackendError::Other(format!("UI Automation: {e}"))
     }
