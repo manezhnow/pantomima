@@ -193,7 +193,7 @@ jobs:
       - name: npm publish --dry-run
         shell: bash
         run: |
-          for tarball in tarballs/pantomima-driver-*.tgz tarballs/pantomima-${{ needs.version.outputs.version }}.tgz; do
+          for tarball in ./tarballs/pantomima-driver-*.tgz ./tarballs/pantomima-${{ needs.version.outputs.version }}.tgz; do
             echo "::group::$tarball"
             npm publish "$tarball" --access public --dry-run
             echo "::endgroup::"
@@ -232,7 +232,7 @@ jobs:
           flags=(--access public)
           [[ "$PROVENANCE" == true ]] && flags+=(--provenance)
           # Drivers first, so `pantomima` never points at a driver that isn't there yet.
-          for tarball in tarballs/pantomima-driver-*.tgz tarballs/pantomima-${{ needs.version.outputs.version }}.tgz; do
+          for tarball in ./tarballs/pantomima-driver-*.tgz ./tarballs/pantomima-${{ needs.version.outputs.version }}.tgz; do
             echo "::group::$tarball"
             npm publish "$tarball" "${flags[@]}"
             echo "::endgroup::"
