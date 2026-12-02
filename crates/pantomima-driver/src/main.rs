@@ -12,7 +12,7 @@ use std::io::{BufRead, Write};
 use std::time::Duration;
 
 use pantomima_core::{
-    Action, Backend, BackendError, EngineError, Session, SnapshotOptions, WaitState, DEFAULT_TIMEOUT,
+    Action, Backend, BackendError, EngineError, InspectOptions, Session, SnapshotOptions, WaitState, DEFAULT_TIMEOUT,
 };
 use pantomima_protocol::{ErrorData, ErrorKind, Hello, Request, Response, RpcError, PROTOCOL_VERSION};
 use serde::Deserialize;
@@ -142,6 +142,17 @@ struct SnapshotParams {
     depth: Option<usize>,
 }
 
+#[derive(Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+struct InspectParams {
+    #[serde(default)]
+    scope: Option<String>,
+    #[serde(default)]
+    depth: Option<usize>,
+    #[serde(default)]
+    ignore_pids: Vec<u32>,
+}
+
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct PidParams {
@@ -162,6 +173,11 @@ fn dispatch(driver: &mut Driver, method: &str, params: Value) -> Result<Value, R
             let p: SnapshotParams = if params.is_null() { SnapshotParams::default() } else { parse(params)? };
             let snap = session.snapshot(&SnapshotOptions { scope: p.scope, depth: p.depth }).map_err(engine_error)?;
             Ok(to_value(&snap))
+        }
+        "inspect" => {
+            let p: InspectParams = if params.is_null() { InspectParams::default() } else { parse(params)? };
+            let options = InspectOptions { scope: p.scope, depth: p.depth, ignore_pids: p.ignore_pids };
+            Ok(to_value(&session.inspect(&options).map_err(engine_error)?))
         }
         "locator.count" => {
             let p: SelectorParams = parse(params)?;
@@ -336,6 +352,22 @@ mod tests {
         params["timeoutMs"] = json!(300);
         let r = call(&mut s, &request("app.launch", params));
         assert_eq!(r["error"]["data"]["kind"], "timeout", "{r}");
+    }
+
+    #[test]
+    fn inspect_returns_refs_and_selectors() {
+        let mut s = session();
+        let r = call(&mut s, r#"{"jsonrpc":"2.0","id":1,"method":"inspect","params":{"depth":1}}"#);
+        assert_eq!(r["result"]["window"]["name"], "Untitled - Notepad", "{r}");
+        let editor = &r["result"]["elements"][2];
+        assert_eq!(editor["ref"], "s1e3");
+        assert_eq!(editor["depth"], 1);
+        assert_eq!(editor["selector"], r#"window="Untitled - Notepad" >> testid=editor"#);
+        assert_eq!(editor["info"]["role"], "textbox");
+        let r = call(&mut s, r#"{"jsonrpc":"2.0","id":2,"method":"locator.info","params":{"selector":"ref=s1e3"}}"#);
+        assert_eq!(r["result"]["testId"], "editor");
+        let r = call(&mut s, r#"{"jsonrpc":"2.0","id":3,"method":"inspect","params":{"ignorePids":"x"}}"#);
+        assert_eq!(r["error"]["data"]["kind"], "invalid_params");
     }
 
     #[test]
