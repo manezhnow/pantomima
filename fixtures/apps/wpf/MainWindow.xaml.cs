@@ -1,22 +1,22 @@
 using System.Windows;
-using System.Windows.Threading;
 
 namespace PantomimaWpfTestApp;
 
 public partial class MainWindow : Window
 {
+    private readonly MainViewModel _vm = new();
+
     public MainWindow()
     {
         InitializeComponent();
-        // Publish turns on a moment after launch, to test auto-waiting.
-        var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(800) };
-        timer.Tick += (_, _) =>
-        {
-            publish.IsEnabled = true;
-            timer.Stop();
-        };
-        timer.Start();
+        DataContext = _vm;
+        Loaded += async (_, _) => await _vm.StartAsync();
     }
 
-    private void OnSave(object sender, RoutedEventArgs e) => status.Text = "Saved: " + editor.Text;
+    // Opening a window is the view's job, so this one lives in code-behind.
+    private void OnDeleteOrder(object sender, RoutedEventArgs e)
+    {
+        var dialog = new ConfirmWindow("Delete order 1?") { Owner = this };
+        _vm.Status = dialog.ShowDialog() == true ? "Deleted order 1" : "Kept order 1";
+    }
 }

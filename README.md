@@ -122,7 +122,7 @@ See [docs/protocol.md](docs/protocol.md) for the wire protocol and selector synt
 | `packages/cli` | `@pantomima/cli`: the `pantomima` command |
 | `packages/mcp` | `@pantomima/mcp`: MCP server with desktop tools for agents |
 | `clients/dotnet` | .NET client (`Pantomima`, `Pantomima.Xunit`, `Pantomima.NUnit`); see its [README](clients/dotnet/README.md) |
-| `fixtures/` | Mock apps and real test apps (GTK, WinForms, WPF, AppKit in Swift and C#) used by tests |
+| `fixtures/` | Mock apps and real test apps (GTK, WPF as the main Windows app, WinForms for legacy, AppKit in Swift and C#) used by tests |
 
 ## Development
 
