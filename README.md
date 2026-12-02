@@ -34,10 +34,17 @@ $ pantomima click 'role=button[name="Save"]' --json
 {"route":"semantic","effect":"confirmed"}
 ```
 
+Or give an agent the MCP server, which exposes the same engine as tools
+(`desktop_snapshot`, `desktop_click`, `desktop_fill`, `desktop_launch`, ...):
+
+```console
+$ claude mcp add pantomima -- node /path/to/pantomima/packages/mcp/dist/src/main.js
+```
+
 ## How it fits together
 
 ```text
- TypeScript client · @pantomima/test · pantomima CLI · (MCP server, Python client: later)
+ TypeScript client · @pantomima/test · pantomima CLI · MCP server · (Python client: later)
                                │  JSON-RPC over stdio
                      pantomima-driver (Rust)
      pantomima-core: selectors, strict mode, auto-waiting, snapshots with refs
@@ -69,6 +76,7 @@ See [docs/protocol.md](docs/protocol.md) for the wire protocol and selector synt
 | `packages/pantomima` | TypeScript client: `Desktop`, `Locator` |
 | `packages/test` | `@pantomima/test`: retrying `expect` assertions |
 | `packages/cli` | `@pantomima/cli`: the `pantomima` command |
+| `packages/mcp` | `@pantomima/mcp`: MCP server with desktop tools for agents |
 | `fixtures/` | Mock apps used by tests |
 
 ## Development
