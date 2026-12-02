@@ -1,0 +1,83 @@
+name: .NET client (macOS)
+
+# macOS runners are scarce, so this is one job that runs only when the .NET client or
+# what it drives on macOS changes, and also on main, nightly and on demand.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - "clients/dotnet/**"
+      - "fixtures/apps/macos-dotnet/**"
+      - "fixtures/notepad.json"
+      - "crates/pantomima-backend-macos/**"
+      - "crates/pantomima-core/**"
+      - "crates/pantomima-protocol/**"
+      - "crates/pantomima-driver/**"
+      - ".github/workflows/dotnet-macos.yml"
+  schedule:
+    - cron: "30 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dotnet-macos-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: "1"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+
+jobs:
+  macos:
+    name: dotnet macos (mock tests, AppKit app in C# over Accessibility)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust
+        run: rustup toolchain install stable --profile minimal && rustup default stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Build driver
+        run: cargo build -p pantomima-driver
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Mock-backend tests
+        working-directory: clients/dotnet
+        run: dotnet test
+
+      # The newest Xcode on a runner can be a partial install without the macOS SDK,
+      # so pick the newest one that has it.
+      - name: Pick the newest Xcode with a macOS SDK
+        run: |
+          echo "Default: $(xcode-select -p)"
+          xcode=""
+          for candidate in $(ls -d /Applications/Xcode_*.app | sort -rV); do
+            if [ -d "$candidate/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk" ]; then
+              xcode="$candidate"
+              break
+            fi
+            echo "Skipping $candidate: no macOS SDK"
+          done
+          if [ -z "$xcode" ]; then echo "No Xcode with a macOS SDK" >&2; exit 1; fi
+          echo "Using $xcode"
+          sudo xcode-select -s "$xcode"
+
+      - name: Install the macOS workload
+        run: dotnet workload install macos
+
+      - name: Build the AppKit test app
+        run: dotnet build fixtures/apps/macos-dotnet -c Release
+
+      - name: Drive the AppKit test app from C#
+        run: |
+          export PANTOMIMA_E2E_APP=$(find "$PWD/fixtures/apps/macos-dotnet/bin/Release" -path "*.app/Contents/MacOS/PantomimaMacTestApp" | head -1)
+          echo "App: $PANTOMIMA_E2E_APP"
+          dotnet test clients/dotnet/tests/Pantomima.E2E.Tests

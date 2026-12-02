@@ -4,4 +4,8 @@ dist/
 .pantomima/
 *.log
 .DS_Store
+bin/
+obj/
+*.binlog
+TestResults/
 test-results/
