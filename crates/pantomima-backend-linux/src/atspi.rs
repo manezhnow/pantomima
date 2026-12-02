@@ -14,6 +14,10 @@ const ACTION: &str = "org.a11y.atspi.Action";
 const TEXT: &str = "org.a11y.atspi.Text";
 const EDITABLE_TEXT: &str = "org.a11y.atspi.EditableText";
 const COMPONENT: &str = "org.a11y.atspi.Component";
+const DEVICE_EVENT_CONTROLLER: &str = "org.a11y.atspi.DeviceEventController";
+
+/// How long to wait for an element to take focus before pressing keys.
+const FOCUS_TIMEOUT: Duration = Duration::from_secs(2);
 
 /// Apps that hang must not hang the driver.
 const CALL_TIMEOUT: Duration = Duration::from_secs(2);
@@ -233,6 +237,32 @@ impl AtspiBackend {
         Ok(info)
     }
 
+    /// Synthesize a key through the registry daemon's DeviceEventController,
+    /// which injects it with XTest on X11. Modifiers are locked around the key.
+    fn generate_key(&self, keysym: u32, mods: u32) -> Result<(), BackendError> {
+        const KEY_SYM: u32 = 3;
+        const LOCK_MODIFIERS: u32 = 5;
+        const UNLOCK_MODIFIERS: u32 = 6;
+        let dec = node_id(REGISTRY, "/org/a11y/atspi/registry/deviceeventcontroller");
+        let send = |code: u32, kind: u32| -> Result<(), BackendError> {
+            self.call::<_, ()>(&dec, DEVICE_EVENT_CONTROLLER, "GenerateKeyboardEvent", &(code as i32, "", kind))
+                .map_err(|e| match e {
+                    BackendError::Gone => BackendError::Unsupported(
+                        "the AT-SPI registry cannot synthesize keys here (it needs X11 with XTest)".into(),
+                    ),
+                    other => other,
+                })
+        };
+        if mods != 0 {
+            send(mods, LOCK_MODIFIERS)?;
+        }
+        let result = send(keysym, KEY_SYM);
+        if mods != 0 {
+            send(mods, UNLOCK_MODIFIERS)?;
+        }
+        result
+    }
+
     fn children_of(&self, node: &NodeId) -> Result<Vec<NodeId>, BackendError> {
         let kids: Vec<(String, OwnedObjectPath)> = self.call(node, ACCESSIBLE, "GetChildren", &())?;
         Ok(kids
@@ -340,9 +370,31 @@ impl Backend for AtspiBackend {
                 };
                 Ok(ActionResult { route: ActionRoute::Semantic, effect })
             }
-            Action::Press(_) => Err(BackendError::Unsupported(
-                "key presses need input injection (XTest or libei), which the Linux backend does not have yet".into(),
-            )),
+            Action::Press(chord) => {
+                let (mods, keysym) = crate::keys::parse_chord(chord).map_err(BackendError::Unsupported)?;
+                // Keys go to the focused widget, so focus the element first.
+                // Only when needed: grabbing focus again can select the whole field
+                // (GTK entries do), and the next key would replace the text.
+                let focused = |b: &Self| -> Result<bool, BackendError> {
+                    let state: Vec<u32> = b.call(node, ACCESSIBLE, "GetState", &())?;
+                    Ok(state.first().is_some_and(|w| w & (1 << STATE_FOCUSED) != 0))
+                };
+                if !focused(self)? {
+                    let _: bool = self.call(node, COMPONENT, "GrabFocus", &())?;
+                    // Focus moves asynchronously; a key sent before it lands goes elsewhere.
+                    let deadline = Instant::now() + FOCUS_TIMEOUT;
+                    while !focused(self)? {
+                        if Instant::now() >= deadline {
+                            return Err(BackendError::Other(
+                                "the element did not take keyboard focus; is its window active?".into(),
+                            ));
+                        }
+                        std::thread::sleep(Duration::from_millis(20));
+                    }
+                }
+                self.generate_key(keysym, mods)?;
+                Ok(ActionResult { route: ActionRoute::ForegroundInput, effect: Effect::Unverifiable })
+            }
         }
     }
 }

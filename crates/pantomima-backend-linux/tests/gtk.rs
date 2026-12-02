@@ -114,6 +114,31 @@ fn reports_the_owning_pid() {
     assert_eq!(s.info(&format!("role=window[pid={pid}] >> role=checkbox"), T).unwrap().name, "Word wrap");
 }
 
+#[test]
+fn presses_keys() {
+    if !enabled() {
+        return;
+    }
+    let (_app, mut s) = start();
+    let editor = within("role=textbox");
+    s.act(&editor, &Action::Fill(String::new()), T).unwrap();
+    let r = s.act(&editor, &Action::Press("x".into()), T).unwrap();
+    assert_eq!(r.route, ActionRoute::ForegroundInput);
+    s.act(&editor, &Action::Press("Shift+y".into()), T).unwrap();
+    let deadline = std::time::Instant::now() + T;
+    while s.info(&editor, T).unwrap().value.as_deref() != Some("xY") {
+        assert!(
+            std::time::Instant::now() < deadline,
+            "typed text never arrived: {:?}",
+            s.info(&editor, T).unwrap().value
+        );
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    // Enter activates the entry, which the app reports in its status label.
+    s.act(&editor, &Action::Press("Enter".into()), T).unwrap();
+    s.wait_for(&within(r#"text="Entered: xY""#), WaitState::Visible, T).unwrap();
+}
+
 /// Not a pass/fail check: prints how long a snapshot of the test app takes, so CI
 /// logs show the cost of a tree walk on each platform.
 #[test]

@@ -18,6 +18,7 @@ status = Gtk.Label(label="Ready")
 
 save = Gtk.Button(label="Save")
 save.connect("clicked", lambda *_: status.set_text("Saved: " + editor.get_text()))
+editor.connect("activate", lambda *_: status.set_text("Entered: " + editor.get_text()))
 
 cancel = Gtk.Button(label="Cancel")
 cancel.set_sensitive(False)
