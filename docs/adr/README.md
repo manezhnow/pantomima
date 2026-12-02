@@ -1,0 +1,33 @@
+# Architecture decision records
+
+Short notes on decisions that shape the code, so later changes can follow them or knowingly
+replace them. [ARCHITECTURE.md](../../ARCHITECTURE.md) is the summary; these say why.
+
+| # | Decision | Status |
+| --- | --- | --- |
+| [0001](0001-protocol-is-the-contract.md) | The JSON-RPC protocol is the only contract between clients and the driver | Accepted |
+| [0002](0002-protocol-schema-and-codegen.md) | Generate a JSON Schema from the Rust protocol types and check every client against it | Accepted, not built yet |
+| [0003](0003-engine-owns-behaviour.md) | The engine owns behaviour; backends only read their tree and perform one action | Accepted |
+| [0004](0004-thin-clients-with-parity.md) | Clients are thin, behave the same, and keep feature parity visible | Accepted |
+
+## Writing one
+
+Copy this, number it next, keep it under a page:
+
+```markdown
+# NNNN. Title in a few words
+
+Status: proposed | accepted | superseded by NNNN
+Date: YYYY-MM-DD
+
+## Context
+What forces the decision.
+
+## Decision
+What we do, stated as rules someone can check in a review.
+
+## Consequences
+What gets easier, what gets harder, what follow-up work it creates.
+```
+
+Changing a decision means a new ADR that supersedes the old one, not an edit to history.
