@@ -43,6 +43,7 @@ impl From<BackendError> for EngineError {
     fn from(e: BackendError) -> Self {
         match e {
             BackendError::Unsupported(m) => EngineError::new(ErrorKind::Unsupported, m),
+            BackendError::NotActionable(m) => EngineError::new(ErrorKind::NotActionable, m),
             other => EngineError::new(ErrorKind::Backend, other.to_string()),
         }
     }

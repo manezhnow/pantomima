@@ -41,6 +41,30 @@ $timer.Start()
 $wrap = New-Object System.Windows.Forms.CheckBox
 $wrap.Text = "Word wrap"
 
-foreach ($c in @($editor, $save, $cancel, $publish, $wrap, $status)) { $panel.Controls.Add($c) }
+# A control with only a click handler and no UIA pattern, like many custom controls:
+# clicking it needs pointer input.
+$tile = New-Object System.Windows.Forms.Panel
+$tile.AccessibleName = "Color tile"
+$tile.BackColor = [System.Drawing.Color]::SteelBlue
+$tile.Width = 120
+$tile.Height = 30
+$tile.Add_Click({ $status.Text = "Tile clicked" })
+
+# The same, but covered by a button: a pointer click would hit the button instead.
+$covered = New-Object System.Windows.Forms.Panel
+$covered.Width = 120
+$covered.Height = 30
+$hiddenTile = New-Object System.Windows.Forms.Panel
+$hiddenTile.AccessibleName = "Hidden tile"
+$hiddenTile.Dock = "Fill"
+$hiddenTile.Add_Click({ $status.Text = "Hidden tile clicked" })
+$cover = New-Object System.Windows.Forms.Button
+$cover.Text = "Cover"
+$cover.Dock = "Fill"
+$covered.Controls.Add($hiddenTile)
+$covered.Controls.Add($cover)
+$cover.BringToFront()
+
+foreach ($c in @($editor, $save, $cancel, $publish, $wrap, $tile, $covered, $status)) { $panel.Controls.Add($c) }
 $form.Controls.Add($panel)
 [System.Windows.Forms.Application]::Run($form)

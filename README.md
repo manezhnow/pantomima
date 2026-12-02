@@ -6,7 +6,8 @@ AI agents alike. Desktop first (Windows, macOS, Linux), then Android, iOS and iP
 > Status: milestone M1 in progress. The engine, protocol, TypeScript client, assertions,
 > CLI and MCP server work end to end, and real apps are driven on Windows (UI Automation),
 > macOS (Accessibility) and Linux (AT-SPI), each tested in CI. Key presses work on Windows
-> and Linux (X11); macOS key presses are next.
+> and Linux (X11); macOS key presses are next. Elements without an accessibility action
+> are clicked with the pointer on all three.
 
 ```ts
 import { pantomima } from 'pantomima';

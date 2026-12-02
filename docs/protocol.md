@@ -54,8 +54,26 @@ already has it. On Linux, keys go through the AT-SPI registry, which needs X11 w
 `ActionResult` is `{ route, effect }`:
 
 - `route`: `semantic` (an accessibility action), `background_input` (synthesized input
-  without taking focus) or `foreground_input` (the window was raised first).
+  delivered to the app without taking focus or moving the cursor) or `foreground_input`
+  (real input the user would notice: keys to the focused element, or a click that moves
+  the cursor).
 - `effect`: `confirmed` (read back from the tree), `unverifiable` or `suspected_noop`.
+
+`locator.click` uses the element's accessibility action (UIA Invoke, Toggle, SelectionItem
+or ExpandCollapse; AXPress; an AT-SPI action) when it has one. An element without one, such
+as a custom control with only a click handler, is clicked with the pointer at the centre of
+its bounds:
+
+| Platform | Input | Route |
+| --- | --- | --- |
+| Windows | `SendInput` (the cursor moves) | `foreground_input` |
+| macOS | mouse events posted to the app with `CGEventPostToPid` | `background_input` |
+| Linux (X11) | `DeviceEventController.GenerateMouseEvent`, injected with XTest | `foreground_input` |
+
+The click fails with `not_actionable` when the element reports no bounds, its centre is
+off-screen (on Linux: outside its window), or a hit test finds another element on top
+(Windows and macOS; AT-SPI hit tests ignore z-order, so Linux cannot check this). A macOS
+window that is not key may take the first click to become key, as it would for a person.
 
 ## Selectors
 

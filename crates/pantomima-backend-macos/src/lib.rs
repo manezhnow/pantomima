@@ -3,8 +3,9 @@
 //! - Tree: apps are found from the window server's window list (CGWindowListCopyWindowInfo),
 //!   then each app's `AXWindows` and every element's `AXChildren`.
 //! - Actions: `AXPress` (or `AXPick`, `AXConfirm`, `AXOpen`) for clicks and a settable
-//!   `AXValue` for fills, semantic routes that need no focus. Key presses (scoped CGEvents) and
-//!   bounds (`AXPosition` and `AXSize`) are not implemented yet.
+//!   `AXValue` for fills, semantic routes that need no focus. Elements without a press action
+//!   are clicked with mouse events posted to their app (`CGEventPostToPid`). Key presses
+//!   (scoped CGEvents) are not implemented yet.
 //! - Permissions: the process that runs the driver must be trusted for Accessibility
 //!   (System Settings > Privacy & Security > Accessibility). A signed `Pantomima.app`
 //!   helper that owns this permission is planned.

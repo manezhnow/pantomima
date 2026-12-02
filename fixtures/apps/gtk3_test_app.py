@@ -29,7 +29,14 @@ GLib.timeout_add(800, lambda: publish.set_sensitive(True) and False)
 
 wrap = Gtk.CheckButton(label="Word wrap")
 
-for widget in (editor, save, cancel, publish, wrap, status):
+# A widget with only a click handler and no accessibility action, like many custom
+# controls: clicking it needs pointer input.
+tile = Gtk.EventBox()
+tile.add(Gtk.Label(label="Tile"))
+tile.get_accessible().set_name("Color tile")
+tile.connect("button-press-event", lambda *_: status.set_text("Tile clicked"))
+
+for widget in (editor, save, cancel, publish, wrap, tile, status):
     box.add(widget)
 
 window.add(box)
