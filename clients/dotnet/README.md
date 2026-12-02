@@ -39,6 +39,10 @@ Targets .NET 10. Packages:
   is already running, use `desktop.Window("Title")` or `desktop.App(pid)`.
 - **Every action reports how it got there**: `ActionResult.Route` (`Semantic`, `BackgroundInput`,
   `ForegroundInput`) and `ActionResult.Effect` (`Confirmed`, `Unverifiable`, `SuspectedNoop`).
+- **Not here yet: pointer gestures.** The driver and the TypeScript client can hover, scroll the
+  wheel, drag, and right- or double-click (`locator.hover`, `locator.scroll`, `locator.dragTo`,
+  `locator.click` with `button` and `clickCount`; see `docs/protocol.md`). This client does not
+  wrap them yet.
 
 ## Making your app easy to find
 
