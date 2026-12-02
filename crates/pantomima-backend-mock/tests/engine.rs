@@ -1,0 +1,124 @@
+//! Engine behaviour, exercised through the mock backend.
+
+use std::time::{Duration, Instant};
+
+use pantomima_backend_mock::MockBackend;
+use pantomima_core::{Action, Session, SnapshotOptions, WaitState};
+use pantomima_protocol::{ActionRoute, Effect, ErrorKind};
+
+fn session() -> Session {
+    let json = include_str!("../../../fixtures/notepad.json");
+    Session::new(Box::new(MockBackend::from_json(json).unwrap()))
+}
+
+const SHORT: Duration = Duration::from_millis(150);
+
+#[test]
+fn lists_windows() {
+    let mut s = session();
+    let names: Vec<String> = s.windows().unwrap().into_iter().map(|w| w.name).collect();
+    assert_eq!(names, vec!["Untitled - Notepad", "Tip of the day"]);
+}
+
+#[test]
+fn queries_by_role_name_text_and_testid() {
+    let mut s = session();
+    assert_eq!(s.count(r#"role=button[name="Save"]"#).unwrap(), 1);
+    assert_eq!(s.count(r#"role=button[name~="save"]"#).unwrap(), 2);
+    assert_eq!(s.count("role=button").unwrap(), 5);
+    assert_eq!(s.count(r#"role=window[name~="notepad"] >> role=button"#).unwrap(), 4);
+    assert_eq!(s.count("testid=editor").unwrap(), 1);
+    assert_eq!(s.count(r#"text="Ready""#).unwrap(), 1);
+    assert_eq!(s.info("role=menuitem >> nth=-1").unwrap().name, "Edit");
+}
+
+#[test]
+fn click_and_fill_report_route_and_effect() {
+    let mut s = session();
+    let r = s.act(r#"role=button[name="Save"]"#, &Action::Click, SHORT).unwrap();
+    assert_eq!((r.route, r.effect), (ActionRoute::Semantic, Effect::Confirmed));
+    assert_eq!(s.info("testid=status").unwrap().name, "Saved");
+
+    s.act("testid=editor", &Action::Fill("hello".into()), SHORT).unwrap();
+    assert_eq!(s.info("testid=editor").unwrap().value.as_deref(), Some("hello"));
+
+    s.act("role=checkbox", &Action::Click, SHORT).unwrap();
+    assert_eq!(s.info("role=checkbox").unwrap().states.checked, Some(true));
+}
+
+#[test]
+fn strict_mode_fails_fast_with_candidates() {
+    let mut s = session();
+    let start = Instant::now();
+    let e = s.act(r#"role=button[name~="save"]"#, &Action::Click, Duration::from_secs(5)).unwrap_err();
+    assert!(start.elapsed() < Duration::from_secs(1));
+    assert_eq!(e.kind, ErrorKind::StrictModeViolation);
+    assert_eq!(e.candidates.len(), 2);
+    assert!(e.hint.is_some());
+}
+
+#[test]
+fn disabled_elements_time_out_as_not_actionable() {
+    let mut s = session();
+    let e = s.act(r#"role=button[name="Cancel"]"#, &Action::Click, SHORT).unwrap_err();
+    assert_eq!(e.kind, ErrorKind::NotActionable);
+    assert!(e.message.contains("disabled"));
+}
+
+#[test]
+fn actions_wait_for_elements_to_become_enabled() {
+    let mut s = session();
+    let r = s.act(r#"role=button[name="Publish"]"#, &Action::Click, Duration::from_secs(2));
+    assert!(r.is_ok(), "{r:?}");
+}
+
+#[test]
+fn wait_for_visible_and_missing_elements() {
+    let mut s = session();
+    s.wait_for(r#"role=dialog[name="Tip of the day"]"#, WaitState::Visible, Duration::from_secs(2)).unwrap();
+    let e = s.wait_for("role=slider", WaitState::Attached, SHORT).unwrap_err();
+    assert_eq!(e.kind, ErrorKind::Timeout);
+    s.wait_for("role=slider", WaitState::Detached, SHORT).unwrap();
+}
+
+#[test]
+fn snapshot_renders_visible_tree_with_refs() {
+    let mut s = session();
+    let snap = s.snapshot(&SnapshotOptions::default()).unwrap();
+    assert_eq!(snap.snapshot_id, "s1");
+    let expected = r#"- window "Untitled - Notepad" [ref=s1e1]:
+  - menubar "Application" [ref=s1e2]:
+    - menuitem "File" [ref=s1e3]
+    - menuitem "Edit" [ref=s1e4]
+  - textbox "Text editor" [ref=s1e5]
+  - group "Actions" [ref=s1e6]:
+    - button "Save" [ref=s1e7]
+    - button "Save As" [ref=s1e8]
+    - button "Cancel" [disabled] [ref=s1e9]
+    - button "Publish" [disabled] [ref=s1e10]
+    - checkbox "Word wrap" [ref=s1e11]
+  - statusbar "Ready" [ref=s1e12]
+"#;
+    assert_eq!(snap.text, expected);
+
+    s.act("ref=s1e7", &Action::Click, SHORT).unwrap();
+    assert_eq!(s.info("testid=status").unwrap().name, "Saved");
+}
+
+#[test]
+fn refs_from_older_snapshots_are_stale() {
+    let mut s = session();
+    s.snapshot(&SnapshotOptions::default()).unwrap();
+    s.snapshot(&SnapshotOptions::default()).unwrap();
+    let e = s.act("ref=s1e7", &Action::Click, SHORT).unwrap_err();
+    assert_eq!(e.kind, ErrorKind::StaleRef);
+    assert!(s.act("ref=s2e7", &Action::Click, SHORT).is_ok());
+}
+
+#[test]
+fn snapshot_can_be_scoped_and_depth_limited() {
+    let mut s = session();
+    let snap =
+        s.snapshot(&SnapshotOptions { scope: Some(r#"role=group[name="Actions"]"#.into()), depth: Some(0) }).unwrap();
+    assert_eq!(snap.text, "- group \"Actions\" [ref=s1e1]\n");
+}

@@ -1,0 +1,21 @@
+[package]
+name = "pantomima-driver"
+description = "The Pantomima driver process: JSON-RPC over stdio in front of a platform backend"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "pantomima-driver"
+path = "src/main.rs"
+
+[dependencies]
+pantomima-protocol.workspace = true
+pantomima-core.workspace = true
+pantomima-backend-mock.workspace = true
+pantomima-backend-windows.workspace = true
+pantomima-backend-macos.workspace = true
+pantomima-backend-linux.workspace = true
+serde.workspace = true
+serde_json.workspace = true

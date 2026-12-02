@@ -1,0 +1,65 @@
+// Mirrors crates/pantomima-protocol. Keep the two in step; see docs/protocol.md.
+
+export const PROTOCOL_VERSION = 1;
+
+export type Role =
+  | 'application' | 'window' | 'dialog' | 'button' | 'checkbox' | 'radio' | 'textbox' | 'combobox'
+  | 'list' | 'listitem' | 'menu' | 'menubar' | 'menuitem' | 'tab' | 'tablist' | 'tree' | 'treeitem'
+  | 'table' | 'row' | 'cell' | 'slider' | 'progressbar' | 'scrollbar' | 'statusbar' | 'toolbar'
+  | 'text' | 'image' | 'link' | 'group' | 'pane' | 'unknown';
+
+export interface Rect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface States {
+  visible: boolean;
+  enabled: boolean;
+  focused: boolean;
+  checked?: boolean;
+  expanded?: boolean;
+  selected: boolean;
+}
+
+export interface ElementInfo {
+  role: Role;
+  name: string;
+  value?: string;
+  testId?: string;
+  nativeRole?: string;
+  states: States;
+  bounds?: Rect;
+}
+
+export type ActionRoute = 'semantic' | 'background_input' | 'foreground_input';
+export type Effect = 'confirmed' | 'unverifiable' | 'suspected_noop';
+
+export interface ActionResult {
+  route: ActionRoute;
+  effect: Effect;
+}
+
+export interface Snapshot {
+  snapshotId: string;
+  text: string;
+}
+
+export interface Hello {
+  protocolVersion: number;
+  driverVersion: string;
+  backend: string;
+  platform: string;
+}
+
+export type ErrorKind =
+  | 'invalid_selector' | 'timeout' | 'strict_mode_violation' | 'stale_ref' | 'not_actionable'
+  | 'unsupported' | 'backend' | 'invalid_params' | 'method_not_found';
+
+export interface ErrorData {
+  kind: ErrorKind;
+  candidates?: ElementInfo[];
+  hint?: string;
+}

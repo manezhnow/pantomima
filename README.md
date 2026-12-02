@@ -1,3 +1,100 @@
 # Pantomima
 
-Playwright-style UI automation for native apps on every platform, for people and AI agents.
+Playwright-style UI automation for native apps on every platform, built for people and
+AI agents alike. Desktop first (Windows, macOS, Linux), then Android, iOS and iPadOS.
+
+> Status: early scaffold (milestone M0). The engine, protocol, TypeScript client,
+> assertions and CLI work end to end against a mock backend. The Windows, macOS and Linux
+> backends are the next milestone.
+
+```ts
+import { pantomima } from 'pantomima';
+import { expect } from '@pantomima/test';
+
+const desktop = await pantomima.connect();
+const win = desktop.window({ title: 'Notepad' });
+
+await win.getByRole('textbox').fill('hello');
+await win.getByRole('button', { name: 'Save', exact: true }).click();
+await expect(win.getByRole('statusbar')).toHaveText(/saved/i);
+```
+
+For agents, the same engine answers on the command line:
+
+```console
+$ pantomima snapshot
+- window "Untitled - Notepad" [ref=s1e1]:
+  - textbox "Text editor" [ref=s1e2]
+  - button "Save" [ref=s1e3]
+$ pantomima click 'role=button[name="Save"]' --json
+{"route":"semantic","effect":"confirmed"}
+```
+
+## How it fits together
+
+```text
+ TypeScript client · @pantomima/test · pantomima CLI · (MCP server, Python client: later)
+                               │  JSON-RPC over stdio
+                     pantomima-driver (Rust)
+     pantomima-core: selectors, strict mode, auto-waiting, snapshots with refs
+          │                  │                  │                 │
+   windows-uia          macos-ax          linux-atspi           mock
+  (UI Automation)    (Accessibility)       (AT-SPI2)       (JSON fixtures)
+```
+
+- **Locators are lazy** and re-resolved on every use.
+- **Actions auto-wait** for exactly one visible, enabled match, and fail fast when a
+  locator is ambiguous.
+- **Every action reports its route and effect**: whether it used an accessibility action
+  or input, and whether the change was confirmed by reading the tree back.
+- **Errors are structured** with a kind, the matching candidates and a hint, so agents can
+  recover without guessing.
+
+See [docs/protocol.md](docs/protocol.md) for the wire protocol and selector syntax.
+
+## Repository layout
+
+| Path | What |
+| --- | --- |
+| `crates/pantomima-protocol` | Wire types shared by the driver and clients |
+| `crates/pantomima-core` | Backend trait, selector parser, engine (waiting, strictness, snapshots) |
+| `crates/pantomima-backend-{windows,macos,linux}` | Platform backends (stubs until M1) |
+| `crates/pantomima-backend-mock` | Fixture-driven backend for tests on any machine |
+| `crates/pantomima-driver` | The `pantomima-driver` binary |
+| `packages/pantomima` | TypeScript client: `Desktop`, `Locator` |
+| `packages/test` | `@pantomima/test`: retrying `expect` assertions |
+| `packages/cli` | `@pantomima/cli`: the `pantomima` command |
+| `fixtures/` | Mock apps used by tests |
+
+## Development
+
+Requires Rust 1.82+, Node 20+ and pnpm.
+
+```sh
+cargo build                 # builds target/debug/pantomima-driver
+cargo test
+pnpm install
+pnpm build
+pnpm test                   # end-to-end tests run the driver with the mock backend
+```
+
+Try the CLI against the mock app:
+
+```sh
+node packages/cli/dist/src/main.js snapshot --backend mock --fixture fixtures/notepad.json
+```
+
+## Roadmap
+
+1. **M0 Scaffold** (this): workspace, protocol draft, engine, clients, CI on all three OSes.
+2. **M1 Vertical slice**: real Windows, macOS and Linux backends; launch and attach; a
+   per-user daemon for CLI sessions; the MCP server.
+3. **M2 Breadth**: full role map, menus, lists, trees, tables, scrolling, dialogs,
+   screenshots, tree diffs after actions.
+4. **M3 Tooling**: inspector, codegen, traces and viewer, agent session export to tests.
+5. **M4 Ecosystem**: Python client, generated bindings, prebuilt binaries on npm and pip.
+6. **M5 Mobile**: Android, then iOS and iPadOS.
+
+## License
+
+[Apache-2.0](LICENSE)

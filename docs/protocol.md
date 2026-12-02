@@ -1,0 +1,90 @@
+# Pantomima driver protocol (draft, version 1)
+
+Clients talk to `pantomima-driver` with [JSON-RPC 2.0](https://www.jsonrpc.org/specification),
+one JSON object per line over the driver's stdin and stdout. The driver logs to stderr only.
+
+The Rust types in `crates/pantomima-protocol` are the source of truth. The TypeScript copy
+lives in `packages/pantomima/src/protocol.ts`. Generating both from one schema is planned
+before the Python client (milestone M4).
+
+## Starting the driver
+
+```text
+pantomima-driver [--backend auto|mock|windows-uia|macos-ax|linux-atspi] [--fixture PATH]
+```
+
+`auto` picks the backend for the current OS. `mock` serves a JSON fixture
+(see `fixtures/notepad.json`) and runs anywhere. If the backend cannot start, the driver
+prints the reason to stderr and exits with code 2.
+
+## Methods
+
+| Method | Params | Result |
+| --- | --- | --- |
+| `hello` | none | `{ protocolVersion, driverVersion, backend, platform }` |
+| `windows.list` | none | `ElementInfo[]` for top-level windows |
+| `snapshot` | `{ scope?: selector, depth?: number }` | `{ snapshotId, text }` |
+| `locator.count` | `{ selector }` | `number` |
+| `locator.info` | `{ selector }` | `ElementInfo` of the single match, no waiting |
+| `locator.click` | `{ selector, timeoutMs? }` | `ActionResult` |
+| `locator.fill` | `{ selector, text, timeoutMs? }` | `ActionResult` |
+| `locator.press` | `{ selector, key, timeoutMs? }` | `ActionResult` |
+| `locator.waitFor` | `{ selector, state?: attached\|detached\|visible\|hidden, timeoutMs? }` | `null` |
+| `shutdown` | none | `null`, then the driver exits |
+
+Actions wait up to `timeoutMs` (default 5000) for exactly one match that is visible and
+enabled. More than one match fails at once with `strict_mode_violation`.
+
+`ActionResult` is `{ route, effect }`:
+
+- `route`: `semantic` (an accessibility action), `background_input` (synthesized input
+  without taking focus) or `foreground_input` (the window was raised first).
+- `effect`: `confirmed` (read back from the tree), `unverifiable` or `suspected_noop`.
+
+## Selectors
+
+```text
+role=button[name="Save"]              exact name
+role=button[name~="save"]             name contains, case-insensitive
+role=window[name~="Notepad"] >> role=textbox
+text="Welcome"   text~="welcome"      match on the accessible name
+testid=saveButton                     AutomationId / AXIdentifier / accessible-id
+role=listitem >> nth=2                pick one match; negative counts from the end
+ref=s3e12                             a ref from the latest snapshot
+```
+
+Roles are a normalized, ARIA-based vocabulary shared by every platform. See `Role` in
+`crates/pantomima-protocol/src/lib.rs`.
+
+## Snapshots
+
+```yaml
+- window "Untitled - Notepad" [ref=s1e1]:
+  - textbox "Text editor" [ref=s1e2]: "hello"
+  - button "Save" [ref=s1e3]
+  - button "Cancel" [disabled] [ref=s1e4]
+```
+
+Only visible elements appear. A ref carries the id of its snapshot (`s1`), and a ref from
+an older snapshot fails with `stale_ref` instead of acting on the wrong element.
+
+## Errors
+
+Errors use JSON-RPC codes (`-32700` parse, `-32601` unknown method, `-32602` invalid
+params, `-32000` engine errors) and always carry `error.data`:
+
+```json
+{
+  "kind": "strict_mode_violation",
+  "candidates": [{ "role": "button", "name": "Save", "states": { "visible": true, "enabled": true } }],
+  "hint": "narrow the selector, for example with an exact name, a parent, or nth="
+}
+```
+
+`kind` is one of `invalid_selector`, `timeout`, `strict_mode_violation`, `stale_ref`,
+`not_actionable`, `unsupported`, `backend`, `invalid_params`, `method_not_found`.
+
+## Not in version 1 yet
+
+Application launch and attach, screenshots, tree-change diffs after actions, a per-user
+daemon that keeps sessions alive between CLI calls, and the MCP server.

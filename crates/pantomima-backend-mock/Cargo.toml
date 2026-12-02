@@ -1,0 +1,13 @@
+[package]
+name = "pantomima-backend-mock"
+description = "In-memory Pantomima backend driven by a JSON fixture, for tests"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+pantomima-core.workspace = true
+pantomima-protocol.workspace = true
+serde.workspace = true
+serde_json.workspace = true

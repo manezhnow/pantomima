@@ -1,0 +1,258 @@
+//! `pantomima-driver`: JSON-RPC 2.0 over stdio, one message per line.
+//!
+//! ```text
+//! pantomima-driver [--backend auto|mock|windows-uia|macos-ax|linux-atspi] [--fixture PATH]
+//! ```
+//!
+//! Methods are listed in `docs/protocol.md`.
+
+use std::io::{BufRead, Write};
+use std::time::Duration;
+
+use pantomima_core::{
+    Action, Backend, BackendError, EngineError, Session, SnapshotOptions, WaitState, DEFAULT_TIMEOUT,
+};
+use pantomima_protocol::{ErrorData, ErrorKind, Hello, Request, Response, RpcError, PROTOCOL_VERSION};
+use serde::Deserialize;
+use serde_json::{json, Value};
+
+fn main() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.iter().any(|a| a == "--version" || a == "-V") {
+        println!("pantomima-driver {}", env!("CARGO_PKG_VERSION"));
+        return;
+    }
+    let backend = match backend_from_args(&args) {
+        Ok(b) => b,
+        Err(msg) => {
+            eprintln!("pantomima-driver: {msg}");
+            std::process::exit(2);
+        }
+    };
+    let mut session = Session::new(backend);
+
+    let stdin = std::io::stdin();
+    let mut stdout = std::io::stdout().lock();
+    for line in stdin.lock().lines() {
+        let Ok(line) = line else { break };
+        if line.trim().is_empty() {
+            continue;
+        }
+        let (response, stop) = handle_line(&mut session, &line);
+        if let Some(response) = response {
+            let text = serde_json::to_string(&response).expect("response serializes");
+            if writeln!(stdout, "{text}").and_then(|_| stdout.flush()).is_err() {
+                break;
+            }
+        }
+        if stop {
+            break;
+        }
+    }
+}
+
+fn backend_from_args(args: &[String]) -> Result<Box<dyn Backend>, String> {
+    let value = |flag: &str| args.iter().position(|a| a == flag).and_then(|i| args.get(i + 1)).cloned();
+    let name = value("--backend").unwrap_or_else(|| "auto".into());
+    let name = if name == "auto" { platform_backend().to_string() } else { name };
+    let unsupported = |e: BackendError| e.to_string();
+    match name.as_str() {
+        "mock" => {
+            let path = value("--fixture").ok_or("--backend mock needs --fixture PATH")?;
+            let json = std::fs::read_to_string(&path).map_err(|e| format!("cannot read {path}: {e}"))?;
+            Ok(Box::new(pantomima_backend_mock::MockBackend::from_json(&json)?))
+        }
+        "windows-uia" => pantomima_backend_windows::connect().map_err(unsupported),
+        "macos-ax" => pantomima_backend_macos::connect().map_err(unsupported),
+        "linux-atspi" => pantomima_backend_linux::connect().map_err(unsupported),
+        other => Err(format!("unknown backend `{other}`")),
+    }
+}
+
+fn platform_backend() -> &'static str {
+    if cfg!(target_os = "windows") {
+        pantomima_backend_windows::NAME
+    } else if cfg!(target_os = "macos") {
+        pantomima_backend_macos::NAME
+    } else {
+        pantomima_backend_linux::NAME
+    }
+}
+
+/// Returns the response to write (none for notifications) and whether to stop.
+fn handle_line(session: &mut Session, line: &str) -> (Option<Response>, bool) {
+    let req: Request = match serde_json::from_str(line) {
+        Ok(r) => r,
+        Err(e) => {
+            return (
+                Some(Response::err(
+                    Value::Null,
+                    RpcError { code: -32700, message: format!("parse error: {e}"), data: None },
+                )),
+                false,
+            )
+        }
+    };
+    if req.method == "shutdown" {
+        return (Some(Response::ok(req.id, Value::Null)), true);
+    }
+    let id = req.id.clone();
+    let response = match dispatch(session, &req.method, req.params) {
+        Ok(v) => Response::ok(id, v),
+        Err(e) => Response::err(id, e),
+    };
+    (Some(response), false)
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SelectorParams {
+    selector: String,
+    #[serde(default)]
+    timeout_ms: Option<u64>,
+    #[serde(default)]
+    text: Option<String>,
+    #[serde(default)]
+    key: Option<String>,
+    #[serde(default)]
+    state: Option<String>,
+}
+
+#[derive(Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+struct SnapshotParams {
+    #[serde(default)]
+    scope: Option<String>,
+    #[serde(default)]
+    depth: Option<usize>,
+}
+
+fn dispatch(session: &mut Session, method: &str, params: Value) -> Result<Value, RpcError> {
+    match method {
+        "hello" => Ok(to_value(&Hello {
+            protocol_version: PROTOCOL_VERSION,
+            driver_version: env!("CARGO_PKG_VERSION").into(),
+            backend: session.backend_name().into(),
+            platform: std::env::consts::OS.into(),
+        })),
+        "windows.list" => Ok(to_value(&session.windows().map_err(engine_error)?)),
+        "snapshot" => {
+            let p: SnapshotParams = if params.is_null() { SnapshotParams::default() } else { parse(params)? };
+            let snap = session.snapshot(&SnapshotOptions { scope: p.scope, depth: p.depth }).map_err(engine_error)?;
+            Ok(to_value(&snap))
+        }
+        "locator.count" => {
+            let p: SelectorParams = parse(params)?;
+            Ok(json!(session.count(&p.selector).map_err(engine_error)?))
+        }
+        "locator.info" => {
+            let p: SelectorParams = parse(params)?;
+            Ok(to_value(&session.info(&p.selector).map_err(engine_error)?))
+        }
+        "locator.click" | "locator.fill" | "locator.press" => {
+            let p: SelectorParams = parse(params)?;
+            let action = match method {
+                "locator.click" => Action::Click,
+                "locator.fill" => Action::Fill(p.text.clone().ok_or_else(|| invalid("`text` is required"))?),
+                _ => Action::Press(p.key.clone().ok_or_else(|| invalid("`key` is required"))?),
+            };
+            let r = session.act(&p.selector, &action, timeout(p.timeout_ms)).map_err(engine_error)?;
+            Ok(to_value(&r))
+        }
+        "locator.waitFor" => {
+            let p: SelectorParams = parse(params)?;
+            let state = match p.state.as_deref().unwrap_or("visible") {
+                "attached" => WaitState::Attached,
+                "detached" => WaitState::Detached,
+                "visible" => WaitState::Visible,
+                "hidden" => WaitState::Hidden,
+                other => return Err(invalid(&format!("unknown state `{other}`"))),
+            };
+            session.wait_for(&p.selector, state, timeout(p.timeout_ms)).map_err(engine_error)?;
+            Ok(Value::Null)
+        }
+        other => Err(RpcError {
+            code: -32601,
+            message: format!("unknown method `{other}`"),
+            data: Some(ErrorData { kind: ErrorKind::MethodNotFound, candidates: vec![], hint: None }),
+        }),
+    }
+}
+
+fn to_value<T: serde::Serialize>(v: &T) -> Value {
+    serde_json::to_value(v).expect("protocol types serialize")
+}
+
+fn timeout(ms: Option<u64>) -> Duration {
+    ms.map(Duration::from_millis).unwrap_or(DEFAULT_TIMEOUT)
+}
+
+fn parse<T: for<'de> Deserialize<'de>>(params: Value) -> Result<T, RpcError> {
+    serde_json::from_value(params).map_err(|e| invalid(&e.to_string()))
+}
+
+fn invalid(msg: &str) -> RpcError {
+    RpcError {
+        code: -32602,
+        message: format!("invalid params: {msg}"),
+        data: Some(ErrorData { kind: ErrorKind::InvalidParams, candidates: vec![], hint: None }),
+    }
+}
+
+fn engine_error(e: EngineError) -> RpcError {
+    RpcError { code: -32000, message: e.message.clone(), data: Some(e.data()) }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn session() -> Session {
+        let json = include_str!("../../../fixtures/notepad.json");
+        Session::new(Box::new(pantomima_backend_mock::MockBackend::from_json(json).unwrap()))
+    }
+
+    fn call(s: &mut Session, line: &str) -> Value {
+        let (r, _) = handle_line(s, line);
+        serde_json::to_value(r.unwrap()).unwrap()
+    }
+
+    #[test]
+    fn hello_reports_protocol_and_backend() {
+        let mut s = session();
+        let r = call(&mut s, r#"{"jsonrpc":"2.0","id":1,"method":"hello"}"#);
+        assert_eq!(r["result"]["protocolVersion"], 1);
+        assert_eq!(r["result"]["backend"], "mock");
+    }
+
+    #[test]
+    fn click_then_read_back() {
+        let mut s = session();
+        let r =
+            call(&mut s, r#"{"jsonrpc":"2.0","id":2,"method":"locator.click","params":{"selector":"testid=save"}}"#);
+        assert_eq!(r["result"]["effect"], "confirmed");
+        let r =
+            call(&mut s, r#"{"jsonrpc":"2.0","id":3,"method":"locator.info","params":{"selector":"testid=status"}}"#);
+        assert_eq!(r["result"]["name"], "Saved");
+    }
+
+    #[test]
+    fn errors_carry_kind_and_candidates() {
+        let mut s = session();
+        let r =
+            call(&mut s, r#"{"jsonrpc":"2.0","id":4,"method":"locator.click","params":{"selector":"role=button"}}"#);
+        assert_eq!(r["error"]["data"]["kind"], "strict_mode_violation");
+        assert_eq!(r["error"]["data"]["candidates"].as_array().unwrap().len(), 5);
+        let r = call(&mut s, r#"{"jsonrpc":"2.0","id":5,"method":"nope"}"#);
+        assert_eq!(r["error"]["code"], -32601);
+        let r = call(&mut s, "not json");
+        assert_eq!(r["error"]["code"], -32700);
+    }
+
+    #[test]
+    fn shutdown_stops_the_loop() {
+        let mut s = session();
+        let (_, stop) = handle_line(&mut s, r#"{"jsonrpc":"2.0","id":9,"method":"shutdown"}"#);
+        assert!(stop);
+    }
+}

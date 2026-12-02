@@ -1,0 +1,11 @@
+[package]
+name = "pantomima-backend-macos"
+description = "Pantomima backend for the macOS Accessibility (AX) API"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+pantomima-core.workspace = true
+pantomima-protocol.workspace = true
