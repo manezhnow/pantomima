@@ -144,7 +144,7 @@ jobs:
 
   smoke:
     name: install and run on ${{ matrix.npm }}
-    needs: [driver, client]
+    needs: [version, driver, client]
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
