@@ -74,15 +74,17 @@ pub struct SnapshotOptions {
 /// One driver session: a backend plus the state that lives between calls
 /// (the latest snapshot's refs).
 pub struct Session {
-    backend: Box<dyn Backend>,
+    pub(crate) backend: Box<dyn Backend>,
     snapshot_seq: u64,
     latest_snapshot: Option<String>,
     refs: HashMap<String, NodeId>,
+    /// The window the last `inspect` showed, for when focus moves to an ignored one.
+    pub(crate) last_inspected: Option<NodeId>,
 }
 
 impl Session {
     pub fn new(backend: Box<dyn Backend>) -> Self {
-        Session { backend, snapshot_seq: 0, latest_snapshot: None, refs: HashMap::new() }
+        Session { backend, snapshot_seq: 0, latest_snapshot: None, refs: HashMap::new(), last_inspected: None }
     }
 
     pub fn backend_name(&self) -> &'static str {
@@ -237,17 +239,26 @@ impl Session {
                 nodes
             }
         };
-        self.snapshot_seq += 1;
-        let id = format!("s{}", self.snapshot_seq);
+        let id = self.next_snapshot_id();
         let mut refs = HashMap::new();
         let mut text = String::new();
         let mut counter = 0u64;
         for root in &roots {
             self.render(root, 0, options.depth, &id, &mut counter, &mut refs, &mut text)?;
         }
-        self.refs = refs;
-        self.latest_snapshot = Some(id.clone());
+        self.set_refs(&id, refs);
         Ok(Snapshot { snapshot_id: id, text })
+    }
+
+    pub(crate) fn next_snapshot_id(&mut self) -> String {
+        self.snapshot_seq += 1;
+        format!("s{}", self.snapshot_seq)
+    }
+
+    /// Make `refs` the ones that resolve, as snapshot `id`.
+    pub(crate) fn set_refs(&mut self, id: &str, refs: HashMap<String, NodeId>) {
+        self.refs = refs;
+        self.latest_snapshot = Some(id.to_string());
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -273,26 +284,7 @@ impl Session {
 
         out.push_str(&"  ".repeat(level));
         out.push_str("- ");
-        out.push_str(info.role.as_str());
-        if !info.name.is_empty() {
-            out.push_str(&format!(" {}", quote(&info.name)));
-        }
-        let s = &info.states;
-        if !s.enabled {
-            out.push_str(" [disabled]");
-        }
-        if s.focused {
-            out.push_str(" [focused]");
-        }
-        if s.checked == Some(true) {
-            out.push_str(" [checked]");
-        }
-        if let Some(e) = s.expanded {
-            out.push_str(if e { " [expanded]" } else { " [collapsed]" });
-        }
-        if s.selected {
-            out.push_str(" [selected]");
-        }
+        out.push_str(&outline(&info));
         out.push_str(&format!(" [ref={r}]"));
         if let Some(v) = info.value.as_deref().filter(|v| !v.is_empty()) {
             out.push_str(&format!(": {}", quote(v)));
@@ -378,7 +370,7 @@ impl Session {
         Ok(())
     }
 
-    fn strict_violation(&mut self, selector: &str, nodes: &[NodeId]) -> EngineError {
+    pub(crate) fn strict_violation(&mut self, selector: &str, nodes: &[NodeId]) -> EngineError {
         let candidates: Vec<ElementInfo> = nodes.iter().filter_map(|n| self.backend.info(n).ok()).take(10).collect();
         let mut e = EngineError::new(
             ErrorKind::StrictModeViolation,
@@ -390,6 +382,32 @@ impl Session {
     }
 }
 
-fn quote(s: &str) -> String {
+/// `button "Save" [disabled]`: an element's role, name and notable states, as
+/// snapshots and inspections print them.
+pub(crate) fn outline(info: &ElementInfo) -> String {
+    let mut out = info.role.as_str().to_string();
+    if !info.name.is_empty() {
+        out.push_str(&format!(" {}", quote(&info.name)));
+    }
+    let s = &info.states;
+    if !s.enabled {
+        out.push_str(" [disabled]");
+    }
+    if s.focused {
+        out.push_str(" [focused]");
+    }
+    if s.checked == Some(true) {
+        out.push_str(" [checked]");
+    }
+    if let Some(e) = s.expanded {
+        out.push_str(if e { " [expanded]" } else { " [collapsed]" });
+    }
+    if s.selected {
+        out.push_str(" [selected]");
+    }
+    out
+}
+
+pub(crate) fn quote(s: &str) -> String {
     format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\""))
 }

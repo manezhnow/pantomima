@@ -27,6 +27,15 @@ describe('pantomima CLI', () => {
     assert.match(text, /button "Save" \[ref=s1e2\]/);
   });
 
+  it('inspect prints the focused window once, with a selector per element', async () => {
+    const { code, text } = await capture(['inspect', '--once', '--depth', '2']);
+    assert.equal(code, 0);
+    assert.match(text, /^- window "Untitled - Notepad" \[pid=101\] \[ref=s1e1\]  → window="Untitled - Notepad"$/m);
+    assert.match(text, /^    - button "Save" \[ref=s1e7\]  → testid=save$/m);
+    const json = JSON.parse((await capture(['inspect', '--json', '--scope', 'testid=save'])).text);
+    assert.deepEqual(json.elements.map((e: { selector: string }) => e.selector), ['testid=save']);
+  });
+
   it('click returns route and effect as JSON', async () => {
     const { text } = await capture(['click', 'testid=save', '--json']);
     assert.deepEqual(JSON.parse(text), { route: 'semantic', effect: 'confirmed' });

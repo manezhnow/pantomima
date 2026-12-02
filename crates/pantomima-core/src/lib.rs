@@ -6,9 +6,11 @@
 
 pub mod backend;
 pub mod engine;
+pub mod inspect;
 pub mod pointer;
 pub mod selector;
 
 pub use backend::{Action, Backend, BackendError, NodeId};
 pub use engine::{EngineError, Session, SnapshotOptions, WaitState, DEFAULT_TIMEOUT};
+pub use inspect::InspectOptions;
 pub use selector::{Selector, SelectorError};

@@ -20,6 +20,7 @@ Commands:
   windows                     List top-level windows, with their process ids
   launch <path> [-- args...]  Start an app, wait for its window and print its pid
   snapshot                    Print a YAML outline of the visible tree, with refs
+  inspect                     Show the focused window's tree, live, with refs and selectors
   click <selector>            Click the element the selector matches
   fill <selector> <text>      Replace the element's value
   press <selector> <key>      Press a key or chord such as Enter or Mod+S
@@ -29,8 +30,10 @@ Commands:
 Options:
   --backend <name>            auto (default), mock, windows-uia, macos-ax, linux-atspi
   --fixture <path>            Fixture for --backend mock
-  --scope <selector>          snapshot: limit to this element's subtree
-  --depth <n>                 snapshot: levels to include
+  --scope <selector>          snapshot, inspect: limit to this element's subtree
+  --depth <n>                 snapshot, inspect: levels to include
+  --once                      inspect: print once and exit (the default when not on a terminal)
+  --interval <ms>             inspect: how often to refresh (default 1000)
   --timeout <ms>              Action timeout (default 5000)
   --session <name>            Use this session (default: \`default\`, if it is running)
   --no-session                Start a driver just for this command
@@ -43,6 +46,10 @@ Scope to one app with its pid: app=4242 >> role=button[name="Save"]
 Sessions: after \`pantomima session start\`, every command shares one driver, so
 refs from \`snapshot\` keep working in the next command and apps from \`launch\`
 stay under the session's control until \`pantomima session stop\` closes them.
+Inspect: on a terminal, \`inspect\` follows the focused window until Ctrl+C. Click
+the app you want to see; your terminal, focused when it starts, is skipped. Each line
+ends with a selector for that element that matches nothing else, to paste into tests.
+Live inspection uses a driver of its own, so it never replaces a session's refs.
 Without a session each command starts its own driver, and \`launch\` leaves the
 app running on its own. Commands given --backend or --fixture never join a session.`;
 
@@ -59,6 +66,8 @@ export async function run(argv: string[], out: (s: string) => void = console.log
       session: { type: 'string' },
       'no-session': { type: 'boolean', default: false },
       'idle-timeout': { type: 'string' },
+      once: { type: 'boolean', default: false },
+      interval: { type: 'string' },
       json: { type: 'boolean', default: false },
       help: { type: 'boolean', short: 'h', default: false },
     },
@@ -77,6 +86,9 @@ export async function run(argv: string[], out: (s: string) => void = console.log
 
   const driver: DriverOptions = { backend: values.backend as DriverOptions['backend'], fixture: values.fixture };
   if (command === 'session') return session(rest[0], values.session ?? 'default', driver, values['idle-timeout'], print);
+
+  const live = command === 'inspect' && !values.once && !values.json && process.stdout.isTTY === true;
+  if (live) return inspectLive(driver, values.scope, numberOption(values.depth), numberOption(values.interval) ?? 1000);
 
   // Join a session when asked to, or when the default one runs and nothing says otherwise.
   const explicitDriver = values.backend !== undefined || values.fixture !== undefined;
@@ -104,6 +116,18 @@ export async function run(argv: string[], out: (s: string) => void = console.log
           depth: values.depth !== undefined ? Number(values.depth) : undefined,
         });
         print(snap.text.trimEnd(), snap);
+        break;
+      }
+      case 'inspect': {
+        const inspection = await desktop.inspect({
+          scope: values.scope ? desktop.locator(target(values.scope)) : undefined,
+          depth: numberOption(values.depth),
+        });
+        if (!inspection.window) {
+          print('no window to inspect', inspection);
+          return 1;
+        }
+        print(inspection.text.trimEnd(), inspection);
         break;
       }
       case 'launch': {
@@ -148,6 +172,62 @@ export async function run(argv: string[], out: (s: string) => void = console.log
 }
 
 class UsageError extends Error {}
+
+function numberOption(v: string | undefined): number | undefined {
+  if (v === undefined) return undefined;
+  const n = Number(v);
+  if (!Number.isFinite(n) || n < 0) throw new UsageError(`expected a number, got \`${v}\``);
+  return n;
+}
+
+/** Redraw the focused window's tree whenever it changes, until Ctrl+C. */
+async function inspectLive(
+  driver: DriverOptions,
+  scope: string | undefined,
+  depth: number | undefined,
+  intervalMs: number,
+): Promise<number> {
+  const desktop = await Desktop.connect(driver);
+  let stopped = false;
+  let wake = () => {};
+  const onSigint = () => {
+    stopped = true;
+    wake();
+  };
+  process.on('SIGINT', onSigint);
+  try {
+    const options = { scope: scope ? desktop.locator(target(scope)) : undefined, depth };
+    // Whatever has focus now is most likely the terminal we run in.
+    const first = scope ? undefined : await desktop.inspect({ ...options, depth: 0 });
+    const ignorePids = first?.window?.pid !== undefined ? [first.window.pid] : [];
+    let shown = '';
+    while (!stopped) {
+      const inspection = await desktop.inspect({ ...options, ignorePids });
+      const title = inspection.window ? `${inspection.window.role} "${inspection.window.name}"` : 'no window';
+      const body = inspection.window
+        ? inspection.text
+        : 'Click the window you want to inspect (this terminal is skipped).\n';
+      const screen = `pantomima inspect: ${title}. Ctrl+C to stop.\n\n${body}`;
+      // Refs change with every inspection; redraw only when the tree does.
+      const key = screen.replace(/ \[ref=s\d+e\d+\]/g, '');
+      if (key !== shown) {
+        process.stdout.write(`\x1b[2J\x1b[H${screen}`);
+        shown = key;
+      }
+      await new Promise<void>((resolve) => {
+        const t = setTimeout(resolve, intervalMs);
+        wake = () => {
+          clearTimeout(t);
+          resolve();
+        };
+      });
+    }
+    return 0;
+  } finally {
+    process.off('SIGINT', onSigint);
+    await desktop.close();
+  }
+}
 
 /** A bare ref from a snapshot (`s1e7`) or a selector. */
 function target(t: string): string {
