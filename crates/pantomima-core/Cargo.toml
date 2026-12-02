@@ -1,0 +1,13 @@
+[package]
+name = "pantomima-core"
+description = "Platform-neutral Pantomima engine: backend trait, selectors, waiting, snapshots"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+pantomima-protocol.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true

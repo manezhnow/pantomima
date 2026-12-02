@@ -1,0 +1,357 @@
+use std::collections::HashMap;
+use std::time::{Duration, Instant};
+
+use pantomima_protocol::{ActionResult, ElementInfo, ErrorData, ErrorKind, Snapshot};
+
+use crate::backend::{Action, Backend, BackendError, NodeId};
+use crate::selector::{Part, Selector, SelectorError};
+
+pub const DEFAULT_TIMEOUT: Duration = Duration::from_millis(5000);
+const POLL_INTERVAL: Duration = Duration::from_millis(50);
+
+/// An engine error with the data clients and agents need to recover.
+#[derive(Debug, Clone, PartialEq)]
+pub struct EngineError {
+    pub kind: ErrorKind,
+    pub message: String,
+    pub candidates: Vec<ElementInfo>,
+    pub hint: Option<String>,
+}
+
+impl EngineError {
+    fn new(kind: ErrorKind, message: impl Into<String>) -> Self {
+        EngineError { kind, message: message.into(), candidates: Vec::new(), hint: None }
+    }
+
+    fn hint(mut self, hint: impl Into<String>) -> Self {
+        self.hint = Some(hint.into());
+        self
+    }
+
+    pub fn data(&self) -> ErrorData {
+        ErrorData { kind: self.kind, candidates: self.candidates.clone(), hint: self.hint.clone() }
+    }
+}
+
+impl std::fmt::Display for EngineError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.message)
+    }
+}
+
+impl From<BackendError> for EngineError {
+    fn from(e: BackendError) -> Self {
+        match e {
+            BackendError::Unsupported(m) => EngineError::new(ErrorKind::Unsupported, m),
+            other => EngineError::new(ErrorKind::Backend, other.to_string()),
+        }
+    }
+}
+
+impl From<SelectorError> for EngineError {
+    fn from(e: SelectorError) -> Self {
+        EngineError::new(ErrorKind::InvalidSelector, e.0)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WaitState {
+    Attached,
+    Detached,
+    Visible,
+    Hidden,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct SnapshotOptions {
+    /// Limit the snapshot to the subtree of the element this selector matches.
+    pub scope: Option<String>,
+    /// Levels below the scope (or the windows) to include. `None` = all.
+    pub depth: Option<usize>,
+}
+
+/// One driver session: a backend plus the state that lives between calls
+/// (the latest snapshot's refs).
+pub struct Session {
+    backend: Box<dyn Backend>,
+    snapshot_seq: u64,
+    latest_snapshot: Option<String>,
+    refs: HashMap<String, NodeId>,
+}
+
+impl Session {
+    pub fn new(backend: Box<dyn Backend>) -> Self {
+        Session { backend, snapshot_seq: 0, latest_snapshot: None, refs: HashMap::new() }
+    }
+
+    pub fn backend_name(&self) -> &'static str {
+        self.backend.name()
+    }
+
+    /// Top-level windows.
+    pub fn windows(&mut self) -> Result<Vec<ElementInfo>, EngineError> {
+        let roots = self.backend.roots()?;
+        roots.iter().map(|n| self.backend.info(n).map_err(Into::into)).collect()
+    }
+
+    /// All elements the selector matches right now, in tree order.
+    pub fn query(&mut self, selector: &str) -> Result<Vec<NodeId>, EngineError> {
+        let selector = Selector::parse(selector)?;
+        let mut current: Option<Vec<NodeId>> = None;
+        for part in &selector.parts {
+            current = Some(match part {
+                Part::Ref(r) => vec![self.resolve_ref(r)?],
+                Part::Nth(n) => {
+                    let set = current.unwrap_or_default();
+                    let idx = if *n < 0 { set.len() as i64 + n } else { *n };
+                    usize::try_from(idx).ok().and_then(|i| set.get(i).cloned()).into_iter().collect()
+                }
+                _ => self.find_matching(part, current)?,
+            });
+        }
+        Ok(current.unwrap_or_default())
+    }
+
+    pub fn count(&mut self, selector: &str) -> Result<usize, EngineError> {
+        Ok(self.query(selector)?.len())
+    }
+
+    /// Info for the single element the selector matches, without waiting.
+    pub fn info(&mut self, selector: &str) -> Result<ElementInfo, EngineError> {
+        let nodes = self.query(selector)?;
+        match nodes.len() {
+            0 => Err(EngineError::new(ErrorKind::Timeout, format!("no element matches `{selector}`"))
+                .hint("take a snapshot to see what is on screen")),
+            1 => Ok(self.backend.info(&nodes[0])?),
+            _ => Err(self.strict_violation(selector, &nodes)),
+        }
+    }
+
+    pub fn wait_for(&mut self, selector: &str, state: WaitState, timeout: Duration) -> Result<(), EngineError> {
+        let deadline = Instant::now() + timeout;
+        loop {
+            let nodes = self.query(selector)?;
+            let done = match state {
+                WaitState::Attached => !nodes.is_empty(),
+                WaitState::Detached => nodes.is_empty(),
+                WaitState::Visible | WaitState::Hidden => {
+                    let mut any_visible = false;
+                    for n in &nodes {
+                        match self.backend.info(n) {
+                            Ok(i) if i.states.visible => any_visible = true,
+                            _ => {}
+                        }
+                    }
+                    (state == WaitState::Visible) == any_visible
+                }
+            };
+            if done {
+                return Ok(());
+            }
+            if Instant::now() >= deadline {
+                return Err(EngineError::new(
+                    ErrorKind::Timeout,
+                    format!("timed out after {}ms waiting for `{selector}` to be {state:?}", timeout.as_millis()),
+                ));
+            }
+            std::thread::sleep(POLL_INTERVAL);
+        }
+    }
+
+    /// Wait until exactly one element matches and is actionable, then act on it.
+    ///
+    /// Several matches fail at once (strict mode). No match, or a match that is
+    /// hidden or disabled, is retried until the timeout.
+    pub fn act(&mut self, selector: &str, action: &Action, timeout: Duration) -> Result<ActionResult, EngineError> {
+        let deadline = Instant::now() + timeout;
+        loop {
+            let nodes = self.query(selector)?;
+            if nodes.len() > 1 {
+                return Err(self.strict_violation(selector, &nodes));
+            }
+            let mut last_info = None;
+            if let Some(node) = nodes.first() {
+                let info = self.backend.info(node)?;
+                if info.states.visible && info.states.enabled {
+                    return Ok(self.backend.perform(node, action)?);
+                }
+                last_info = Some(info);
+            }
+            if Instant::now() >= deadline {
+                return Err(match last_info {
+                    None => EngineError::new(
+                        ErrorKind::Timeout,
+                        format!("timed out after {}ms: no element matches `{selector}`", timeout.as_millis()),
+                    )
+                    .hint("take a snapshot to see what is on screen"),
+                    Some(info) => {
+                        let why = if !info.states.visible { "not visible" } else { "disabled" };
+                        let mut e = EngineError::new(
+                            ErrorKind::NotActionable,
+                            format!("timed out after {}ms: `{selector}` is {why}", timeout.as_millis()),
+                        )
+                        .hint(format!("the element exists but is {why}; wait for the app or check its state"));
+                        e.candidates = vec![info];
+                        e
+                    }
+                });
+            }
+            std::thread::sleep(POLL_INTERVAL);
+        }
+    }
+
+    /// A YAML outline of the visible tree with refs agents can act on.
+    pub fn snapshot(&mut self, options: &SnapshotOptions) -> Result<Snapshot, EngineError> {
+        let roots = match &options.scope {
+            None => self.backend.roots()?,
+            Some(sel) => {
+                let nodes = self.query(sel)?;
+                if nodes.len() > 1 {
+                    return Err(self.strict_violation(sel, &nodes));
+                }
+                nodes
+            }
+        };
+        self.snapshot_seq += 1;
+        let id = format!("s{}", self.snapshot_seq);
+        let mut refs = HashMap::new();
+        let mut text = String::new();
+        let mut counter = 0u64;
+        for root in &roots {
+            self.render(root, 0, options.depth, &id, &mut counter, &mut refs, &mut text)?;
+        }
+        self.refs = refs;
+        self.latest_snapshot = Some(id.clone());
+        Ok(Snapshot { snapshot_id: id, text })
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn render(
+        &mut self,
+        node: &NodeId,
+        level: usize,
+        max_depth: Option<usize>,
+        snapshot_id: &str,
+        counter: &mut u64,
+        refs: &mut HashMap<String, NodeId>,
+        out: &mut String,
+    ) -> Result<(), EngineError> {
+        let info = self.backend.info(node)?;
+        if !info.states.visible {
+            return Ok(());
+        }
+        *counter += 1;
+        let r = format!("{snapshot_id}e{counter}");
+        refs.insert(r.clone(), node.clone());
+
+        let children = if max_depth.is_none_or(|d| level < d) { self.backend.children(node)? } else { Vec::new() };
+
+        out.push_str(&"  ".repeat(level));
+        out.push_str("- ");
+        out.push_str(info.role.as_str());
+        if !info.name.is_empty() {
+            out.push_str(&format!(" {}", quote(&info.name)));
+        }
+        let s = &info.states;
+        if !s.enabled {
+            out.push_str(" [disabled]");
+        }
+        if s.focused {
+            out.push_str(" [focused]");
+        }
+        if s.checked == Some(true) {
+            out.push_str(" [checked]");
+        }
+        if let Some(e) = s.expanded {
+            out.push_str(if e { " [expanded]" } else { " [collapsed]" });
+        }
+        if s.selected {
+            out.push_str(" [selected]");
+        }
+        out.push_str(&format!(" [ref={r}]"));
+        if let Some(v) = info.value.as_deref().filter(|v| !v.is_empty()) {
+            out.push_str(&format!(": {}", quote(v)));
+        } else if !children.is_empty() {
+            out.push(':');
+        }
+        out.push('\n');
+        for c in &children {
+            self.render(c, level + 1, max_depth, snapshot_id, counter, refs, out)?;
+        }
+        Ok(())
+    }
+
+    fn resolve_ref(&self, r: &str) -> Result<NodeId, EngineError> {
+        let snapshot = r.split_once('e').map(|(s, _)| s).unwrap_or("");
+        if self.latest_snapshot.as_deref() != Some(snapshot) {
+            return Err(EngineError::new(ErrorKind::StaleRef, format!("ref `{r}` is not from the latest snapshot"))
+                .hint("take a new snapshot and use its refs"));
+        }
+        self.refs.get(r).cloned().ok_or_else(|| EngineError::new(ErrorKind::StaleRef, format!("unknown ref `{r}`")))
+    }
+
+    /// Matching descendants of `scopes`, or of the whole desktop (roots
+    /// included) when `scopes` is `None`. Tree order, no duplicates.
+    fn find_matching(&mut self, part: &Part, scopes: Option<Vec<NodeId>>) -> Result<Vec<NodeId>, EngineError> {
+        let mut out = Vec::new();
+        let mut seen = std::collections::HashSet::new();
+        let starts = match scopes {
+            None => {
+                let roots = self.backend.roots()?;
+                for r in &roots {
+                    self.walk(r, part, true, &mut out, &mut seen)?;
+                }
+                return Ok(out);
+            }
+            Some(s) => s,
+        };
+        for s in &starts {
+            self.walk(s, part, false, &mut out, &mut seen)?;
+        }
+        Ok(out)
+    }
+
+    fn walk(
+        &mut self,
+        node: &NodeId,
+        part: &Part,
+        include_self: bool,
+        out: &mut Vec<NodeId>,
+        seen: &mut std::collections::HashSet<NodeId>,
+    ) -> Result<(), EngineError> {
+        if include_self {
+            let info = match self.backend.info(node) {
+                Ok(i) => i,
+                Err(BackendError::Gone) => return Ok(()),
+                Err(e) => return Err(e.into()),
+            };
+            if part.matches(&info) && seen.insert(node.clone()) {
+                out.push(node.clone());
+            }
+        }
+        let children = match self.backend.children(node) {
+            Ok(c) => c,
+            Err(BackendError::Gone) => return Ok(()),
+            Err(e) => return Err(e.into()),
+        };
+        for c in &children {
+            self.walk(c, part, true, out, seen)?;
+        }
+        Ok(())
+    }
+
+    fn strict_violation(&mut self, selector: &str, nodes: &[NodeId]) -> EngineError {
+        let candidates: Vec<ElementInfo> = nodes.iter().filter_map(|n| self.backend.info(n).ok()).take(10).collect();
+        let mut e = EngineError::new(
+            ErrorKind::StrictModeViolation,
+            format!("`{selector}` matches {} elements; expected one", nodes.len()),
+        )
+        .hint("narrow the selector, for example with an exact name, a parent, or nth=");
+        e.candidates = candidates;
+        e
+    }
+}
+
+fn quote(s: &str) -> String {
+    format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\""))
+}

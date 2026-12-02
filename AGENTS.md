@@ -1,0 +1,10 @@
+# Working on Pantomima
+
+- Build and test: `cargo build && cargo test`, then `pnpm install && pnpm build && pnpm test`.
+  The TypeScript tests spawn `target/debug/pantomima-driver`, so build the driver first.
+- Rust style: `cargo fmt` (see `rustfmt.toml`) and `cargo clippy --workspace --all-targets -- -D warnings`.
+- Protocol changes touch three places: `crates/pantomima-protocol`, `packages/pantomima/src/protocol.ts`
+  and `docs/protocol.md`. Bump `PROTOCOL_VERSION` on breaking changes.
+- Engine behaviour (selectors, waiting, strictness, snapshots) belongs in `pantomima-core`, never
+  in a platform backend. Backends only walk their tree and perform actions.
+- Test engine behaviour through the mock backend and `fixtures/*.json`, so tests run on any CI runner.

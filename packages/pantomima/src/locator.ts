@@ -1,0 +1,147 @@
+import type { Connection } from './connection.js';
+import type { ActionResult, ElementInfo, Role } from './protocol.js';
+
+export interface TextOptions {
+  /** Match the whole string, case-sensitively. Default: case-insensitive substring. */
+  exact?: boolean;
+}
+
+export interface RoleOptions extends TextOptions {
+  name?: string;
+}
+
+export interface TimeoutOptions {
+  /** Milliseconds. Default 5000. */
+  timeout?: number;
+}
+
+export interface WaitForOptions extends TimeoutOptions {
+  state?: 'attached' | 'detached' | 'visible' | 'hidden';
+}
+
+export function quote(s: string): string {
+  return `"${s.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
+}
+
+function textMatch(key: string, value: string, exact?: boolean): string {
+  return `[${key}${exact ? '=' : '~='}${quote(value)}]`;
+}
+
+export function roleSelector(role: Role, options: RoleOptions = {}): string {
+  return `role=${role}${options.name !== undefined ? textMatch('name', options.name, options.exact) : ''}`;
+}
+
+export function textSelector(text: string, options: TextOptions = {}): string {
+  return `text${options.exact ? '=' : '~='}${quote(text)}`;
+}
+
+/** Shared query methods for anything that can scope a search. */
+export abstract class Scope {
+  protected abstract readonly connection: Connection;
+  protected abstract child(selector: string): Locator;
+
+  locator(selector: string): Locator {
+    return this.child(selector);
+  }
+
+  getByRole(role: Role, options?: RoleOptions): Locator {
+    return this.child(roleSelector(role, options));
+  }
+
+  getByText(text: string, options?: TextOptions): Locator {
+    return this.child(textSelector(text, options));
+  }
+
+  /** AutomationId on Windows, AXIdentifier on macOS, accessible-id on Linux. */
+  getByTestId(testId: string): Locator {
+    return this.child(`testid=${quote(testId)}`);
+  }
+
+  /** A ref from the latest snapshot, such as `s3e12`. */
+  getByRef(ref: string): Locator {
+    return this.child(`ref=${ref}`);
+  }
+}
+
+/**
+ * A lazy query. Nothing is resolved until an action or a read, and every
+ * action waits for exactly one visible, enabled match.
+ */
+export class Locator extends Scope {
+  constructor(
+    protected readonly connection: Connection,
+    readonly selector: string,
+  ) {
+    super();
+  }
+
+  protected child(selector: string): Locator {
+    return new Locator(this.connection, `${this.selector} >> ${selector}`);
+  }
+
+  nth(index: number): Locator {
+    return this.child(`nth=${index}`);
+  }
+
+  first(): Locator {
+    return this.nth(0);
+  }
+
+  last(): Locator {
+    return this.nth(-1);
+  }
+
+  click(options: TimeoutOptions = {}): Promise<ActionResult> {
+    return this.connection.send('locator.click', { selector: this.selector, timeoutMs: options.timeout });
+  }
+
+  fill(text: string, options: TimeoutOptions = {}): Promise<ActionResult> {
+    return this.connection.send('locator.fill', { selector: this.selector, text, timeoutMs: options.timeout });
+  }
+
+  /** A key or chord such as `Enter` or `Mod+S` (`Mod` is Ctrl, or Cmd on macOS). */
+  press(key: string, options: TimeoutOptions = {}): Promise<ActionResult> {
+    return this.connection.send('locator.press', { selector: this.selector, key, timeoutMs: options.timeout });
+  }
+
+  waitFor(options: WaitForOptions = {}): Promise<void> {
+    return this.connection.send('locator.waitFor', {
+      selector: this.selector,
+      state: options.state ?? 'visible',
+      timeoutMs: options.timeout,
+    });
+  }
+
+  count(): Promise<number> {
+    return this.connection.send('locator.count', { selector: this.selector });
+  }
+
+  /** Everything the driver knows about the single matching element, right now. */
+  info(): Promise<ElementInfo> {
+    return this.connection.send('locator.info', { selector: this.selector });
+  }
+
+  async name(): Promise<string> {
+    return (await this.info()).name;
+  }
+
+  async inputValue(): Promise<string> {
+    return (await this.info()).value ?? '';
+  }
+
+  async isVisible(): Promise<boolean> {
+    return (await this.count()) > 0 && (await this.info()).states.visible;
+  }
+
+  async isEnabled(): Promise<boolean> {
+    return (await this.info()).states.enabled;
+  }
+
+  async isChecked(): Promise<boolean> {
+    return (await this.info()).states.checked === true;
+  }
+
+  toString(): string {
+    return `Locator(${this.selector})`;
+  }
+}

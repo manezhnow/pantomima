@@ -1,0 +1,11 @@
+[package]
+name = "pantomima-backend-linux"
+description = "Pantomima backend for the Linux AT-SPI2"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+pantomima-core.workspace = true
+pantomima-protocol.workspace = true

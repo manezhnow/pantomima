@@ -1,0 +1,21 @@
+[workspace]
+resolver = "2"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.0.1"
+edition = "2021"
+license = "Apache-2.0"
+repository = "https://github.com/manezhnow/pantomima"
+rust-version = "1.82"
+
+[workspace.dependencies]
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+thiserror = "2.0"
+pantomima-protocol = { path = "crates/pantomima-protocol" }
+pantomima-core = { path = "crates/pantomima-core" }
+pantomima-backend-mock = { path = "crates/pantomima-backend-mock" }
+pantomima-backend-windows = { path = "crates/pantomima-backend-windows" }
+pantomima-backend-macos = { path = "crates/pantomima-backend-macos" }
+pantomima-backend-linux = { path = "crates/pantomima-backend-linux" }

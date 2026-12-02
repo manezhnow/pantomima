@@ -1,0 +1,43 @@
+{
+  "windows": [
+    {
+      "role": "window",
+      "name": "Untitled - Notepad",
+      "children": [
+        {
+          "role": "menubar",
+          "name": "Application",
+          "children": [
+            { "role": "menuitem", "name": "File" },
+            { "role": "menuitem", "name": "Edit" }
+          ]
+        },
+        { "role": "textbox", "name": "Text editor", "testId": "editor", "value": "" },
+        {
+          "role": "group",
+          "name": "Actions",
+          "children": [
+            {
+              "role": "button",
+              "name": "Save",
+              "testId": "save",
+              "onClick": { "setName": { "testId": "status", "name": "Saved" } }
+            },
+            { "role": "button", "name": "Save As" },
+            { "role": "button", "name": "Cancel", "enabled": false },
+            { "role": "button", "name": "Publish", "enableAfterMs": 300 },
+            { "role": "checkbox", "name": "Word wrap", "checked": false, "onClick": { "toggle": true } }
+          ]
+        },
+        { "role": "statusbar", "name": "Ready", "testId": "status" },
+        { "role": "text", "name": "Hidden helper", "visible": false }
+      ]
+    },
+    {
+      "role": "dialog",
+      "name": "Tip of the day",
+      "appearAfterMs": 300,
+      "children": [{ "role": "button", "name": "Close" }]
+    }
+  ]
+}
