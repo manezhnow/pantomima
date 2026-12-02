@@ -1,4 +1,4 @@
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use pantomima_core::{Action, Backend, BackendError, NodeId};
 use pantomima_protocol::{ActionResult, ActionRoute, Effect, ElementInfo, Rect, States};
@@ -36,8 +36,21 @@ const CHECKABLE: &[&str] =
 /// Action names, in order of preference, that mean "click".
 const CLICK_ACTIONS: &[&str] = &["click", "press", "activate", "toggle", "jump", "open"];
 
+/// Prefetched info younger than this is reused, unless an action ran since.
+/// Every selector query re-walks the tree, so this only matters for refs.
+const CACHE_TTL: Duration = Duration::from_millis(250);
+
+struct Prefetched {
+    info: ElementInfo,
+    fetched: Instant,
+}
+
 pub struct AtspiBackend {
     conn: Connection,
+    prefetched: std::collections::HashMap<NodeId, Prefetched>,
+    last_action: Instant,
+    /// Interfaces of each node; they are fixed for the life of an object.
+    interfaces: std::collections::HashMap<NodeId, Vec<String>>,
     /// Process id of each app's bus name; it never changes while the name exists.
     pids: std::collections::HashMap<String, Option<u32>>,
 }
@@ -70,7 +83,13 @@ impl AtspiBackend {
         let conn = zbus::blocking::connection::Builder::address(address.as_str())
             .and_then(|b| b.method_timeout(CALL_TIMEOUT).build())
             .map_err(|e| BackendError::Other(format!("cannot connect to the accessibility bus at {address}: {e}")))?;
-        Ok(AtspiBackend { conn, pids: Default::default() })
+        Ok(AtspiBackend {
+            conn,
+            prefetched: Default::default(),
+            last_action: Instant::now(),
+            interfaces: Default::default(),
+            pids: Default::default(),
+        })
     }
 
     /// `AT_SPI_BUS_ADDRESS` if set, otherwise ask `org.a11y.Bus` on the session bus.
@@ -103,12 +122,15 @@ impl AtspiBackend {
         reply.body().deserialize::<R>().map_err(|e| BackendError::Other(format!("AT-SPI {method}: {e}")))
     }
 
-    fn property(&self, node: &NodeId, iface: &str, name: &str) -> Result<OwnedValue, BackendError> {
-        self.call(node, "org.freedesktop.DBus.Properties", "Get", &(iface, name))
-    }
-
-    fn string_property(&self, node: &NodeId, iface: &str, name: &str) -> Option<String> {
-        self.property(node, iface, name).ok().and_then(|v| String::try_from(v).ok())
+    /// The async twin of `call`, for sending several calls before waiting for any reply.
+    async fn call_async<B, R>(&self, node: &NodeId, iface: &str, method: &str, body: &B) -> Result<R, BackendError>
+    where
+        B: serde::Serialize + zbus::zvariant::DynamicType,
+        R: for<'de> serde::Deserialize<'de> + zbus::zvariant::Type,
+    {
+        let (bus, path) = split(node)?;
+        let reply = self.conn.inner().call_method(Some(bus), path, Some(iface), method, body).await.map_err(err)?;
+        reply.body().deserialize::<R>().map_err(|e| BackendError::Other(format!("AT-SPI {method}: {e}")))
     }
 
     fn pid(&mut self, node: &NodeId) -> Option<u32> {
@@ -129,6 +151,86 @@ impl AtspiBackend {
             .and_then(|r| r.body().deserialize::<u32>().ok());
         self.pids.insert(bus.to_string(), pid);
         pid
+    }
+
+    /// Everything `info` needs, in one round trip: every call goes out before we
+    /// wait for the first reply. GetExtents is sent on spec; elements without
+    /// Component just answer with an error. Text is a second trip, for textboxes only.
+    async fn fetch(
+        &self,
+        node: &NodeId,
+        known: Option<Vec<String>>,
+    ) -> Result<(ElementInfo, Vec<String>), BackendError> {
+        use futures_util::future::join5;
+        type Props = std::collections::HashMap<String, OwnedValue>;
+        let (role_name, props, state, interfaces, extents) = join5(
+            self.call_async::<_, String>(node, ACCESSIBLE, "GetRoleName", &()),
+            self.call_async::<_, Props>(node, "org.freedesktop.DBus.Properties", "GetAll", &(ACCESSIBLE,)),
+            self.call_async::<_, Vec<u32>>(node, ACCESSIBLE, "GetState", &()),
+            async {
+                match known {
+                    Some(i) => Ok(i),
+                    None => self.call_async::<_, Vec<String>>(node, ACCESSIBLE, "GetInterfaces", &()).await,
+                }
+            },
+            self.call_async::<_, (i32, i32, i32, i32)>(node, COMPONENT, "GetExtents", &(0u32,)),
+        )
+        .await;
+        let role_name = role_name?;
+        let state = state?;
+        let interfaces = interfaces.unwrap_or_default();
+        let props = props.unwrap_or_default();
+        let prop = |key: &str| props.get(key).and_then(|v| v.try_clone().ok()).and_then(|v| String::try_from(v).ok());
+
+        let has = |bit: u32| state.get((bit / 32) as usize).is_some_and(|w| w & (1 << (bit % 32)) != 0);
+        let role = map_role(&role_name);
+        let value = if interfaces.iter().any(|i| i == TEXT) && role == pantomima_protocol::Role::Textbox {
+            self.call_async::<_, String>(node, TEXT, "GetText", &(0i32, -1i32)).await.ok()
+        } else {
+            None
+        };
+        let bounds = extents.ok().filter(|_| interfaces.iter().any(|i| i == COMPONENT)).map(|(x, y, w, h)| Rect {
+            x: x as f64,
+            y: y as f64,
+            width: w as f64,
+            height: h as f64,
+        });
+        let info = ElementInfo {
+            role,
+            name: prop("Name").unwrap_or_default(),
+            value,
+            test_id: prop("AccessibleId").filter(|s| !s.is_empty()),
+            native_role: Some(role_name.clone()),
+            pid: None, // filled in by `store`, from a per-app cache
+            states: States {
+                visible: has(STATE_VISIBLE) && has(STATE_SHOWING),
+                enabled: has(STATE_ENABLED) || has(STATE_SENSITIVE),
+                focused: has(STATE_FOCUSED),
+                checked: CHECKABLE.contains(&role_name.as_str()).then(|| has(STATE_CHECKED)),
+                expanded: has(STATE_EXPANDABLE).then(|| has(STATE_EXPANDED)),
+                selected: has(STATE_SELECTED),
+            },
+            bounds,
+        };
+        Ok((info, interfaces))
+    }
+
+    fn store(
+        &mut self,
+        node: &NodeId,
+        fetched: Result<(ElementInfo, Vec<String>), BackendError>,
+    ) -> Result<ElementInfo, BackendError> {
+        let (mut info, interfaces) = match fetched {
+            Ok(f) => f,
+            Err(e) => {
+                self.prefetched.remove(node);
+                return Err(e);
+            }
+        };
+        info.pid = self.pid(node);
+        self.interfaces.entry(node.clone()).or_insert(interfaces);
+        self.prefetched.insert(node.clone(), Prefetched { info: info.clone(), fetched: Instant::now() });
+        Ok(info)
     }
 
     fn children_of(&self, node: &NodeId) -> Result<Vec<NodeId>, BackendError> {
@@ -170,61 +272,51 @@ impl Backend for AtspiBackend {
 
     /// Top-level windows of every application on the bus.
     fn roots(&mut self) -> Result<Vec<NodeId>, BackendError> {
+        // Each walk starts here: drop prefetched info no walk can use any more.
+        self.prefetched.retain(|_, c| c.fetched.elapsed() < CACHE_TTL);
         let root = node_id(REGISTRY, ROOT_PATH);
-        let mut windows = Vec::new();
-        for app in self.children_of(&root)? {
-            // A dead or hung app should not break the whole desktop.
-            if let Ok(kids) = self.children_of(&app) {
-                windows.extend(kids);
-            }
-        }
-        Ok(windows)
+        let apps = self.children_of(&root)?;
+        // Ask every app at once; a dead or hung app should not break the whole desktop.
+        let replies = async_io::block_on(futures_util::future::join_all(
+            apps.iter()
+                .map(|app| self.call_async::<_, Vec<(String, OwnedObjectPath)>>(app, ACCESSIBLE, "GetChildren", &())),
+        ));
+        Ok(replies
+            .into_iter()
+            .filter_map(Result::ok)
+            .flatten()
+            .filter(|(_, p)| p.as_str() != "/org/a11y/atspi/null")
+            .map(|(b, p)| node_id(&b, p.as_str()))
+            .collect())
     }
 
+    /// Children, with their info fetched for all of them at once: the walk that
+    /// asked for them reads it next, so a parent costs two round trips in total.
     fn children(&mut self, node: &NodeId) -> Result<Vec<NodeId>, BackendError> {
-        self.children_of(node)
+        let kids = self.children_of(node)?;
+        let fetched = async_io::block_on(futures_util::future::join_all(
+            kids.iter().map(|k| self.fetch(k, self.interfaces.get(k).cloned())),
+        ));
+        for (k, f) in kids.iter().zip(fetched) {
+            // A child that vanished meanwhile is reported by the walk when it asks.
+            let _ = self.store(k, f);
+        }
+        Ok(kids)
     }
 
     fn info(&mut self, node: &NodeId) -> Result<ElementInfo, BackendError> {
-        let role_name: String = self.call(node, ACCESSIBLE, "GetRoleName", &())?;
-        let name = self.string_property(node, ACCESSIBLE, "Name").unwrap_or_default();
-        let state: Vec<u32> = self.call(node, ACCESSIBLE, "GetState", &())?;
-        let has = |bit: u32| state.get((bit / 32) as usize).is_some_and(|w| w & (1 << (bit % 32)) != 0);
-        let role = map_role(&role_name);
-        let interfaces = self.interfaces(node);
-        let value = if interfaces.iter().any(|i| i == TEXT) && role == pantomima_protocol::Role::Textbox {
-            self.text(node)
-        } else {
-            None
-        };
-        let bounds = if interfaces.iter().any(|i| i == COMPONENT) {
-            self.call::<_, (i32, i32, i32, i32)>(node, COMPONENT, "GetExtents", &(0u32,))
-                .ok()
-                .map(|(x, y, w, h)| Rect { x: x as f64, y: y as f64, width: w as f64, height: h as f64 })
-        } else {
-            None
-        };
-        let test_id = self.string_property(node, ACCESSIBLE, "AccessibleId").filter(|s| !s.is_empty());
-        Ok(ElementInfo {
-            role,
-            name,
-            value,
-            test_id,
-            native_role: Some(role_name.clone()),
-            pid: self.pid(node),
-            states: States {
-                visible: has(STATE_VISIBLE) && has(STATE_SHOWING),
-                enabled: has(STATE_ENABLED) || has(STATE_SENSITIVE),
-                focused: has(STATE_FOCUSED),
-                checked: CHECKABLE.contains(&role_name.as_str()).then(|| has(STATE_CHECKED)),
-                expanded: has(STATE_EXPANDABLE).then(|| has(STATE_EXPANDED)),
-                selected: has(STATE_SELECTED),
-            },
-            bounds,
-        })
+        if let Some(c) = self.prefetched.get(node) {
+            if c.fetched > self.last_action && c.fetched.elapsed() < CACHE_TTL {
+                return Ok(c.info.clone());
+            }
+        }
+        let fetched = async_io::block_on(self.fetch(node, self.interfaces.get(node).cloned()));
+        self.store(node, fetched)
     }
 
     fn perform(&mut self, node: &NodeId, action: &Action) -> Result<ActionResult, BackendError> {
+        // Whatever we prefetched before the action may no longer be true.
+        self.last_action = Instant::now();
         match action {
             Action::Click => {
                 let index = self.click_action(node)?.ok_or_else(|| {

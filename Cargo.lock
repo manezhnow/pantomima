@@ -548,6 +548,8 @@ dependencies = [
 name = "pantomima-backend-linux"
 version = "0.0.1"
 dependencies = [
+ "async-io",
+ "futures-util",
  "pantomima-core",
  "pantomima-protocol",
  "serde",
@@ -582,6 +584,7 @@ dependencies = [
  "pantomima-core",
  "pantomima-protocol",
  "uiautomation",
+ "windows",
 ]
 
 [[package]]

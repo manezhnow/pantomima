@@ -77,6 +77,7 @@ fn reads_the_tree() {
     let save = s.info(&within("testid=save"), T).unwrap();
     assert_eq!(save.name, "Save");
     assert_eq!(save.native_role.as_deref(), Some("AXButton"));
+    assert!(save.bounds.is_some_and(|b| b.width > 0.0 && b.height > 0.0), "{:?}", save.bounds);
 }
 
 #[test]

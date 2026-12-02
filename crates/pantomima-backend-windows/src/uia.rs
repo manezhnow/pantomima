@@ -1,25 +1,74 @@
 use std::collections::HashMap;
+use std::time::{Duration, Instant};
 
 use pantomima_core::{Action, Backend, BackendError, NodeId};
 use pantomima_protocol::{ActionResult, ActionRoute, Effect, ElementInfo, Rect, States};
+use uiautomation::core::UICacheRequest;
 use uiautomation::inputs::Keyboard;
 use uiautomation::patterns::{
     UIExpandCollapsePattern, UIInvokePattern, UISelectionItemPattern, UITogglePattern, UIValuePattern,
 };
-use uiautomation::types::{ExpandCollapseState, ToggleState};
-use uiautomation::{UIAutomation, UIElement, UITreeWalker};
+use uiautomation::types::{TreeScope, UIProperty};
+use uiautomation::variants::Value;
+use uiautomation::{UIAutomation, UIElement};
+use windows::core::Interface;
+use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED};
+use windows::Win32::UI::Accessibility::{CUIAutomation, CUIAutomation8, IUIAutomation, IUIAutomation2};
 
 use crate::roles::map_control_type;
 
-pub struct UiaBackend {
-    automation: UIAutomation,
-    walker: UITreeWalker,
-    /// Elements seen so far, by runtime id.
-    elements: HashMap<String, UIElement>,
+/// An app that stops answering must not hang the driver (UIA's default is 20 s).
+const CONNECTION_TIMEOUT: Duration = Duration::from_secs(2);
+const TRANSACTION_TIMEOUT: Duration = Duration::from_secs(5);
+
+/// Cached properties younger than this are reused, unless an action ran since.
+/// Every selector query re-walks the tree, so this only matters for refs.
+const CACHE_TTL: Duration = Duration::from_millis(250);
+
+const CHECKBOX: i32 = 50002;
+
+/// Every property `info` reads. Fetching them through a cache request costs one
+/// cross-process call per parent (for all of its children) instead of about
+/// twenty calls per element.
+const PROPERTIES: &[UIProperty] = &[
+    UIProperty::RuntimeId,
+    UIProperty::ControlType,
+    UIProperty::LocalizedControlType,
+    UIProperty::Name,
+    UIProperty::AutomationId,
+    UIProperty::ProcessId,
+    UIProperty::BoundingRectangle,
+    UIProperty::IsOffscreen,
+    UIProperty::IsEnabled,
+    UIProperty::HasKeyboardFocus,
+    UIProperty::IsValuePatternAvailable,
+    UIProperty::ValueValue,
+    UIProperty::IsTogglePatternAvailable,
+    UIProperty::ToggleToggleState,
+    UIProperty::IsExpandCollapsePatternAvailable,
+    UIProperty::ExpandCollapseExpandCollapseState,
+    UIProperty::IsSelectionItemPatternAvailable,
+    UIProperty::SelectionItemIsSelected,
+];
+
+struct Cached {
+    element: UIElement,
+    fetched: Instant,
 }
 
-// The driver uses its backend from one thread at a time, and `UIAutomation::new`
-// initializes COM as multithreaded (MTA), where UIA interfaces are free-threaded.
+pub struct UiaBackend {
+    automation: UIAutomation,
+    /// Caches PROPERTIES for the children of an element, in the control view.
+    children_request: UICacheRequest,
+    /// Caches PROPERTIES for one element.
+    element_request: UICacheRequest,
+    /// Elements seen so far, by runtime id, with their cached properties.
+    elements: HashMap<String, Cached>,
+    last_action: Instant,
+}
+
+// The driver uses its backend from one thread at a time, and COM is initialized
+// as multithreaded (MTA), where UIA interfaces are free-threaded.
 unsafe impl Send for UiaBackend {}
 
 fn err(e: uiautomation::Error) -> BackendError {
@@ -31,31 +80,115 @@ fn err(e: uiautomation::Error) -> BackendError {
     }
 }
 
+fn win_err(context: &str) -> impl Fn(windows::core::Error) -> BackendError + '_ {
+    move |e| BackendError::Other(format!("{context}: {e}"))
+}
+
+/// `CUIAutomation8` (Windows 8+) supports timeouts; fall back to `CUIAutomation`.
+fn create_automation() -> Result<UIAutomation, BackendError> {
+    unsafe {
+        // S_FALSE (already initialized) is fine; a different apartment is not.
+        CoInitializeEx(None, COINIT_MULTITHREADED).ok().map_err(win_err("cannot initialize COM"))?;
+        let automation: IUIAutomation = match CoCreateInstance(&CUIAutomation8, None, CLSCTX_INPROC_SERVER) {
+            Ok(a) => a,
+            Err(_) => CoCreateInstance(&CUIAutomation, None, CLSCTX_INPROC_SERVER)
+                .map_err(win_err("cannot start UI Automation"))?,
+        };
+        if let Ok(a2) = automation.cast::<IUIAutomation2>() {
+            let _ = a2.SetConnectionTimeout(CONNECTION_TIMEOUT.as_millis() as u32);
+            let _ = a2.SetTransactionTimeout(TRANSACTION_TIMEOUT.as_millis() as u32);
+        }
+        Ok(UIAutomation::from(automation))
+    }
+}
+
+fn cache_request(automation: &UIAutomation, scope: TreeScope) -> Result<UICacheRequest, BackendError> {
+    let request = automation.create_cache_request().map_err(err)?;
+    for p in PROPERTIES {
+        request.add_property(*p).map_err(err)?;
+    }
+    request.set_tree_scope(scope).map_err(err)?;
+    request.set_tree_filter(automation.get_control_view_condition().map_err(err)?).map_err(err)?;
+    Ok(request)
+}
+
+/// A cached property, or `None` when unsupported (UIA's ReservedNotSupportedValue).
+fn cached(e: &UIElement, p: UIProperty) -> Option<Value> {
+    match e.get_cached_property_value(p).ok()?.get_value().ok()? {
+        Value::EMPTY | Value::NULL | Value::VOID | Value::UNKNOWN(_) | Value::ERROR(_) => None,
+        v => Some(v),
+    }
+}
+
+fn cached_bool(e: &UIElement, p: UIProperty) -> Option<bool> {
+    match cached(e, p)? {
+        Value::BOOL(b) => Some(b),
+        _ => None,
+    }
+}
+
+fn cached_i32(e: &UIElement, p: UIProperty) -> Option<i32> {
+    match cached(e, p)? {
+        Value::I4(n) | Value::INT(n) => Some(n),
+        Value::UI4(n) | Value::UINT(n) => i32::try_from(n).ok(),
+        _ => None,
+    }
+}
+
+fn cached_string(e: &UIElement, p: UIProperty) -> Option<String> {
+    match cached(e, p)? {
+        Value::STRING(s) => Some(s),
+        _ => None,
+    }
+}
+
+fn runtime_id(e: &UIElement) -> Option<String> {
+    match cached(e, UIProperty::RuntimeId)? {
+        Value::ArrayI4(ids) if !ids.is_empty() => Some(ids.iter().map(|n| n.to_string()).collect::<Vec<_>>().join(".")),
+        _ => None,
+    }
+}
+
 impl UiaBackend {
     pub fn connect() -> Result<Self, BackendError> {
-        let automation =
-            UIAutomation::new().map_err(|e| BackendError::Other(format!("cannot start UI Automation: {e}")))?;
-        let walker = automation.get_control_view_walker().map_err(err)?;
-        Ok(UiaBackend { automation, walker, elements: HashMap::new() })
-    }
-
-    fn remember(&mut self, element: UIElement) -> Result<NodeId, BackendError> {
-        let id = element.get_runtime_id().map_err(err)?.iter().map(|n| n.to_string()).collect::<Vec<_>>().join(".");
-        self.elements.insert(id.clone(), element);
-        Ok(NodeId(id))
+        let automation = create_automation()?;
+        let children_request = cache_request(&automation, TreeScope::Children)?;
+        let element_request = cache_request(&automation, TreeScope::Element)?;
+        Ok(UiaBackend {
+            automation,
+            children_request,
+            element_request,
+            elements: HashMap::new(),
+            last_action: Instant::now(),
+        })
     }
 
     fn element(&self, node: &NodeId) -> Result<&UIElement, BackendError> {
-        self.elements.get(&node.0).ok_or(BackendError::Gone)
+        self.elements.get(&node.0).map(|c| &c.element).ok_or(BackendError::Gone)
     }
 
+    /// The node's element with fresh cached properties, refetched (one call) when stale.
+    fn fresh(&mut self, node: &NodeId) -> Result<UIElement, BackendError> {
+        let entry = self.elements.get(&node.0).ok_or(BackendError::Gone)?;
+        if entry.fetched > self.last_action && entry.fetched.elapsed() < CACHE_TTL {
+            return Ok(entry.element.clone());
+        }
+        let element = entry.element.build_updated_cache(&self.element_request).map_err(err)?;
+        self.elements.insert(node.0.clone(), Cached { element: element.clone(), fetched: Instant::now() });
+        Ok(element)
+    }
+
+    /// Children in the control view, with their properties, in one call.
     fn children_of(&mut self, parent: &UIElement) -> Result<Vec<NodeId>, BackendError> {
-        let mut out = Vec::new();
-        let mut next = self.walker.get_first_child(parent).ok();
-        while let Some(child) = next {
-            next = self.walker.get_next_sibling(&child).ok();
-            if let Ok(id) = self.remember(child) {
-                out.push(id);
+        let updated = parent.build_updated_cache(&self.children_request).map_err(err)?;
+        // A null array (no children) comes back as an error.
+        let children = updated.get_cached_children().unwrap_or_default();
+        let now = Instant::now();
+        let mut out = Vec::with_capacity(children.len());
+        for child in children {
+            if let Some(id) = runtime_id(&child) {
+                self.elements.insert(id.clone(), Cached { element: child, fetched: now });
+                out.push(NodeId(id));
             }
         }
         Ok(out)
@@ -78,22 +211,27 @@ impl Backend for UiaBackend {
     }
 
     fn info(&mut self, node: &NodeId) -> Result<ElementInfo, BackendError> {
-        let e = self.element(node)?;
-        let control_type = e.get_control_type().map_err(err)? as i32;
+        let e = self.fresh(node)?;
+        let control_type = cached_i32(&e, UIProperty::ControlType).ok_or(BackendError::Gone)?;
         let role = map_control_type(control_type);
-        let name = e.get_name().map_err(err)?;
-        let test_id = e.get_automation_id().ok().filter(|s| !s.is_empty());
-        let value = e.get_pattern::<UIValuePattern>().and_then(|p| p.get_value()).ok();
-        let checked =
-            e.get_pattern::<UITogglePattern>().and_then(|p| p.get_toggle_state()).ok().map(|s| s == ToggleState::On);
-        let expanded =
-            e.get_pattern::<UIExpandCollapsePattern>().and_then(|p| p.get_state()).ok().and_then(|s| match s {
-                ExpandCollapseState::LeafNode => None,
-                ExpandCollapseState::Collapsed => Some(false),
+        let has = |p| cached_bool(&e, p).unwrap_or(false);
+        let value =
+            has(UIProperty::IsValuePatternAvailable).then(|| cached_string(&e, UIProperty::ValueValue)).flatten();
+        // ToggleState: 0 off, 1 on, 2 indeterminate.
+        let checked = has(UIProperty::IsTogglePatternAvailable)
+            .then(|| cached_i32(&e, UIProperty::ToggleToggleState).map(|s| s == 1))
+            .flatten();
+        // ExpandCollapseState: 0 collapsed, 1 expanded, 2 partially expanded, 3 leaf.
+        let expanded = has(UIProperty::IsExpandCollapsePatternAvailable)
+            .then(|| cached_i32(&e, UIProperty::ExpandCollapseExpandCollapseState))
+            .flatten()
+            .and_then(|s| match s {
+                3 => None,
+                0 => Some(false),
                 _ => Some(true),
             });
-        let selected = e.get_pattern::<UISelectionItemPattern>().and_then(|p| p.is_selected()).unwrap_or(false);
-        let bounds = e.get_bounding_rectangle().ok().map(|r| Rect {
+        let selected = has(UIProperty::IsSelectionItemPatternAvailable) && has(UIProperty::SelectionItemIsSelected);
+        let bounds = e.get_cached_bounding_rectangle().ok().map(|r| Rect {
             x: r.get_left() as f64,
             y: r.get_top() as f64,
             width: (r.get_right() - r.get_left()) as f64,
@@ -101,15 +239,17 @@ impl Backend for UiaBackend {
         });
         Ok(ElementInfo {
             role,
-            name,
+            name: cached_string(&e, UIProperty::Name).unwrap_or_default(),
             value,
-            test_id,
-            native_role: e.get_localized_control_type().ok().or_else(|| Some(format!("control type {control_type}"))),
-            pid: e.get_process_id().ok().filter(|p| *p != 0),
+            test_id: cached_string(&e, UIProperty::AutomationId).filter(|s| !s.is_empty()),
+            native_role: cached_string(&e, UIProperty::LocalizedControlType)
+                .filter(|s| !s.is_empty())
+                .or_else(|| Some(format!("control type {control_type}"))),
+            pid: cached_i32(&e, UIProperty::ProcessId).and_then(|p| u32::try_from(p).ok()).filter(|p| *p != 0),
             states: States {
-                visible: !e.is_offscreen().unwrap_or(false),
-                enabled: e.is_enabled().unwrap_or(true),
-                focused: e.has_keyboard_focus().unwrap_or(false),
+                visible: !cached_bool(&e, UIProperty::IsOffscreen).unwrap_or(false),
+                enabled: cached_bool(&e, UIProperty::IsEnabled).unwrap_or(true),
+                focused: has(UIProperty::HasKeyboardFocus),
                 checked,
                 expanded,
                 selected,
@@ -120,12 +260,14 @@ impl Backend for UiaBackend {
 
     fn perform(&mut self, node: &NodeId, action: &Action) -> Result<ActionResult, BackendError> {
         let e = self.element(node)?.clone();
+        // Whatever we cached before the action may no longer be true.
+        self.last_action = Instant::now();
         let semantic = |effect| Ok(ActionResult { route: ActionRoute::Semantic, effect });
         match action {
             Action::Click => {
                 // Checkboxes toggle; some (WinForms through the MSAA proxy) also expose
                 // Invoke, which gives no way to confirm the result.
-                let is_checkbox = e.get_control_type().map(|t| t as i32 == 50002).unwrap_or(false);
+                let is_checkbox = cached_i32(&e, UIProperty::ControlType) == Some(CHECKBOX);
                 if !is_checkbox {
                     if let Ok(p) = e.get_pattern::<UIInvokePattern>() {
                         p.invoke().map_err(err)?;
