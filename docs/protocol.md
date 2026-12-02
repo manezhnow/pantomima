@@ -108,7 +108,27 @@ params, `-32000` engine errors) and always carry `error.data`:
 `kind` is one of `invalid_selector`, `timeout`, `strict_mode_violation`, `stale_ref`,
 `not_actionable`, `unsupported`, `backend`, `invalid_params`, `method_not_found`.
 
+## Sessions
+
+A session (`pantomima session start`, or `serveSession` in the TypeScript package) keeps
+one driver running for many short-lived clients. It listens on a per-user socket: a Unix
+socket at `$XDG_RUNTIME_DIR/pantomima-<user>/<name>.sock` (or under the temp directory) in
+a directory only that user can open, or the named pipe `\\.\pipe\pantomima-<user>-<name>`
+on Windows. Clients speak the same protocol as to the driver; the session forwards each
+request to its driver and the reply back, so refs and launched apps outlive any one client.
+
+The session answers these itself, and never passes them on:
+
+| Method | Params | Result |
+| --- | --- | --- |
+| `shutdown` | none | `null`, then the session closes this client's connection; the driver and its apps keep running |
+| `session.info` | none | `{ name, pid, backend, clients, startedAt }` |
+| `session.stop` | none | `null`, then the session shuts down its driver (closing the apps it launched) and exits |
+
+Every other `session.*` name is reserved for the session. A session also stops after 30
+minutes with no client connected.
+
 ## Not in version 1 yet
 
-Application launch and attach, screenshots, tree-change diffs after actions, a per-user
-daemon that keeps sessions alive between CLI calls, and the MCP server.
+Screenshots, tree-change diffs after actions, and pointer input for elements that have
+no accessibility action.

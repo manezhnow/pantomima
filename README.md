@@ -21,7 +21,25 @@ await expect(notepad.getByRole('statusbar')).toHaveText(/saved/i);
 await desktop.close(); // also closes the apps it launched
 ```
 
-The same in C# (.NET 10, with xUnit and NUnit fixtures; see [clients/dotnet](clients/dotnet/README.md)):
+For test suites, `@pantomima/test` is a Playwright Test-style runner on top of `node:test`.
+Each test gets a fresh app, its apps are closed when it ends, and a failing test leaves the
+accessibility tree (and a screenshot, once the client can take one) in `test-results/`:
+
+```ts
+import { expect, test } from '@pantomima/test';
+
+test.use({ app: { path: 'notepad.exe' } });
+
+test('saves', async ({ app }) => {
+  await app.getByRole('textbox').fill('hello');
+  await app.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(app.getByRole('statusbar')).toHaveText(/saved/i);
+});
+```
+
+Run it with `node --test`. See [`packages/test`](packages/test/README.md).
+
+From C# (.NET 10, with xUnit and NUnit fixtures; see [clients/dotnet](clients/dotnet/README.md)):
 
 ```csharp
 await using var desktop = await Desktop.ConnectAsync();
@@ -88,7 +106,7 @@ See [docs/protocol.md](docs/protocol.md) for the wire protocol and selector synt
 | `crates/pantomima-backend-mock` | Fixture-driven backend for tests on any machine |
 | `crates/pantomima-driver` | The `pantomima-driver` binary |
 | `packages/pantomima` | TypeScript client: `Desktop`, `Locator` |
-| `packages/test` | `@pantomima/test`: retrying `expect` assertions |
+| `packages/test` | `@pantomima/test`: test runner with app fixtures, retrying `expect` and failure artifacts |
 | `packages/cli` | `@pantomima/cli`: the `pantomima` command |
 | `packages/mcp` | `@pantomima/mcp`: MCP server with desktop tools for agents |
 | `clients/dotnet` | .NET client (`Pantomima`, `Pantomima.Xunit`, `Pantomima.NUnit`); see its [README](clients/dotnet/README.md) |

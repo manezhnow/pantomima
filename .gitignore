@@ -8,3 +8,4 @@ bin/
 obj/
 *.binlog
 TestResults/
+test-results/
