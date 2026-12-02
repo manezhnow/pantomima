@@ -75,7 +75,7 @@ pub fn capture(hwnd: HWND, area: Rect) -> Result<Image, BackendError> {
         let mut rgba = Vec::with_capacity(w * h * 4);
         for row in dy..dy + h {
             let start = (row * ww as usize + dx) * 4;
-            for px in bgra[start..start + w * 4].chunks_exact(4) {
+            for px in bgra[start..start + w * 4].as_chunks::<4>().0 {
                 rgba.extend_from_slice(&[px[2], px[1], px[0], 255]);
             }
         }

@@ -97,7 +97,7 @@ pub fn to_rgba(
         return Err(BackendError::Other(format!("X11 GetImage returned {} bytes for {width}x{height}", data.len())));
     }
     let mut out = Vec::with_capacity(width * height * 4);
-    for px in data[..stride * height].chunks_exact(4) {
+    for px in data[..stride * height].as_chunks::<4>().0 {
         let p = if lsb_first {
             u32::from_le_bytes([px[0], px[1], px[2], px[3]])
         } else {
