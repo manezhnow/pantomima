@@ -118,13 +118,6 @@ final class Delegate: NSObject, NSApplicationDelegate, NSTableViewDataSource, NS
         NSTextField(labelWithString: fruits[row])
     }
 
-    /// Rows carry their fruit as their accessibility label, so they can be found by name.
-    func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? {
-        let view = NSTableRowView()
-        view.setAccessibilityLabel(fruits[row])
-        return view
-    }
-
     func tableViewSelectionDidChange(_ notification: Notification) {
         let row = fruitTable.selectedRow
         if row >= 0 { status.stringValue = "Fruit: " + fruits[row] }

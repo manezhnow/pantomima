@@ -267,6 +267,8 @@ impl Backend for AxBackend {
         let name = title
             .or(description)
             .or_else(|| if role == Role::Text { value_string.clone() } else { None })
+            // Table and outline rows carry no title; like VoiceOver, name them by their text.
+            .or_else(|| matches!(role, Role::Row | Role::Treeitem).then(|| row_text(e)).flatten())
             .unwrap_or_default();
 
         let checked = matches!(role, Role::Checkbox | Role::Radio).then(|| value_number == Some(1));
@@ -375,12 +377,32 @@ fn children_of(e: &AXUIElement) -> Vec<AXUIElement> {
 /// The name `info` would report: title, else description, else a static text's value.
 fn name_of(e: &AXUIElement) -> String {
     let non_empty = |s: Option<String>| s.filter(|s| !s.is_empty());
+    let role = string_attr(e, "AXRole");
     non_empty(string_attr(e, "AXTitle"))
         .or_else(|| non_empty(string_attr(e, "AXDescription")))
-        .or_else(|| {
-            (string_attr(e, "AXRole").as_deref() == Some("AXStaticText")).then(|| string_attr(e, "AXValue")).flatten()
-        })
+        .or_else(|| (role.as_deref() == Some("AXStaticText")).then(|| string_attr(e, "AXValue")).flatten())
+        .or_else(|| (role.as_deref() == Some("AXRow")).then(|| row_text(e)).flatten())
         .unwrap_or_default()
+}
+
+/// The first static text in a row's cells (row > cell > text), joined across cells.
+fn row_text(row: &AXUIElement) -> Option<String> {
+    let mut parts = Vec::new();
+    for cell in children_of(row) {
+        let texts = if string_attr(&cell, "AXRole").as_deref() == Some("AXStaticText") {
+            vec![cell]
+        } else {
+            children_of(&cell)
+        };
+        if let Some(t) = texts
+            .iter()
+            .filter(|t| string_attr(t, "AXRole").as_deref() == Some("AXStaticText"))
+            .find_map(|t| string_attr(t, "AXValue").filter(|v| !v.is_empty()))
+        {
+            parts.push(t);
+        }
+    }
+    (!parts.is_empty()).then(|| parts.join(" "))
 }
 
 /// `20` rather than `20.0` for whole numbers.

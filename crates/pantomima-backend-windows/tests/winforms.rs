@@ -190,33 +190,22 @@ fn selects_combobox_options_and_expands() {
         return;
     }
     let (_app, mut s) = start();
-    let step = |m: &str| {
-        use std::io::Write;
-        let _ = writeln!(std::io::stderr(), "DIAG {m}");
-    };
-    step("start");
     let size = within("role=combobox");
     // WinForms comboboxes have no ExpandCollapse and their open list can't be walked, so the
     // backend picks the option with the keyboard.
     let r = s.act(&size, &Action::SelectOption("Large".into()), T).unwrap();
-    step("selected");
     assert_eq!((r.route, r.effect), (ActionRoute::ForegroundInput, Effect::Confirmed));
     s.wait_for(&within(r#"text="Size: Large""#), WaitState::Visible, T).unwrap();
     assert_eq!(s.info(&size, T).unwrap().value.as_deref(), Some("Large"));
 
-    step("waited");
     let e = s.act(&size, &Action::SelectOption("Huge".into()), T).unwrap_err();
-    step("huge");
     assert_eq!(e.kind, ErrorKind::NotActionable, "{e:?}");
     assert!(e.hint.as_deref().is_some_and(|h| h.contains("Medium")), "{e:?}");
     assert_eq!(s.info(&size, T).unwrap().value.as_deref(), Some("Large"), "a failed choice restores the old one");
-    step("expand");
 
     let r = s.act(&size, &Action::Expand, T).unwrap();
-    step("expanded");
     assert_eq!(r.effect, Effect::Confirmed);
     let r = s.act(&size, &Action::Collapse, T).unwrap();
-    step("collapsed");
     assert_eq!(r.effect, Effect::Confirmed);
 }
 
