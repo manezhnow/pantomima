@@ -25,17 +25,17 @@ namespace PantomimaMacTestApp
                 Title = "Pantomima Test App",
             };
 
-            // AccessibilityIdentifier is what Pantomima finds with GetByTestId.
+            // Identifier (NSUserInterfaceItemIdentification) becomes AXIdentifier, which Pantomima finds with GetByTestId.
             var editor = new NSTextField { StringValue = "" };
             editor.AccessibilityLabel = "Text editor";
-            editor.AccessibilityIdentifier = "editor";
+            editor.Identifier = "editor";
             editor.WidthAnchor.ConstraintEqualTo(300).Active = true;
 
             var status = NSTextField.CreateLabel("Ready");
-            status.AccessibilityIdentifier = "status";
+            status.Identifier = "status";
 
             var save = Button("Save");
-            save.AccessibilityIdentifier = "save";
+            save.Identifier = "save";
             save.Activated += (_, _) => status.StringValue = "Saved: " + editor.StringValue;
 
             var cancel = Button("Cancel");

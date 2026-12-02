@@ -47,7 +47,8 @@ Targets .NET 10. Packages:
 - **WPF**: `x:Name="save"` or `AutomationProperties.AutomationId="save"`. Give controls with no
   visible text a name with `AutomationProperties.Name="Text editor"`.
 - **WinForms**: the control's `Name`; `AccessibleName` for the accessible name.
-- **AppKit (.NET for macOS)**: `view.AccessibilityIdentifier = "save"` and
+- **AppKit (.NET for macOS)**: `view.Identifier = "save"` (AppKit reports it as `AXIdentifier`;
+  the `AccessibilityIdentifier` property is read-only in the .NET bindings) and
   `view.AccessibilityLabel = "Text editor"`.
 
 Take a snapshot to see what Pantomima sees:
