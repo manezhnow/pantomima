@@ -271,20 +271,28 @@ impl AxBackend {
 }
 
 impl AxBackend {
-    /// Where pointer input for `e` goes: the centre of its bounds, and the app that owns it.
-    /// Refuses when the centre is off-screen or another element of the app is on top.
-    fn pointer_target(&mut self, node: &NodeId, e: &AXUIElement) -> Result<((f64, f64), pid_t), BackendError> {
+    /// Where pointer input for `e` goes: the centre of its bounds. Raises the app and the
+    /// element's window first when they are not frontmost, then refuses when the centre is
+    /// off-screen or another element, of any app, is on top.
+    fn pointer_target(&mut self, node: &NodeId, e: &AXUIElement) -> Result<(f64, f64), BackendError> {
         let info = self.info(node)?;
         let (x, y) = pantomima_core::pointer::click_point(info.bounds.as_ref(), &displays())?;
         let pid = element_pid(e).ok_or(BackendError::Gone)? as pid_t;
 
-        use pantomima_core::pointer::{classify_hit, covered, Hit};
+        // A window that is not key swallows the first click to become key. Raise before the
+        // hit test, so it sees the window order the click will meet.
         let app = AXUIElement::application(pid);
         let _ = app.set_messaging_timeout(MESSAGING_TIMEOUT);
+        raise(&app, e);
+
+        use pantomima_core::pointer::{classify_hit, covered, Hit};
+        let system = AXUIElement::system_wide();
+        let _ = system.set_messaging_timeout(MESSAGING_TIMEOUT);
         let mut hit: AXUIElementRef = std::ptr::null_mut();
-        let code = unsafe { AXUIElementCopyElementAtPosition(app.as_concrete_TypeRef(), x as f32, y as f32, &mut hit) };
+        let code =
+            unsafe { AXUIElementCopyElementAtPosition(system.as_concrete_TypeRef(), x as f32, y as f32, &mut hit) };
         if code != kAXErrorSuccess || hit.is_null() {
-            return Err(covered("nothing of this app (no window of it is at that point)"));
+            return Err(covered("something the Accessibility API cannot see"));
         }
         let hit = unsafe { AXUIElement::wrap_under_create_rule(hit) };
         if classify_hit(&ancestors(&hit), &ancestors(e), |a, b| a == b) == Hit::Covered {
@@ -302,7 +310,7 @@ impl AxBackend {
             };
             return Err(covered(&what));
         }
-        Ok(((x, y), pid))
+        Ok((x, y))
     }
 
     /// Click the centre of an element that has no press action.
@@ -312,21 +320,19 @@ impl AxBackend {
 
     /// A pointer gesture at the centre of `e`, as events posted to the HID system
     /// (`CGEventPost`), like a real mouse: the cursor moves. The app and the element's
-    /// window are raised first when they are not frontmost, so the events land on them.
+    /// window are raised first (in `pointer_target`), so the events land on them.
     ///
     /// Events posted to the app's process (`CGEventPostToPid`) would leave the cursor alone,
     /// but AppKit does not act on posted mouse events reliably, so they are not used.
     fn pointer(&mut self, node: &NodeId, e: &AXUIElement, gesture: &Pointer) -> Result<ActionResult, BackendError> {
-        let (at, pid) = self.pointer_target(node, e)?;
+        let at = self.pointer_target(node, e)?;
         let end = match gesture {
             Pointer::DragTo(target) => {
                 let te = self.element(target)?.clone();
-                Some(self.pointer_target(target, &te)?.0)
+                Some(self.pointer_target(target, &te)?)
             }
             _ => None,
         };
-        // A window that is not key swallows the first click to become key.
-        raise(&AXUIElement::application(pid), e);
         post_mouse(MOUSE_MOVED, at, LEFT_BUTTON, 0)?;
         // Let the window server move the cursor before events that depend on where it is.
         std::thread::sleep(MOVE_SETTLE);
@@ -413,13 +419,13 @@ fn post_scroll(at: (f64, f64), vertical: i32, horizontal: i32) -> Result<(), Bac
 }
 
 /// Make `app` frontmost and the window holding `e` its main window, unless they already
-/// are, and wait (up to a second) until they are. Returns whether anything had to change.
-fn raise(app: &AXUIElement, e: &AXUIElement) -> bool {
+/// are, and wait (up to a second) until they are.
+fn raise(app: &AXUIElement, e: &AXUIElement) {
     let window = e.attribute(&AXAttribute::window()).ok();
     let is = |el: &AXUIElement, attr: AXAttribute<CFBoolean>| el.attribute(&attr).map(bool::from).unwrap_or(true);
     let ready = || is(app, AXAttribute::frontmost()) && window.as_ref().is_none_or(|w| is(w, AXAttribute::main()));
     if ready() {
-        return false;
+        return;
     }
     let _ = app.set_attribute(&AXAttribute::frontmost(), CFBoolean::true_value());
     if let Some(w) = &window {
@@ -430,7 +436,6 @@ fn raise(app: &AXUIElement, e: &AXUIElement) -> bool {
     while !ready() && std::time::Instant::now() < deadline {
         std::thread::sleep(std::time::Duration::from_millis(20));
     }
-    true
 }
 
 /// The element and its ancestors, up to its application.

@@ -72,7 +72,7 @@ its bounds:
 | Platform | Input | Route |
 | --- | --- | --- |
 | Windows | `SendInput` (the cursor moves) | `foreground_input` |
-| macOS | mouse events posted to the HID stream with `CGEventPost`, after raising the app and window (the cursor moves; AppKit does not act on mouse events posted to a process) | `foreground_input` |
+| macOS | `CGEventPost` to the HID stream after raising the app (the cursor moves) | `foreground_input` |
 | Linux (X11) | `DeviceEventController.GenerateMouseEvent`, injected with XTest | `foreground_input` |
 
 The click fails with `not_actionable` when the element reports no bounds, its centre is

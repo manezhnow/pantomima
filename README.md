@@ -6,7 +6,7 @@ AI agents alike. Desktop first (Windows, macOS, Linux), then Android, iOS and iP
 > Status: milestone M1 in progress. The engine, protocol, TypeScript client, assertions,
 > CLI and MCP server work end to end, and real apps are driven on Windows (UI Automation),
 > macOS (Accessibility) and Linux (AT-SPI), each tested in CI. Key presses work on Windows
-> and Linux (X11); macOS key presses are next. Elements without an accessibility action
+> and Linux (X11), and on macOS. Elements without an accessibility action
 > are clicked with the pointer on all three, and pointer gestures (hover, right and double
 > click, the wheel, drag and drop) work on all three.
 
@@ -126,7 +126,18 @@ See [docs/protocol.md](docs/protocol.md) for the wire protocol and selector synt
 | `packages/cli` | `@pantomima/cli`: the `pantomima` command |
 | `packages/mcp` | `@pantomima/mcp`: MCP server with desktop tools for agents |
 | `clients/dotnet` | .NET client (`Pantomima`, `Pantomima.Xunit`, `Pantomima.NUnit`); see its [README](clients/dotnet/README.md) |
-| `fixtures/` | Mock apps and real test apps (GTK, WinForms, WPF, AppKit in Swift and C#) used by tests |
+| `fixtures/` | Mock apps and real test apps (GTK, WPF as the main Windows app, WinForms for legacy, AppKit in Swift and C#) used by tests |
+
+## Install
+
+```sh
+npm install pantomima
+```
+
+Once the first release is out, `pantomima` brings the prebuilt driver for your platform (Linux
+and macOS on x64 and arm64, Windows on x64) as an optional dependency, so there is nothing to
+build. See
+[docs/releasing.md](docs/releasing.md) for how the packages are made.
 
 ## Development
 
