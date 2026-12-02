@@ -66,6 +66,18 @@ $ pantomima click s1e3 --json
 $ pantomima session stop
 ```
 
+To write tests, `pantomima inspect` follows the window you click and shows, for every
+element, a selector that finds it and nothing else:
+
+```console
+$ pantomima inspect
+pantomima inspect: window "Untitled - Notepad". Ctrl+C to stop.
+
+- window "Untitled - Notepad" [pid=4242] [ref=s2e1]  → window="Untitled - Notepad"
+  - textbox "Text editor" [ref=s2e2]  → testid=editor
+  - button "Save" [ref=s2e3]  → role=button[name="Save"]
+```
+
 Or give an agent the MCP server, which exposes the same engine as tools
 (`desktop_snapshot`, `desktop_click`, `desktop_fill`, `desktop_launch`, ...):
 
@@ -110,7 +122,18 @@ See [docs/protocol.md](docs/protocol.md) for the wire protocol and selector synt
 | `packages/cli` | `@pantomima/cli`: the `pantomima` command |
 | `packages/mcp` | `@pantomima/mcp`: MCP server with desktop tools for agents |
 | `clients/dotnet` | .NET client (`Pantomima`, `Pantomima.Xunit`, `Pantomima.NUnit`); see its [README](clients/dotnet/README.md) |
-| `fixtures/` | Mock apps and real test apps (GTK, WinForms, WPF, AppKit in Swift and C#) used by tests |
+| `fixtures/` | Mock apps and real test apps (GTK, WPF as the main Windows app, WinForms for legacy, AppKit in Swift and C#) used by tests |
+
+## Install
+
+```sh
+npm install pantomima
+```
+
+Once the first release is out, `pantomima` brings the prebuilt driver for your platform (Linux
+and macOS on x64 and arm64, Windows on x64) as an optional dependency, so there is nothing to
+build. See
+[docs/releasing.md](docs/releasing.md) for how the packages are made.
 
 ## Development
 

@@ -14,6 +14,7 @@ use uiautomation::{UIAutomation, UIElement};
 use windows::core::Interface;
 use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED};
 use windows::Win32::UI::Accessibility::{CUIAutomation, CUIAutomation8, IUIAutomation, IUIAutomation2};
+use windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
 
 use crate::roles::map_control_type;
 
@@ -75,6 +76,14 @@ fn err(e: uiautomation::Error) -> BackendError {
     // UIA_E_ELEMENTNOTAVAILABLE (0x80040201): the element is gone.
     if e.code() == 0x80040201u32 as i32 {
         BackendError::Gone
+    } else if e.code() == 0x80131505u32 as i32 {
+        // UIA_E_TIMEOUT: the app's UI thread did not answer, for example while it builds a big list.
+        BackendError::Other(format!(
+            "UI Automation timed out: the app did not answer within {} s; its UI thread may be busy",
+            TRANSACTION_TIMEOUT.as_secs()
+        ))
+    } else if e.to_string().trim().is_empty() {
+        BackendError::Other(format!("UI Automation error 0x{:08X}", e.code() as u32))
     } else {
         BackendError::Other(format!("UI Automation: {e}"))
     }
@@ -256,6 +265,22 @@ impl Backend for UiaBackend {
             },
             bounds,
         })
+    }
+
+    /// The foreground window (GetForegroundWindow), as UI Automation sees it.
+    fn focused_window(&mut self) -> Result<Option<NodeId>, BackendError> {
+        let hwnd = unsafe { GetForegroundWindow() };
+        if hwnd.is_invalid() {
+            return Ok(None);
+        }
+        let element = match self.automation.element_from_handle_build_cache(hwnd.into(), &self.element_request) {
+            Ok(e) => e,
+            Err(_) => return Ok(None),
+        };
+        Ok(runtime_id(&element).map(|id| {
+            self.elements.insert(id.clone(), Cached { element, fetched: Instant::now() });
+            NodeId(id)
+        }))
     }
 
     fn perform(&mut self, node: &NodeId, action: &Action) -> Result<ActionResult, BackendError> {
