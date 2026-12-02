@@ -4,8 +4,8 @@ Add-Type -AssemblyName System.Windows.Forms
 
 $form = New-Object System.Windows.Forms.Form
 $form.Text = "Pantomima Test App"
-$form.Width = 400
-$form.Height = 320
+$form.Width = 480
+$form.Height = 640
 
 $panel = New-Object System.Windows.Forms.FlowLayoutPanel
 $panel.Dock = "Fill"
@@ -41,6 +41,62 @@ $timer.Start()
 $wrap = New-Object System.Windows.Forms.CheckBox
 $wrap.Text = "Word wrap"
 
-foreach ($c in @($editor, $save, $cancel, $publish, $wrap, $status)) { $panel.Controls.Add($c) }
+# Richer widgets, after the status label: a menu, a list, a combobox, tabs and a slider.
+# Each reports what happened in the status label.
+$menu = New-Object System.Windows.Forms.MenuStrip
+$edit = New-Object System.Windows.Forms.ToolStripMenuItem("Edit")
+foreach ($label in @("Copy", "Paste")) {
+    $item = New-Object System.Windows.Forms.ToolStripMenuItem($label)
+    $item.Add_Click({ param($sender, $e) $status.Text = "Menu: " + $sender.Text })
+    [void]$edit.DropDownItems.Add($item)
+}
+[void]$menu.Items.Add($edit)
+
+$fruits = New-Object System.Windows.Forms.ListBox
+$fruits.Name = "fruits"
+$fruits.AccessibleName = "Fruits"
+$fruits.Height = 60
+foreach ($label in @("Apple", "Banana", "Cherry")) { [void]$fruits.Items.Add($label) }
+$fruits.Add_SelectedIndexChanged({ $status.Text = "Fruit: " + $fruits.SelectedItem })
+
+$size = New-Object System.Windows.Forms.ComboBox
+$size.Name = "size"
+$size.AccessibleName = "Size"
+$size.DropDownStyle = "DropDownList"
+foreach ($label in @("Small", "Medium", "Large")) { [void]$size.Items.Add($label) }
+$size.SelectedIndex = 0
+$size.Add_SelectedIndexChanged({ $status.Text = "Size: " + $size.SelectedItem })
+
+$tabs = New-Object System.Windows.Forms.TabControl
+$tabs.Name = "sections"
+$tabs.AccessibleName = "Sections"
+$tabs.Width = 300
+$tabs.Height = 80
+foreach ($title in @("General", "Advanced")) {
+    $page = New-Object System.Windows.Forms.TabPage($title)
+    $text = New-Object System.Windows.Forms.Label
+    $text.Text = $title + " settings"
+    $text.AutoSize = $true
+    $page.Controls.Add($text)
+    $tabs.TabPages.Add($page)
+}
+$tabs.Add_SelectedIndexChanged({ $status.Text = "Tab: " + $tabs.SelectedTab.Text })
+
+$volume = New-Object System.Windows.Forms.TrackBar
+$volume.Name = "volume"
+$volume.AccessibleName = "Volume"
+$volume.Minimum = 0
+$volume.Maximum = 100
+$volume.TickFrequency = 10
+$volume.Value = 20
+$volume.Width = 300
+$volume.Add_ValueChanged({ $status.Text = "Volume: " + $volume.Value })
+
+foreach ($c in @($editor, $save, $cancel, $publish, $wrap, $status, $fruits, $size, $tabs, $volume)) {
+    $panel.Controls.Add($c)
+}
 $form.Controls.Add($panel)
+# Added after the panel so it docks first, above it.
+$form.Controls.Add($menu)
+$form.MainMenuStrip = $menu
 [System.Windows.Forms.Application]::Run($form)

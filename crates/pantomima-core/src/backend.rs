@@ -10,10 +10,18 @@ pub struct NodeId(pub String);
 #[derive(Debug, Clone, PartialEq)]
 pub enum Action {
     Click,
-    /// Replace the element's value with this text.
+    /// Replace the element's value with this text. On a slider, the text is a number.
     Fill(String),
     /// A key or chord such as `Enter` or `Mod+S` (`Mod` is Ctrl, or Cmd on macOS).
     Press(String),
+    /// Select this item: a list item, tab, tree item or option.
+    Select,
+    /// Select the option with exactly this name inside a combobox, list or tab list.
+    SelectOption(String),
+    /// Open a combobox, menu or tree item.
+    Expand,
+    /// Close a combobox, menu or tree item.
+    Collapse,
 }
 
 #[derive(Debug, Clone, PartialEq)]

@@ -6,9 +6,10 @@ use pantomima_protocol::{ActionResult, ActionRoute, Effect, ElementInfo, Rect, S
 use uiautomation::core::UICacheRequest;
 use uiautomation::inputs::Keyboard;
 use uiautomation::patterns::{
-    UIExpandCollapsePattern, UIInvokePattern, UISelectionItemPattern, UITogglePattern, UIValuePattern,
+    UIExpandCollapsePattern, UIInvokePattern, UIRangeValuePattern, UISelectionItemPattern, UITogglePattern,
+    UIValuePattern,
 };
-use uiautomation::types::{TreeScope, UIProperty};
+use uiautomation::types::{ExpandCollapseState, TreeScope, UIProperty};
 use uiautomation::variants::Value;
 use uiautomation::{UIAutomation, UIElement};
 use windows::core::Interface;
@@ -26,6 +27,10 @@ const TRANSACTION_TIMEOUT: Duration = Duration::from_secs(5);
 const CACHE_TTL: Duration = Duration::from_millis(250);
 
 const CHECKBOX: i32 = 50002;
+const MENU_ITEM: i32 = 50011;
+
+/// How long to wait for a selection, value or expand state to change after an action.
+const SETTLE_TIMEOUT: Duration = Duration::from_millis(1000);
 
 /// Every property `info` reads. Fetching them through a cache request costs one
 /// cross-process call per parent (for all of its children) instead of about
@@ -49,6 +54,8 @@ const PROPERTIES: &[UIProperty] = &[
     UIProperty::ExpandCollapseExpandCollapseState,
     UIProperty::IsSelectionItemPatternAvailable,
     UIProperty::SelectionItemIsSelected,
+    UIProperty::IsRangeValuePatternAvailable,
+    UIProperty::RangeValueValue,
 ];
 
 struct Cached {
@@ -142,6 +149,58 @@ fn cached_string(e: &UIElement, p: UIProperty) -> Option<String> {
     }
 }
 
+fn cached_f64(e: &UIElement, p: UIProperty) -> Option<f64> {
+    match cached(e, p)? {
+        Value::R8(n) => Some(n),
+        Value::R4(n) => Some(n as f64),
+        _ => None,
+    }
+}
+
+/// `20` rather than `20.0` for whole numbers.
+fn format_number(n: f64) -> String {
+    if n.fract() == 0.0 && n.abs() < 1e15 {
+        format!("{}", n as i64)
+    } else {
+        n.to_string()
+    }
+}
+
+/// Poll `check` until it holds or SETTLE_TIMEOUT passes: apps apply changes asynchronously.
+fn settles(mut check: impl FnMut() -> bool) -> bool {
+    let deadline = Instant::now() + SETTLE_TIMEOUT;
+    loop {
+        if check() {
+            return true;
+        }
+        if Instant::now() >= deadline {
+            return false;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
+/// `Some(true)` expanded, `Some(false)` collapsed, `None` a leaf that cannot expand.
+fn expand_state(p: &UIExpandCollapsePattern) -> Option<bool> {
+    match p.get_state().ok()? {
+        ExpandCollapseState::Collapsed => Some(false),
+        ExpandCollapseState::Expanded | ExpandCollapseState::PartiallyExpanded => Some(true),
+        ExpandCollapseState::LeafNode => None,
+    }
+}
+
+fn semantic(effect: Effect) -> Result<ActionResult, BackendError> {
+    Ok(ActionResult { route: ActionRoute::Semantic, effect })
+}
+
+fn confirmed_if(ok: bool) -> Effect {
+    if ok {
+        Effect::Confirmed
+    } else {
+        Effect::SuspectedNoop
+    }
+}
+
 fn runtime_id(e: &UIElement) -> Option<String> {
     match cached(e, UIProperty::RuntimeId)? {
         Value::ArrayI4(ids) if !ids.is_empty() => Some(ids.iter().map(|n| n.to_string()).collect::<Vec<_>>().join(".")),
@@ -176,6 +235,69 @@ impl UiaBackend {
         let element = entry.element.build_updated_cache(&self.element_request).map_err(err)?;
         self.elements.insert(node.0.clone(), Cached { element: element.clone(), fetched: Instant::now() });
         Ok(element)
+    }
+
+    /// Items under `e` (a combobox, list or tab list) named `option` that can be selected or invoked.
+    fn find_option(&self, e: &UIElement, option: &str) -> Result<Option<UIElement>, BackendError> {
+        let cond = self.automation.create_property_condition(UIProperty::Name, option.into(), None).map_err(err)?;
+        let found = e.find_all(TreeScope::Descendants, &cond).unwrap_or_default();
+        Ok(found
+            .into_iter()
+            .find(|i| i.get_pattern::<UISelectionItemPattern>().is_ok() || i.get_pattern::<UIInvokePattern>().is_ok()))
+    }
+
+    /// Names of the selectable items under `e`, for error messages.
+    fn option_names(&self, e: &UIElement) -> Vec<String> {
+        let Ok(all) = self.automation.create_true_condition() else { return Vec::new() };
+        e.find_all(TreeScope::Descendants, &all)
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|i| i.get_pattern::<UISelectionItemPattern>().is_ok())
+            .filter_map(|i| i.get_name().ok())
+            .filter(|n| !n.is_empty())
+            .collect()
+    }
+
+    fn select_option(&self, e: &UIElement, option: &str) -> Result<ActionResult, BackendError> {
+        let mut item = self.find_option(e, option)?;
+        // A combobox may only create its items once its list opens.
+        let mut opened = None;
+        if item.is_none() {
+            if let Ok(p) = e.get_pattern::<UIExpandCollapsePattern>() {
+                if expand_state(&p) == Some(false) {
+                    p.expand().map_err(err)?;
+                    opened = Some(p);
+                    let deadline = Instant::now() + SETTLE_TIMEOUT;
+                    while item.is_none() && Instant::now() < deadline {
+                        std::thread::sleep(Duration::from_millis(50));
+                        item = self.find_option(e, option)?;
+                    }
+                }
+            }
+        }
+        let Some(item) = item else {
+            let names = self.option_names(e);
+            if let Some(p) = opened {
+                let _ = p.collapse();
+            }
+            return Err(BackendError::Other(format!("no option named `{option}`; options are {names:?}")));
+        };
+        let selection = item.get_pattern::<UISelectionItemPattern>().ok();
+        match &selection {
+            Some(p) => p.select().map_err(err)?,
+            None => item.get_pattern::<UIInvokePattern>().map_err(err)?.invoke().map_err(err)?,
+        }
+        if let Some(p) = opened {
+            if expand_state(&p) == Some(true) {
+                let _ = p.collapse();
+            }
+        }
+        let value = e.get_pattern::<UIValuePattern>().ok();
+        let ok = settles(|| {
+            selection.as_ref().is_some_and(|p| p.is_selected().unwrap_or(false))
+                || value.as_ref().is_some_and(|v| v.get_value().is_ok_and(|v| v == option))
+        });
+        semantic(confirmed_if(ok))
     }
 
     /// Children in the control view, with their properties, in one call.
@@ -215,8 +337,11 @@ impl Backend for UiaBackend {
         let control_type = cached_i32(&e, UIProperty::ControlType).ok_or(BackendError::Gone)?;
         let role = map_control_type(control_type);
         let has = |p| cached_bool(&e, p).unwrap_or(false);
-        let value =
-            has(UIProperty::IsValuePatternAvailable).then(|| cached_string(&e, UIProperty::ValueValue)).flatten();
+        let value = if has(UIProperty::IsRangeValuePatternAvailable) && role != pantomima_protocol::Role::Textbox {
+            cached_f64(&e, UIProperty::RangeValueValue).map(format_number)
+        } else {
+            has(UIProperty::IsValuePatternAvailable).then(|| cached_string(&e, UIProperty::ValueValue)).flatten()
+        };
         // ToggleState: 0 off, 1 on, 2 indeterminate.
         let checked = has(UIProperty::IsTogglePatternAvailable)
             .then(|| cached_i32(&e, UIProperty::ToggleToggleState).map(|s| s == 1))
@@ -262,7 +387,6 @@ impl Backend for UiaBackend {
         let e = self.element(node)?.clone();
         // Whatever we cached before the action may no longer be true.
         self.last_action = Instant::now();
-        let semantic = |effect| Ok(ActionResult { route: ActionRoute::Semantic, effect });
         match action {
             Action::Click => {
                 // Checkboxes toggle; some (WinForms through the MSAA proxy) also expose
@@ -307,6 +431,15 @@ impl Backend for UiaBackend {
                 ))
             }
             Action::Fill(text) => {
+                if let Ok(p) = e.get_pattern::<UIRangeValuePattern>() {
+                    let wanted: f64 = text
+                        .trim()
+                        .parse()
+                        .map_err(|_| BackendError::Unsupported(format!("a slider takes a number, not `{text}`")))?;
+                    p.set_value(wanted).map_err(err)?;
+                    // Apps clamp and round to their step, so read back what they settled on.
+                    return semantic(confirmed_if(settles(|| p.get_value().is_ok_and(|v| (v - wanted).abs() < 1e-6))));
+                }
                 let p = e
                     .get_pattern::<UIValuePattern>()
                     .map_err(|_| BackendError::Unsupported("this element has no Value pattern".into()))?;
@@ -327,6 +460,41 @@ impl Backend for UiaBackend {
                     .send_keys(&to_send_keys(key))
                     .map_err(|e| BackendError::Other(format!("SendInput: {e}")))?;
                 Ok(ActionResult { route: ActionRoute::ForegroundInput, effect: Effect::Unverifiable })
+            }
+            Action::Select => {
+                let p = e.get_pattern::<UISelectionItemPattern>().map_err(|_| {
+                    BackendError::Unsupported("this element has no SelectionItem pattern; try click instead".into())
+                })?;
+                if !p.is_selected().unwrap_or(false) {
+                    p.select().map_err(err)?;
+                }
+                semantic(confirmed_if(settles(|| p.is_selected().unwrap_or(false))))
+            }
+            Action::SelectOption(option) => self.select_option(&e, option),
+            Action::Expand | Action::Collapse => {
+                let open = matches!(action, Action::Expand);
+                if let Ok(p) = e.get_pattern::<UIExpandCollapsePattern>() {
+                    let Some(now) = expand_state(&p) else {
+                        return Err(BackendError::Unsupported("this element has nothing to expand".into()));
+                    };
+                    if now != open {
+                        if open {
+                            p.expand().map_err(err)?;
+                        } else {
+                            p.collapse().map_err(err)?;
+                        }
+                    }
+                    return semantic(confirmed_if(settles(|| expand_state(&p) == Some(open))));
+                }
+                // Menu items without ExpandCollapse open their menu when invoked.
+                let is_menu_item = cached_i32(&e, UIProperty::ControlType) == Some(MENU_ITEM);
+                match e.get_pattern::<UIInvokePattern>() {
+                    Ok(p) if open && is_menu_item => {
+                        p.invoke().map_err(err)?;
+                        semantic(Effect::Unverifiable)
+                    }
+                    _ => Err(BackendError::Unsupported("this element has no ExpandCollapse pattern".into())),
+                }
             }
         }
     }
