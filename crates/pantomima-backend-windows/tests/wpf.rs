@@ -390,7 +390,8 @@ fn benchmark() {
         per_op: opened.elapsed(),
         budget: budgets::CATALOG_OPEN,
     });
-    let n = elements(&mut s);
+    // The snapshot leaves out items scrolled out of view (it still reads each one), so count them all.
+    let n = s.count(&within("role=listitem")).unwrap().max(elements(&mut s));
     samples.push(Sample {
         name: "Catalog (1500 realized items): snapshot",
         elements: n,
