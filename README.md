@@ -124,6 +124,17 @@ See [docs/protocol.md](docs/protocol.md) for the wire protocol and selector synt
 | `clients/dotnet` | .NET client (`Pantomima`, `Pantomima.Xunit`, `Pantomima.NUnit`); see its [README](clients/dotnet/README.md) |
 | `fixtures/` | Mock apps and real test apps (GTK, WPF as the main Windows app, WinForms for legacy, AppKit in Swift and C#) used by tests |
 
+## Install
+
+```sh
+npm install pantomima
+```
+
+Once the first release is out, `pantomima` brings the prebuilt driver for your platform (Linux
+and macOS on x64 and arm64, Windows on x64) as an optional dependency, so there is nothing to
+build. See
+[docs/releasing.md](docs/releasing.md) for how the packages are made.
+
 ## Development
 
 Requires Rust 1.82+, Node 20+ and pnpm.

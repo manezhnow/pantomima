@@ -1,7 +1,8 @@
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { createConnection, type Socket } from 'node:net';
-import { dirname, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 
@@ -27,7 +28,10 @@ export interface DriverOptions {
   backend?: 'auto' | 'mock' | 'windows-uia' | 'macos-ax' | 'linux-atspi';
   /** Path to a mock fixture (JSON), for `backend: 'mock'`. */
   fixture?: string;
-  /** Path to the `pantomima-driver` binary. Defaults to `PANTOMIMA_DRIVER` or a local build. */
+  /**
+   * Path to the `pantomima-driver` binary. Defaults to `PANTOMIMA_DRIVER`, then the prebuilt
+   * `@pantomima/driver-<os>-<arch>` package, then a local build, then `pantomima-driver` on `PATH`.
+   */
   driverPath?: string;
 }
 
@@ -151,13 +155,44 @@ export class Connection {
 export function resolveDriverPath(explicit?: string): string {
   if (explicit) return explicit;
   if (process.env.PANTOMIMA_DRIVER) return process.env.PANTOMIMA_DRIVER;
-  const exe = process.platform === 'win32' ? 'pantomima-driver.exe' : 'pantomima-driver';
+  // The prebuilt driver npm installed with this package. A dev checkout has none.
+  const installed = findInstalledDriver(import.meta.url);
+  if (installed) return installed;
+  const exe = driverExecutable(process.platform);
   // Development layout: packages/pantomima/dist/src -> repo root target/.
   const here = dirname(fileURLToPath(import.meta.url));
   for (const profile of ['debug', 'release']) {
     const candidate = resolve(here, '..', '..', '..', '..', 'target', profile, exe);
     if (existsSync(candidate)) return candidate;
   }
-  // Prebuilt binaries ship inside per-platform npm packages from M4; until then, PATH.
   return exe;
+}
+
+function driverExecutable(platform: NodeJS.Platform): string {
+  return platform === 'win32' ? 'pantomima-driver.exe' : 'pantomima-driver';
+}
+
+/** The npm package that carries the prebuilt driver for a platform, e.g. `@pantomima/driver-linux-x64`. */
+export function driverPackageName(platform: NodeJS.Platform = process.platform, arch: string = process.arch): string {
+  return `@pantomima/driver-${platform}-${arch}`;
+}
+
+/**
+ * The driver binary from the `@pantomima/driver-<os>-<arch>` package that npm installed next to
+ * `pantomima` (an optional dependency), resolved the way Node resolves imports from `from`.
+ * `undefined` when there is no such package for this platform or its binary is missing.
+ */
+export function findInstalledDriver(
+  from: string | URL,
+  platform: NodeJS.Platform = process.platform,
+  arch: string = process.arch,
+): string | undefined {
+  let manifest: string;
+  try {
+    manifest = createRequire(from).resolve(`${driverPackageName(platform, arch)}/package.json`);
+  } catch {
+    return undefined;
+  }
+  const binary = join(dirname(manifest), 'bin', driverExecutable(platform));
+  return existsSync(binary) ? binary : undefined;
 }
