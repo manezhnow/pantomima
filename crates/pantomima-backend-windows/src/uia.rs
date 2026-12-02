@@ -289,11 +289,15 @@ impl UiaBackend {
     }
 
     fn select_option(&self, e: &UIElement, option: &str) -> Result<ActionResult, BackendError> {
+        diag("select_option: find");
         let mut item = self.find_option(e, option)?;
+        diag("select_option: found?");
         // A combobox may only create its items once its list opens.
         let mut opened = None;
         if item.is_none() {
-            match self.opener(e) {
+            let o = self.opener(e);
+            diag("select_option: opener");
+            match o {
                 Some(Opener::Pattern(p)) if expand_state(&p) == Some(false) => {
                     p.expand().map_err(err)?;
                     let deadline = Instant::now() + SETTLE_TIMEOUT;
@@ -555,7 +559,13 @@ impl Backend for UiaBackend {
 
 /// Pick `option` in a closed drop-down list combobox with Home and Down, reading its value
 /// after each key. Each key selects an item, as a person's would.
+fn diag(m: &str) {
+    use std::io::Write;
+    let _ = writeln!(std::io::stderr(), "DIAG {m}");
+}
+
 fn keyboard_select(e: &UIElement, option: &str) -> Result<ActionResult, BackendError> {
+    diag("keyboard_select");
     let value = e
         .get_pattern::<UIValuePattern>()
         .map_err(|_| BackendError::Unsupported("this combobox has no Value pattern to read its choice".into()))?;
