@@ -401,10 +401,12 @@ fn benchmark() {
         budget: budgets::CATALOG_QUERY,
     });
     samples.push(Sample {
-        name: "Catalog: click the last item",
+        // An item on screen: clicking refuses one scrolled out of view. Finding it still walks
+        // the whole list, since a selector must match exactly one element.
+        name: "Catalog: click an item",
         elements: n,
         per_op: time(3, || {
-            s.act(&within(r#"role=listitem[name="Part 3000"]"#), &Action::Click, Duration::from_secs(60)).unwrap()
+            s.act(&within(r#"role=listitem[name="Part 0005"]"#), &Action::Click, Duration::from_secs(60)).unwrap()
         }),
         budget: budgets::CATALOG_CLICK,
     });
