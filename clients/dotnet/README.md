@@ -39,6 +39,9 @@ Targets .NET 10. Packages:
   is already running, use `desktop.Window("Title")` or `desktop.App(pid)`.
 - **Every action reports how it got there**: `ActionResult.Route` (`Semantic`, `BackgroundInput`,
   `ForegroundInput`) and `ActionResult.Effect` (`Confirmed`, `Unverifiable`, `SuspectedNoop`).
+- **Not in .NET yet:** the driver's `locator.select`, `locator.selectOption`, `locator.expand` and
+  `locator.collapse` (lists, comboboxes, tabs and menus; see `docs/protocol.md`). Setting a slider
+  works already: `FillAsync("75")`.
 
 ## Making your app easy to find
 
