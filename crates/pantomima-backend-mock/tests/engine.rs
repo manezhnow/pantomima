@@ -3,8 +3,8 @@
 use std::time::{Duration, Instant};
 
 use pantomima_backend_mock::MockBackend;
-use pantomima_core::{Action, InspectOptions, Session, SnapshotOptions, WaitState};
-use pantomima_protocol::{ActionRoute, Effect, ErrorKind};
+use pantomima_core::{Action, InspectOptions, RecordOptions, Session, SnapshotOptions, WaitState};
+use pantomima_protocol::{ActionRoute, Effect, ErrorKind, RecordedKind};
 
 fn session() -> Session {
     let json = include_str!("../../../fixtures/notepad.json");
@@ -245,4 +245,33 @@ fn inspect_skips_ignored_processes_and_limits_depth() {
     let mut fresh = session();
     let i = inspect(&mut fresh, &InspectOptions { ignore_pids: vec![101], ..Default::default() });
     assert!(i.window.is_none() && i.elements.is_empty() && i.text.is_empty());
+}
+
+#[test]
+fn records_actions_as_clicks_and_fills_with_selectors() {
+    let mut s = session();
+    assert_eq!(s.recorded_actions().unwrap_err().kind, ErrorKind::InvalidParams, "not recording yet");
+    s.start_recording(RecordOptions::default()).unwrap();
+    s.act("testid=editor", &Action::Fill("hello".into()), SHORT).unwrap();
+    s.act(r#"role=checkbox[name="Word wrap"]"#, &Action::Click, SHORT).unwrap();
+    s.act("testid=save", &Action::Click, SHORT).unwrap();
+    let recorded = s.recorded_actions().unwrap();
+    let summary: Vec<(RecordedKind, &str, Option<&str>)> =
+        recorded.iter().map(|a| (a.action, a.selector.as_str(), a.value.as_deref())).collect();
+    assert_eq!(
+        summary,
+        vec![
+            (RecordedKind::Fill, r#"window="Untitled - Notepad" >> testid=editor"#, Some("hello")),
+            (RecordedKind::Click, r#"window="Untitled - Notepad" >> role=checkbox[name="Word wrap"]"#, None),
+            (RecordedKind::Click, r#"window="Untitled - Notepad" >> testid=save"#, None),
+        ]
+    );
+    assert!(s.recorded_actions().unwrap().is_empty(), "each action is returned once");
+
+    // Events in ignored processes (the recorder's own terminal) are dropped.
+    s.start_recording(RecordOptions { ignore_pids: vec![101] }).unwrap();
+    s.act("testid=save", &Action::Click, SHORT).unwrap();
+    assert!(s.recorded_actions().unwrap().is_empty());
+    s.stop_recording();
+    assert!(s.recorded_actions().is_err());
 }

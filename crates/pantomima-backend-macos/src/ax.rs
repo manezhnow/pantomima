@@ -14,7 +14,7 @@ use core_foundation::boolean::CFBoolean;
 use core_foundation::dictionary::CFDictionary;
 use core_foundation::number::CFNumber;
 use core_foundation::string::{CFString, CFStringRef};
-use pantomima_core::{Action, Backend, BackendError, NodeId};
+use pantomima_core::{Action, Backend, BackendError, NodeId, UserEvent};
 use pantomima_protocol::{ActionResult, ActionRoute, Effect, ElementInfo, Rect, Role, States};
 
 use crate::roles::map_role;
@@ -49,6 +49,8 @@ pub struct AxBackend {
     elements: HashMap<u64, Vec<AXUIElement>>,
     /// INFO_ATTRS as a CFArray, built once.
     info_attrs: CFArray<CFString>,
+    recorder: Option<crate::record::Recorder>,
+    recorded: crate::record::Shared,
 }
 
 /// Attributes `info` reads, fetched together with AXUIElementCopyMultipleAttributeValues.
@@ -172,7 +174,12 @@ impl AxBackend {
             ));
         }
         let names: Vec<CFString> = INFO_ATTRS.iter().map(|n| CFString::from_static_string(n)).collect();
-        Ok(AxBackend { elements: HashMap::new(), info_attrs: CFArray::from_CFTypes(&names) })
+        Ok(AxBackend {
+            elements: HashMap::new(),
+            info_attrs: CFArray::from_CFTypes(&names),
+            recorder: None,
+            recorded: Default::default(),
+        })
     }
 
     fn remember(&mut self, element: AXUIElement) -> NodeId {
@@ -197,7 +204,7 @@ impl AxBackend {
     }
 
     /// Process ids that own at least one normal-layer window.
-    fn window_owner_pids() -> BTreeSet<pid_t> {
+    pub(crate) fn window_owner_pids() -> BTreeSet<pid_t> {
         let mut pids = BTreeSet::new();
         let raw = unsafe { CGWindowListCopyWindowInfo(LIST_ALL | EXCLUDE_DESKTOP_ELEMENTS, 0) };
         if raw.is_null() {
@@ -298,6 +305,26 @@ impl Backend for AxBackend {
             },
             bounds,
         })
+    }
+
+    fn start_recording(&mut self) -> Result<(), BackendError> {
+        if self.recorder.is_none() {
+            self.recorded.lock().unwrap_or_else(|p| p.into_inner()).clear();
+            self.recorder = Some(crate::record::Recorder::start(self.recorded.clone())?);
+        }
+        Ok(())
+    }
+
+    fn user_events(&mut self) -> Result<Vec<UserEvent>, BackendError> {
+        let seen = std::mem::take(&mut *self.recorded.lock().unwrap_or_else(|p| p.into_inner()));
+        Ok(seen
+            .into_iter()
+            .map(|crate::record::Seen(element, kind)| UserEvent { node: self.remember(element), kind })
+            .collect())
+    }
+
+    fn stop_recording(&mut self) {
+        self.recorder = None;
     }
 
     /// The focused application's AXFocusedWindow, asked of the system-wide element.

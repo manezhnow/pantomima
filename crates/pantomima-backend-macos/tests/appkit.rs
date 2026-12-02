@@ -10,8 +10,8 @@ use std::process::{Child, Command};
 use std::sync::OnceLock;
 use std::time::Duration;
 
-use pantomima_core::{Action, InspectOptions, Session, SnapshotOptions, WaitState};
-use pantomima_protocol::{ActionRoute, Effect, ErrorKind};
+use pantomima_core::{Action, InspectOptions, RecordOptions, Session, SnapshotOptions, WaitState};
+use pantomima_protocol::{ActionRoute, Effect, ErrorKind, RecordedKind};
 
 const WINDOW: &str = r#"window="Pantomima Test App""#;
 /// How long a state read may wait for its element.
@@ -191,4 +191,74 @@ fn inspect_suggests_selectors_that_find_each_element() {
     // Which window has focus on a CI runner is up to the runner; asking must work.
     let focused = s.focused_window().unwrap();
     eprintln!("focused window: {:?}", focused.map(|_| s.inspect(&InspectOptions::default()).unwrap().window));
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct CGPoint {
+    x: f64,
+    y: f64,
+}
+
+#[link(name = "CoreGraphics", kind = "framework")]
+extern "C" {
+    fn CGEventCreateMouseEvent(
+        source: *const std::ffi::c_void,
+        kind: u32,
+        at: CGPoint,
+        button: u32,
+    ) -> *mut std::ffi::c_void;
+    fn CGEventPost(tap: u32, event: *mut std::ffi::c_void);
+}
+
+#[link(name = "CoreFoundation", kind = "framework")]
+extern "C" {
+    fn CFRelease(cf: *const std::ffi::c_void);
+}
+
+/// Click like a person: real (HID-level) mouse events at the element's centre.
+fn mouse_click(s: &mut Session, selector: &str) {
+    let b = s.info(selector, T).unwrap().bounds.expect("bounds");
+    let at = CGPoint { x: b.x + b.width / 2.0, y: b.y + b.height / 2.0 };
+    for kind in [1u32, 2] {
+        unsafe {
+            let event = CGEventCreateMouseEvent(std::ptr::null(), kind, at, 0);
+            assert!(!event.is_null());
+            CGEventPost(0, event);
+            CFRelease(event);
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
+#[test]
+fn records_clicks_and_text_edits() {
+    if !enabled() {
+        return;
+    }
+    let (_app, mut s) = start();
+    s.start_recording(RecordOptions::default()).unwrap();
+    s.act(&within("role=textbox"), &Action::Fill("hello".into()), T).unwrap();
+    mouse_click(&mut s, &within(r#"role=button[name="Save"]"#));
+
+    let mut recorded = Vec::new();
+    let deadline = std::time::Instant::now() + Duration::from_secs(5);
+    while recorded.len() < 2 && std::time::Instant::now() < deadline {
+        recorded.extend(s.recorded_actions().unwrap());
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    let summary: Vec<(RecordedKind, String, Option<String>)> =
+        recorded.iter().map(|a| (a.action, a.info.name.clone(), a.value.clone())).collect();
+    assert_eq!(
+        summary,
+        vec![
+            (RecordedKind::Fill, "Text editor".into(), Some("hello".into())),
+            (RecordedKind::Click, "Save".into(), None),
+        ],
+        "{recorded:#?}"
+    );
+    for a in &recorded {
+        assert_eq!(s.count(&a.selector).unwrap(), 1, "{}", a.selector);
+    }
+    s.stop_recording();
 }

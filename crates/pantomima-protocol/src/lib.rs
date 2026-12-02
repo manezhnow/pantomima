@@ -208,6 +208,27 @@ pub struct Inspection {
     pub text: String,
 }
 
+/// What a recorded action does, in the client's terms.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RecordedKind {
+    Click,
+    Fill,
+}
+
+/// One thing a person did while recording (`recorder.poll`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RecordedAction {
+    pub action: RecordedKind,
+    /// A selector that matched the element, and only it, when the action was seen.
+    pub selector: String,
+    /// The text, for `fill`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub value: Option<String>,
+    pub info: ElementInfo,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Hello {

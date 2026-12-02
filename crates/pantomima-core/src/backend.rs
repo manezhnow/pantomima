@@ -16,6 +16,25 @@ pub enum Action {
     Press(String),
 }
 
+/// Something a person did to an element, as the platform reported it while recording.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum UserEventKind {
+    /// Pressed, invoked or clicked.
+    Clicked,
+    /// A checkbox or toggle changed state.
+    Toggled,
+    /// A list item, tab or similar became selected.
+    Selected,
+    /// The element's text value changed.
+    ValueChanged,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UserEvent {
+    pub node: NodeId,
+    pub kind: UserEventKind,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum BackendError {
     /// The platform or this backend cannot do this yet.
@@ -58,6 +77,19 @@ pub trait Backend: Send {
     fn focused_window(&mut self) -> Result<Option<NodeId>, BackendError> {
         Ok(None)
     }
+
+    /// Start listening for what a person does in any app (clicks, toggles,
+    /// selections, text edits), for [`Backend::user_events`] to return.
+    fn start_recording(&mut self) -> Result<(), BackendError> {
+        Err(BackendError::Unsupported(format!("the {} backend cannot record yet", self.name())))
+    }
+
+    /// Events since the last call, oldest first. Their nodes resolve with `info`.
+    fn user_events(&mut self) -> Result<Vec<UserEvent>, BackendError> {
+        Ok(Vec::new())
+    }
+
+    fn stop_recording(&mut self) {}
 
     /// Perform an action. Backends try semantic routes first and report the
     /// route they used and whether the effect was confirmed.

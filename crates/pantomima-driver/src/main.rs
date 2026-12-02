@@ -12,7 +12,8 @@ use std::io::{BufRead, Write};
 use std::time::Duration;
 
 use pantomima_core::{
-    Action, Backend, BackendError, EngineError, InspectOptions, Session, SnapshotOptions, WaitState, DEFAULT_TIMEOUT,
+    Action, Backend, BackendError, EngineError, InspectOptions, RecordOptions, Session, SnapshotOptions, WaitState,
+    DEFAULT_TIMEOUT,
 };
 use pantomima_protocol::{ErrorData, ErrorKind, Hello, Request, Response, RpcError, PROTOCOL_VERSION};
 use serde::Deserialize;
@@ -51,6 +52,7 @@ fn main() {
             break;
         }
     }
+    driver.session.stop_recording();
     driver.apps.close_all();
 }
 
@@ -178,6 +180,16 @@ fn dispatch(driver: &mut Driver, method: &str, params: Value) -> Result<Value, R
             let p: InspectParams = if params.is_null() { InspectParams::default() } else { parse(params)? };
             let options = InspectOptions { scope: p.scope, depth: p.depth, ignore_pids: p.ignore_pids };
             Ok(to_value(&session.inspect(&options).map_err(engine_error)?))
+        }
+        "recorder.start" => {
+            let ignore_pids = if params.is_null() { Vec::new() } else { parse::<InspectParams>(params)?.ignore_pids };
+            session.start_recording(RecordOptions { ignore_pids }).map_err(engine_error)?;
+            Ok(Value::Null)
+        }
+        "recorder.poll" => Ok(to_value(&session.recorded_actions().map_err(engine_error)?)),
+        "recorder.stop" => {
+            session.stop_recording();
+            Ok(Value::Null)
         }
         "locator.count" => {
             let p: SelectorParams = parse(params)?;
@@ -368,6 +380,20 @@ mod tests {
         assert_eq!(r["result"]["testId"], "editor");
         let r = call(&mut s, r#"{"jsonrpc":"2.0","id":3,"method":"inspect","params":{"ignorePids":"x"}}"#);
         assert_eq!(r["error"]["data"]["kind"], "invalid_params");
+    }
+
+    #[test]
+    fn records_what_happens_between_start_and_stop() {
+        let mut s = session();
+        let r = call(&mut s, &request("recorder.poll", Value::Null));
+        assert_eq!(r["error"]["data"]["kind"], "invalid_params");
+        assert!(call(&mut s, &request("recorder.start", json!({}))).get("result").is_some());
+        call(&mut s, &request("locator.click", json!({"selector": "testid=save"})));
+        let r = call(&mut s, &request("recorder.poll", Value::Null));
+        assert_eq!(r["result"][0]["action"], "click", "{r}");
+        assert_eq!(r["result"][0]["selector"], r#"window="Untitled - Notepad" >> testid=save"#);
+        call(&mut s, &request("recorder.stop", Value::Null));
+        assert!(call(&mut s, &request("recorder.poll", Value::Null)).get("error").is_some());
     }
 
     #[test]

@@ -27,13 +27,13 @@ pub struct InspectOptions {
 }
 
 /// One element of the walked tree, in pre-order.
-struct Item {
-    node: NodeId,
-    info: ElementInfo,
-    depth: usize,
+pub(crate) struct Item {
+    pub(crate) node: NodeId,
+    pub(crate) info: ElementInfo,
+    pub(crate) depth: usize,
     /// Index just past this element's subtree.
-    end: usize,
-    shown: bool,
+    pub(crate) end: usize,
+    pub(crate) shown: bool,
 }
 
 impl Session {
@@ -134,7 +134,7 @@ impl Session {
     }
 
     /// Every element under `node`, hidden ones included: queries match those too.
-    fn collect(
+    pub(crate) fn collect(
         &mut self,
         node: &NodeId,
         depth: usize,
@@ -164,7 +164,7 @@ impl Session {
 
     /// `window="Title"` when the title is unique among top-level windows, else
     /// `app=pid` when the process has one window, else the title plus `nth=`.
-    fn window_selector(&mut self, root: &NodeId, info: &ElementInfo) -> Result<String, EngineError> {
+    pub(crate) fn window_selector(&mut self, root: &NodeId, info: &ElementInfo) -> Result<String, EngineError> {
         let mut tops = Vec::new();
         for r in self.backend.roots()? {
             match self.backend.info(&r) {
@@ -198,7 +198,7 @@ impl Session {
 /// In order: a unique test id, a unique role and name, a unique role; then the
 /// same under the nearest ancestor that has a unique test id or role and name;
 /// then role and name (or role) with `nth=`, under that ancestor if there is one.
-fn suggest(items: &[Item], i: usize) -> String {
+pub(crate) fn suggest(items: &[Item], i: usize) -> String {
     let own = candidates(&items[i].info);
     if let Some(c) = own.iter().find(|c| count_within(items, 0, &c.1) == 1) {
         return c.0.clone();

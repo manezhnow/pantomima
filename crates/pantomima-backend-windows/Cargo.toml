@@ -11,6 +11,10 @@ pantomima-core.workspace = true
 pantomima-protocol.workspace = true
 
 [target.'cfg(target_os = "windows")'.dependencies]
-uiautomation = "0.25"
+uiautomation = { version = "0.25", features = ["event"] }
 # Same version as uiautomation uses, for CUIAutomation8 and IUIAutomation2 timeouts.
-windows = { version = "0.62", features = ["Win32_System_Com", "Win32_UI_Accessibility", "Win32_UI_WindowsAndMessaging"] }
+windows = { version = "0.62", features = ["Win32_System_Com", "Win32_UI_Accessibility", "Win32_UI_WindowsAndMessaging", "Win32_System_Threading"] }
+
+[target.'cfg(target_os = "windows")'.dev-dependencies]
+# The recorder test clicks like a person, with SendInput.
+uiautomation = "0.25"
