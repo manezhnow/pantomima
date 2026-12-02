@@ -1,6 +1,7 @@
-import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { createConnection, type Socket } from 'node:net';
 import { dirname, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
@@ -39,32 +40,70 @@ interface Pending {
   reject: (e: Error) => void;
 }
 
-/** One driver process, spoken to with JSON-RPC 2.0 over stdio. */
+/** A line-oriented duplex channel to a driver: its stdio, or a session socket. */
+interface Transport {
+  write(line: string): void;
+  /** Stop sending; resolves once the other side has gone away. */
+  end(): Promise<void>;
+}
+
+/** One driver, spoken to with JSON-RPC 2.0, one message per line. */
 export class Connection {
   private nextId = 1;
   private readonly pending = new Map<number, Pending>();
-  private stderr = '';
   private closed: Error | undefined;
+  private transport!: Transport;
 
-  private constructor(private readonly child: ChildProcessWithoutNullStreams) {
-    createInterface({ input: child.stdout }).on('line', (line) => this.onLine(line));
-    child.stderr.on('data', (chunk: Buffer) => {
-      this.stderr += chunk.toString();
-    });
-    child.on('exit', (code) => {
-      const detail = this.stderr.trim() || `exit code ${code}`;
-      this.failAll(new PantomimaError(`pantomima-driver exited: ${detail}`));
-    });
-    // A driver that exits early closes its stdin; the exit handler reports why.
-    child.stdin.on('error', () => {});
-    child.on('error', (err) => this.failAll(new PantomimaError(`cannot start pantomima-driver: ${err.message}`)));
-  }
+  private constructor() {}
 
+  /** Start a driver process of our own and talk to it over stdio. */
   static start(options: DriverOptions = {}): Connection {
     const args = ['--backend', options.backend ?? 'auto'];
     if (options.fixture) args.push('--fixture', options.fixture);
     const child = spawn(resolveDriverPath(options.driverPath), args, { stdio: ['pipe', 'pipe', 'pipe'] });
-    return new Connection(child);
+    const c = new Connection();
+    let stderr = '';
+    createInterface({ input: child.stdout }).on('line', (line) => c.onLine(line));
+    child.stderr.on('data', (chunk: Buffer) => {
+      stderr += chunk.toString();
+    });
+    const exited = new Promise<void>((r) => child.once('exit', () => r()));
+    child.on('exit', (code) => {
+      c.failAll(new PantomimaError(`pantomima-driver exited: ${stderr.trim() || `exit code ${code}`}`));
+    });
+    // A driver that exits early closes its stdin; the exit handler reports why.
+    child.stdin.on('error', () => {});
+    child.on('error', (err) => c.failAll(new PantomimaError(`cannot start pantomima-driver: ${err.message}`)));
+    c.transport = {
+      write: (line) => child.stdin.write(line + '\n'),
+      end: async () => {
+        child.stdin.end();
+        await exited;
+      },
+    };
+    return c;
+  }
+
+  /** Talk to a running session daemon (see `session.ts`) over its socket. */
+  static async connectSocket(path: string): Promise<Connection> {
+    const socket = await new Promise<Socket>((resolve, reject) => {
+      const s = createConnection(path);
+      s.once('connect', () => resolve(s));
+      s.once('error', reject);
+    });
+    const c = new Connection();
+    createInterface({ input: socket }).on('line', (line) => c.onLine(line));
+    const gone = new Promise<void>((r) => socket.once('close', () => r()));
+    socket.on('error', () => {});
+    socket.on('close', () => c.failAll(new PantomimaError('the pantomima session closed the connection')));
+    c.transport = {
+      write: (line) => socket.write(line + '\n'),
+      end: async () => {
+        socket.end();
+        await gone;
+      },
+    };
+    return c;
   }
 
   send<T>(method: string, params?: unknown): Promise<T> {
@@ -73,20 +112,22 @@ export class Connection {
     const message = JSON.stringify({ jsonrpc: '2.0', id, method, params: params ?? null });
     return new Promise<T>((resolve, reject) => {
       this.pending.set(id, { resolve: resolve as (v: unknown) => void, reject });
-      this.child.stdin.write(message + '\n');
+      this.transport.write(message);
     });
   }
 
+  /**
+   * Own driver: shut it down, closing the apps it launched. Session: only
+   * disconnect; the session keeps its driver and apps for the next client.
+   */
   async close(): Promise<void> {
     if (this.closed) return;
-    const exited = new Promise<void>((r) => this.child.once('exit', () => r()));
     try {
       await this.send('shutdown');
     } catch {
       // Already gone.
     }
-    this.child.stdin.end();
-    await exited;
+    await this.transport.end();
   }
 
   private onLine(line: string): void {
@@ -105,13 +146,13 @@ export class Connection {
   }
 
   private failAll(err: Error): void {
-    this.closed = err;
+    this.closed ??= err;
     for (const p of this.pending.values()) p.reject(err);
     this.pending.clear();
   }
 }
 
-function resolveDriverPath(explicit?: string): string {
+export function resolveDriverPath(explicit?: string): string {
   if (explicit) return explicit;
   if (process.env.PANTOMIMA_DRIVER) return process.env.PANTOMIMA_DRIVER;
   // The prebuilt driver npm installed with this package. A dev checkout has none.

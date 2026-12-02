@@ -1,4 +1,5 @@
-import { Connection, type DriverOptions } from './connection.js';
+import { Connection, PantomimaError, type DriverOptions } from './connection.js';
+import { sessionSocketPath } from './session.js';
 import { Locator, Scope, quote, type TextOptions } from './locator.js';
 import { App, type LaunchOptions } from './app.js';
 import type { ElementInfo, Hello, Launched, Snapshot } from './protocol.js';
@@ -8,6 +9,19 @@ export { App, type LaunchOptions } from './app.js';
 export { Connection, PantomimaError, type DriverOptions } from './connection.js';
 export { Locator, roleSelector, textSelector, type RoleOptions, type TextOptions, type TimeoutOptions, type WaitForOptions } from './locator.js';
 export * from './protocol.js';
+
+export {
+  isSessionRunning,
+  serveSession,
+  sessionSocketPath,
+  type SessionInfo,
+  type SessionOptions,
+} from './session.js';
+
+export interface ConnectOptions extends DriverOptions {
+  /** Join this running session instead of starting a driver. Driver options are then ignored. */
+  session?: string;
+}
 
 export interface WindowOptions extends TextOptions {
   title: string;
@@ -29,8 +43,19 @@ export class Desktop extends Scope {
     super();
   }
 
-  static async connect(options: DriverOptions = {}): Promise<Desktop> {
-    const connection = Connection.start(options);
+  /**
+   * Start a driver of our own, or with `session`, join a running session (see
+   * `pantomima session start`) whose refs and launched apps outlive this desktop.
+   */
+  static async connect(options: ConnectOptions = {}): Promise<Desktop> {
+    const connection =
+      options.session === undefined
+        ? Connection.start(options)
+        : await Connection.connectSocket(sessionSocketPath(options.session)).catch((e: Error) => {
+            throw new PantomimaError(
+              `no pantomima session \`${options.session}\` is running (${e.message}); start one with \`pantomima session start\``,
+            );
+          });
     try {
       const hello = await connection.send<Hello>('hello');
       return new Desktop(connection, hello);
@@ -91,7 +116,7 @@ export class Desktop extends Scope {
 
 export const pantomima = {
   /** Start a driver and connect to this machine's desktop. */
-  connect: (options?: DriverOptions) => Desktop.connect(options),
+  connect: (options?: ConnectOptions) => Desktop.connect(options),
 };
 
 export default pantomima;
