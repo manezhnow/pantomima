@@ -236,10 +236,13 @@ fn confirms_a_modal_dialog() {
     open_tab(&mut s, "Orders", "testid=deleteOrder");
     // ShowDialog blocks the click handler, not the UIA call: WPF's Invoke returns at once.
     s.act(&within("testid=deleteOrder"), &Action::Click, T).unwrap();
-    let dialog = r#"window="Confirm delete""#;
-    s.wait_for(dialog, WaitState::Visible, T).unwrap();
+    // An owned window is a child of its owner in the UIA tree, not a top-level window.
+    let dialog = within(r#"role=window[name="Confirm delete"]"#);
+    if let Err(e) = s.wait_for(&dialog, WaitState::Visible, T) {
+        panic!("no dialog: {e:?}\n{}", dump(&mut s));
+    }
     s.act(&format!("{dialog} >> testid=confirmDelete"), &Action::Click, T).unwrap();
-    s.wait_for(dialog, WaitState::Detached, T).unwrap();
+    s.wait_for(&dialog, WaitState::Detached, T).unwrap();
     status_is(&mut s, "Deleted order 1");
 }
 
