@@ -63,7 +63,8 @@ fn reads_the_tree() {
         assert!(snap.text.contains(line), "missing `{line}` in\n{}", snap.text);
     }
     let save = s.info(&within(r#"role=button[name="Save"]"#)).unwrap();
-    assert_eq!(save.native_role.as_deref(), Some("push button"));
+    // at-spi2-core renamed "push button" to "button"; both map to Role::Button.
+    assert!(matches!(save.native_role.as_deref(), Some("push button" | "button")), "{:?}", save.native_role);
     assert!(save.bounds.is_some_and(|b| b.width > 0.0 && b.height > 0.0));
 }
 
