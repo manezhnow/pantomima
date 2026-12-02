@@ -28,6 +28,7 @@ const CACHE_TTL: Duration = Duration::from_millis(250);
 
 const CHECKBOX: i32 = 50002;
 const MENU_ITEM: i32 = 50011;
+const SLIDER: i32 = 50015;
 
 /// How long to wait for a selection, value or expand state to change after an action.
 const SETTLE_TIMEOUT: Duration = Duration::from_millis(1000);
@@ -237,25 +238,32 @@ impl UiaBackend {
         Ok(element)
     }
 
-    /// Items under `e` (a combobox, list or tab list) named `option` that can be selected or invoked.
+    /// Selectable or invokable items up to three levels under `e` (a combobox's list items
+    /// sit under its list), walked one sibling at a time: FindAll misses MSAA-proxied items.
+    fn options(&self, e: &UIElement) -> Vec<UIElement> {
+        let mut out = Vec::new();
+        let mut level = vec![e.clone()];
+        for _ in 0..3 {
+            let next: Vec<UIElement> = level.iter().flat_map(|p| self.walk_children(p)).collect();
+            out.extend(
+                next.iter()
+                    .filter(|i| {
+                        i.get_pattern::<UISelectionItemPattern>().is_ok() || i.get_pattern::<UIInvokePattern>().is_ok()
+                    })
+                    .cloned(),
+            );
+            level = next;
+        }
+        out
+    }
+
     fn find_option(&self, e: &UIElement, option: &str) -> Result<Option<UIElement>, BackendError> {
-        let cond = self.automation.create_property_condition(UIProperty::Name, option.into(), None).map_err(err)?;
-        let found = e.find_all(TreeScope::Descendants, &cond).unwrap_or_default();
-        Ok(found
-            .into_iter()
-            .find(|i| i.get_pattern::<UISelectionItemPattern>().is_ok() || i.get_pattern::<UIInvokePattern>().is_ok()))
+        Ok(self.options(e).into_iter().find(|i| i.get_name().is_ok_and(|n| n == option)))
     }
 
     /// Names of the selectable items under `e`, for error messages.
     fn option_names(&self, e: &UIElement) -> Vec<String> {
-        let Ok(all) = self.automation.create_true_condition() else { return Vec::new() };
-        e.find_all(TreeScope::Descendants, &all)
-            .unwrap_or_default()
-            .into_iter()
-            .filter(|i| i.get_pattern::<UISelectionItemPattern>().is_ok())
-            .filter_map(|i| i.get_name().ok())
-            .filter(|n| !n.is_empty())
-            .collect()
+        self.options(e).into_iter().filter_map(|i| i.get_name().ok()).filter(|n| !n.is_empty()).collect()
     }
 
     fn select_option(&self, e: &UIElement, option: &str) -> Result<ActionResult, BackendError> {
@@ -301,19 +309,40 @@ impl UiaBackend {
     }
 
     /// Children in the control view, with their properties, in one call.
-    fn children_of(&mut self, parent: &UIElement) -> Result<Vec<NodeId>, BackendError> {
+    ///
+    /// Some providers (WinForms list, tab, menu and combobox items, which reach UIA through
+    /// the MSAA proxy) return no children to a cache request; for those, walk the control
+    /// view one sibling at a time. `parent_id` names children that have no runtime id.
+    fn children_of(&mut self, parent: &UIElement, parent_id: &str) -> Result<Vec<NodeId>, BackendError> {
         let updated = parent.build_updated_cache(&self.children_request).map_err(err)?;
         // A null array (no children) comes back as an error.
-        let children = updated.get_cached_children().unwrap_or_default();
+        let mut children = updated.get_cached_children().unwrap_or_default();
+        if children.is_empty() {
+            children = self.walk_children(parent);
+        }
         let now = Instant::now();
         let mut out = Vec::with_capacity(children.len());
-        for child in children {
-            if let Some(id) = runtime_id(&child) {
-                self.elements.insert(id.clone(), Cached { element: child, fetched: now });
-                out.push(NodeId(id));
-            }
+        for (i, child) in children.into_iter().enumerate() {
+            let id = runtime_id(&child).unwrap_or_else(|| format!("{parent_id}/{i}"));
+            self.elements.insert(id.clone(), Cached { element: child, fetched: now });
+            out.push(NodeId(id));
         }
         Ok(out)
+    }
+
+    fn walk_children(&self, parent: &UIElement) -> Vec<UIElement> {
+        let Ok(walker) = self.automation.get_control_view_walker() else { return Vec::new() };
+        let mut out = Vec::new();
+        let mut next = walker.get_first_child_build_cache(parent, &self.element_request).ok();
+        while let Some(child) = next {
+            next = walker.get_next_sibling_build_cache(&child, &self.element_request).ok();
+            out.push(child);
+            // A provider that loops back on itself must not hang the walk.
+            if out.len() >= 10_000 {
+                break;
+            }
+        }
+        out
     }
 }
 
@@ -324,12 +353,12 @@ impl Backend for UiaBackend {
 
     fn roots(&mut self) -> Result<Vec<NodeId>, BackendError> {
         let root = self.automation.get_root_element().map_err(err)?;
-        self.children_of(&root)
+        self.children_of(&root, "root")
     }
 
     fn children(&mut self, node: &NodeId) -> Result<Vec<NodeId>, BackendError> {
         let element = self.element(node)?.clone();
-        self.children_of(&element)
+        self.children_of(&element, &node.0)
     }
 
     fn info(&mut self, node: &NodeId) -> Result<ElementInfo, BackendError> {
@@ -439,6 +468,11 @@ impl Backend for UiaBackend {
                     p.set_value(wanted).map_err(err)?;
                     // Apps clamp and round to their step, so read back what they settled on.
                     return semantic(confirmed_if(settles(|| p.get_value().is_ok_and(|v| (v - wanted).abs() < 1e-6))));
+                }
+                // Sliders without RangeValue (a WinForms TrackBar through the MSAA proxy) take
+                // their number through the Value pattern.
+                if cached_i32(&e, UIProperty::ControlType) == Some(SLIDER) && text.trim().parse::<f64>().is_err() {
+                    return Err(BackendError::Unsupported(format!("a slider takes a number, not `{text}`")));
                 }
                 let p = e
                     .get_pattern::<UIValuePattern>()
