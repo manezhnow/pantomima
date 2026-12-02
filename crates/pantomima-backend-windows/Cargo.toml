@@ -9,3 +9,6 @@ repository.workspace = true
 [dependencies]
 pantomima-core.workspace = true
 pantomima-protocol.workspace = true
+
+[target.'cfg(target_os = "windows")'.dependencies]
+uiautomation = "0.25"
