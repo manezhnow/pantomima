@@ -28,12 +28,15 @@ already running, use `desktop.window({ title: 'Notepad' })` or `desktop.app(pid)
 For agents, the same engine answers on the command line:
 
 ```console
-$ pantomima snapshot
+$ pantomima session start          # one driver for the commands that follow
+$ pantomima snapshot --scope 'window~="Notepad"'
 - window "Untitled - Notepad" [ref=s1e1]:
   - textbox "Text editor" [ref=s1e2]
   - button "Save" [ref=s1e3]
-$ pantomima click 'role=button[name="Save"]' --json
+$ pantomima fill s1e2 'hello'      # refs from the last snapshot keep working
+$ pantomima click s1e3 --json
 {"route":"semantic","effect":"confirmed"}
+$ pantomima session stop
 ```
 
 Or give an agent the MCP server, which exposes the same engine as tools
