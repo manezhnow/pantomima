@@ -1,23 +1,32 @@
 //! Pantomima backend for the macOS Accessibility API (AXUIElement).
 //!
-//! Status: not implemented yet; this crate fixes the seam so the driver can
-//! select it. Implementation is milestone M1.
-//!
-//! Plan:
-//! - Tree: `AXUIElementCopyAttributeValue` batched with `AXUIElementCopyMultipleAttributeValues`; AXObserver for change events.
-//! - Actions: `AXPress` and attribute writes first; scoped CGEvents for background input; ScreenCaptureKit for screenshots.
-//! - Permissions: Accessibility and Screen Recording belong to a signed `Pantomima.app` helper that hosts the driver.
-//! - Crates to evaluate: `objc2`, `accessibility`, `accessibility-sys`, `core-graphics`.
+//! - Tree: apps are found from the window server's window list (CGWindowListCopyWindowInfo),
+//!   then each app's `AXWindows` and every element's `AXChildren`.
+//! - Actions: `AXPress` (or `AXPick`, `AXConfirm`, `AXOpen`) for clicks and a settable
+//!   `AXValue` for fills, semantic routes that need no focus. Key presses (scoped CGEvents) and
+//!   bounds (`AXPosition` and `AXSize`) are not implemented yet.
+//! - Permissions: the process that runs the driver must be trusted for Accessibility
+//!   (System Settings > Privacy & Security > Accessibility). A signed `Pantomima.app`
+//!   helper that owns this permission is planned.
 
 use pantomima_core::{Backend, BackendError};
 
+#[cfg(target_os = "macos")]
+mod ax;
+mod roles;
+
+pub use roles::map_role;
+
 pub const NAME: &str = "macos-ax";
 
-/// Connect to the platform accessibility tree.
+/// Connect to the Accessibility API.
 pub fn connect() -> Result<Box<dyn Backend>, BackendError> {
-    if cfg!(target_os = "macos") {
-        Err(BackendError::Unsupported(format!("the {NAME} backend is not implemented yet (milestone M1)")))
-    } else {
-        Err(BackendError::Unsupported(format!("the {NAME} backend only runs on macos")))
+    #[cfg(target_os = "macos")]
+    {
+        Ok(Box::new(ax::AxBackend::connect()?))
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        Err(BackendError::Unsupported(format!("the {NAME} backend only runs on macOS")))
     }
 }

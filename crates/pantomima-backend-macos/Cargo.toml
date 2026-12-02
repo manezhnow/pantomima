@@ -9,3 +9,8 @@ repository.workspace = true
 [dependencies]
 pantomima-core.workspace = true
 pantomima-protocol.workspace = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
+accessibility = "0.2"
+accessibility-sys = "0.2"
+core-foundation = "0.10"

@@ -1,0 +1,111 @@
+//! Drives a real AppKit app (`fixtures/apps/appkit_test_app.swift`) through the Accessibility API.
+//!
+//! The process running the tests must be trusted for Accessibility. Run them with
+//! `PANTOMIMA_MACOS_E2E=1 cargo test -p pantomima-backend-macos --test appkit -- --test-threads=1`.
+//! Without `PANTOMIMA_MACOS_E2E=1` they return early, so a plain `cargo test` stays green.
+#![cfg(target_os = "macos")]
+
+use std::path::PathBuf;
+use std::process::{Child, Command};
+use std::sync::OnceLock;
+use std::time::Duration;
+
+use pantomima_core::{Action, Session, SnapshotOptions, WaitState};
+use pantomima_protocol::{ActionRoute, Effect, ErrorKind};
+
+const WINDOW: &str = r#"role=window[name="Pantomima Test App"]"#;
+
+struct App {
+    child: Child,
+}
+
+impl Drop for App {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+fn enabled() -> bool {
+    std::env::var("PANTOMIMA_MACOS_E2E").as_deref() == Ok("1")
+}
+
+/// Compile the test app once per test run, so killing it kills the app itself.
+fn app_binary() -> &'static PathBuf {
+    static BINARY: OnceLock<PathBuf> = OnceLock::new();
+    BINARY.get_or_init(|| {
+        let source = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/apps/appkit_test_app.swift");
+        let binary = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("appkit_test_app");
+        let status = Command::new("swiftc").arg("-O").arg("-o").arg(&binary).arg(&source).status().expect("run swiftc");
+        assert!(status.success(), "swiftc failed to build the test app");
+        binary
+    })
+}
+
+/// Start the test app and a session, and wait for the app's window.
+fn start() -> (App, Session) {
+    let child = Command::new(app_binary()).spawn().expect("start the AppKit test app");
+    let app = App { child };
+    let mut session = Session::new(pantomima_backend_macos::connect().expect("connect to the Accessibility API"));
+    session.wait_for(WINDOW, WaitState::Visible, Duration::from_secs(30)).expect("test app window appears");
+    (app, session)
+}
+
+fn within(selector: &str) -> String {
+    format!("{WINDOW} >> {selector}")
+}
+
+#[test]
+fn reads_the_tree() {
+    if !enabled() {
+        return;
+    }
+    let (_app, mut s) = start();
+    let snap = s.snapshot(&SnapshotOptions { scope: Some(WINDOW.into()), depth: None }).unwrap();
+    for line in [
+        r#"- window "Pantomima Test App""#,
+        r#"textbox "Text editor""#,
+        r#"button "Save""#,
+        r#"button "Cancel" [disabled]"#,
+        r#"checkbox "Word wrap""#,
+        r#"text "Ready""#,
+    ] {
+        assert!(snap.text.contains(line), "missing `{line}` in\n{}", snap.text);
+    }
+    let save = s.info(&within("testid=save")).unwrap();
+    assert_eq!(save.name, "Save");
+    assert_eq!(save.native_role.as_deref(), Some("AXButton"));
+}
+
+#[test]
+fn fills_and_clicks() {
+    if !enabled() {
+        return;
+    }
+    let (_app, mut s) = start();
+    let r = s.act(&within("role=textbox"), &Action::Fill("hello".into()), Duration::from_secs(5)).unwrap();
+    assert_eq!((r.route, r.effect), (ActionRoute::Semantic, Effect::Confirmed));
+    assert_eq!(s.info(&within("role=textbox")).unwrap().value.as_deref(), Some("hello"));
+
+    s.act(&within(r#"role=button[name="Save"]"#), &Action::Click, Duration::from_secs(5)).unwrap();
+    s.wait_for(&within(r#"text="Saved: hello""#), WaitState::Visible, Duration::from_secs(5)).unwrap();
+
+    s.act(&within("role=checkbox"), &Action::Click, Duration::from_secs(5)).unwrap();
+    let deadline = std::time::Instant::now() + Duration::from_secs(5);
+    while s.info(&within("role=checkbox")).unwrap().states.checked != Some(true) {
+        assert!(std::time::Instant::now() < deadline, "checkbox never became checked");
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
+#[test]
+fn waits_for_enabled_and_refuses_disabled() {
+    if !enabled() {
+        return;
+    }
+    let (_app, mut s) = start();
+    let e = s.act(&within(r#"role=button[name="Cancel"]"#), &Action::Click, Duration::from_millis(300)).unwrap_err();
+    assert_eq!(e.kind, ErrorKind::NotActionable);
+    // Publish becomes enabled 800 ms after launch.
+    s.act(&within(r#"role=button[name="Publish"]"#), &Action::Click, Duration::from_secs(5)).unwrap();
+}
