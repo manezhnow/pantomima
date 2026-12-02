@@ -80,6 +80,21 @@ fn status_is(s: &mut Session, text: &str) {
     eventually(s, &within("testid=status"), &format!("{text:?}"), |i| i.name == text);
 }
 
+/// Wait for `selector`, retrying while UIA calls time out because the app's UI thread is busy.
+fn wait_through_busy_app(s: &mut Session, selector: &str, timeout: Duration) {
+    let deadline = Instant::now() + timeout;
+    loop {
+        let left = deadline.saturating_duration_since(Instant::now());
+        match s.wait_for(selector, WaitState::Visible, left) {
+            Ok(()) => return,
+            Err(e) if e.kind == ErrorKind::Backend && e.message.contains("timed out") && !left.is_zero() => {
+                eprintln!("app busy: {}", e.message);
+            }
+            Err(e) => panic!("{selector}: {e:?}"),
+        }
+    }
+}
+
 /// Select a tab by clicking it (SelectionItem) and wait for its content to come into the tree.
 fn open_tab(s: &mut Session, tab: &str, content: &str) {
     let r = s.act(&within(&format!(r#"role=tab[name="{tab}"]"#)), &Action::Click, T).unwrap();
@@ -274,6 +289,7 @@ mod budgets {
     pub const ORDERS_SNAPSHOT: Duration = Duration::from_secs(10);
     pub const ORDERS_QUERY: Duration = Duration::from_secs(5);
     pub const ORDERS_INFO: Duration = Duration::from_secs(5);
+    pub const CATALOG_OPEN: Duration = Duration::from_secs(60);
     pub const CATALOG_SNAPSHOT: Duration = Duration::from_secs(60);
     pub const CATALOG_QUERY: Duration = Duration::from_secs(60);
     pub const CATALOG_CLICK: Duration = Duration::from_secs(60);
@@ -352,7 +368,24 @@ fn benchmark() {
         budget: budgets::ORDERS_INFO,
     });
 
-    open_tab(&mut s, "Catalog", r#"role=listitem[name="Part 3000"]"#);
+    // Selecting the tab makes WPF realize 3000 list items on its UI thread, which can take longer
+    // than a UIA call may wait: calls in that window time out, and the wait tries again.
+    let opened = Instant::now();
+    match s.act(&within(r#"role=tab[name="Catalog"]"#), &Action::Click, T) {
+        Ok(_) => {}
+        // Selected, but reading the result back ran into the busy UI thread.
+        Err(e) if e.kind == ErrorKind::Backend && e.message.contains("timed out") => {
+            eprintln!("app busy: {}", e.message)
+        }
+        Err(e) => panic!("open the Catalog tab: {e:?}"),
+    }
+    wait_through_busy_app(&mut s, &within(r#"role=listitem[name="Part 3000"]"#), Duration::from_secs(60));
+    samples.push(Sample {
+        name: "Catalog: open the tab (app realizes 3000 items)",
+        elements: 3000,
+        per_op: opened.elapsed(),
+        budget: budgets::CATALOG_OPEN,
+    });
     let n = elements(&mut s);
     samples.push(Sample {
         name: "Catalog (3000 realized items): snapshot",
