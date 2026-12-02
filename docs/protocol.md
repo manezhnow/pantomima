@@ -69,7 +69,7 @@ its bounds:
 | Platform | Input | Route |
 | --- | --- | --- |
 | Windows | `SendInput` (the cursor moves) | `foreground_input` |
-| macOS | mouse events posted to the app with `CGEventPostToPid` | `background_input`, or `foreground_input` when the app or window had to be raised first |
+| macOS | `CGEventPost` to the HID stream after raising the app (the cursor moves) | `foreground_input` |
 | Linux (X11) | `DeviceEventController.GenerateMouseEvent`, injected with XTest | `foreground_input` |
 
 The click fails with `not_actionable` when the element reports no bounds, its centre is

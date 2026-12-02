@@ -40,16 +40,14 @@ extern "C" {
     fn CGWindowListCopyWindowInfo(option: u32, relative_to_window: u32) -> CFArrayRef;
     static kCGWindowOwnerPID: CFStringRef;
     static kCGWindowLayer: CFStringRef;
-    static kCGWindowNumber: CFStringRef;
-    static kCGWindowBounds: CFStringRef;
     fn CGGetActiveDisplayList(max: u32, displays: *mut u32, count: *mut u32) -> i32;
     fn CGDisplayBounds(display: u32) -> CGRect;
     fn CGEventCreateMouseEvent(source: *const c_void, kind: u32, location: Point, button: u32) -> *mut c_void;
     fn CGEventSetIntegerValueField(event: *mut c_void, field: u32, value: i64);
+    fn CGEventPost(tap: u32, event: *mut c_void);
 }
 
 const LIST_ALL: u32 = 0;
-const LIST_ON_SCREEN_ONLY: u32 = 1;
 const EXCLUDE_DESKTOP_ELEMENTS: u32 = 1 << 4;
 
 // CGEventType, CGMouseButton and CGEventField values.
@@ -58,8 +56,8 @@ const LEFT_MOUSE_UP: u32 = 2;
 const MOUSE_MOVED: u32 = 5;
 const LEFT_BUTTON: u32 = 0;
 const MOUSE_EVENT_CLICK_STATE: u32 = 1;
-const MOUSE_EVENT_WINDOW_UNDER_POINTER: u32 = 91;
-const MOUSE_EVENT_WINDOW_UNDER_POINTER_THAT_CAN_HANDLE: u32 = 92;
+/// kCGHIDEventTap: where events from real input devices enter the window server.
+const HID_EVENT_TAP: u32 = 0;
 
 /// Deeper than any real UI tree; stops a walk up a broken tree.
 const MAX_DEPTH: usize = 64;
@@ -246,21 +244,30 @@ impl AxBackend {
 }
 
 impl AxBackend {
-    /// Click the centre of an element that has no press action, with mouse events posted
-    /// straight to its app (CGEventPostToPid). The cursor does not move. If the app is not
-    /// frontmost or the window not main, they are raised first and the route is foreground. Refuses when the centre is off-screen or another element of the app is on top.
+    /// Click the centre of an element that has no press action with mouse events posted to
+    /// the HID system (`CGEventPost`), like a real mouse: the cursor moves. AppKit does not
+    /// act on mouse events posted to a process (`CGEventPostToPid`), so those are not used.
+    /// The app and the element's window are raised first when they are not frontmost.
+    /// Refuses when the centre is off-screen or another element, of any app, is on top.
     fn pointer_click(&mut self, node: &NodeId, e: &AXUIElement) -> Result<ActionResult, BackendError> {
         let info = self.info(node)?;
         let (x, y) = pantomima_core::pointer::click_point(info.bounds.as_ref(), &displays())?;
         let pid = element_pid(e).ok_or(BackendError::Gone)? as pid_t;
 
-        use pantomima_core::pointer::{classify_hit, covered, Hit};
+        // A window that is not key swallows the first click to become key. Raise before the
+        // hit test, so it sees the window order the click will meet.
         let app = AXUIElement::application(pid);
         let _ = app.set_messaging_timeout(MESSAGING_TIMEOUT);
+        raise(&app, e);
+
+        use pantomima_core::pointer::{classify_hit, covered, Hit};
+        let system = AXUIElement::system_wide();
+        let _ = system.set_messaging_timeout(MESSAGING_TIMEOUT);
         let mut hit: AXUIElementRef = std::ptr::null_mut();
-        let code = unsafe { AXUIElementCopyElementAtPosition(app.as_concrete_TypeRef(), x as f32, y as f32, &mut hit) };
+        let code =
+            unsafe { AXUIElementCopyElementAtPosition(system.as_concrete_TypeRef(), x as f32, y as f32, &mut hit) };
         if code != kAXErrorSuccess || hit.is_null() {
-            return Err(covered("nothing of this app (no window of it is at that point)"));
+            return Err(covered("something the Accessibility API cannot see"));
         }
         let hit = unsafe { AXUIElement::wrap_under_create_rule(hit) };
         if classify_hit(&ancestors(&hit), &ancestors(e), |a, b| a == b) == Hit::Covered {
@@ -279,46 +286,39 @@ impl AxBackend {
             return Err(covered(&what));
         }
 
-        // A window that is not key swallows the first click to become key, so bring the
-        // app and the element's window forward first when they are not already.
-        let raised = raise(&app, e);
-
-        let window = window_number_at(pid, x, y);
-        let post = |kind: u32| -> Result<(), BackendError> {
+        let post = |kind: u32, click_state: i64| -> Result<(), BackendError> {
             let event = unsafe { CGEventCreateMouseEvent(std::ptr::null(), kind, Point { x, y }, LEFT_BUTTON) };
             if event.is_null() {
                 return Err(BackendError::Other("cannot create a mouse event".into()));
             }
             unsafe {
-                CGEventSetIntegerValueField(event, MOUSE_EVENT_CLICK_STATE, 1);
-                if let Some(w) = window {
-                    // AppKit picks the target window from these fields for events posted to a pid.
-                    CGEventSetIntegerValueField(event, MOUSE_EVENT_WINDOW_UNDER_POINTER, w);
-                    CGEventSetIntegerValueField(event, MOUSE_EVENT_WINDOW_UNDER_POINTER_THAT_CAN_HANDLE, w);
+                if click_state > 0 {
+                    CGEventSetIntegerValueField(event, MOUSE_EVENT_CLICK_STATE, click_state);
                 }
-                CGEventPostToPid(pid, event);
+                CGEventPost(HID_EVENT_TAP, event);
                 CFRelease(event as CFTypeRef);
             }
             Ok(())
         };
-        post(MOUSE_MOVED)?;
-        post(LEFT_MOUSE_DOWN)?;
+        post(MOUSE_MOVED, 0)?;
+        // Let the window server move the cursor before the press.
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        post(LEFT_MOUSE_DOWN, 1)?;
         // Some controls track the press and ignore a release that arrives in the same instant.
         std::thread::sleep(std::time::Duration::from_millis(30));
-        post(LEFT_MOUSE_UP)?;
-        let route = if raised { ActionRoute::ForegroundInput } else { ActionRoute::BackgroundInput };
-        Ok(ActionResult { route, effect: Effect::Unverifiable })
+        post(LEFT_MOUSE_UP, 1)?;
+        Ok(ActionResult { route: ActionRoute::ForegroundInput, effect: Effect::Unverifiable })
     }
 }
 
 /// Make `app` frontmost and the window holding `e` its main window, unless they already
-/// are, and wait (up to a second) until they are. Returns whether anything had to change.
-fn raise(app: &AXUIElement, e: &AXUIElement) -> bool {
+/// are, and wait (up to a second) until they are.
+fn raise(app: &AXUIElement, e: &AXUIElement) {
     let window = e.attribute(&AXAttribute::window()).ok();
     let is = |el: &AXUIElement, attr: AXAttribute<CFBoolean>| el.attribute(&attr).map(bool::from).unwrap_or(true);
     let ready = || is(app, AXAttribute::frontmost()) && window.as_ref().is_none_or(|w| is(w, AXAttribute::main()));
     if ready() {
-        return false;
+        return;
     }
     let _ = app.set_attribute(&AXAttribute::frontmost(), CFBoolean::true_value());
     if let Some(w) = &window {
@@ -329,7 +329,6 @@ fn raise(app: &AXUIElement, e: &AXUIElement) -> bool {
     while !ready() && std::time::Instant::now() < deadline {
         std::thread::sleep(std::time::Duration::from_millis(20));
     }
-    true
 }
 
 /// The element and its ancestors, up to its application.
@@ -358,32 +357,6 @@ fn displays() -> Vec<Rect> {
             Rect { x: r.origin.x, y: r.origin.y, width: r.size.width, height: r.size.height }
         })
         .collect()
-}
-
-/// The window server's number for the frontmost normal window of `pid` under (x, y).
-fn window_number_at(pid: pid_t, x: f64, y: f64) -> Option<i64> {
-    let raw = unsafe { CGWindowListCopyWindowInfo(LIST_ON_SCREEN_ONLY | EXCLUDE_DESKTOP_ELEMENTS, 0) };
-    if raw.is_null() {
-        return None;
-    }
-    // Front to back, so the first match is the one on top.
-    let windows: CFArray<CFDictionary<CFString, CFType>> = unsafe { CFArray::wrap_under_create_rule(raw) };
-    let key = |k: CFStringRef| unsafe { CFString::wrap_under_get_rule(k) };
-    let (pid_key, layer_key, number_key, bounds_key) =
-        unsafe { (key(kCGWindowOwnerPID), key(kCGWindowLayer), key(kCGWindowNumber), key(kCGWindowBounds)) };
-    let number = |d: &CFDictionary<CFString, CFType>, k: &CFString| {
-        d.find(k).and_then(|v| v.downcast::<CFNumber>()).and_then(|n| n.to_f64())
-    };
-    windows.iter().find_map(|w| {
-        if number(&w, &pid_key) != Some(pid as f64) || number(&w, &layer_key) != Some(0.0) {
-            return None;
-        }
-        let b = w.find(&bounds_key)?.downcast::<CFDictionary>()?;
-        let b: CFDictionary<CFString, CFType> = unsafe { CFDictionary::wrap_under_get_rule(b.as_concrete_TypeRef()) };
-        let get = |k: &'static str| number(&b, &CFString::from_static_string(k));
-        let (wx, wy, ww, wh) = (get("X")?, get("Y")?, get("Width")?, get("Height")?);
-        (x >= wx && y >= wy && x < wx + ww && y < wy + wh).then(|| number(&w, &number_key).map(|n| n as i64))?
-    })
 }
 
 impl Backend for AxBackend {
