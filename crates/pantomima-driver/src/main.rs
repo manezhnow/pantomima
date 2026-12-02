@@ -133,6 +133,8 @@ struct SelectorParams {
     key: Option<String>,
     #[serde(default)]
     state: Option<String>,
+    #[serde(default)]
+    option: Option<String>,
 }
 
 #[derive(Deserialize, Default)]
@@ -189,11 +191,23 @@ fn dispatch(driver: &mut Driver, method: &str, params: Value) -> Result<Value, R
             let p: SelectorParams = parse(params)?;
             Ok(to_value(&session.info(&p.selector, timeout(p.timeout_ms)).map_err(engine_error)?))
         }
-        "locator.click" | "locator.fill" | "locator.press" => {
+        "locator.click"
+        | "locator.fill"
+        | "locator.press"
+        | "locator.select"
+        | "locator.selectOption"
+        | "locator.expand"
+        | "locator.collapse" => {
             let p: SelectorParams = parse(params)?;
             let action = match method {
                 "locator.click" => Action::Click,
                 "locator.fill" => Action::Fill(p.text.clone().ok_or_else(|| invalid("`text` is required"))?),
+                "locator.select" => Action::Select,
+                "locator.selectOption" => {
+                    Action::SelectOption(p.option.clone().ok_or_else(|| invalid("`option` is required"))?)
+                }
+                "locator.expand" => Action::Expand,
+                "locator.collapse" => Action::Collapse,
                 _ => Action::Press(p.key.clone().ok_or_else(|| invalid("`key` is required"))?),
             };
             let r = session.act(&p.selector, &action, timeout(p.timeout_ms)).map_err(engine_error)?;

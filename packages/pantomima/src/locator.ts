@@ -107,6 +107,7 @@ export class Locator extends Scope {
     return this.connection.send('locator.click', { selector: this.selector, timeoutMs: options.timeout });
   }
 
+  /** Replace the element's text. On a slider, `text` is the number to set, such as `'75'`. */
   fill(text: string, options: TimeoutOptions = {}): Promise<ActionResult> {
     return this.connection.send('locator.fill', { selector: this.selector, text, timeoutMs: options.timeout });
   }
@@ -114,6 +115,33 @@ export class Locator extends Scope {
   /** A key or chord such as `Enter` or `Mod+S` (`Mod` is Ctrl, or Cmd on macOS). */
   press(key: string, options: TimeoutOptions = {}): Promise<ActionResult> {
     return this.connection.send('locator.press', { selector: this.selector, key, timeoutMs: options.timeout });
+  }
+
+  /** Select this item: a list item, tab, tree item or option. */
+  select(options: TimeoutOptions = {}): Promise<ActionResult> {
+    return this.connection.send('locator.select', { selector: this.selector, timeoutMs: options.timeout });
+  }
+
+  /**
+   * Select the option with exactly this name in a combobox, list or tab list. A closed
+   * combobox or pop-up button is opened for the choice and closed again.
+   */
+  selectOption(option: string, options: TimeoutOptions = {}): Promise<ActionResult> {
+    return this.connection.send('locator.selectOption', {
+      selector: this.selector,
+      option,
+      timeoutMs: options.timeout,
+    });
+  }
+
+  /** Open a combobox, menu or tree item. */
+  expand(options: TimeoutOptions = {}): Promise<ActionResult> {
+    return this.connection.send('locator.expand', { selector: this.selector, timeoutMs: options.timeout });
+  }
+
+  /** Close a combobox, menu or tree item. */
+  collapse(options: TimeoutOptions = {}): Promise<ActionResult> {
+    return this.connection.send('locator.collapse', { selector: this.selector, timeoutMs: options.timeout });
   }
 
   waitFor(options: WaitForOptions = {}): Promise<void> {
@@ -190,6 +218,15 @@ export class Locator extends Scope {
 
   async isChecked(): Promise<boolean> {
     return (await this.info()).states.checked === true;
+  }
+
+  async isSelected(): Promise<boolean> {
+    return (await this.info()).states.selected;
+  }
+
+  /** `undefined` for elements that cannot expand. */
+  async isExpanded(): Promise<boolean | undefined> {
+    return (await this.info()).states.expanded;
   }
 
   toString(): string {

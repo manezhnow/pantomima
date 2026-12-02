@@ -3,8 +3,9 @@
 //! - Tree: the AT-SPI `Accessible` interface (children, role name, name, state set),
 //!   plus `Text` for values and `Component` for bounds.
 //! - Actions: the AT-SPI `Action` interface for clicks and `EditableText` for fills, both
-//!   semantic routes that need no focus. Key presses need input injection (XTest on X11,
-//!   the RemoteDesktop portal or libei on Wayland) and are not implemented yet.
+//!   semantic routes that need no focus. Key presses, and clicks on elements without an
+//!   action, go through the registry's DeviceEventController, which injects them with XTest
+//!   on X11 (Wayland needs the RemoteDesktop portal or libei, not implemented yet).
 //! - Screenshots: `GetImage` of the element's (or window's) screen extents on X11.
 //!
 //! Any toolkit with an AT-SPI bridge works: GTK, Qt, Electron and Chromium with

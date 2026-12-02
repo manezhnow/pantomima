@@ -4,7 +4,8 @@
 //!   Elements are identified by their UIA runtime id.
 //! - Actions: the Invoke, Toggle, SelectionItem and ExpandCollapse patterns for clicks and
 //!   the Value pattern for fills, all semantic routes that need no focus. Key presses use
-//!   `SendInput` after focusing the element, so they are foreground input.
+//!   `SendInput` after focusing the element, so they are foreground input. Elements with
+//!   none of those patterns are clicked at their centre with `SendInput` mouse events.
 //! - Screenshots: `PrintWindow` of the element's top-level window, cut to the element's
 //!   bounds; `BitBlt` from the screen when PrintWindow fails. The driver is per-monitor DPI
 //!   aware, so bounds and pixels are both physical pixels.

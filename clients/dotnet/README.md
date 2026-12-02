@@ -42,6 +42,9 @@ Targets .NET 10. Packages:
   `CaptureAsync()` returns the raw `Screenshot` with its size, scale and bounds.
 - **Every action reports how it got there**: `ActionResult.Route` (`Semantic`, `BackgroundInput`,
   `ForegroundInput`) and `ActionResult.Effect` (`Confirmed`, `Unverifiable`, `SuspectedNoop`).
+- **Not in .NET yet:** the driver's `locator.select`, `locator.selectOption`, `locator.expand` and
+  `locator.collapse` (lists, comboboxes, tabs and menus; see `docs/protocol.md`). Setting a slider
+  works already: `FillAsync("75")`.
 
 ## Making your app easy to find
 

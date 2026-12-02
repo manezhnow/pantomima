@@ -5,6 +5,9 @@
 //! - Actions: `AXPress` (or `AXPick`, `AXConfirm`, `AXOpen`) for clicks and a settable
 //!   `AXValue` for fills, semantic routes that need no focus. Key presses focus the element
 //!   (`AXFocused`) and post CGEvents to the app's process only (`CGEventPostToPid`).
+//!   Elements without a press action are clicked with mouse events posted to the HID stream
+//!   (`CGEventPost`) after raising the app, so the cursor moves: AppKit does not act on mouse
+//!   events posted to a process.
 //! - Screenshots: ScreenCaptureKit (macOS 14+) captures the element's window, even when it is
 //!   covered, cropped to the element. This needs the Screen Recording permission.
 //! - Permissions: the process that runs the driver must be trusted for Accessibility
