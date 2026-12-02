@@ -1,0 +1,46 @@
+name: Windows WPF
+
+# The main Windows e2e suite: a WPF app (native UI Automation providers, MVVM, a virtualized grid,
+# a modal dialog, custom controls) driven through the UIA backend, plus a benchmark of snapshot,
+# query and click that fails on order-of-magnitude regressions and writes its numbers to the job
+# summary. The WinForms job in ci.yml stays as the check for legacy apps behind the MSAA proxy.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-wpf-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  wpf:
+    name: windows backend (WPF app over UI Automation)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust
+        run: rustup toolchain install stable --profile minimal && rustup default stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build the WPF test app
+        run: dotnet build fixtures/apps/wpf -c Release
+
+      - name: Drive the WPF test app
+        env:
+          PANTOMIMA_WINDOWS_E2E: "1"
+        run: cargo test -p pantomima-backend-windows --test wpf -- --test-threads=1 --skip benchmark
+
+      - name: Benchmark snapshot, query and click
+        env:
+          PANTOMIMA_WINDOWS_E2E: "1"
+        run: cargo test -p pantomima-backend-windows --test wpf benchmark -- --nocapture

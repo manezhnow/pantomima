@@ -1,0 +1,382 @@
+//! Drives a real WPF app (`fixtures/apps/wpf`) through UI Automation. This is the main Windows e2e
+//! suite: WPF exposes native UIA providers, as do the line-of-business apps Pantomima is built for.
+//! `tests/winforms.rs` stays as the check for legacy apps that go through the MSAA proxy.
+//!
+//! The app is MVVM: bindings, commands, a virtualized DataGrid loaded asynchronously, a list of a few
+//! thousand realized items, a modal dialog and custom controls. Build it, then run:
+//! `dotnet build fixtures/apps/wpf -c Release`
+//! `PANTOMIMA_WINDOWS_E2E=1 cargo test -p pantomima-backend-windows --test wpf -- --test-threads=1`.
+//! Without `PANTOMIMA_WINDOWS_E2E=1` they return early, so a plain `cargo test` stays green.
+//! `PANTOMIMA_WPF_APP` overrides the path of the built executable.
+#![cfg(target_os = "windows")]
+
+use std::path::PathBuf;
+use std::process::{Child, Command};
+use std::time::{Duration, Instant};
+
+use pantomima_core::{Action, InspectOptions, Session, SnapshotOptions, WaitState};
+use pantomima_protocol::{ActionRoute, Effect, ElementInfo, ErrorKind};
+
+const WINDOW: &str = r#"window="Pantomima Test App""#;
+/// How long a state read may wait for its element.
+const T: Duration = Duration::from_secs(5);
+
+struct App {
+    child: Child,
+}
+
+impl Drop for App {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+fn enabled() -> bool {
+    std::env::var("PANTOMIMA_WINDOWS_E2E").as_deref() == Ok("1")
+}
+
+fn exe() -> PathBuf {
+    if let Ok(p) = std::env::var("PANTOMIMA_WPF_APP") {
+        return p.into();
+    }
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../fixtures/apps/wpf/bin/Release/net10.0-windows/PantomimaWpfTestApp.exe")
+}
+
+fn start() -> (App, Session) {
+    let exe = exe();
+    let child = Command::new(&exe)
+        .spawn()
+        .unwrap_or_else(|e| panic!("start {} (dotnet build fixtures/apps/wpf -c Release): {e}", exe.display()));
+    let app = App { child };
+    let mut session = Session::new(pantomima_backend_windows::connect().expect("connect to UI Automation"));
+    session.wait_for(WINDOW, WaitState::Visible, Duration::from_secs(30)).expect("test app window appears");
+    (app, session)
+}
+
+fn within(selector: &str) -> String {
+    format!("{WINDOW} >> {selector}")
+}
+
+fn dump(s: &mut Session) -> String {
+    s.snapshot(&SnapshotOptions { scope: Some(WINDOW.into()), depth: None }).map(|s| s.text).unwrap_or_default()
+}
+
+/// Poll an element until `check` holds, or fail after `T` with what it last read.
+fn eventually(s: &mut Session, selector: &str, what: &str, check: impl Fn(&ElementInfo) -> bool) {
+    let deadline = Instant::now() + T;
+    loop {
+        let info = s.info(selector, T).unwrap();
+        if check(&info) {
+            return;
+        }
+        assert!(Instant::now() < deadline, "{selector} never became {what}: {info:?}");
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
+fn status_is(s: &mut Session, text: &str) {
+    if let Err(e) = s.wait_for(&within(&format!(r#"testid=status[name="{text}"]"#)), WaitState::Visible, T) {
+        let now = s.info(&within("testid=status"), T).map(|i| i.name).unwrap_or_default();
+        panic!("status never became {text:?}, it is {now:?}: {e:?}");
+    }
+}
+
+/// Select a tab by clicking it (SelectionItem) and wait for its content to come into the tree.
+fn open_tab(s: &mut Session, tab: &str, content: &str) {
+    let r = s.act(&within(&format!(r#"role=tab[name="{tab}"]"#)), &Action::Click, T).unwrap();
+    assert_eq!(r.route, ActionRoute::Semantic);
+    s.wait_for(&within(content), WaitState::Visible, Duration::from_secs(15)).unwrap();
+}
+
+#[test]
+fn reads_the_tree() {
+    if !enabled() {
+        return;
+    }
+    let (_app, mut s) = start();
+    let snap = dump(&mut s);
+    for line in [
+        r#"- window "Pantomima Test App""#,
+        r#"menuitem "Edit""#,
+        r#"tablist "Sections""#,
+        r#"tab "General" [selected]"#,
+        r#"tab "Orders""#,
+        r#"textbox "Text editor""#,
+        r#"button "Save""#,
+        r#"button "Cancel" [disabled]"#,
+        r#"checkbox "Word wrap""#,
+        r#"text "Ready""#,
+    ] {
+        assert!(snap.contains(line), "missing `{line}` in\n{snap}");
+    }
+    let save = s.info(&within("testid=save"), T).unwrap();
+    assert_eq!(save.name, "Save");
+    assert!(save.bounds.is_some_and(|b| b.width > 0.0 && b.height > 0.0));
+    // A WPF control's x:Name is its AutomationId.
+    assert_eq!(s.info(&within("role=textbox"), T).unwrap().test_id.as_deref(), Some("editor"));
+    // Only the selected tab's content is in the tree.
+    assert_eq!(s.count(&within("testid=orders")).unwrap(), 0);
+}
+
+#[test]
+fn fills_clicks_and_toggles() {
+    if !enabled() {
+        return;
+    }
+    let (_app, mut s) = start();
+    let r = s.act(&within("role=textbox"), &Action::Fill("hello".into()), T).unwrap();
+    assert_eq!((r.route, r.effect), (ActionRoute::Semantic, Effect::Confirmed));
+
+    // Save is bound to a command that reads the ViewModel, so this also checks the binding updated.
+    s.act(&within(r#"role=button[name="Save"]"#), &Action::Click, T).unwrap();
+    status_is(&mut s, "Saved: hello");
+
+    let r = s.act(&within("role=checkbox"), &Action::Click, T).unwrap();
+    assert_eq!(r.effect, Effect::Confirmed);
+    eventually(&mut s, &within("role=checkbox"), "checked", |i| i.states.checked == Some(true));
+}
+
+#[test]
+fn waits_for_enabled_and_refuses_disabled() {
+    if !enabled() {
+        return;
+    }
+    let (_app, mut s) = start();
+    let e = s.act(&within(r#"role=button[name="Cancel"]"#), &Action::Click, Duration::from_millis(300)).unwrap_err();
+    assert_eq!(e.kind, ErrorKind::NotActionable);
+    // Publish's IsEnabled is bound to the ViewModel, which turns it on after 800 ms.
+    s.act(&within(r#"role=button[name="Publish"]"#), &Action::Click, Duration::from_secs(10)).unwrap();
+    status_is(&mut s, "Published");
+}
+
+#[test]
+fn reports_the_owning_pid() {
+    if !enabled() {
+        return;
+    }
+    let (app, mut s) = start();
+    let pid = app.child.id();
+    assert_eq!(s.info(WINDOW, T).unwrap().pid, Some(pid));
+    assert_eq!(s.count(&format!("app={pid} >> role=checkbox")).unwrap(), 1);
+}
+
+#[test]
+fn opens_menus_and_clicks_items() {
+    if !enabled() {
+        return;
+    }
+    let (app, mut s) = start();
+    let pid = app.child.id();
+    // A menu item with a submenu has ExpandCollapse and no Invoke, so a click opens it.
+    s.act(&within(r#"role=menuitem[name="Edit"]"#), &Action::Click, T).unwrap();
+    // The open menu is a popup window of its own, so look for its items in the whole app.
+    s.act(&format!(r#"app={pid} >> role=menuitem[name="Copy"]"#), &Action::Click, T).unwrap();
+    status_is(&mut s, "Menu: Copy");
+}
+
+#[test]
+fn selects_tabs_and_list_items() {
+    if !enabled() {
+        return;
+    }
+    let (_app, mut s) = start();
+    open_tab(&mut s, "Widgets", "testid=fruits");
+    eventually(&mut s, &within(r#"role=tab[name="General"]"#), "deselected", |i| !i.states.selected);
+    let snap = dump(&mut s);
+    for line in [r#"list "Fruits""#, r#"listitem "Banana""#, r#"combobox "Size""#, r#"slider "Volume""#] {
+        assert!(snap.contains(line), "missing `{line}` in\n{snap}");
+    }
+    assert_eq!(s.count(&within("testid=editor")).unwrap(), 0, "the General tab's content left the tree");
+
+    // SelectionItem goes through the ListBox's own peer, so the SelectedItem binding sees it.
+    let banana = within(r#"role=listitem[name="Banana"]"#);
+    let r = s.act(&banana, &Action::Click, T).unwrap();
+    assert_eq!((r.route, r.effect), (ActionRoute::Semantic, Effect::Confirmed));
+    assert!(s.info(&banana, T).unwrap().states.selected);
+    status_is(&mut s, "Fruit: Banana");
+}
+
+#[test]
+fn fill_reaches_a_lost_focus_binding() {
+    if !enabled() {
+        return;
+    }
+    let (_app, mut s) = start();
+    open_tab(&mut s, "Orders", "testid=customer");
+    s.wait_for(&within(r#"text="5000 orders loaded""#), WaitState::Visible, Duration::from_secs(15)).unwrap();
+    // `Customer` updates its ViewModel property only when the box loses focus, the WPF default.
+    // A user types, then clicks Find, which takes focus; a test has to reach the ViewModel too.
+    s.act(&within("testid=customer"), &Action::Fill("Ivanov".into()), T).unwrap();
+    s.act(&within("testid=find"), &Action::Click, T).unwrap();
+    status_is(&mut s, "Found 625 orders for Ivanov");
+}
+
+#[test]
+fn reads_a_virtualized_grid_loaded_asynchronously() {
+    if !enabled() {
+        return;
+    }
+    let (_app, mut s) = start();
+    open_tab(&mut s, "Orders", "testid=orders");
+    s.wait_for(&within(r#"text="5000 orders loaded""#), WaitState::Visible, Duration::from_secs(15)).unwrap();
+    let grid = s.info(&within("testid=orders"), T).unwrap();
+    assert_eq!(grid.name, "Orders");
+    // The first rows are realized and readable; most of the 5000 are not in the tree at all.
+    s.wait_for(&within(r#"testid=orders >> text="Petrova""#), WaitState::Visible, T).unwrap();
+    let rows = s.count(&within("testid=orders >> role=listitem")).unwrap();
+    eprintln!("realized grid rows: {rows} of 5000\n{}", dump(&mut s).lines().take(40).collect::<Vec<_>>().join("\n"));
+    assert!(rows > 0 && rows < 500, "{rows} rows in the tree");
+}
+
+#[test]
+fn confirms_a_modal_dialog() {
+    if !enabled() {
+        return;
+    }
+    let (app, mut s) = start();
+    let pid = app.child.id();
+    open_tab(&mut s, "Orders", "testid=deleteOrder");
+    // ShowDialog blocks the click handler, not the UIA call: WPF's Invoke returns at once.
+    s.act(&within("testid=deleteOrder"), &Action::Click, T).unwrap();
+    let dialog = format!(r#"app={pid} >> window="Confirm delete""#);
+    s.wait_for(&dialog, WaitState::Visible, T).unwrap();
+    s.act(&format!("{dialog} >> testid=confirmDelete"), &Action::Click, T).unwrap();
+    s.wait_for(&dialog, WaitState::Detached, T).unwrap();
+    status_is(&mut s, "Deleted order 1");
+}
+
+#[test]
+fn inspect_suggests_selectors_that_find_each_element() {
+    if !enabled() {
+        return;
+    }
+    let (_app, mut s) = start();
+    let i = s.inspect(&InspectOptions { scope: Some(WINDOW.into()), ..Default::default() }).unwrap();
+    assert_eq!(i.window.as_ref().map(|w| w.name.as_str()), Some("Pantomima Test App"));
+    assert!(i.elements.len() > 5, "{}", i.text);
+    for e in &i.elements {
+        assert_eq!(s.count(&e.selector).unwrap(), 1, "`{}` in\n{}", e.selector, i.text);
+    }
+    let save = i.elements.iter().find(|e| e.info.name == "Save").expect("a Save button");
+    assert!(save.selector.starts_with(WINDOW), "{}", save.selector);
+}
+
+/// One timed operation, for the benchmark report.
+struct Sample {
+    name: &'static str,
+    elements: usize,
+    per_op: Duration,
+    /// Fails the run when exceeded. Generous on purpose: CI runners vary; this catches order-of-magnitude
+    /// regressions, the numbers in the report show the trend.
+    budget: Duration,
+}
+
+fn time<R>(runs: u32, mut f: impl FnMut() -> R) -> Duration {
+    f();
+    let start = Instant::now();
+    for _ in 0..runs {
+        f();
+    }
+    start.elapsed() / runs
+}
+
+/// Times snapshot, query (count), info and click on three screens: the small General tab, the
+/// virtualized Orders grid, and the Catalog list of 3000 realized items. Prints a table and, on CI,
+/// writes it to the job summary; fails when an operation goes over its budget.
+#[test]
+fn benchmark() {
+    if !enabled() {
+        return;
+    }
+    let (_app, mut s) = start();
+    let options = SnapshotOptions { scope: Some(WINDOW.into()), depth: None };
+    let mut samples = Vec::new();
+    let elements = |s: &mut Session| s.snapshot(&options).unwrap().text.lines().count();
+
+    let n = elements(&mut s);
+    samples.push(Sample {
+        name: "General: snapshot",
+        elements: n,
+        per_op: time(10, || s.snapshot(&options).unwrap()),
+        budget: Duration::from_secs(2),
+    });
+    samples.push(Sample {
+        name: "General: query by test id",
+        elements: n,
+        per_op: time(10, || s.count(&within("testid=wrap")).unwrap()),
+        budget: Duration::from_secs(1),
+    });
+    samples.push(Sample {
+        name: "General: click",
+        elements: n,
+        per_op: time(10, || s.act(&within("testid=save"), &Action::Click, T).unwrap()),
+        budget: Duration::from_secs(1),
+    });
+
+    open_tab(&mut s, "Orders", "testid=orders");
+    s.wait_for(&within(r#"text="5000 orders loaded""#), WaitState::Visible, Duration::from_secs(15)).unwrap();
+    let n = elements(&mut s);
+    samples.push(Sample {
+        name: "Orders (virtualized 5000 rows): snapshot",
+        elements: n,
+        per_op: time(5, || s.snapshot(&options).unwrap()),
+        budget: Duration::from_secs(10),
+    });
+    samples.push(Sample {
+        name: "Orders: query by text",
+        elements: n,
+        per_op: time(5, || s.count(&within(r#"text="Kowalski""#)).unwrap()),
+        budget: Duration::from_secs(5),
+    });
+    samples.push(Sample {
+        name: "Orders: info",
+        elements: n,
+        per_op: time(5, || s.info(&within("testid=find"), T).unwrap()),
+        budget: Duration::from_secs(5),
+    });
+
+    open_tab(&mut s, "Catalog", r#"role=listitem[name="Part 3000"]"#);
+    let n = elements(&mut s);
+    samples.push(Sample {
+        name: "Catalog (3000 realized items): snapshot",
+        elements: n,
+        per_op: time(3, || s.snapshot(&options).unwrap()),
+        budget: Duration::from_secs(60),
+    });
+    samples.push(Sample {
+        name: "Catalog: query the last item",
+        elements: n,
+        per_op: time(3, || s.count(&within(r#"role=listitem[name="Part 3000"]"#)).unwrap()),
+        budget: Duration::from_secs(60),
+    });
+    samples.push(Sample {
+        name: "Catalog: click the last item",
+        elements: n,
+        per_op: time(3, || {
+            s.act(&within(r#"role=listitem[name="Part 3000"]"#), &Action::Click, Duration::from_secs(60)).unwrap()
+        }),
+        budget: Duration::from_secs(60),
+    });
+
+    let mut report = String::from("### WPF benchmark\n\n| Operation | Elements | Time per op | Per element | Budget |\n| --- | ---: | ---: | ---: | ---: |\n");
+    for x in &samples {
+        report += &format!(
+            "| {} | {} | {:.1} ms | {:.1} µs | {} s |\n",
+            x.name,
+            x.elements,
+            x.per_op.as_secs_f64() * 1e3,
+            x.per_op.as_secs_f64() * 1e6 / x.elements.max(1) as f64,
+            x.budget.as_secs()
+        );
+    }
+    println!("{report}");
+    eprintln!("{report}");
+    if let Ok(path) = std::env::var("GITHUB_STEP_SUMMARY") {
+        use std::io::Write;
+        let _ = std::fs::OpenOptions::new().append(true).open(path).and_then(|mut f| f.write_all(report.as_bytes()));
+    }
+    let over: Vec<_> = samples.iter().filter(|x| x.per_op > x.budget).map(|x| x.name).collect();
+    assert!(over.is_empty(), "over budget: {over:?}\n{report}");
+}
