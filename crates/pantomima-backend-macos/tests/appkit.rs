@@ -178,8 +178,11 @@ fn refuses_a_pointer_click_on_a_covered_element() {
 }
 
 fn status_becomes(s: &mut Session, text: &str) {
-    s.wait_for(&within(&format!("text={text:?}")), WaitState::Visible, T)
-        .unwrap_or_else(|e| panic!("status never became {text:?}: {e:?}"));
+    if let Err(e) = s.wait_for(&within(&format!("text={text:?}")), WaitState::Visible, T) {
+        let snap = s.snapshot(&SnapshotOptions { scope: Some(WINDOW.into()), depth: None });
+        let tree = snap.map(|s| s.text).unwrap_or_default();
+        panic!("status never became {text:?}: {e:?}\n{tree}");
+    }
 }
 
 #[test]

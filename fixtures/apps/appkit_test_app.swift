@@ -45,9 +45,12 @@ final class PointerPad: Tile {
         if event.clickCount == 2 { report("Double clicked") }
     }
     override func scrollWheel(with event: NSEvent) {
-        // One event per notch; deltaY is positive when the wheel turns up.
-        if event.deltaY != 0 {
-            scrolled += event.deltaY < 0 ? 1 : -1
+        // One event per notch. Count the way the wheel turned (positive is up), undoing
+        // "natural scrolling", which flips the delta the app sees.
+        var delta = event.scrollingDeltaY != 0 ? event.scrollingDeltaY : event.deltaY
+        if event.isDirectionInvertedFromDevice { delta = -delta }
+        if delta != 0 {
+            scrolled += delta < 0 ? 1 : -1
             report("Scrolled \(scrolled)")
         }
     }
