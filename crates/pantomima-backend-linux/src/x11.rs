@@ -7,7 +7,10 @@
 use pantomima_core::{BackendError, Image};
 use pantomima_protocol::Rect;
 use x11rb::connection::Connection;
-use x11rb::protocol::xproto::{AtomEnum, ConnectionExt, ImageFormat, ImageOrder, Window};
+use x11rb::protocol::xproto::{
+    AtomEnum, ClientMessageEvent, ConfigureWindowAux, ConnectionExt, EventMask, ImageFormat, ImageOrder, InputFocus,
+    StackMode, Window,
+};
 use x11rb::rust_connection::RustConnection;
 
 pub struct Screen {
@@ -34,7 +37,53 @@ impl Screen {
     /// client window's origin plus GTK's client-side shadow (`_GTK_FRAME_EXTENTS`). Several
     /// windows of the process are told apart by `title`, then by `size` (without the shadow).
     pub fn content_origin(&self, pid: u32, title: &str, size: (i32, i32)) -> Option<(i32, i32)> {
-        let atom = |name: &str| self.conn.intern_atom(false, name.as_bytes()).ok()?.reply().ok().map(|r| r.atom);
+        self.find_window(pid, title, size).map(|(_, at)| at)
+    }
+
+    /// Make a top-level window of process `pid` the active one, as a pager asks the window
+    /// manager to (`_NET_ACTIVE_WINDOW`), or without a window manager, by giving it the input
+    /// focus. The window is picked as in [`Screen::content_origin`].
+    pub fn activate(&self, pid: u32, title: &str, size: (i32, i32)) -> Result<(), BackendError> {
+        let x = |e: String| BackendError::Other(format!("X11: {e}"));
+        let (window, _) = self
+            .find_window(pid, title, size)
+            .ok_or_else(|| BackendError::NotActionable("cannot find the element's X11 window".into()))?;
+        let root = self.conn.setup().roots[self.screen].root;
+        let active = self.atom("_NET_ACTIVE_WINDOW");
+        let managed = self.atom("_NET_SUPPORTING_WM_CHECK").is_some_and(|check| {
+            self.conn
+                .get_property(false, root, check, AtomEnum::WINDOW, 0, 1)
+                .ok()
+                .and_then(|c| c.reply().ok())
+                .is_some_and(|r| r.value_len > 0)
+        });
+        match active {
+            Some(active) if managed => {
+                // Source 2: a pager, which window managers obey without focus-stealing checks.
+                let event = ClientMessageEvent::new(32, window, active, [2, 0, 0, 0, 0]);
+                self.conn
+                    .send_event(false, root, EventMask::SUBSTRUCTURE_REDIRECT | EventMask::SUBSTRUCTURE_NOTIFY, event)
+                    .map_err(|e| x(e.to_string()))?;
+            }
+            _ => {
+                self.conn
+                    .configure_window(window, &ConfigureWindowAux::new().stack_mode(StackMode::ABOVE))
+                    .map_err(|e| x(e.to_string()))?;
+                self.conn
+                    .set_input_focus(InputFocus::PARENT, window, x11rb::CURRENT_TIME)
+                    .map_err(|e| x(e.to_string()))?;
+            }
+        }
+        self.conn.flush().map_err(|e| x(e.to_string()))
+    }
+
+    fn atom(&self, name: &str) -> Option<u32> {
+        self.conn.intern_atom(false, name.as_bytes()).ok()?.reply().ok().map(|r| r.atom)
+    }
+
+    /// A top-level client window of process `pid` and where its content starts.
+    fn find_window(&self, pid: u32, title: &str, size: (i32, i32)) -> Option<(Window, (i32, i32))> {
+        let atom = |name: &str| self.atom(name);
         let (pid_atom, name_atom, utf8, frame_atom) =
             (atom("_NET_WM_PID")?, atom("_NET_WM_NAME")?, atom("UTF8_STRING")?, atom("_GTK_FRAME_EXTENTS")?);
         let root = self.conn.setup().roots[self.screen].root;
@@ -67,9 +116,9 @@ impl Screen {
             let f = |i: usize| frame.get(i).copied().unwrap_or(0) as i32;
             let content = (i32::from(geometry.width) - f(0) - f(1), i32::from(geometry.height) - f(2) - f(3));
             let at = (i32::from(origin.dst_x) + f(0), i32::from(origin.dst_y) + f(2));
-            candidates.push((name == title, content == size, at));
+            candidates.push((name == title, content == size, (w, at)));
         }
-        type Candidate = (bool, bool, (i32, i32));
+        type Candidate = (bool, bool, (Window, (i32, i32)));
         let pick = |want: fn(&Candidate) -> bool| {
             let found: Vec<_> = candidates.iter().filter(|c| want(c)).collect();
             (found.len() == 1).then(|| found[0].2)
