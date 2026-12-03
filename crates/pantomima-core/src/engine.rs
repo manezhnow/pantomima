@@ -178,7 +178,7 @@ impl Session {
     }
 
     /// [`Session::query`], keeping the subtrees it read for the caller to look inside; the caller
-    /// clears them with `self.reads.clear()` when it is done.
+    /// clears them with [`Session::clear_reads`] when it is done.
     pub(crate) fn query_keeping_reads(&mut self, selector: &str) -> Result<Vec<NodeId>, EngineError> {
         self.reads.clear();
         let selector = Selector::parse(selector)?;
@@ -555,6 +555,7 @@ impl Session {
             return Ok(tree);
         }
         let tree = self.backend.subtree(node, max_depth)?;
+        // Only whole reads are kept: a depth-limited one cannot answer for deeper parts.
         if max_depth.is_none() {
             self.reads.add(tree.clone());
         }
