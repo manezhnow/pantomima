@@ -147,6 +147,33 @@ public sealed partial class DesktopTests(NotepadFixture fixture) : IClassFixture
         Assert.Equal(ErrorKind.InvalidParams, e.Kind);
     }
 
+    [Fact]
+    public async Task Takes_element_and_window_screenshots_as_pngs_of_their_bounds()
+    {
+        var path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"pantomima-{Guid.NewGuid():N}.png");
+        try
+        {
+            var png = await Desktop.GetByTestId("save").ScreenshotAsync(new() { Path = path });
+            Assert.Equal("PNG", System.Text.Encoding.ASCII.GetString(png, 1, 3));
+            // IHDR: width and height, big-endian, right after the signature and chunk header.
+            Assert.Equal((80, 24), (BigEndian(png, 16), BigEndian(png, 20)));
+            Assert.Equal(png, await File.ReadAllBytesAsync(path));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+
+        var shot = await Desktop.Window("Notepad").CaptureAsync(new() { Window = true });
+        Assert.Equal(("image/png", 640, 480, 1.0), (shot.MimeType, shot.Width, shot.Height, shot.Scale));
+        Assert.Equal(new Rect(100, 80, 640, 480), shot.Bounds);
+        Assert.Equal(640, BigEndian(await Desktop.App(101).ScreenshotAsync(), 16));
+        var e = await Assert.ThrowsAsync<PantomimaException>(() => Desktop.GetByTestId("save").WindowScreenshotAsync());
+        Assert.Equal(ErrorKind.InvalidParams, e.Kind);
+    }
+
+    private static int BigEndian(byte[] bytes, int offset) => System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(bytes.AsSpan(offset, 4));
+
     [GeneratedRegex(@"\[ref=(\w+)\]")]
     private static partial Regex RefPattern();
 }

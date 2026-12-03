@@ -10,7 +10,9 @@ use std::path::PathBuf;
 use std::process::{Child, Command};
 use std::time::Duration;
 
-use pantomima_core::{Action, InspectOptions, RecordOptions, Session, SnapshotOptions, WaitState};
+use pantomima_core::{
+    Action, Capture, CaptureKind, InspectOptions, RecordOptions, Session, SnapshotOptions, WaitState,
+};
 use pantomima_protocol::{ActionRoute, Effect, ErrorKind, RecordedKind};
 
 const WINDOW: &str = r#"window="Pantomima Test App""#;
@@ -137,6 +139,190 @@ fn presses_keys() {
     // Enter activates the entry, which the app reports in its status label.
     s.act(&editor, &Action::Press("Enter".into()), T).unwrap();
     s.wait_for(&within(r#"text="Entered: xY""#), WaitState::Visible, T).unwrap();
+}
+
+/// Poll an element until `check` holds, or fail after `T` with what it last read.
+fn eventually(s: &mut Session, selector: &str, what: &str, check: impl Fn(&pantomima_protocol::ElementInfo) -> bool) {
+    let deadline = std::time::Instant::now() + T;
+    loop {
+        let info = s.info(selector, T).unwrap();
+        if check(&info) {
+            return;
+        }
+        assert!(std::time::Instant::now() < deadline, "{selector} never became {what}: {info:?}");
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
+#[test]
+fn reads_rich_widgets() {
+    if !enabled() {
+        return;
+    }
+    let (_app, mut s) = start();
+    let snap = s.snapshot(&SnapshotOptions { scope: Some(WINDOW.into()), depth: None }).unwrap();
+    for line in [
+        r#"menubar"#,
+        r#"menuitem "Edit""#,
+        r#"list "Fruits""#,
+        r#"listitem "Banana""#,
+        r#"combobox "Size""#,
+        r#"tablist "Sections""#,
+        r#"tab "General" [selected]"#,
+        r#"slider "Volume""#,
+    ] {
+        assert!(snap.text.contains(line), "missing `{line}` in\n{}", snap.text);
+    }
+    let size = s.info(&within("role=combobox"), T).unwrap();
+    assert_eq!(size.value.as_deref(), Some("Small"));
+    assert_eq!(size.states.expanded, Some(false));
+    assert_eq!(s.info(&within("role=slider"), T).unwrap().value.as_deref(), Some("20"));
+}
+
+#[test]
+fn selects_list_items_and_tabs() {
+    if !enabled() {
+        return;
+    }
+    let (_app, mut s) = start();
+    let banana = within(r#"role=listitem[name="Banana"]"#);
+    let r = s.act(&banana, &Action::Select, T).unwrap();
+    assert_eq!((r.route, r.effect), (ActionRoute::Semantic, Effect::Confirmed));
+    assert!(s.info(&banana, T).unwrap().states.selected);
+    s.wait_for(&within(r#"text="Fruit: Banana""#), WaitState::Visible, T).unwrap();
+
+    let r = s.act(&within(r#"role=list[name="Fruits"]"#), &Action::SelectOption("Cherry".into()), T).unwrap();
+    assert_eq!(r.effect, Effect::Confirmed);
+    s.wait_for(&within(r#"text="Fruit: Cherry""#), WaitState::Visible, T).unwrap();
+
+    let r = s.act(&within(r#"role=tab[name="Advanced"]"#), &Action::Select, T).unwrap();
+    assert_eq!(r.effect, Effect::Confirmed);
+    s.wait_for(&within(r#"text="Tab: Advanced""#), WaitState::Visible, T).unwrap();
+    assert!(!s.info(&within(r#"role=tab[name="General"]"#), T).unwrap().states.selected);
+    s.act(&within("role=tablist"), &Action::SelectOption("General".into()), T).unwrap();
+    s.wait_for(&within(r#"text="Tab: General""#), WaitState::Visible, T).unwrap();
+}
+
+#[test]
+fn selects_combobox_options_and_expands() {
+    if !enabled() {
+        return;
+    }
+    let (_app, mut s) = start();
+    let size = within("role=combobox");
+    let r = s.act(&size, &Action::SelectOption("Large".into()), T).unwrap();
+    assert_eq!((r.route, r.effect), (ActionRoute::Semantic, Effect::Confirmed));
+    assert_eq!(s.info(&size, T).unwrap().value.as_deref(), Some("Large"));
+    s.wait_for(&within(r#"text="Size: Large""#), WaitState::Visible, T).unwrap();
+
+    let e = s.act(&size, &Action::SelectOption("Huge".into()), T).unwrap_err();
+    assert_eq!(e.kind, ErrorKind::NotActionable, "{e:?}");
+    assert!(e.hint.as_deref().is_some_and(|h| h.contains("Medium")), "{e:?}");
+
+    let r = s.act(&size, &Action::Expand, T).unwrap();
+    assert_eq!(r.effect, Effect::Confirmed);
+    eventually(&mut s, &size, "expanded", |i| i.states.expanded == Some(true));
+    let r = s.act(&size, &Action::Collapse, T).unwrap();
+    assert_eq!(r.effect, Effect::Confirmed);
+    eventually(&mut s, &size, "collapsed", |i| i.states.expanded == Some(false));
+}
+
+#[test]
+fn opens_menus_and_clicks_items() {
+    if !enabled() {
+        return;
+    }
+    let (_app, mut s) = start();
+    let edit = within(r#"role=menuitem[name="Edit"]"#);
+    let copy = within(r#"role=menuitem[name="Copy"]"#);
+    // Closed menus keep their items in the tree, hidden.
+    let e = s.act(&copy, &Action::Click, Duration::from_millis(300)).unwrap_err();
+    assert_eq!(e.kind, ErrorKind::NotActionable);
+
+    let r = s.act(&edit, &Action::Expand, T).unwrap();
+    assert_eq!(r.effect, Effect::Confirmed);
+    s.act(&copy, &Action::Click, T).unwrap();
+    s.wait_for(&within(r#"text="Menu: Copy""#), WaitState::Visible, T).unwrap();
+    s.wait_for(&copy, WaitState::Hidden, T).unwrap();
+
+    s.act(&edit, &Action::Expand, T).unwrap();
+    s.wait_for(&within(r#"role=menuitem[name="Paste"]"#), WaitState::Visible, T).unwrap();
+    let r = s.act(&edit, &Action::Collapse, T).unwrap();
+    assert_eq!(r.effect, Effect::Confirmed);
+    s.wait_for(&within(r#"role=menuitem[name="Paste"]"#), WaitState::Hidden, T).unwrap();
+}
+
+#[test]
+fn sets_slider_values() {
+    if !enabled() {
+        return;
+    }
+    let (_app, mut s) = start();
+    let volume = within("role=slider");
+    let r = s.act(&volume, &Action::Fill("75".into()), T).unwrap();
+    assert_eq!((r.route, r.effect), (ActionRoute::Semantic, Effect::Confirmed));
+    assert_eq!(s.info(&volume, T).unwrap().value.as_deref(), Some("75"));
+    s.wait_for(&within(r#"text="Volume: 75""#), WaitState::Visible, T).unwrap();
+    let e = s.act(&volume, &Action::Fill("loud".into()), T).unwrap_err();
+    assert_eq!(e.kind, ErrorKind::Unsupported);
+}
+
+#[test]
+fn clicks_an_element_without_actions_with_the_pointer() {
+    if !enabled() {
+        return;
+    }
+    let (_app, mut s) = start();
+    let tile = within(r#"role=group[name="Color tile"]"#);
+    let info = s.info(&tile, T).unwrap();
+    assert!(info.bounds.is_some_and(|b| b.width > 0.0 && b.height > 0.0), "{info:?}");
+    let r = s.act(&tile, &Action::Click, T).unwrap();
+    assert_eq!((r.route, r.effect), (ActionRoute::ForegroundInput, Effect::Unverifiable));
+    s.wait_for(&within(r#"text="Tile clicked""#), WaitState::Visible, T).unwrap();
+}
+
+/// Width, height and the number of distinct colours of a PNG.
+fn decode(png_bytes: &[u8]) -> (u32, u32, usize) {
+    let mut reader = png::Decoder::new(std::io::Cursor::new(png_bytes)).read_info().expect("a valid PNG");
+    let mut buf = vec![0; reader.output_buffer_size().expect("a sane PNG size")];
+    let frame = reader.next_frame(&mut buf).expect("PNG pixels");
+    buf.truncate(frame.buffer_size());
+    let step = frame.color_type.samples();
+    let colours: std::collections::HashSet<&[u8]> = buf.chunks_exact(step).collect();
+    (frame.width, frame.height, colours.len())
+}
+
+/// The screenshot is a PNG of the element's bounds, at the display's scale, with something drawn in it.
+fn assert_matches_bounds(shot: &Capture, bounds: pantomima_protocol::Rect, what: &str) {
+    let (w, h, colours) = decode(&shot.png);
+    assert_eq!((w, h), (shot.width, shot.height), "{what}: PNG size and reported size differ");
+    let expected = ((bounds.width * shot.scale).round(), (bounds.height * shot.scale).round());
+    let close = |a: u32, b: f64| (a as f64 - b).abs() <= 1.0;
+    assert!(
+        close(w, expected.0) && close(h, expected.1),
+        "{what}: {w}x{h} px at scale {} for bounds {bounds:?}",
+        shot.scale
+    );
+    assert!(colours > 1, "{what}: the screenshot is a single colour");
+}
+
+#[test]
+fn takes_screenshots_of_elements_and_windows() {
+    if !enabled() {
+        return;
+    }
+    let (_app, mut s) = start();
+    let save = within(r#"role=button[name="Save"]"#);
+    let bounds = s.info(&save, T).unwrap().bounds.expect("the Save button has bounds");
+    let shot = s.screenshot(&save, CaptureKind::Element, T).unwrap();
+    assert_matches_bounds(&shot, bounds, "Save button");
+
+    let bounds = s.info(WINDOW, T).unwrap().bounds.expect("the window has bounds");
+    let shot = s.screenshot(WINDOW, CaptureKind::Window, T).unwrap();
+    assert_matches_bounds(&shot, bounds, "window");
+
+    let e = s.screenshot(&save, CaptureKind::Window, T).unwrap_err();
+    assert_eq!(e.kind, ErrorKind::InvalidParams);
 }
 
 /// Not a pass/fail check: prints how long a snapshot of the test app takes, so CI

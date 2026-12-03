@@ -52,6 +52,14 @@ mod tests {
         assert_eq!(map_role("frame"), Role::Window);
         assert_eq!(map_role("label"), Role::Text);
         assert_eq!(map_role("filler"), Role::Group);
+        assert_eq!(map_role("list box"), Role::List);
+        assert_eq!(map_role("list item"), Role::Listitem);
+        assert_eq!(map_role("combo box"), Role::Combobox);
+        assert_eq!(map_role("menu bar"), Role::Menubar);
+        assert_eq!(map_role("menu item"), Role::Menuitem);
+        assert_eq!(map_role("page tab list"), Role::Tablist);
+        assert_eq!(map_role("page tab"), Role::Tab);
+        assert_eq!(map_role("slider"), Role::Slider);
         assert_eq!(map_role("something new"), Role::Unknown);
     }
 }

@@ -1,20 +1,30 @@
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
-use pantomima_core::{Action, Backend, BackendError, NodeId, UserEvent};
+use pantomima_core::{Action, Backend, BackendError, CaptureKind, Image, NodeId, UserEvent};
 use pantomima_protocol::{ActionResult, ActionRoute, Effect, ElementInfo, Rect, States};
 use uiautomation::core::UICacheRequest;
 use uiautomation::inputs::Keyboard;
 use uiautomation::patterns::{
-    UIExpandCollapsePattern, UIInvokePattern, UISelectionItemPattern, UITogglePattern, UIValuePattern,
+    UIExpandCollapsePattern, UIInvokePattern, UIRangeValuePattern, UISelectionItemPattern, UITogglePattern,
+    UIValuePattern,
 };
-use uiautomation::types::{TreeScope, UIProperty};
+use uiautomation::types::{ControlType, ExpandCollapseState, Point, TreeScope, UIProperty};
 use uiautomation::variants::Value;
 use uiautomation::{UIAutomation, UIElement};
 use windows::core::Interface;
+use windows::Win32::Foundation::HWND;
 use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED};
 use windows::Win32::UI::Accessibility::{CUIAutomation, CUIAutomation8, IUIAutomation, IUIAutomation2};
-use windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
+use windows::Win32::UI::HiDpi::{SetProcessDpiAwarenessContext, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2};
+use windows::Win32::UI::Input::KeyboardAndMouse::{
+    SendInput, INPUT, INPUT_0, INPUT_MOUSE, MOUSEEVENTF_ABSOLUTE, MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP,
+    MOUSEEVENTF_MOVE, MOUSEEVENTF_VIRTUALDESK, MOUSEINPUT, MOUSE_EVENT_FLAGS,
+};
+use windows::Win32::UI::WindowsAndMessaging::{
+    GetAncestor, GetForegroundWindow, GetSystemMetrics, GA_ROOT, SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN,
+    SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN,
+};
 
 use crate::roles::map_control_type;
 
@@ -27,6 +37,15 @@ const TRANSACTION_TIMEOUT: Duration = Duration::from_secs(5);
 const CACHE_TTL: Duration = Duration::from_millis(250);
 
 const CHECKBOX: i32 = 50002;
+const COMBOBOX: i32 = 50003;
+const MENU_ITEM: i32 = 50011;
+const SLIDER: i32 = 50015;
+
+/// How long to wait for a selection, value or expand state to change after an action.
+const SETTLE_TIMEOUT: Duration = Duration::from_millis(1000);
+
+/// Deeper than any real UI tree; stops a walk up a broken tree.
+const MAX_DEPTH: usize = 64;
 
 /// Every property `info` reads. Fetching them through a cache request costs one
 /// cross-process call per parent (for all of its children) instead of about
@@ -50,6 +69,8 @@ const PROPERTIES: &[UIProperty] = &[
     UIProperty::ExpandCollapseExpandCollapseState,
     UIProperty::IsSelectionItemPatternAvailable,
     UIProperty::SelectionItemIsSelected,
+    UIProperty::IsRangeValuePatternAvailable,
+    UIProperty::RangeValueValue,
 ];
 
 struct Cached {
@@ -68,6 +89,9 @@ pub struct UiaBackend {
     last_action: Instant,
     recorder: Option<crate::record::Recorder>,
     recorded: crate::record::Shared,
+    /// Drop-down buttons of WinForms comboboxes, by the combobox's runtime id: once the
+    /// drop-down is open, the walk can no longer reach the button.
+    drop_buttons: std::cell::RefCell<HashMap<String, UIElement>>,
 }
 
 // The driver uses its backend from one thread at a time, and COM is initialized
@@ -153,6 +177,58 @@ fn cached_string(e: &UIElement, p: UIProperty) -> Option<String> {
     }
 }
 
+fn cached_f64(e: &UIElement, p: UIProperty) -> Option<f64> {
+    match cached(e, p)? {
+        Value::R8(n) => Some(n),
+        Value::R4(n) => Some(n as f64),
+        _ => None,
+    }
+}
+
+/// `20` rather than `20.0` for whole numbers.
+fn format_number(n: f64) -> String {
+    if n.fract() == 0.0 && n.abs() < 1e15 {
+        format!("{}", n as i64)
+    } else {
+        n.to_string()
+    }
+}
+
+/// Poll `check` until it holds or SETTLE_TIMEOUT passes: apps apply changes asynchronously.
+fn settles(mut check: impl FnMut() -> bool) -> bool {
+    let deadline = Instant::now() + SETTLE_TIMEOUT;
+    loop {
+        if check() {
+            return true;
+        }
+        if Instant::now() >= deadline {
+            return false;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
+/// `Some(true)` expanded, `Some(false)` collapsed, `None` a leaf that cannot expand.
+fn expand_state(p: &UIExpandCollapsePattern) -> Option<bool> {
+    match p.get_state().ok()? {
+        ExpandCollapseState::Collapsed => Some(false),
+        ExpandCollapseState::Expanded | ExpandCollapseState::PartiallyExpanded => Some(true),
+        ExpandCollapseState::LeafNode => None,
+    }
+}
+
+fn semantic(effect: Effect) -> Result<ActionResult, BackendError> {
+    Ok(ActionResult { route: ActionRoute::Semantic, effect })
+}
+
+fn confirmed_if(ok: bool) -> Effect {
+    if ok {
+        Effect::Confirmed
+    } else {
+        Effect::SuspectedNoop
+    }
+}
+
 fn runtime_id(e: &UIElement) -> Option<String> {
     match cached(e, UIProperty::RuntimeId)? {
         Value::ArrayI4(ids) if !ids.is_empty() => Some(ids.iter().map(|n| n.to_string()).collect::<Vec<_>>().join(".")),
@@ -162,6 +238,11 @@ fn runtime_id(e: &UIElement) -> Option<String> {
 
 impl UiaBackend {
     pub fn connect() -> Result<Self, BackendError> {
+        // Physical pixels everywhere: UIA bounds and SendInput then agree on every monitor.
+        // Fails harmlessly when the process already chose its awareness.
+        unsafe {
+            let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+        }
         let automation = create_automation()?;
         let children_request = cache_request(&automation, TreeScope::Children)?;
         let element_request = cache_request(&automation, TreeScope::Element)?;
@@ -173,6 +254,7 @@ impl UiaBackend {
             last_action: Instant::now(),
             recorder: None,
             recorded: Default::default(),
+            drop_buttons: Default::default(),
         })
     }
 
@@ -191,20 +273,231 @@ impl UiaBackend {
         Ok(element)
     }
 
-    /// Children in the control view, with their properties, in one call.
-    fn children_of(&mut self, parent: &UIElement) -> Result<Vec<NodeId>, BackendError> {
-        let updated = parent.build_updated_cache(&self.children_request).map_err(err)?;
-        // A null array (no children) comes back as an error.
-        let children = updated.get_cached_children().unwrap_or_default();
-        let now = Instant::now();
-        let mut out = Vec::with_capacity(children.len());
-        for child in children {
-            if let Some(id) = runtime_id(&child) {
-                self.elements.insert(id.clone(), Cached { element: child, fetched: now });
-                out.push(NodeId(id));
+    /// The top-level window that holds the element: the nearest window handle up the tree,
+    /// then its root ancestor.
+    fn top_level_window(&self, element: &UIElement) -> Result<HWND, BackendError> {
+        let walker = self.automation.get_control_view_walker().map_err(err)?;
+        let mut current = element.clone();
+        // Deep trees are rare; a cycle or a broken provider must not loop forever.
+        for _ in 0..64 {
+            if let Ok(handle) = current.get_native_window_handle() {
+                let hwnd: HWND = handle.into();
+                if !hwnd.is_invalid() {
+                    let root = unsafe { GetAncestor(hwnd, GA_ROOT) };
+                    return Ok(if root.is_invalid() { hwnd } else { root });
+                }
+            }
+            current = walker.get_parent(&current).map_err(err)?;
+        }
+        Err(BackendError::Other("found no window handle above the element".into()))
+    }
+
+    /// The element and its ancestors in the control view, up to the desktop.
+    fn ancestors(&self, element: &UIElement) -> Vec<UIElement> {
+        let mut chain = vec![element.clone()];
+        let Ok(walker) = self.automation.get_control_view_walker() else {
+            return chain;
+        };
+        while chain.len() < MAX_DEPTH {
+            match walker.get_parent(chain.last().expect("never empty")) {
+                Ok(p) => chain.push(p),
+                Err(_) => break,
             }
         }
+        chain
+    }
+
+    /// Click the centre of an element that has no pattern for it, with real mouse input
+    /// (SendInput). Refuses when the centre is off-screen or another element is on top.
+    fn pointer_click(&mut self, node: &NodeId) -> Result<ActionResult, BackendError> {
+        let e = self.fresh(node)?;
+        let bounds = e.get_cached_bounding_rectangle().ok().map(|r| Rect {
+            x: r.get_left() as f64,
+            y: r.get_top() as f64,
+            width: (r.get_right() - r.get_left()) as f64,
+            height: (r.get_bottom() - r.get_top()) as f64,
+        });
+        let screen = virtual_screen();
+        let (x, y) = pantomima_core::pointer::click_point(bounds.as_ref(), &[screen])?;
+        let (x, y) = (x.floor() as i32, y.floor() as i32);
+
+        use pantomima_core::pointer::{classify_hit, covered, Hit};
+        let hit = self.automation.element_from_point(Point::new(x, y)).map_err(err)?;
+        let same = |a: &UIElement, b: &UIElement| self.automation.compare_elements(a, b).unwrap_or(false);
+        if classify_hit(&self.ancestors(&hit), &self.ancestors(&e), same) == Hit::Covered {
+            let kind = hit.get_localized_control_type().unwrap_or_default();
+            let what = match hit.get_name().unwrap_or_default() {
+                name if name.is_empty() => format!("a {kind}"),
+                name => format!("{kind} \"{name}\""),
+            };
+            return Err(covered(&what));
+        }
+        click_at(x, y, &screen)?;
+        Ok(ActionResult { route: ActionRoute::ForegroundInput, effect: Effect::Unverifiable })
+    }
+
+    /// Selectable or invokable items up to three levels under `e` (a combobox's list items
+    /// sit under its list), walked one sibling at a time: FindAll misses MSAA-proxied items.
+    fn options(&self, e: &UIElement) -> Vec<UIElement> {
+        let mut out = Vec::new();
+        let mut level = vec![e.clone()];
+        for _ in 0..3 {
+            let next: Vec<UIElement> = level.iter().flat_map(|p| self.walk_children(p)).collect();
+            out.extend(
+                next.iter()
+                    .filter(|i| i.get_control_type().is_ok_and(|t| t != ControlType::Button))
+                    .filter(|i| {
+                        i.get_pattern::<UISelectionItemPattern>().is_ok() || i.get_pattern::<UIInvokePattern>().is_ok()
+                    })
+                    .cloned(),
+            );
+            level = next;
+        }
+        out
+    }
+
+    fn find_option(&self, e: &UIElement, option: &str) -> Result<Option<UIElement>, BackendError> {
+        Ok(self.options(e).into_iter().find(|i| i.get_name().is_ok_and(|n| n == option)))
+    }
+
+    /// Names of the selectable items under `e`, for error messages.
+    fn option_names(&self, e: &UIElement) -> Vec<String> {
+        self.options(e).into_iter().filter_map(|i| i.get_name().ok()).filter(|n| !n.is_empty()).collect()
+    }
+
+    /// How to open `e`: its ExpandCollapse pattern, or for a combobox without one (WinForms,
+    /// through the MSAA proxy) its drop-down button, named "Open" while closed and "Close"
+    /// while open.
+    fn opener(&self, e: &UIElement) -> Option<Opener> {
+        if let Ok(p) = e.get_pattern::<UIExpandCollapsePattern>() {
+            if expand_state(&p).is_some() {
+                return Some(Opener::Pattern(p));
+            }
+        }
+        if e.get_control_type().ok()? != ControlType::ComboBox {
+            return None;
+        }
+        let key = runtime_id(e);
+        if let Some(button) = key.as_ref().and_then(|k| self.drop_buttons.borrow().get(k).cloned()) {
+            if button.get_name().is_ok() {
+                return Some(Opener::Button(button));
+            }
+        }
+        // Stop at the button: walking on into an open WinForms drop-down overflows the MSAA
+        // proxy's stack.
+        let button = self.walk_until(e, |c| {
+            c.get_control_type().is_ok_and(|t| t == ControlType::Button)
+                && c.get_name().is_ok_and(|n| n == "Open" || n == "Close")
+        })?;
+        if let Some(k) = key {
+            self.drop_buttons.borrow_mut().insert(k, button.clone());
+        }
+        Some(Opener::Button(button))
+    }
+
+    fn select_option(&self, e: &UIElement, option: &str) -> Result<ActionResult, BackendError> {
+        let opener = self.opener(e);
+        if let Some(Opener::Button(_)) = opener {
+            // WinForms: its open drop-down can't be walked, so step through the items with the keyboard.
+            return keyboard_select(e, option);
+        }
+        let mut item = self.find_option(e, option)?;
+        // A combobox may only create its items once its list opens.
+        let mut opened = None;
+        if item.is_none() {
+            match opener {
+                Some(Opener::Pattern(p)) if expand_state(&p) == Some(false) => {
+                    p.expand().map_err(err)?;
+                    let deadline = Instant::now() + SETTLE_TIMEOUT;
+                    while item.is_none() && Instant::now() < deadline {
+                        std::thread::sleep(Duration::from_millis(50));
+                        item = self.find_option(e, option)?;
+                    }
+                    opened = Some(p);
+                }
+                _ => {}
+            }
+        }
+        let Some(item) = item else {
+            let names = self.option_names(e);
+            if let Some(p) = opened {
+                let _ = p.collapse();
+            }
+            return Err(BackendError::NoSuchOption {
+                option: option.to_string(),
+                options: names.iter().map(|n| n.to_string()).collect(),
+            });
+        };
+        let selection = item.get_pattern::<UISelectionItemPattern>().ok();
+        match &selection {
+            Some(p) => p.select().map_err(err)?,
+            None => item.get_pattern::<UIInvokePattern>().map_err(err)?.invoke().map_err(err)?,
+        }
+        if let Some(p) = opened {
+            if expand_state(&p) == Some(true) {
+                let _ = p.collapse();
+            }
+        }
+        let value = e.get_pattern::<UIValuePattern>().ok();
+        let ok = settles(|| {
+            value.as_ref().is_some_and(|v| v.get_value().is_ok_and(|v| v == option))
+                || selection.as_ref().is_some_and(|p| p.is_selected().unwrap_or(false))
+        });
+        semantic(confirmed_if(ok))
+    }
+
+    /// Children in the control view, with their properties, in one call.
+    ///
+    /// Some providers (WinForms list, tab, menu and combobox items, which reach UIA through
+    /// the MSAA proxy) return no children to a cache request; for those, walk the control
+    /// view one sibling at a time. `parent_id` names children that have no runtime id.
+    fn children_of(&mut self, parent: &UIElement, parent_id: &str) -> Result<Vec<NodeId>, BackendError> {
+        // A combobox without ExpandCollapse is a WinForms one, through the MSAA proxy: asking
+        // for its children while its drop-down is open overflows the proxy's stack, and while
+        // closed it has none worth reporting (its items are unreachable, its button is internal).
+        if cached_i32(parent, UIProperty::ControlType) == Some(COMBOBOX)
+            && !cached_bool(parent, UIProperty::IsExpandCollapsePatternAvailable).unwrap_or(false)
+        {
+            return Ok(Vec::new());
+        }
+        let updated = parent.build_updated_cache(&self.children_request).map_err(err)?;
+        // A null array (no children) comes back as an error.
+        let mut children = updated.get_cached_children().unwrap_or_default();
+        if children.is_empty() {
+            children = self.walk_children(parent);
+        }
+        let now = Instant::now();
+        let mut out = Vec::with_capacity(children.len());
+        for (i, child) in children.into_iter().enumerate() {
+            let id = runtime_id(&child).unwrap_or_else(|| format!("{parent_id}/{i}"));
+            self.elements.insert(id.clone(), Cached { element: child, fetched: now });
+            out.push(NodeId(id));
+        }
         Ok(out)
+    }
+
+    fn walk_children(&self, parent: &UIElement) -> Vec<UIElement> {
+        let mut out = Vec::new();
+        self.walk_until(parent, |c| {
+            out.push(c.clone());
+            false
+        });
+        out
+    }
+
+    /// Walk `parent`'s children in order and stop at the first one `stop` accepts.
+    fn walk_until(&self, parent: &UIElement, mut stop: impl FnMut(&UIElement) -> bool) -> Option<UIElement> {
+        let walker = self.automation.get_control_view_walker().ok()?;
+        let mut next = walker.get_first_child_build_cache(parent, &self.element_request).ok();
+        // A provider that loops back on itself must not hang the walk.
+        for _ in 0..10_000 {
+            let child = next?;
+            if stop(&child) {
+                return Some(child);
+            }
+            next = walker.get_next_sibling_build_cache(&child, &self.element_request).ok();
+        }
+        None
     }
 }
 
@@ -215,12 +508,12 @@ impl Backend for UiaBackend {
 
     fn roots(&mut self) -> Result<Vec<NodeId>, BackendError> {
         let root = self.automation.get_root_element().map_err(err)?;
-        self.children_of(&root)
+        self.children_of(&root, "root")
     }
 
     fn children(&mut self, node: &NodeId) -> Result<Vec<NodeId>, BackendError> {
         let element = self.element(node)?.clone();
-        self.children_of(&element)
+        self.children_of(&element, &node.0)
     }
 
     fn info(&mut self, node: &NodeId) -> Result<ElementInfo, BackendError> {
@@ -228,8 +521,11 @@ impl Backend for UiaBackend {
         let control_type = cached_i32(&e, UIProperty::ControlType).ok_or(BackendError::Gone)?;
         let role = map_control_type(control_type);
         let has = |p| cached_bool(&e, p).unwrap_or(false);
-        let value =
-            has(UIProperty::IsValuePatternAvailable).then(|| cached_string(&e, UIProperty::ValueValue)).flatten();
+        let value = if has(UIProperty::IsRangeValuePatternAvailable) && role != pantomima_protocol::Role::Textbox {
+            cached_f64(&e, UIProperty::RangeValueValue).map(format_number)
+        } else {
+            has(UIProperty::IsValuePatternAvailable).then(|| cached_string(&e, UIProperty::ValueValue)).flatten()
+        };
         // ToggleState: 0 off, 1 on, 2 indeterminate.
         let checked = has(UIProperty::IsTogglePatternAvailable)
             .then(|| cached_i32(&e, UIProperty::ToggleToggleState).map(|s| s == 1))
@@ -321,7 +617,6 @@ impl Backend for UiaBackend {
         let e = self.element(node)?.clone();
         // Whatever we cached before the action may no longer be true.
         self.last_action = Instant::now();
-        let semantic = |effect| Ok(ActionResult { route: ActionRoute::Semantic, effect });
         match action {
             Action::Click => {
                 // Checkboxes toggle; some (WinForms through the MSAA proxy) also expose
@@ -361,11 +656,24 @@ impl Backend for UiaBackend {
                     p.expand().map_err(err)?;
                     return semantic(Effect::Unverifiable);
                 }
-                Err(BackendError::Unsupported(
-                    "this element has no Invoke, Toggle, SelectionItem or ExpandCollapse pattern; pointer input is not implemented yet".into(),
-                ))
+                // No pattern: click it with the mouse, like a person would.
+                self.pointer_click(node)
             }
             Action::Fill(text) => {
+                if let Ok(p) = e.get_pattern::<UIRangeValuePattern>() {
+                    let wanted: f64 = text
+                        .trim()
+                        .parse()
+                        .map_err(|_| BackendError::Unsupported(format!("a slider takes a number, not `{text}`")))?;
+                    p.set_value(wanted).map_err(err)?;
+                    // Apps clamp and round to their step, so read back what they settled on.
+                    return semantic(confirmed_if(settles(|| p.get_value().is_ok_and(|v| (v - wanted).abs() < 1e-6))));
+                }
+                // Sliders without RangeValue (a WinForms TrackBar through the MSAA proxy) take
+                // their number through the Value pattern.
+                if cached_i32(&e, UIProperty::ControlType) == Some(SLIDER) && text.trim().parse::<f64>().is_err() {
+                    return Err(BackendError::Unsupported(format!("a slider takes a number, not `{text}`")));
+                }
                 let p = e
                     .get_pattern::<UIValuePattern>()
                     .map_err(|_| BackendError::Unsupported("this element has no Value pattern".into()))?;
@@ -387,8 +695,158 @@ impl Backend for UiaBackend {
                     .map_err(|e| BackendError::Other(format!("SendInput: {e}")))?;
                 Ok(ActionResult { route: ActionRoute::ForegroundInput, effect: Effect::Unverifiable })
             }
+            Action::Select => {
+                let p = e.get_pattern::<UISelectionItemPattern>().map_err(|_| {
+                    BackendError::Unsupported("this element has no SelectionItem pattern; try click instead".into())
+                })?;
+                if !p.is_selected().unwrap_or(false) {
+                    p.select().map_err(err)?;
+                }
+                semantic(confirmed_if(settles(|| p.is_selected().unwrap_or(false))))
+            }
+            Action::SelectOption(option) => self.select_option(&e, option),
+            Action::Expand | Action::Collapse => {
+                let open = matches!(action, Action::Expand);
+                if let Some(opener) = self.opener(&e) {
+                    if opener.is_open() != Some(open) {
+                        opener.set(open)?;
+                    }
+                    return semantic(confirmed_if(settles(|| opener.is_open() == Some(open))));
+                }
+                // Menu items without ExpandCollapse open their menu when invoked.
+                let is_menu_item = cached_i32(&e, UIProperty::ControlType) == Some(MENU_ITEM);
+                match e.get_pattern::<UIInvokePattern>() {
+                    Ok(p) if open && is_menu_item => {
+                        p.invoke().map_err(err)?;
+                        semantic(Effect::Unverifiable)
+                    }
+                    _ => Err(BackendError::Unsupported("this element has no ExpandCollapse pattern".into())),
+                }
+            }
         }
     }
+
+    /// PrintWindow of the element's top-level window, cut to the element's bounds (for a
+    /// window, its own bounds).
+    fn capture(&mut self, node: &NodeId, _kind: CaptureKind) -> Result<Image, BackendError> {
+        let bounds = self.info(node)?.bounds.ok_or_else(|| BackendError::Other("the element has no bounds".into()))?;
+        let element = self.element(node)?.clone();
+        let hwnd = self.top_level_window(&element)?;
+        crate::capture::capture(hwnd, bounds)
+    }
+}
+
+/// Pick `option` in a closed drop-down list combobox with Home and Down, reading its value
+/// after each key. Each key selects an item, as a person's would.
+fn keyboard_select(e: &UIElement, option: &str) -> Result<ActionResult, BackendError> {
+    let value = e
+        .get_pattern::<UIValuePattern>()
+        .map_err(|_| BackendError::Unsupported("this combobox has no Value pattern to read its choice".into()))?;
+    let read = || value.get_value().unwrap_or_default();
+    let original = read();
+    if original == option {
+        return Ok(ActionResult { route: ActionRoute::ForegroundInput, effect: Effect::Confirmed });
+    }
+    e.set_focus().map_err(err)?;
+    let keyboard = Keyboard::new();
+    let press = |k: &str| keyboard.send_keys(k).map_err(|e| BackendError::Other(format!("SendInput: {e}")));
+    // Wait for the combobox to show a value other than `before`.
+    let changed = |before: &str| -> String {
+        let mut now = read();
+        settles(|| {
+            now = read();
+            now != before
+        });
+        now
+    };
+    press("{home}")?;
+    // Home on the first item changes nothing, so give it a moment instead of waiting for a change.
+    std::thread::sleep(Duration::from_millis(150));
+    let mut seen = vec![read()];
+    while seen.last().map(String::as_str) != Some(option) {
+        let last = seen.last().cloned().unwrap_or_default();
+        press("{down}")?;
+        let now = changed(&last);
+        if now == last {
+            // The last item: put the original choice back and report what exists.
+            press("{home}")?;
+            std::thread::sleep(Duration::from_millis(150));
+            let mut current = read();
+            while current != original && !current.is_empty() {
+                press("{down}")?;
+                let next = changed(&current);
+                if next == current {
+                    break;
+                }
+                current = next;
+            }
+            return Err(BackendError::NoSuchOption {
+                option: option.to_string(),
+                options: seen.iter().map(|n| n.to_string()).collect(),
+            });
+        }
+        seen.push(now);
+    }
+    Ok(ActionResult { route: ActionRoute::ForegroundInput, effect: Effect::Confirmed })
+}
+
+enum Opener {
+    Pattern(UIExpandCollapsePattern),
+    Button(UIElement),
+}
+
+impl Opener {
+    fn is_open(&self) -> Option<bool> {
+        match self {
+            Opener::Pattern(p) => expand_state(p),
+            Opener::Button(b) => b.get_name().ok().map(|n| n == "Close"),
+        }
+    }
+
+    fn set(&self, open: bool) -> Result<(), BackendError> {
+        match self {
+            Opener::Pattern(p) if open => p.expand().map_err(err),
+            Opener::Pattern(p) => p.collapse().map_err(err),
+            Opener::Button(b) => b.get_pattern::<UIInvokePattern>().map_err(err)?.invoke().map_err(err),
+        }
+    }
+}
+
+/// The bounding box of all monitors, in physical pixels.
+fn virtual_screen() -> Rect {
+    let metric = |m| unsafe { GetSystemMetrics(m) } as f64;
+    Rect {
+        x: metric(SM_XVIRTUALSCREEN),
+        y: metric(SM_YVIRTUALSCREEN),
+        width: metric(SM_CXVIRTUALSCREEN),
+        height: metric(SM_CYVIRTUALSCREEN),
+    }
+}
+
+/// Move the mouse to (x, y) and click the left button, in one SendInput call so no
+/// other input can come in between.
+fn click_at(x: i32, y: i32, screen: &Rect) -> Result<(), BackendError> {
+    // Absolute virtual-desktop coordinates are normalized to 0..=65535.
+    let normalize =
+        |v: i32, origin: f64, size: f64| (((v as f64 - origin) * 65535.0) / (size - 1.0).max(1.0)).round() as i32;
+    let event = |flags: MOUSE_EVENT_FLAGS, dx: i32, dy: i32| INPUT {
+        r#type: INPUT_MOUSE,
+        Anonymous: INPUT_0 { mi: MOUSEINPUT { dx, dy, mouseData: 0, dwFlags: flags, time: 0, dwExtraInfo: 0 } },
+    };
+    let (dx, dy) = (normalize(x, screen.x, screen.width), normalize(y, screen.y, screen.height));
+    let inputs = [
+        event(MOUSEEVENTF_MOVE | MOUSEEVENTF_ABSOLUTE | MOUSEEVENTF_VIRTUALDESK, dx, dy),
+        event(MOUSEEVENTF_LEFTDOWN, 0, 0),
+        event(MOUSEEVENTF_LEFTUP, 0, 0),
+    ];
+    let sent = unsafe { SendInput(&inputs, std::mem::size_of::<INPUT>() as i32) };
+    if sent as usize != inputs.len() {
+        return Err(BackendError::Other(format!(
+            "SendInput delivered {sent} of {} mouse events; is the desktop locked, or the app elevated?",
+            inputs.len()
+        )));
+    }
+    Ok(())
 }
 
 /// `Mod+S` -> `{ctrl}s`, `Enter` -> `{enter}`, `Shift+Tab` -> `{shift}{tab}`.

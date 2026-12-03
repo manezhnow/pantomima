@@ -144,9 +144,11 @@ pub struct ElementInfo {
 pub enum ActionRoute {
     /// An accessibility pattern or action (UIA Invoke, AXPress, AT-SPI Action).
     Semantic,
-    /// Synthesized input delivered to the window without taking focus.
+    /// Synthesized input delivered to the app without taking focus or moving the cursor
+    /// (macOS key presses posted to the app's process).
     BackgroundInput,
-    /// Real input; the window is raised and focused first.
+    /// Real input the user would notice: keys sent to the focused element, or a pointer
+    /// click that moves the cursor (Windows SendInput, macOS HID events, X11 XTest).
     ForegroundInput,
 }
 
@@ -176,6 +178,24 @@ pub struct Snapshot {
     /// latest snapshot of the session.
     pub snapshot_id: String,
     pub text: String,
+}
+
+/// A PNG of an element or a window, from `element.screenshot` or `window.screenshot`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Screenshot {
+    /// Always `image/png` for now.
+    pub mime_type: String,
+    /// The image, base64-encoded.
+    pub data: String,
+    /// Size of the image in pixels.
+    pub width: u32,
+    pub height: u32,
+    /// Image pixels per unit of `bounds`: 2 on a Retina display, where bounds are in points.
+    pub scale: f64,
+    /// The area captured, in the same screen coordinates as `ElementInfo.bounds`. Parts of an
+    /// element outside its window or the screen are cut off.
+    pub bounds: Rect,
 }
 
 /// One element of an [`Inspection`].

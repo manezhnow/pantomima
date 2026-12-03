@@ -55,6 +55,7 @@ public sealed partial class ProtocolTests(NotepadFixture fixture) : IClassFixtur
             AssertRoundTrips<ElementInfo>(await fixture.Desktop.Connection.SendRawAsync("locator.info", new { selector = $"testid={testId}" }));
         }
         AssertRoundTrips<Hello>(await fixture.Desktop.Connection.SendRawAsync("hello"));
+        AssertRoundTrips<Screenshot>(await fixture.Desktop.Connection.SendRawAsync("element.screenshot", new { selector = "testid=save" }));
     }
 
     [Fact]

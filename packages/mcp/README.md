@@ -20,6 +20,7 @@ $ pantomima-mcp --backend mock --fixture fixtures/notepad.json   # try it withou
 | `desktop_click` / `desktop_fill` / `desktop_press` | Act on a `target` |
 | `desktop_wait_for` | Wait for a target to be visible, hidden, attached or detached |
 | `desktop_inspect` | Role, name, value, states, bounds and pid of one element |
+| `desktop_screenshot` | A PNG image of one element, or with `window: true` of its whole window |
 
 A `target` is a ref from the latest snapshot or any selector, such as
 `app=4242 >> role=button[name="Save"]`. Failures come back as tool errors that name the

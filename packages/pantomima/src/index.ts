@@ -7,7 +7,17 @@ import type { ElementInfo, Hello, Inspection, Launched, RecordedAction, Snapshot
 export { App, type LaunchOptions } from './app.js';
 
 export { Connection, PantomimaError, type DriverOptions } from './connection.js';
-export { Locator, roleSelector, textSelector, type RoleOptions, type TextOptions, type TimeoutOptions, type WaitForOptions } from './locator.js';
+export {
+  Locator,
+  roleSelector,
+  textSelector,
+  type CaptureOptions,
+  type RoleOptions,
+  type ScreenshotOptions,
+  type TextOptions,
+  type TimeoutOptions,
+  type WaitForOptions,
+} from './locator.js';
 export * from './protocol.js';
 export { actionLine, generateTest, simplifyActions, type GenerateOptions } from './codegen.js';
 

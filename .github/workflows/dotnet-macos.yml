@@ -53,15 +53,19 @@ jobs:
         working-directory: clients/dotnet
         run: dotnet test
 
-      # The newest Xcode on a runner can be a partial install without the macOS SDK,
-      # so pick the newest one that has it.
-      - name: Pick the newest Xcode with a macOS SDK
+      # Use the runner's default Xcode when it has the macOS SDK; otherwise the newest one
+      # that does. Resolve symlinks: Xcode_26.6.0.app links to Xcode_26.6.app, and
+      # xcodebuild cannot find the SDK through the link, so linking the app fails.
+      - name: Pick an Xcode with a macOS SDK
         run: |
-          echo "Default: $(xcode-select -p)"
+          sdk=Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk
+          default=$(cd "$(xcode-select -p)/../.." && pwd -P)
+          echo "Default: $default"
           xcode=""
-          for candidate in $(ls -d /Applications/Xcode_*.app | sort -rV); do
-            if [ -d "$candidate/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk" ]; then
-              xcode="$candidate"
+          for candidate in "$default" $(ls -d /Applications/Xcode_*.app | sort -rV); do
+            real=$(cd "$candidate" && pwd -P)
+            if [ -d "$real/$sdk" ]; then
+              xcode="$real"
               break
             fi
             echo "Skipping $candidate: no macOS SDK"
@@ -69,6 +73,8 @@ jobs:
           if [ -z "$xcode" ]; then echo "No Xcode with a macOS SDK" >&2; exit 1; fi
           echo "Using $xcode"
           sudo xcode-select -s "$xcode"
+          xcrun --sdk macosx --show-sdk-path
+          xcrun -f install_name_tool
 
       - name: Install the macOS workload
         run: dotnet workload install macos

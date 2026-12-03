@@ -43,6 +43,14 @@ mod tests {
         assert_eq!(map_control_type(50000), Role::Button);
         assert_eq!(map_control_type(50004), Role::Textbox);
         assert_eq!(map_control_type(50032), Role::Window);
+        assert_eq!(map_control_type(50003), Role::Combobox);
+        assert_eq!(map_control_type(50008), Role::List);
+        assert_eq!(map_control_type(50007), Role::Listitem);
+        assert_eq!(map_control_type(50010), Role::Menubar);
+        assert_eq!(map_control_type(50011), Role::Menuitem);
+        assert_eq!(map_control_type(50018), Role::Tablist);
+        assert_eq!(map_control_type(50019), Role::Tab);
+        assert_eq!(map_control_type(50015), Role::Slider);
         assert_eq!(map_control_type(50025), Role::Unknown);
     }
 }

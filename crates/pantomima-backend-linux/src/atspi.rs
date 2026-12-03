@@ -1,7 +1,7 @@
 use std::time::{Duration, Instant};
 
-use pantomima_core::{Action, Backend, BackendError, NodeId, UserEvent};
-use pantomima_protocol::{ActionResult, ActionRoute, Effect, ElementInfo, Rect, States};
+use pantomima_core::{Action, Backend, BackendError, CaptureKind, Image, NodeId, UserEvent};
+use pantomima_protocol::{ActionResult, ActionRoute, Effect, ElementInfo, Rect, Role, States};
 use zbus::blocking::Connection;
 use zbus::zvariant::{OwnedObjectPath, OwnedValue};
 
@@ -14,7 +14,16 @@ const ACTION: &str = "org.a11y.atspi.Action";
 const TEXT: &str = "org.a11y.atspi.Text";
 const EDITABLE_TEXT: &str = "org.a11y.atspi.EditableText";
 const COMPONENT: &str = "org.a11y.atspi.Component";
+const SELECTION: &str = "org.a11y.atspi.Selection";
+const VALUE: &str = "org.a11y.atspi.Value";
+const PROPERTIES: &str = "org.freedesktop.DBus.Properties";
 const DEVICE_EVENT_CONTROLLER: &str = "org.a11y.atspi.DeviceEventController";
+const DEVICE_EVENT_CONTROLLER_PATH: &str = "/org/a11y/atspi/registry/deviceeventcontroller";
+const NULL_PATH: &str = "/org/a11y/atspi/null";
+/// AT-SPI coordinate type for screen coordinates.
+const SCREEN_COORDS: u32 = 0;
+/// Deeper than any real widget tree; stops a cycle in a broken tree.
+const MAX_DEPTH: usize = 64;
 
 /// How long to wait for an element to take focus before pressing keys.
 const FOCUS_TIMEOUT: Duration = Duration::from_secs(2);
@@ -41,6 +50,16 @@ const CHECKABLE: &[&str] =
 /// Action names, in order of preference, that mean "click".
 const CLICK_ACTIONS: &[&str] = &["click", "press", "activate", "toggle", "jump", "open"];
 
+/// Action names, in order of preference, that open or close an expandable element.
+const EXPAND_ACTIONS: &[&str] = &["expand or contract", "expand or collapse", "toggle", "activate"];
+
+/// Roles whose popup (a combobox's menu, a menu's items) is their first child:
+/// they are expanded while that child is showing.
+const POPUP_OWNERS: &[&str] = &["combo box", "menu"];
+
+/// How long to wait for a selection, value or popup to change after an action.
+const SETTLE_TIMEOUT: Duration = Duration::from_millis(1000);
+
 /// Prefetched info younger than this is reused, unless an action ran since.
 /// Every selector query re-walks the tree, so this only matters for refs.
 const CACHE_TTL: Duration = Duration::from_millis(250);
@@ -60,6 +79,8 @@ pub struct AtspiBackend {
     pids: std::collections::HashMap<String, Option<u32>>,
     address: String,
     recorder: Option<crate::record::Recorder>,
+    /// The X server, connected on the first screenshot.
+    screen: Option<crate::x11::Screen>,
 }
 
 /// A node is the D-Bus name of the app that owns it plus its object path.
@@ -84,6 +105,19 @@ fn err(e: zbus::Error) -> BackendError {
     }
 }
 
+fn has_state(state: &[u32], bit: u32) -> bool {
+    state.get((bit / 32) as usize).is_some_and(|w| w & (1 << (bit % 32)) != 0)
+}
+
+/// `20` rather than `20.0` for whole numbers.
+fn format_number(n: f64) -> String {
+    if n.fract() == 0.0 && n.abs() < 1e15 {
+        format!("{}", n as i64)
+    } else {
+        n.to_string()
+    }
+}
+
 impl AtspiBackend {
     pub fn connect() -> Result<Self, BackendError> {
         let address = Self::a11y_bus_address()?;
@@ -98,6 +132,7 @@ impl AtspiBackend {
             pids: Default::default(),
             address,
             recorder: None,
+            screen: None,
         })
     }
 
@@ -192,12 +227,24 @@ impl AtspiBackend {
         let prop = |key: &str| props.get(key).and_then(|v| v.try_clone().ok()).and_then(|v| String::try_from(v).ok());
 
         let has = |bit: u32| state.get((bit / 32) as usize).is_some_and(|w| w & (1 << (bit % 32)) != 0);
-        let role = map_role(&role_name);
-        let value = if interfaces.iter().any(|i| i == TEXT) && role == pantomima_protocol::Role::Textbox {
+        let has_iface = |name: &str| interfaces.iter().any(|i| i == name);
+        // GTK reports a menu bar entry or menu item that opens a submenu as "menu";
+        // the popup menus themselves have no actions.
+        let role = match map_role(&role_name) {
+            Role::Menu if has_iface(ACTION) => Role::Menuitem,
+            r => r,
+        };
+        let popup_owner = POPUP_OWNERS.contains(&role_name.as_str());
+        let value = if has_iface(TEXT) && role == Role::Textbox {
             self.call_async::<_, String>(node, TEXT, "GetText", &(0i32, -1i32)).await.ok()
+        } else if has_iface(VALUE) && matches!(role, Role::Slider | Role::Progressbar | Role::Scrollbar) {
+            self.current_value(node).await.map(format_number)
+        } else if has_iface(SELECTION) && role == Role::Combobox {
+            self.selected_name(node).await
         } else {
             None
         };
+        let popup_showing = if popup_owner { self.first_child_showing(node).await } else { None };
         let bounds = extents.ok().filter(|_| interfaces.iter().any(|i| i == COMPONENT)).map(|(x, y, w, h)| Rect {
             x: x as f64,
             y: y as f64,
@@ -216,12 +263,232 @@ impl AtspiBackend {
                 enabled: has(STATE_ENABLED) || has(STATE_SENSITIVE),
                 focused: has(STATE_FOCUSED),
                 checked: CHECKABLE.contains(&role_name.as_str()).then(|| has(STATE_CHECKED)),
-                expanded: has(STATE_EXPANDABLE).then(|| has(STATE_EXPANDED)),
+                expanded: if has(STATE_EXPANDABLE) { Some(has(STATE_EXPANDED)) } else { popup_showing },
                 selected: has(STATE_SELECTED),
             },
             bounds,
         };
         Ok((info, interfaces))
+    }
+
+    /// The Value interface's current value.
+    async fn current_value(&self, node: &NodeId) -> Option<f64> {
+        let v: OwnedValue = self.call_async(node, PROPERTIES, "Get", &(VALUE, "CurrentValue")).await.ok()?;
+        f64::try_from(v).ok()
+    }
+
+    /// The name of the first selected child, such as a combobox's chosen option.
+    async fn selected_name(&self, node: &NodeId) -> Option<String> {
+        let (bus, path): (String, OwnedObjectPath) =
+            self.call_async(node, SELECTION, "GetSelectedChild", &(0i32,)).await.ok()?;
+        if path.as_str() == "/org/a11y/atspi/null" {
+            return None;
+        }
+        let name: OwnedValue =
+            self.call_async(&node_id(&bus, path.as_str()), PROPERTIES, "Get", &(ACCESSIBLE, "Name")).await.ok()?;
+        String::try_from(name).ok()
+    }
+
+    /// Whether the first child is on screen: a combobox's menu or a menu's items.
+    async fn first_child_showing(&self, node: &NodeId) -> Option<bool> {
+        let (bus, path): (String, OwnedObjectPath) =
+            self.call_async(node, ACCESSIBLE, "GetChildAtIndex", &(0i32,)).await.ok()?;
+        if path.as_str() == "/org/a11y/atspi/null" {
+            return None;
+        }
+        let state: Vec<u32> = self.call_async(&node_id(&bus, path.as_str()), ACCESSIBLE, "GetState", &()).await.ok()?;
+        Some(has_state(&state, STATE_SHOWING))
+    }
+
+    fn state(&self, node: &NodeId) -> Result<Vec<u32>, BackendError> {
+        self.call(node, ACCESSIBLE, "GetState", &())
+    }
+
+    fn role_name(&self, node: &NodeId) -> Result<String, BackendError> {
+        self.call(node, ACCESSIBLE, "GetRoleName", &())
+    }
+
+    fn name_of(&self, node: &NodeId) -> String {
+        self.call::<_, OwnedValue>(node, PROPERTIES, "Get", &(ACCESSIBLE, "Name"))
+            .ok()
+            .and_then(|v| String::try_from(v).ok())
+            .unwrap_or_default()
+    }
+
+    fn parent_node(&self, node: &NodeId) -> Result<NodeId, BackendError> {
+        let v: OwnedValue = self.call(node, PROPERTIES, "Get", &(ACCESSIBLE, "Parent"))?;
+        let (bus, path): (String, OwnedObjectPath) =
+            v.try_into().map_err(|e| BackendError::Other(format!("AT-SPI Parent: {e}")))?;
+        if path.as_str() == "/org/a11y/atspi/null" {
+            return Err(BackendError::Gone);
+        }
+        Ok(node_id(&bus, path.as_str()))
+    }
+
+    /// Index of the action whose name is the first of `wanted` the element offers.
+    fn action_named(&self, node: &NodeId, wanted: &[&str]) -> Result<Option<i32>, BackendError> {
+        let actions: Vec<(String, String, String)> = match self.call(node, ACTION, "GetActions", &()) {
+            Ok(a) => a,
+            Err(BackendError::Gone) => return Ok(None),
+            Err(e) => return Err(e),
+        };
+        Ok(wanted
+            .iter()
+            .find_map(|w| actions.iter().position(|(name, _, _)| name.eq_ignore_ascii_case(w)))
+            .map(|i| i as i32))
+    }
+
+    /// Poll `check` until it holds or SETTLE_TIMEOUT passes: apps apply changes asynchronously.
+    fn settles(&self, mut check: impl FnMut(&Self) -> bool) -> bool {
+        let deadline = Instant::now() + SETTLE_TIMEOUT;
+        loop {
+            if check(self) {
+                return true;
+            }
+            if Instant::now() >= deadline {
+                return false;
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    }
+
+    fn is_selected(&self, node: &NodeId) -> bool {
+        self.state(node).is_ok_and(|s| has_state(&s, STATE_SELECTED))
+    }
+
+    /// Select `index` through the Selection interface of `container`.
+    fn select_child(&self, container: &NodeId, index: i32) -> Result<(), BackendError> {
+        let ok: bool = self.call(container, SELECTION, "SelectChild", &(index,))?;
+        if ok {
+            Ok(())
+        } else {
+            Err(BackendError::Other("the app refused to select this item".into()))
+        }
+    }
+
+    fn select(&mut self, node: &NodeId) -> Result<ActionResult, BackendError> {
+        if self.is_selected(node) {
+            return Ok(ActionResult { route: ActionRoute::Semantic, effect: Effect::Confirmed });
+        }
+        let parent = self.parent_node(node)?;
+        if !self.interfaces(&parent).iter().any(|i| i == SELECTION) {
+            return Err(BackendError::Unsupported(
+                "this element's parent has no AT-SPI Selection interface; try click instead".into(),
+            ));
+        }
+        let index: i32 = self.call(node, ACCESSIBLE, "GetIndexInParent", &())?;
+        self.select_child(&parent, index)?;
+        let effect = if self.settles(|b| b.is_selected(node)) { Effect::Confirmed } else { Effect::SuspectedNoop };
+        Ok(ActionResult { route: ActionRoute::Semantic, effect })
+    }
+
+    /// Select the child (or grandchild, for a combobox's menu) named `option`.
+    fn select_option(&mut self, node: &NodeId, option: &str) -> Result<ActionResult, BackendError> {
+        let kids = self.children_of(node)?;
+        let mut seen = Vec::new();
+        let mut target = None;
+        for (i, k) in kids.iter().enumerate() {
+            let name = self.name_of(k);
+            if name == option {
+                target = Some((node.clone(), k.clone(), i as i32));
+                break;
+            }
+            seen.push(name);
+        }
+        if target.is_none() {
+            'outer: for k in &kids {
+                for (j, g) in self.children_of(k)?.iter().enumerate() {
+                    let name = self.name_of(g);
+                    if name == option {
+                        // A GTK combobox selects by the index in its menu; other containers select their own children.
+                        let combo = self.role_name(node).is_ok_and(|r| r == "combo box");
+                        target = Some((if combo { node.clone() } else { k.clone() }, g.clone(), j as i32));
+                        break 'outer;
+                    }
+                    seen.push(name);
+                }
+            }
+        }
+        let Some((container, item, index)) = target else {
+            seen.retain(|n| !n.is_empty());
+            return Err(BackendError::NoSuchOption {
+                option: option.to_string(),
+                options: seen.iter().map(|n| n.to_string()).collect(),
+            });
+        };
+        if !self.interfaces(&container).iter().any(|i| i == SELECTION) {
+            return Err(BackendError::Unsupported("this element has no AT-SPI Selection interface".into()));
+        }
+        self.select_child(&container, index)?;
+        // A list item reports itself selected; a combobox reports its selected option.
+        let confirmed = self
+            .settles(|b| b.is_selected(&item) || async_io::block_on(b.selected_name(node)).as_deref() == Some(option));
+        Ok(ActionResult {
+            route: ActionRoute::Semantic,
+            effect: if confirmed { Effect::Confirmed } else { Effect::SuspectedNoop },
+        })
+    }
+
+    fn expanded(&self, node: &NodeId) -> Result<Option<bool>, BackendError> {
+        let state = self.state(node)?;
+        if has_state(&state, STATE_EXPANDABLE) {
+            return Ok(Some(has_state(&state, STATE_EXPANDED)));
+        }
+        if POPUP_OWNERS.contains(&self.role_name(node)?.as_str()) {
+            return Ok(async_io::block_on(self.first_child_showing(node)));
+        }
+        Ok(None)
+    }
+
+    fn expand(&mut self, node: &NodeId, open: bool) -> Result<ActionResult, BackendError> {
+        let Some(now) = self.expanded(node)? else {
+            return Err(BackendError::Unsupported("this element cannot expand or collapse".into()));
+        };
+        if now == open {
+            return Ok(ActionResult { route: ActionRoute::Semantic, effect: Effect::Confirmed });
+        }
+        let popup = POPUP_OWNERS.contains(&self.role_name(node)?.as_str());
+        let mut route = ActionRoute::Semantic;
+        match self.action_named(node, EXPAND_ACTIONS)? {
+            Some(i) if !popup => {
+                let _: bool = self.call(node, ACTION, "DoAction", &(i,))?;
+            }
+            // A combobox's "press" toggles its menu; a menu's "click" only opens it.
+            _ if popup && (open || self.role_name(node)? == "combo box") => {
+                let i = self.click_action(node)?.ok_or_else(|| {
+                    BackendError::Unsupported("this element exposes no AT-SPI action to open it".into())
+                })?;
+                let _: bool = self.call(node, ACTION, "DoAction", &(i,))?;
+            }
+            _ if popup => {
+                // An open menu holds the keyboard grab: Escape closes it.
+                let (mods, keysym) = crate::keys::parse_chord("Escape").map_err(BackendError::Other)?;
+                self.generate_key(keysym, mods)?;
+                route = ActionRoute::ForegroundInput;
+            }
+            _ => return Err(BackendError::Unsupported("this element exposes no AT-SPI action to expand it".into())),
+        }
+        let effect = if self.settles(|b| b.expanded(node).ok().flatten() == Some(open)) {
+            Effect::Confirmed
+        } else {
+            Effect::SuspectedNoop
+        };
+        Ok(ActionResult { route, effect })
+    }
+
+    /// Set a slider's (or any Value element's) current value.
+    fn set_value(&mut self, node: &NodeId, text: &str) -> Result<ActionResult, BackendError> {
+        let wanted: f64 = text
+            .trim()
+            .parse()
+            .map_err(|_| BackendError::Unsupported(format!("a slider takes a number, not `{text}`")))?;
+        let value = zbus::zvariant::Value::from(wanted);
+        let _: () = self.call(node, PROPERTIES, "Set", &(VALUE, "CurrentValue", value))?;
+        // Apps clamp and round to their step, so read back what they settled on.
+        let confirmed =
+            self.settles(|b| async_io::block_on(b.current_value(node)).is_some_and(|v| (v - wanted).abs() < 1e-6));
+        let effect = if confirmed { Effect::Confirmed } else { Effect::SuspectedNoop };
+        Ok(ActionResult { route: ActionRoute::Semantic, effect })
     }
 
     fn store(
@@ -248,7 +515,7 @@ impl AtspiBackend {
         const KEY_SYM: u32 = 3;
         const LOCK_MODIFIERS: u32 = 5;
         const UNLOCK_MODIFIERS: u32 = 6;
-        let dec = node_id(REGISTRY, "/org/a11y/atspi/registry/deviceeventcontroller");
+        let dec = node_id(REGISTRY, DEVICE_EVENT_CONTROLLER_PATH);
         let send = |code: u32, kind: u32| -> Result<(), BackendError> {
             self.call::<_, ()>(&dec, DEVICE_EVENT_CONTROLLER, "GenerateKeyboardEvent", &(code as i32, "", kind))
                 .map_err(|e| match e {
@@ -285,7 +552,70 @@ impl AtspiBackend {
         self.call::<_, String>(node, TEXT, "GetText", &(0i32, -1i32)).ok()
     }
 
+    fn parent(&self, node: &NodeId) -> Option<NodeId> {
+        let (bus, path) = split(node).ok()?;
+        let reply = self
+            .conn
+            .call_method(Some(bus), path, Some("org.freedesktop.DBus.Properties"), "Get", &(ACCESSIBLE, "Parent"))
+            .ok()?;
+        let value: OwnedValue = reply.body().deserialize().ok()?;
+        let (bus, path) = <(String, OwnedObjectPath)>::try_from(value).ok()?;
+        (path.as_str() != NULL_PATH).then(|| node_id(&bus, path.as_str()))
+    }
+
+    /// The node's top-level window: its last ancestor below the application.
+    fn top_level(&self, node: &NodeId) -> NodeId {
+        let mut current = node.clone();
+        for _ in 0..MAX_DEPTH {
+            match self.parent(&current) {
+                Some(p) if !p.0.ends_with(ROOT_PATH) => current = p,
+                _ => break,
+            }
+        }
+        current
+    }
+
+    /// Click the centre of an element that has no AT-SPI action, with a pointer event that
+    /// the registry daemon injects through XTest. The real pointer moves.
+    fn pointer_click(&mut self, node: &NodeId) -> Result<ActionResult, BackendError> {
+        let info = async_io::block_on(self.fetch(node, self.interfaces.get(node).cloned()))?.0;
+        // The registry's own desktop extents are a fixed 1024x768, not the X screen, so
+        // the screen check is left to the window: the point must hit inside it.
+        let (x, y) = pantomima_core::pointer::click_point(info.bounds.as_ref(), &[])?;
+        let (x, y) = (x.round() as i32, y.round() as i32);
+        // Only the window is checked: AT-SPI hit tests ignore z-order (a GTK overlay
+        // reports the widget underneath), so they cannot tell whether something covers it.
+        let window = self.top_level(node);
+        let extents: Result<(i32, i32, i32, i32), _> = self.call(&window, COMPONENT, "GetExtents", &(SCREEN_COORDS,));
+        if let Ok((wx, wy, ww, wh)) = extents {
+            if ww > 0 && wh > 0 && (x < wx || y < wy || x >= wx + ww || y >= wy + wh) {
+                return Err(BackendError::NotActionable(format!(
+                    "the element's centre ({x}, {y}) is outside its window; scroll it into view"
+                )));
+            }
+        }
+        let dec = node_id(REGISTRY, DEVICE_EVENT_CONTROLLER_PATH);
+        // "b1c": press and release button 1 at (x, y).
+        self.call::<_, ()>(&dec, DEVICE_EVENT_CONTROLLER, "GenerateMouseEvent", &(x, y, "b1c")).map_err(
+            |e| match e {
+                BackendError::Gone => BackendError::Unsupported(
+                    "the AT-SPI registry cannot synthesize pointer input here (it needs X11 with XTest)".into(),
+                ),
+                other => other,
+            },
+        )?;
+        Ok(ActionResult { route: ActionRoute::ForegroundInput, effect: Effect::Unverifiable })
+    }
+
     fn click_action(&self, node: &NodeId) -> Result<Option<i32>, BackendError> {
+        // Asking an object without the interface makes ATK log a critical warning.
+        let has_action = match self.interfaces.get(node) {
+            Some(i) => i.iter().any(|i| i == ACTION),
+            None => self.interfaces(node).iter().any(|i| i == ACTION),
+        };
+        if !has_action {
+            return Ok(None);
+        }
         let actions: Vec<(String, String, String)> = match self.call(node, ACTION, "GetActions", &()) {
             Ok(a) => a,
             Err(BackendError::Gone) => return Ok(None),
@@ -387,17 +717,19 @@ impl Backend for AtspiBackend {
         self.last_action = Instant::now();
         match action {
             Action::Click => {
-                let index = self.click_action(node)?.ok_or_else(|| {
-                    BackendError::Unsupported(
-                        "this element exposes no AT-SPI action; pointer input is not implemented yet".into(),
-                    )
-                })?;
+                let Some(index) = self.click_action(node)? else {
+                    return self.pointer_click(node);
+                };
                 let ok: bool = self.call(node, ACTION, "DoAction", &(index,))?;
                 let effect = if ok { Effect::Unverifiable } else { Effect::SuspectedNoop };
                 Ok(ActionResult { route: ActionRoute::Semantic, effect })
             }
             Action::Fill(text) => {
-                if !self.interfaces(node).iter().any(|i| i == EDITABLE_TEXT) {
+                let interfaces = self.interfaces(node);
+                if !interfaces.iter().any(|i| i == EDITABLE_TEXT) && interfaces.iter().any(|i| i == VALUE) {
+                    return self.set_value(node, text);
+                }
+                if !interfaces.iter().any(|i| i == EDITABLE_TEXT) {
                     return Err(BackendError::Unsupported("this element is not editable text".into()));
                 }
                 let _: bool = self.call(node, EDITABLE_TEXT, "SetTextContents", &(text.as_str(),))?;
@@ -433,6 +765,20 @@ impl Backend for AtspiBackend {
                 self.generate_key(keysym, mods)?;
                 Ok(ActionResult { route: ActionRoute::ForegroundInput, effect: Effect::Unverifiable })
             }
+            Action::Select => self.select(node),
+            Action::SelectOption(option) => self.select_option(node, option),
+            Action::Expand => self.expand(node, true),
+            Action::Collapse => self.expand(node, false),
         }
+    }
+
+    /// Elements and windows alike are their screen extents, cut out of the root window.
+    fn capture(&mut self, node: &NodeId, _kind: CaptureKind) -> Result<Image, BackendError> {
+        let (x, y, width, height): (i32, i32, i32, i32) = self.call(node, COMPONENT, "GetExtents", &(0u32,))?;
+        if self.screen.is_none() {
+            self.screen = Some(crate::x11::Screen::connect()?);
+        }
+        let bounds = Rect { x: x as f64, y: y as f64, width: width as f64, height: height as f64 };
+        self.screen.as_ref().expect("connected above").capture(bounds)
     }
 }
