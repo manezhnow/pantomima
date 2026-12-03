@@ -117,6 +117,16 @@ await run.scenario('notepad', async () => {
   await run.step('the title shows the file name', () => win.name(), {
     expect: (t) => (t?.includes('note') ? undefined : `title is ${JSON.stringify(t)}`),
   });
+  // The recorder sees what a person does: real pointer input and value changes. The steps
+  // above use accessibility actions, which it does not see (and the Store Notepad's editor
+  // raises no value changes), so give it one real double click.
+  await run.step('double-click the editor with the pointer', () => editor.dblclick());
+  // Actions name their elements when they are read, so read them while Notepad is open;
+  // after it closes, its elements are gone and their actions are dropped.
+  const recorded =
+    (await run.step('read the recorded actions while Notepad is open', () => desktop.recordedActions(), {
+      expect: (a) => (a?.length ? undefined : 'recorded nothing'),
+    })) ?? [];
   await run.step('change the text, then close the window', async () => {
     await editor.fill('changed');
     return win.getByRole('button', { name: 'Close', exact: true }).first().click();
@@ -135,7 +145,7 @@ await run.scenario('notepad', async () => {
   if (asked === 'shown') await run.step("click Don't Save", () => prompt.getByRole('button', { name: "Don't Save" }).first().click());
   await run.step('Notepad exits', () => win.waitFor({ state: 'detached', timeout: 5000 }).then(() => 'gone'));
   await run.step('the recorder saw our actions', async () => {
-    const actions = await desktop.recordedActions();
+    const actions = [...recorded, ...(await desktop.recordedActions())];
     await desktop.stopRecording();
     run.save('notepad.recorded.json', JSON.stringify(actions, null, 2));
     return `${actions.length} actions: ${actions.map((a) => `${a.action} ${a.selector}`).join('; ')}`;
