@@ -8,11 +8,15 @@ import {
   Connection,
   Desktop,
   PantomimaError,
+  actionLine,
+  generateTest,
+  simplifyActions,
   isSessionRunning,
   serveSession,
   sessionSocketPath,
   type DriverOptions,
   type MouseButton,
+  type RecordedAction,
   type SessionInfo,
 } from 'pantomima';
 
@@ -24,6 +28,7 @@ Commands:
   launch <path> [-- args...]  Start an app, wait for its window and print its pid
   snapshot                    Print a YAML outline of the visible tree, with refs
   inspect                     Show the focused window's tree, live, with refs and selectors
+  codegen                     Record what you do in apps as a TypeScript test, until Ctrl+C
   click <selector>            Click the element the selector matches
                               (--button right|middle, --count 2 use the pointer)
   dblclick <selector>         Double-click the element with the pointer
@@ -42,11 +47,14 @@ Options:
   --scope <selector>          snapshot, inspect: limit to this element's subtree
   --depth <n>                 snapshot, inspect: levels to include
   --once                      inspect: print once and exit (the default when not on a terminal)
-  --interval <ms>             inspect: how often to refresh (default 1000)
+  --interval <ms>             inspect, codegen: how often to refresh (default 1000, 200)
+  --name <name>               codegen: the test's name (default \`recorded\`)
+  --duration <ms>             codegen: stop on its own after this long
   --timeout <ms>              Action timeout (default 5000)
   --button <name>             click: left (default), right or middle
   --count <n>                 click: clicks in a row, 1 to 3
-  -o, --output <file>         screenshot: where to write the PNG (default screenshot.png)
+  -o, --output <file>         screenshot: where to write the PNG (default screenshot.png);
+                              codegen: write the test here instead of to stdout
   --window                    screenshot: capture the top-level window or dialog the selector matches
   --session <name>            Use this session (default: \`default\`, if it is running)
   --no-session                Start a driver just for this command
@@ -62,6 +70,9 @@ stay under the session's control until \`pantomima session stop\` closes them.
 Inspect: on a terminal, \`inspect\` follows the focused window until Ctrl+C. Click
 the app you want to see; your terminal, focused when it starts, is skipped. Each line
 ends with a selector for that element that matches nothing else, to paste into tests.
+Codegen: records clicks, toggles, selections and text edits in every app except
+your terminal, and prints each action as it happens (to stderr). Inside a
+session it also records what other commands do, such as an agent's.
 Live inspection uses a driver of its own, so it never replaces a session's refs.
 Without a session each command starts its own driver, and \`launch\` leaves the
 app running on its own. Commands given --backend or --fixture never join a session.`;
@@ -85,6 +96,8 @@ export async function run(argv: string[], out: (s: string) => void = console.log
       'idle-timeout': { type: 'string' },
       once: { type: 'boolean', default: false },
       interval: { type: 'string' },
+      name: { type: 'string' },
+      duration: { type: 'string' },
       json: { type: 'boolean', default: false },
       help: { type: 'boolean', short: 'h', default: false },
     },
@@ -145,6 +158,17 @@ export async function run(argv: string[], out: (s: string) => void = console.log
           return 1;
         }
         print(inspection.text.trimEnd(), inspection);
+        break;
+      }
+      case 'codegen': {
+        const actions = await record(desktop, numberOption(values.interval) ?? 200, numberOption(values.duration));
+        const code = generateTest(actions, { name: values.name });
+        if (values.output) {
+          await writeFile(values.output, code);
+          print(`wrote ${simplifyActions(actions).length} actions to ${values.output}`, { output: values.output, actions });
+        } else {
+          print(code.trimEnd(), { code, actions });
+        }
         break;
       }
       case 'launch': {
@@ -249,6 +273,43 @@ function numberOption(v: string | undefined): number | undefined {
   const n = Number(v);
   if (!Number.isFinite(n) || n < 0) throw new UsageError(`expected a number, got \`${v}\``);
   return n;
+}
+
+/** Record until Ctrl+C (or `durationMs`), echoing each action to stderr. */
+async function record(desktop: Desktop, intervalMs: number, durationMs: number | undefined): Promise<RecordedAction[]> {
+  let stopped = false;
+  let wake = () => {};
+  const onSigint = () => {
+    stopped = true;
+    wake();
+  };
+  process.on('SIGINT', onSigint);
+  const deadline = durationMs !== undefined ? Date.now() + durationMs : Infinity;
+  const actions: RecordedAction[] = [];
+  try {
+    // Run by a person in a terminal, whatever has focus now is most likely that terminal.
+    const pid = process.stdin.isTTY ? (await desktop.inspect({ depth: 0 })).window?.pid : undefined;
+    await desktop.startRecording({ ignorePids: pid !== undefined ? [pid] : [] });
+    process.stderr.write('Recording. Use your apps, then press Ctrl+C.\n');
+    for (;;) {
+      for (const a of await desktop.recordedActions()) {
+        actions.push(a);
+        process.stderr.write(`  ${actionLine(a)}\n`);
+      }
+      if (stopped || Date.now() >= deadline) break;
+      await new Promise<void>((resolve) => {
+        const t = setTimeout(resolve, Math.min(intervalMs, Math.max(0, deadline - Date.now())));
+        wake = () => {
+          clearTimeout(t);
+          resolve();
+        };
+      });
+    }
+    await desktop.stopRecording();
+    return actions;
+  } finally {
+    process.off('SIGINT', onSigint);
+  }
 }
 
 /** Redraw the focused window's tree whenever it changes, until Ctrl+C. */

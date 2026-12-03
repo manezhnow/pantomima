@@ -22,6 +22,8 @@ mod ax;
 mod capture;
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 mod keys;
+#[cfg(target_os = "macos")]
+mod record;
 mod roles;
 
 pub use roles::map_role;

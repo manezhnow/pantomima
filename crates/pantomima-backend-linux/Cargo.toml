@@ -16,8 +16,12 @@ zbus = { version = "5", default-features = false, features = ["async-io", "block
 async-io = "2"
 futures-util = { version = "0.3", default-features = false, features = ["alloc"] }
 serde.workspace = true
-# Screenshots with GetImage on X11.
-x11rb = "0.13"
+# Screenshots with GetImage on X11; pointer clicks while recording from the X RECORD extension.
+x11rb = { version = "0.13", features = ["record"] }
 
 [dev-dependencies]
 png = "0.18"
+
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+# The recorder test clicks like a person, through the registry's mouse synthesis.
+zbus = { version = "5", default-features = false, features = ["async-io", "blocking-api"] }

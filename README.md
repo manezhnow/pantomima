@@ -84,6 +84,16 @@ pantomima inspect: window "Untitled - Notepad". Ctrl+C to stop.
   - button "Save" [ref=s2e3]  → role=button[name="Save"]
 ```
 
+`pantomima codegen` records what you do in your apps, clicks and text edits, and prints a
+test that replays it (`--output recorded.test.ts` writes it to a file):
+
+```console
+$ pantomima codegen
+Recording. Use your apps, then press Ctrl+C.
+  await desktop.locator('window="Untitled - Notepad" >> testid=editor').fill('hello');
+  await desktop.locator('window="Untitled - Notepad" >> role=button[name="Save"]').click();
+```
+
 Or give an agent the MCP server, which exposes the same engine as tools
 (`desktop_snapshot`, `desktop_click`, `desktop_fill`, `desktop_screenshot`, ...):
 

@@ -17,6 +17,8 @@ use pantomima_core::{Backend, BackendError};
 mod atspi;
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 mod keys;
+#[cfg(target_os = "linux")]
+mod record;
 mod roles;
 #[cfg(target_os = "linux")]
 mod x11;

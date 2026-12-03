@@ -17,6 +17,8 @@ use pantomima_core::{Backend, BackendError};
 
 #[cfg(target_os = "windows")]
 mod capture;
+#[cfg(target_os = "windows")]
+mod record;
 mod roles;
 #[cfg(target_os = "windows")]
 mod uia;

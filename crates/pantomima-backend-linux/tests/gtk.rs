@@ -11,9 +11,10 @@ use std::process::{Child, Command};
 use std::time::Duration;
 
 use pantomima_core::{
-    Action, Capture, CaptureKind, InspectOptions, MouseButton, Pointer, Session, SnapshotOptions, WaitState,
+    Action, Capture, CaptureKind, InspectOptions, MouseButton, Pointer, RecordOptions, Session, SnapshotOptions,
+    WaitState,
 };
-use pantomima_protocol::{ActionRoute, Effect, ErrorKind};
+use pantomima_protocol::{ActionRoute, Effect, ErrorKind, RecordedKind};
 
 const WINDOW: &str = r#"window="Pantomima Test App""#;
 /// How long a state read may wait for its element.
@@ -413,4 +414,56 @@ fn inspect_suggests_selectors_that_find_each_element() {
     // The test app's window is the only one, so it is the focused one too.
     let focused = s.inspect(&InspectOptions::default()).unwrap();
     assert_eq!(focused.window.map(|w| w.name), Some("Pantomima Test App".into()), "{}", focused.text);
+}
+
+/// Click like a person: a real (XTest) pointer click at the element's centre.
+fn mouse_click(s: &mut Session, selector: &str) {
+    let b = s.info(selector, T).unwrap().bounds.expect("bounds");
+    let (x, y) = ((b.x + b.width / 2.0) as i32, (b.y + b.height / 2.0) as i32);
+    let session = zbus::blocking::Connection::session().unwrap();
+    let address: String = session
+        .call_method(Some("org.a11y.Bus"), "/org/a11y/bus", Some("org.a11y.Bus"), "GetAddress", &())
+        .unwrap()
+        .body()
+        .deserialize()
+        .unwrap();
+    let a11y = zbus::blocking::connection::Builder::address(address.as_str()).unwrap().build().unwrap();
+    // Press and release at once: quicker than a person, so only X RECORD sees it.
+    for kind in ["b1p", "b1r"] {
+        a11y.call_method(
+            Some("org.a11y.atspi.Registry"),
+            "/org/a11y/atspi/registry/deviceeventcontroller",
+            Some("org.a11y.atspi.DeviceEventController"),
+            "GenerateMouseEvent",
+            &(x, y, kind),
+        )
+        .unwrap();
+    }
+}
+
+#[test]
+fn records_clicks_and_text_edits() {
+    if !enabled() {
+        return;
+    }
+    let (_app, mut s) = start();
+    s.start_recording(RecordOptions::default()).unwrap();
+    s.act(&within("role=textbox"), &Action::Fill("hello".into()), T).unwrap();
+    mouse_click(&mut s, &within(r#"role=button[name="Save"]"#));
+    let mut recorded = Vec::new();
+    let deadline = std::time::Instant::now() + Duration::from_secs(5);
+    while recorded.len() < 2 && std::time::Instant::now() < deadline {
+        recorded.extend(s.recorded_actions().unwrap());
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    let summary: Vec<(RecordedKind, String, Option<String>)> =
+        recorded.into_iter().map(|a| (a.action, a.selector, a.value)).collect();
+    assert_eq!(
+        summary,
+        vec![
+            (RecordedKind::Fill, within(r#"role=textbox[name="Text editor"]"#), Some("hello".into())),
+            (RecordedKind::Click, within(r#"role=button[name="Save"]"#), None),
+        ]
+    );
+    s.stop_recording();
 }

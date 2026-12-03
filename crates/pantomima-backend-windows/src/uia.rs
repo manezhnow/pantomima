@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
-use pantomima_core::{Action, Backend, BackendError, CaptureKind, Image, MouseButton, NodeId, Pointer};
+use pantomima_core::{Action, Backend, BackendError, CaptureKind, Image, MouseButton, NodeId, Pointer, UserEvent};
 use pantomima_protocol::{ActionResult, ActionRoute, Effect, ElementInfo, Rect, States};
 use uiautomation::core::UICacheRequest;
 use uiautomation::inputs::Keyboard;
@@ -94,6 +94,8 @@ pub struct UiaBackend {
     /// Elements seen so far, by runtime id, with their cached properties.
     elements: HashMap<String, Cached>,
     last_action: Instant,
+    recorder: Option<crate::record::Recorder>,
+    recorded: crate::record::Shared,
     /// Drop-down buttons of WinForms comboboxes, by the combobox's runtime id: once the
     /// drop-down is open, the walk can no longer reach the button.
     drop_buttons: std::cell::RefCell<HashMap<String, UIElement>>,
@@ -103,7 +105,7 @@ pub struct UiaBackend {
 // as multithreaded (MTA), where UIA interfaces are free-threaded.
 unsafe impl Send for UiaBackend {}
 
-fn err(e: uiautomation::Error) -> BackendError {
+pub(crate) fn err(e: uiautomation::Error) -> BackendError {
     // UIA_E_ELEMENTNOTAVAILABLE (0x80040201): the element is gone.
     if e.code() == 0x80040201u32 as i32 {
         BackendError::Gone
@@ -125,7 +127,7 @@ fn win_err(context: &str) -> impl Fn(windows::core::Error) -> BackendError + '_ 
 }
 
 /// `CUIAutomation8` (Windows 8+) supports timeouts; fall back to `CUIAutomation`.
-fn create_automation() -> Result<UIAutomation, BackendError> {
+pub(crate) fn create_automation() -> Result<UIAutomation, BackendError> {
     unsafe {
         // S_FALSE (already initialized) is fine; a different apartment is not.
         CoInitializeEx(None, COINIT_MULTITHREADED).ok().map_err(win_err("cannot initialize COM"))?;
@@ -142,7 +144,7 @@ fn create_automation() -> Result<UIAutomation, BackendError> {
     }
 }
 
-fn cache_request(automation: &UIAutomation, scope: TreeScope) -> Result<UICacheRequest, BackendError> {
+pub(crate) fn cache_request(automation: &UIAutomation, scope: TreeScope) -> Result<UICacheRequest, BackendError> {
     let request = automation.create_cache_request().map_err(err)?;
     for p in PROPERTIES {
         request.add_property(*p).map_err(err)?;
@@ -257,6 +259,8 @@ impl UiaBackend {
             element_request,
             elements: HashMap::new(),
             last_action: Instant::now(),
+            recorder: None,
+            recorded: Default::default(),
             drop_buttons: Default::default(),
         })
     }
@@ -619,6 +623,36 @@ impl Backend for UiaBackend {
             },
             bounds,
         })
+    }
+
+    fn start_recording(&mut self) -> Result<(), BackendError> {
+        if self.recorder.is_none() {
+            self.recorded.lock().unwrap_or_else(|p| p.into_inner()).clear();
+            self.recorder =
+                Some(crate::record::Recorder::start(&self.automation, &self.element_request, self.recorded.clone())?);
+        }
+        Ok(())
+    }
+
+    fn user_events(&mut self) -> Result<Vec<UserEvent>, BackendError> {
+        let seen = std::mem::take(&mut *self.recorded.lock().unwrap_or_else(|p| p.into_inner()));
+        let now = Instant::now();
+        if !seen.is_empty() {
+            // The app changed under us; what we cached may be stale.
+            self.last_action = now;
+        }
+        Ok(seen
+            .into_iter()
+            .filter_map(|crate::record::Seen(element, kind)| {
+                let id = runtime_id(&element)?;
+                self.elements.insert(id.clone(), Cached { element, fetched: now });
+                Some(UserEvent { node: NodeId(id), kind })
+            })
+            .collect())
+    }
+
+    fn stop_recording(&mut self) {
+        self.recorder = None;
     }
 
     /// The foreground window (GetForegroundWindow), as UI Automation sees it.

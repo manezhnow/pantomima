@@ -1,6 +1,6 @@
 use std::time::{Duration, Instant};
 
-use pantomima_core::{Action, Backend, BackendError, CaptureKind, Image, MouseButton, NodeId, Pointer};
+use pantomima_core::{Action, Backend, BackendError, CaptureKind, Image, MouseButton, NodeId, Pointer, UserEvent};
 use pantomima_protocol::{ActionResult, ActionRoute, Effect, ElementInfo, Rect, Role, States};
 use zbus::blocking::Connection;
 use zbus::zvariant::{OwnedObjectPath, OwnedValue};
@@ -80,12 +80,14 @@ pub struct AtspiBackend {
     interfaces: std::collections::HashMap<NodeId, Vec<String>>,
     /// Process id of each app's bus name; it never changes while the name exists.
     pids: std::collections::HashMap<String, Option<u32>>,
+    address: String,
+    recorder: Option<crate::record::Recorder>,
     /// The X server, connected on the first screenshot.
     screen: Option<crate::x11::Screen>,
 }
 
 /// A node is the D-Bus name of the app that owns it plus its object path.
-fn node_id(bus: &str, path: &str) -> NodeId {
+pub(crate) fn node_id(bus: &str, path: &str) -> NodeId {
     NodeId(format!("{bus}|{path}"))
 }
 
@@ -131,6 +133,8 @@ impl AtspiBackend {
             last_action: Instant::now(),
             interfaces: Default::default(),
             pids: Default::default(),
+            address,
+            recorder: None,
             screen: None,
         })
     }
@@ -729,6 +733,26 @@ impl Backend for AtspiBackend {
             .zip(states)
             .find(|(_, s)| s.as_ref().is_ok_and(|s| s.first().is_some_and(|w| w & (1 << STATE_ACTIVE) != 0)))
             .map(|(r, _)| r))
+    }
+
+    fn start_recording(&mut self) -> Result<(), BackendError> {
+        if self.recorder.is_none() {
+            self.recorder = Some(crate::record::Recorder::start(&self.address)?);
+        }
+        Ok(())
+    }
+
+    fn user_events(&mut self) -> Result<Vec<UserEvent>, BackendError> {
+        let events = self.recorder.as_ref().map(|r| r.take()).unwrap_or_default();
+        if !events.is_empty() {
+            // The app changed under us; what we prefetched may be stale.
+            self.last_action = Instant::now();
+        }
+        Ok(events)
+    }
+
+    fn stop_recording(&mut self) {
+        self.recorder = None;
     }
 
     fn info(&mut self, node: &NodeId) -> Result<ElementInfo, BackendError> {

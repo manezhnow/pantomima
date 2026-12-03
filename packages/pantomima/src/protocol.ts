@@ -87,6 +87,16 @@ export interface Inspection {
   text: string;
 }
 
+/** One thing a person did while recording (`recorder.poll`). */
+export interface RecordedAction {
+  action: 'click' | 'fill';
+  /** Matched the element, and only it, when the action was seen. */
+  selector: string;
+  /** The text, for `fill`. */
+  value?: string;
+  info: ElementInfo;
+}
+
 export interface Hello {
   protocolVersion: number;
   driverVersion: string;

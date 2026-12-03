@@ -28,6 +28,9 @@ prints the reason to stderr and exits with code 2.
 | `app.close` | `{ pid }` | `{ exitCode }` (`null` when killed by a signal) |
 | `snapshot` | `{ scope?: selector, depth?: number }` | `{ snapshotId, text }` |
 | `inspect` | `{ scope?: selector, depth?: number, ignorePids?: number[] }` | `Inspection` (see below) |
+| `recorder.start` | `{ ignorePids?: number[] }` | `null`; starts recording what a person does |
+| `recorder.poll` | none | `RecordedAction[]` since the last poll (see below) |
+| `recorder.stop` | none | `null` |
 | `locator.count` | `{ selector }` | `number` |
 | `locator.info` | `{ selector, timeoutMs? }` | `ElementInfo` of the single match; waits for a match like actions do, `timeoutMs: 0` reads once |
 | `locator.click` | `{ selector, button?: left\|right\|middle, clickCount?: 1-3, timeoutMs? }` | `ActionResult` |
@@ -210,6 +213,28 @@ focused application's `AXFocusedWindow`, the AT-SPI window with the `active` sta
 else the first visible window that reports focus, or else the first visible window. While
 a window of a process in `ignorePids` has focus (the terminal running the inspector), the
 window inspected last is inspected again; with none, `window` is absent and `elements` empty.
+
+## Recording
+
+Between `recorder.start` and `recorder.stop` the driver listens to what a person does in
+any app, except in processes listed in `ignorePids` (the recorder's own terminal), and
+`recorder.poll` returns it as actions on selectors chosen the way `inspect` chooses them:
+
+```json
+[
+  { "action": "fill", "selector": "window=\"Untitled - Notepad\" >> testid=editor", "value": "hello", "info": { "...": "..." } },
+  { "action": "click", "selector": "window=\"Untitled - Notepad\" >> testid=save", "info": { "...": "..." } }
+]
+```
+
+Clicks are left button presses and releases at about the same point, on the element
+under the press: from a low-level mouse hook and `ElementFromPoint` on Windows, a
+listen-only `CGEventTap` and `AXUIElementCopyElementAtPosition` on macOS, and the X
+RECORD extension (or the AT-SPI registry's `mouse:button` events) with
+`GetAccessibleAtPoint` on Linux. Text edits come from UI Automation `Value` property
+changes, `AXValueChanged` notifications and AT-SPI `object:text-changed` events; several
+edits of one field in a row become one `fill` with the latest text. Key presses are not
+recorded yet. Polling while not recording fails with `invalid_params`.
 
 ## Errors
 

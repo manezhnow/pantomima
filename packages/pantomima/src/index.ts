@@ -2,7 +2,7 @@ import { Connection, PantomimaError, type DriverOptions } from './connection.js'
 import { sessionSocketPath } from './session.js';
 import { Locator, Scope, quote, type TextOptions } from './locator.js';
 import { App, type LaunchOptions } from './app.js';
-import type { ElementInfo, Hello, Inspection, Launched, Snapshot } from './protocol.js';
+import type { ElementInfo, Hello, Inspection, Launched, RecordedAction, Snapshot } from './protocol.js';
 
 export { App, type LaunchOptions } from './app.js';
 
@@ -21,6 +21,7 @@ export {
   type WaitForOptions,
 } from './locator.js';
 export * from './protocol.js';
+export { actionLine, generateTest, simplifyActions, type GenerateOptions } from './codegen.js';
 
 export {
   isSessionRunning,
@@ -143,6 +144,23 @@ export class Desktop extends Scope {
       depth: options.depth,
       ignorePids: options.ignorePids ?? [],
     });
+  }
+
+  /**
+   * Start recording what a person does in any app (clicks, toggles, selections,
+   * text edits), except in the processes in `ignorePids`. Read it with `recordedActions`.
+   */
+  async startRecording(options: { ignorePids?: number[] } = {}): Promise<void> {
+    await this.connection.send('recorder.start', { ignorePids: options.ignorePids ?? [] });
+  }
+
+  /** Actions recorded since the last call, oldest first, each with a unique selector. */
+  recordedActions(): Promise<RecordedAction[]> {
+    return this.connection.send('recorder.poll');
+  }
+
+  async stopRecording(): Promise<void> {
+    await this.connection.send('recorder.stop');
   }
 
   close(): Promise<void> {

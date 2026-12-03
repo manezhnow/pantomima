@@ -8,10 +8,12 @@ pub mod backend;
 pub mod engine;
 pub mod inspect;
 pub mod pointer;
+pub mod record;
 pub mod selector;
 
-pub use backend::{Action, Backend, BackendError, CaptureKind, Image, NodeId, Pointer};
+pub use backend::{Action, Backend, BackendError, CaptureKind, Image, NodeId, Pointer, UserEvent, UserEventKind};
 pub use engine::{Capture, EngineError, Session, SnapshotOptions, WaitState, DEFAULT_TIMEOUT};
 pub use inspect::InspectOptions;
 pub use pantomima_protocol::MouseButton;
+pub use record::RecordOptions;
 pub use selector::{Selector, SelectorError};

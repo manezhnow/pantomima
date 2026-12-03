@@ -10,9 +10,10 @@ use std::process::{Child, Command};
 use std::time::{Duration, Instant};
 
 use pantomima_core::{
-    Action, Capture, CaptureKind, InspectOptions, MouseButton, Pointer, Session, SnapshotOptions, WaitState,
+    Action, Capture, CaptureKind, InspectOptions, MouseButton, Pointer, RecordOptions, Session, SnapshotOptions,
+    WaitState,
 };
-use pantomima_protocol::{ActionRoute, Effect, ErrorKind};
+use pantomima_protocol::{ActionRoute, Effect, ErrorKind, RecordedKind};
 
 const WINDOW: &str = r#"window="Pantomima Test App""#;
 /// How long a state read may wait for its element.
@@ -409,4 +410,39 @@ fn inspect_suggests_selectors_that_find_each_element() {
     // Which window has focus on a CI runner is up to the runner; asking must work.
     let focused = s.focused_window().unwrap();
     eprintln!("focused window: {:?}", focused.map(|_| s.inspect(&InspectOptions::default()).unwrap().window));
+}
+
+#[test]
+fn records_clicks_and_text_edits() {
+    if !enabled() {
+        return;
+    }
+    let (_app, mut s) = start();
+    s.start_recording(RecordOptions::default()).unwrap();
+    s.act(&within("role=textbox"), &Action::Fill("hello".into()), T).unwrap();
+    // Click like a person: real (SendInput) pointer input at the button's centre.
+    let b = s.info(&within(r#"role=button[name="Save"]"#), T).unwrap().bounds.expect("bounds");
+    let centre = uiautomation::types::Point::new((b.x + b.width / 2.0) as i32, (b.y + b.height / 2.0) as i32);
+    uiautomation::inputs::Mouse::new().click(&centre).unwrap();
+
+    let mut recorded = Vec::new();
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while recorded.len() < 2 && Instant::now() < deadline {
+        recorded.extend(s.recorded_actions().unwrap());
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    let summary: Vec<(RecordedKind, String, Option<String>)> =
+        recorded.iter().map(|a| (a.action, a.info.name.clone(), a.value.clone())).collect();
+    assert_eq!(
+        summary,
+        vec![
+            (RecordedKind::Fill, "Text editor".into(), Some("hello".into())),
+            (RecordedKind::Click, "Save".into(), None),
+        ],
+        "{recorded:#?}"
+    );
+    for a in &recorded {
+        assert_eq!(s.count(&a.selector).unwrap(), 1, "{}", a.selector);
+    }
+    s.stop_recording();
 }

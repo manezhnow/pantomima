@@ -72,6 +72,22 @@ describe('pantomima CLI', () => {
     assert.equal((await capture(['count', 'app=202 >> role=button'])).text, '1');
   });
 
+  it('codegen records what other commands do in the session', async () => {
+    const session = ['--session', `cli-codegen-${process.pid}`];
+    await capture(['session', 'start', ...session]);
+    try {
+      const recording = capture(['codegen', '--duration', '1500', '--interval', '50', '--json', ...session]);
+      await new Promise((r) => setTimeout(r, 400));
+      assert.equal((await capture(['fill', 'testid=editor', 'hi', ...session])).code, 0);
+      assert.equal((await capture(['click', 'testid=save', ...session])).code, 0);
+      const { code } = JSON.parse((await recording).text);
+      assert.match(code, /await desktop\.locator\('window="Untitled - Notepad" >> testid=editor'\)\.fill\('hi'\);\n/);
+      assert.match(code, /await desktop\.locator\('window="Untitled - Notepad" >> testid=save'\)\.click\(\);\n/);
+    } finally {
+      await capture(['session', 'stop', ...session]);
+    }
+  });
+
   it('screenshot writes a PNG of the element or its window', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'pantomima-cli-'));
     const file = join(dir, 'save.png');

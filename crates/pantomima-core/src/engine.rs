@@ -96,11 +96,20 @@ pub struct Session {
     refs: HashMap<String, NodeId>,
     /// The window the last `inspect` showed, for when focus moves to an ignored one.
     pub(crate) last_inspected: Option<NodeId>,
+    /// Set while recording user actions.
+    pub(crate) recording: Option<crate::record::Recording>,
 }
 
 impl Session {
     pub fn new(backend: Box<dyn Backend>) -> Self {
-        Session { backend, snapshot_seq: 0, latest_snapshot: None, refs: HashMap::new(), last_inspected: None }
+        Session {
+            backend,
+            snapshot_seq: 0,
+            latest_snapshot: None,
+            refs: HashMap::new(),
+            last_inspected: None,
+            recording: None,
+        }
     }
 
     pub fn backend_name(&self) -> &'static str {

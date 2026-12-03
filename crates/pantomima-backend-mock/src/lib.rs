@@ -5,7 +5,7 @@
 
 use std::time::{Duration, Instant};
 
-use pantomima_core::{Action, Backend, BackendError, CaptureKind, Image, NodeId, Pointer};
+use pantomima_core::{Action, Backend, BackendError, CaptureKind, Image, NodeId, Pointer, UserEvent, UserEventKind};
 use pantomima_protocol::{ActionResult, ActionRoute, Effect, ElementInfo, Rect, Role, States};
 use serde::Deserialize;
 
@@ -104,13 +104,20 @@ pub struct MockBackend {
     started: Instant,
     /// Every action performed, for assertions in tests.
     pub log: Vec<String>,
+    /// While recording, actions are reported back as if a person had done them.
+    recording: Option<Vec<UserEvent>>,
 }
 
 impl MockBackend {
     pub fn from_json(json: &str) -> Result<Self, String> {
         let fixture: Fixture = serde_json::from_str(json).map_err(|e| format!("invalid fixture: {e}"))?;
-        let mut backend =
-            MockBackend { nodes: Vec::new(), roots: Vec::new(), started: Instant::now(), log: Vec::new() };
+        let mut backend = MockBackend {
+            nodes: Vec::new(),
+            roots: Vec::new(),
+            started: Instant::now(),
+            log: Vec::new(),
+            recording: None,
+        };
         for w in fixture.windows {
             let id = backend.add(w, None, None);
             backend.roots.push(id);
@@ -208,9 +215,36 @@ impl Backend for MockBackend {
         })
     }
 
+    fn start_recording(&mut self) -> Result<(), BackendError> {
+        self.recording = Some(Vec::new());
+        Ok(())
+    }
+
+    fn user_events(&mut self) -> Result<Vec<UserEvent>, BackendError> {
+        Ok(self.recording.as_mut().map(std::mem::take).unwrap_or_default())
+    }
+
+    fn stop_recording(&mut self) {
+        self.recording = None;
+    }
+
     fn perform(&mut self, node: &NodeId, action: &Action) -> Result<ActionResult, BackendError> {
         let i = self.idx(node)?;
         self.log.push(format!("{action:?} on {}", self.nodes[i].name));
+        if let Some(events) = &mut self.recording {
+            let toggles = self.nodes[i].on_click.as_ref().is_some_and(|c| c.toggle);
+            let kinds: &[UserEventKind] = match action {
+                Action::Click if toggles => &[UserEventKind::Clicked, UserEventKind::Toggled],
+                Action::Click => &[UserEventKind::Clicked],
+                // One change per character, like a person typing.
+                Action::Fill(_) => &[UserEventKind::ValueChanged, UserEventKind::ValueChanged],
+                Action::Select => &[UserEventKind::Selected],
+                Action::Press(_) | Action::SelectOption(_) | Action::Expand | Action::Collapse | Action::Pointer(_) => {
+                    &[]
+                }
+            };
+            events.extend(kinds.iter().map(|&kind| UserEvent { node: node.clone(), kind }));
+        }
         match action {
             Action::Click => {
                 if let Some(on_click) = self.nodes[i].on_click.clone() {
