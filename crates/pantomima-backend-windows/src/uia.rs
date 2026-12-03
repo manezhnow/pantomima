@@ -1025,7 +1025,7 @@ impl Backend for UiaBackend {
                 if !e.has_keyboard_focus().unwrap_or(false) {
                     e.set_focus().map_err(err)?;
                 }
-                Keyboard::new()
+                keyboard()
                     .send_keys(&to_send_keys(key)?)
                     .map_err(|e| BackendError::Other(format!("SendInput: {e}")))?;
                 Ok(ActionResult { route: ActionRoute::ForegroundInput, effect: Effect::Unverifiable })
@@ -1083,6 +1083,14 @@ impl Backend for UiaBackend {
     }
 }
 
+/// Keys of one chord in a single `SendInput` call, as a person's keyboard delivers them: with
+/// no interval, the crate hands all the events of a key group to one `SendInput`. Its default
+/// sends each key down and up on its own with 50 ms between them: 200 ms for `Mod+End`, which
+/// made every `press` the slowest part of its step.
+fn keyboard() -> Keyboard {
+    Keyboard::new().interval(0)
+}
+
 /// Pick `option` in a closed drop-down list combobox with Home and Down, reading its value
 /// after each key. Each key selects an item, as a person's would.
 fn keyboard_select(e: &UIElement, option: &str) -> Result<ActionResult, BackendError> {
@@ -1095,7 +1103,7 @@ fn keyboard_select(e: &UIElement, option: &str) -> Result<ActionResult, BackendE
         return Ok(ActionResult { route: ActionRoute::ForegroundInput, effect: Effect::Confirmed });
     }
     e.set_focus().map_err(err)?;
-    let keyboard = Keyboard::new();
+    let keyboard = keyboard();
     let press = |k: &str| keyboard.send_keys(k).map_err(|e| BackendError::Other(format!("SendInput: {e}")));
     // Wait for the combobox to show a value other than `before`.
     let changed = |before: &str| -> String {
