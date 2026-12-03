@@ -1080,15 +1080,16 @@ impl Backend for UiaBackend {
     }
 }
 
-/// Pick `option` in a closed drop-down list combobox with Home and Down, reading its value
-/// after each key. Each key selects an item, as a person's would.
-/// Keys of one chord in a single `SendInput` call, as a person's keyboard delivers them. The
-/// crate's default sends each key down and up on its own with 50 ms between them: 200 ms for
-/// `Mod+End`, which made every `press` the slowest part of its step.
+/// Keys of one chord in a single `SendInput` call, as a person's keyboard delivers them: with
+/// no interval, the crate hands all the events of a key group to one `SendInput`. Its default
+/// sends each key down and up on its own with 50 ms between them: 200 ms for `Mod+End`, which
+/// made every `press` the slowest part of its step.
 fn keyboard() -> Keyboard {
     Keyboard::new().interval(0)
 }
 
+/// Pick `option` in a closed drop-down list combobox with Home and Down, reading its value
+/// after each key. Each key selects an item, as a person's would.
 fn keyboard_select(e: &UIElement, option: &str) -> Result<ActionResult, BackendError> {
     let value = e
         .get_pattern::<UIValuePattern>()
