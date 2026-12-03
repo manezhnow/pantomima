@@ -437,6 +437,10 @@
     "Launched": {
       "description": "What `app.launch` returns.",
       "properties": {
+        "handedOff": {
+          "description": "The launcher handed off to another process (`calc.exe` starting the Store Calculator):\n`pid` is that process, which the driver did not start, so `app.close` cannot stop it.",
+          "type": "boolean"
+        },
         "pid": {
           "format": "uint32",
           "minimum": 0,

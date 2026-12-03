@@ -166,7 +166,9 @@ public enum ErrorKind
 }
 
 /// <summary>A launched app, as <c>app.launch</c> returns it.</summary>
-public sealed record Launched(int Pid, ElementInfo? Window);
+/// <param name="HandedOff">The launcher handed off to another process: <c>Pid</c> is that
+/// process, which the driver did not start, so <c>app.close</c> cannot stop it.</param>
+public sealed record Launched(int Pid, ElementInfo? Window, bool HandedOff = false);
 
 /// <summary>A stopped app, as <c>app.close</c> returns it.</summary>
 /// <param name="ExitCode"><c>null</c> when the app was killed by a signal.</param>
