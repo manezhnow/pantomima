@@ -47,6 +47,7 @@ const COMBOBOX: i32 = 50003;
 const MENU_ITEM: i32 = 50011;
 const SLIDER: i32 = 50015;
 const WINDOW: i32 = 50032;
+const DOCUMENT: i32 = 50030;
 /// List, tree and data grid items: Invoke on them is a double click (7-Zip opens the file,
 /// regedit expands the key), so a click selects them like a single click does.
 const ITEMS: &[i32] = &[50007, 50024, 50029];
@@ -79,6 +80,7 @@ const PROPERTIES: &[UIProperty] = &[
     UIProperty::HasKeyboardFocus,
     UIProperty::IsValuePatternAvailable,
     UIProperty::ValueValue,
+    UIProperty::ValueIsReadOnly,
     UIProperty::IsTogglePatternAvailable,
     UIProperty::ToggleToggleState,
     UIProperty::IsExpandCollapsePatternAvailable,
@@ -759,8 +761,19 @@ impl Backend for UiaBackend {
     fn info(&mut self, node: &NodeId) -> Result<ElementInfo, BackendError> {
         let e = self.fresh(node)?;
         let control_type = cached_i32(&e, UIProperty::ControlType).ok_or(BackendError::Gone)?;
-        let role = map_control_type(control_type);
         let has = |p| cached_bool(&e, p).unwrap_or(false);
+        // An editable document (the RichEdit editor of the new Notepad, WordPad) is a text box
+        // to the person typing into it. A read-only one (a browser page) stays a pane.
+        let role = match map_control_type(control_type) {
+            pantomima_protocol::Role::Pane
+                if control_type == DOCUMENT
+                    && has(UIProperty::IsValuePatternAvailable)
+                    && !has(UIProperty::ValueIsReadOnly) =>
+            {
+                pantomima_protocol::Role::Textbox
+            }
+            r => r,
+        };
         let value = if has(UIProperty::IsRangeValuePatternAvailable) && role != pantomima_protocol::Role::Textbox {
             cached_f64(&e, UIProperty::RangeValueValue).map(format_number)
         } else {
