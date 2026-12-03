@@ -140,8 +140,11 @@ pub struct UiaBackend {
 unsafe impl Send for UiaBackend {}
 
 pub(crate) fn err(e: uiautomation::Error) -> BackendError {
-    // UIA_E_ELEMENTNOTAVAILABLE (0x80040201): the element is gone.
-    if e.code() == 0x80040201u32 as i32 {
+    // UIA_E_ELEMENTNOTAVAILABLE (0x80040201): the element is gone. So is one whose process
+    // has exited: calls then fail with E_UNEXPECTED ("Catastrophic failure", seen after the
+    // Store Notepad closed), RPC_E_DISCONNECTED or RPC_S_SERVER_UNAVAILABLE.
+    const GONE: [u32; 4] = [0x80040201, 0x8000FFFF, 0x80010108, 0x800706BA];
+    if GONE.iter().any(|c| e.code() == *c as i32) {
         BackendError::Gone
     } else if e.code() == 0x80131505u32 as i32 {
         // UIA_E_TIMEOUT: the app's UI thread did not answer, for example while it builds a big list.
