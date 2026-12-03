@@ -358,7 +358,7 @@ impl Session {
         let mut text = String::new();
         let mut counter = 0u64;
         for root in &roots {
-            self.render(root, 0, options.depth, &id, &mut counter, &mut refs, &mut text)?;
+            self.render(root, options.depth, &id, &mut counter, &mut refs, &mut text)?;
         }
         self.set_refs(&id, refs);
         Ok(Snapshot { snapshot_id: id, text })
@@ -375,39 +375,43 @@ impl Session {
         self.latest_snapshot = Some(id.to_string());
     }
 
-    #[allow(clippy::too_many_arguments)]
+    /// Append the outline of `root`'s visible subtree to `out`, recording a ref per element.
     fn render(
         &mut self,
-        node: &NodeId,
-        level: usize,
+        root: &NodeId,
         max_depth: Option<usize>,
         snapshot_id: &str,
         counter: &mut u64,
         refs: &mut HashMap<String, NodeId>,
         out: &mut String,
     ) -> Result<(), EngineError> {
-        let info = self.backend.info(node)?;
-        if !info.states.visible {
-            return Ok(());
-        }
-        *counter += 1;
-        let r = format!("{snapshot_id}e{counter}");
-        refs.insert(r.clone(), node.clone());
+        let tree = self.backend.subtree(root, max_depth)?;
+        // Depth of the hidden element whose subtree is being skipped.
+        let mut hidden: Option<usize> = None;
+        for (i, t) in tree.iter().enumerate() {
+            match hidden {
+                Some(h) if t.depth > h => continue,
+                _ => hidden = None,
+            }
+            if !t.info.states.visible {
+                hidden = Some(t.depth);
+                continue;
+            }
+            *counter += 1;
+            let r = format!("{snapshot_id}e{counter}");
+            refs.insert(r.clone(), t.node.clone());
+            let has_children = tree.get(i + 1).is_some_and(|next| next.depth > t.depth);
 
-        let children = if max_depth.is_none_or(|d| level < d) { self.backend.children(node)? } else { Vec::new() };
-
-        out.push_str(&"  ".repeat(level));
-        out.push_str("- ");
-        out.push_str(&outline(&info));
-        out.push_str(&format!(" [ref={r}]"));
-        if let Some(v) = info.value.as_deref().filter(|v| !v.is_empty()) {
-            out.push_str(&format!(": {}", quote(v)));
-        } else if !children.is_empty() {
-            out.push(':');
-        }
-        out.push('\n');
-        for c in &children {
-            self.render(c, level + 1, max_depth, snapshot_id, counter, refs, out)?;
+            out.push_str(&"  ".repeat(t.depth));
+            out.push_str("- ");
+            out.push_str(&outline(&t.info));
+            out.push_str(&format!(" [ref={r}]"));
+            if let Some(v) = t.info.value.as_deref().filter(|v| !v.is_empty()) {
+                out.push_str(&format!(": {}", quote(v)));
+            } else if has_children {
+                out.push(':');
+            }
+            out.push('\n');
         }
         Ok(())
     }
@@ -463,23 +467,15 @@ impl Session {
         out: &mut Vec<NodeId>,
         seen: &mut std::collections::HashSet<NodeId>,
     ) -> Result<(), EngineError> {
-        if include_self {
-            let info = match self.backend.info(node) {
-                Ok(i) => i,
-                Err(BackendError::Gone) => return Ok(()),
-                Err(e) => return Err(e.into()),
-            };
-            if part.matches(&info) && seen.insert(node.clone()) {
-                out.push(node.clone());
-            }
-        }
-        let children = match self.backend.children(node) {
-            Ok(c) => c,
+        let tree = match self.backend.subtree(node, None) {
+            Ok(t) => t,
             Err(BackendError::Gone) => return Ok(()),
             Err(e) => return Err(e.into()),
         };
-        for c in &children {
-            self.walk(c, part, true, out, seen)?;
+        for t in tree.into_iter().skip(usize::from(!include_self)) {
+            if part.matches(&t.info) && seen.insert(t.node.clone()) {
+                out.push(t.node);
+            }
         }
         Ok(())
     }

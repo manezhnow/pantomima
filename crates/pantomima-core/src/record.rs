@@ -9,7 +9,7 @@ use pantomima_protocol::{ErrorKind, RecordedAction, RecordedKind, Role};
 
 use crate::backend::{BackendError, NodeId, UserEvent, UserEventKind};
 use crate::engine::{EngineError, Session};
-use crate::inspect::{suggest, Item};
+use crate::inspect::suggest;
 
 #[derive(Debug, Clone, Default)]
 pub struct RecordOptions {
@@ -88,8 +88,7 @@ impl Session {
             }
         }
         for root in roots {
-            let mut items: Vec<Item> = Vec::new();
-            self.collect(&root, 0, true, None, &mut items)?;
+            let items = self.collect(&root, None)?;
             let Some(i) = items.iter().position(|it| it.node == *node) else { continue };
             let window = items[0].info.clone();
             let base = self.window_selector(&root, &window)?;

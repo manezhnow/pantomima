@@ -90,8 +90,7 @@ impl Session {
             return Ok(Inspection { snapshot_id: id, window: None, elements: Vec::new(), text: String::new() });
         };
 
-        let mut items = Vec::new();
-        self.collect(&root, 0, true, options.depth, &mut items)?;
+        let items = self.collect(&root, options.depth)?;
         let Some(window) = items.first().map(|i| i.info.clone()) else {
             self.set_refs(&id, HashMap::new());
             return Ok(Inspection { snapshot_id: id, window: None, elements: Vec::new(), text: String::new() });
@@ -133,33 +132,35 @@ impl Session {
         Ok(Inspection { snapshot_id: id, window: Some(window), elements, text })
     }
 
-    /// Every element under `node`, hidden ones included: queries match those too.
-    pub(crate) fn collect(
-        &mut self,
-        node: &NodeId,
-        depth: usize,
-        parent_shown: bool,
-        max_depth: Option<usize>,
-        items: &mut Vec<Item>,
-    ) -> Result<(), EngineError> {
-        let info = match self.backend.info(node) {
-            Ok(i) => i,
-            Err(BackendError::Gone) => return Ok(()),
+    /// `node` and every element under it, hidden ones included: queries match those too.
+    /// Empty when `node` is gone.
+    pub(crate) fn collect(&mut self, node: &NodeId, max_depth: Option<usize>) -> Result<Vec<Item>, EngineError> {
+        let tree = match self.backend.subtree(node, None) {
+            Ok(t) => t,
+            Err(BackendError::Gone) => return Ok(Vec::new()),
             Err(e) => return Err(e.into()),
         };
-        let shown = parent_shown && info.states.visible && max_depth.is_none_or(|d| depth <= d);
-        let index = items.len();
-        items.push(Item { node: node.clone(), info, depth, end: 0, shown });
-        let children = match self.backend.children(node) {
-            Ok(c) => c,
-            Err(BackendError::Gone) => Vec::new(),
-            Err(e) => return Err(e.into()),
-        };
-        for c in &children {
-            self.collect(c, depth + 1, shown, max_depth, items)?;
+        let mut items: Vec<Item> = Vec::with_capacity(tree.len());
+        // Indices of the ancestors of the next element, nearest last.
+        let mut open: Vec<usize> = Vec::new();
+        for t in tree {
+            while let Some(&a) = open.last() {
+                if items[a].depth < t.depth {
+                    break;
+                }
+                items[a].end = items.len();
+                open.pop();
+            }
+            let parent_shown = open.last().is_none_or(|&p| items[p].shown);
+            let shown = parent_shown && t.info.states.visible && max_depth.is_none_or(|d| t.depth <= d);
+            open.push(items.len());
+            items.push(Item { node: t.node, info: t.info, depth: t.depth, end: 0, shown });
         }
-        items[index].end = items.len();
-        Ok(())
+        let len = items.len();
+        for a in open {
+            items[a].end = len;
+        }
+        Ok(items)
     }
 
     /// `window="Title"` when the title is unique among top-level windows, else

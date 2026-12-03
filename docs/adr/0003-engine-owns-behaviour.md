@@ -1,6 +1,6 @@
 # 0003. The engine owns behaviour; backends do one thing to one node
 
-Status: accepted
+Status: accepted; how backends read trees and who parses key chords superseded by [0005](0005-batched-tree-reads-and-chords-in-core.md)
 Date: 2026-12-02
 
 ## Context
