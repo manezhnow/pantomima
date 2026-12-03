@@ -168,7 +168,10 @@ role=window[pid=4242]                 elements owned by one process
 
 `ref=`, `window=` and `app=` must come first in a selector. `window=` and `app=` only
 check top-level elements, so they are much cheaper than `role=window[name=...]`, which
-searches every subtree.
+searches every subtree. On macOS each app's menu bar is a top-level element too, after the
+app's windows, because it belongs to the application and not to a window: use
+`app=4242 >> role=menuitem[name="Make Plain Text"]`. It is visible only while its app is
+frontmost, and `desktop.windows` leaves menu bars out.
 
 Roles are a normalized, ARIA-based vocabulary shared by every platform. See `Role` in
 `crates/pantomima-protocol/src/lib.rs`.

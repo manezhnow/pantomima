@@ -484,14 +484,22 @@ impl Backend for AxBackend {
         crate::NAME
     }
 
+    /// Each app's windows, then its menu bar. On macOS the menu bar belongs to the application
+    /// element, not to a window, so without it `app=<pid> >> role=menuitem[name="Format"]`
+    /// would find nothing. It is visible only while its app is frontmost, as on screen.
     fn roots(&mut self) -> Result<Vec<NodeId>, BackendError> {
         let mut out = Vec::new();
+        let menu_bar = AXAttribute::new(&CFString::from_static_string("AXMenuBar"));
         for pid in Self::window_owner_pids() {
             let app = AXUIElement::application(pid);
             let _ = app.set_messaging_timeout(MESSAGING_TIMEOUT);
-            if let Ok(windows) = app.attribute(&AXAttribute::windows()) {
-                for w in windows.iter() {
-                    out.push(self.remember(w.clone()));
+            let Ok(windows) = app.attribute(&AXAttribute::windows()) else { continue };
+            for w in windows.iter() {
+                out.push(self.remember(w.clone()));
+            }
+            if !windows.is_empty() {
+                if let Some(bar) = app.attribute(&menu_bar).ok().and_then(|v| v.downcast::<AXUIElement>()) {
+                    out.push(self.remember(bar));
                 }
             }
         }
@@ -537,7 +545,17 @@ impl Backend for AxBackend {
             Role::Slider | Role::Progressbar => value_float.map(format_number),
             _ => None,
         };
-        let visible = role != Role::Window || !attrs.bool(MINIMIZED).unwrap_or(false);
+        let visible = match role {
+            Role::Window => !attrs.bool(MINIMIZED).unwrap_or(false),
+            // Every app has a menu bar; only the frontmost app's is on screen.
+            Role::Menubar => element_pid(e).is_none_or(|pid| {
+                AXUIElement::application(pid as pid_t)
+                    .attribute(&AXAttribute::frontmost())
+                    .map(bool::from)
+                    .unwrap_or(true)
+            }),
+            _ => true,
+        };
         let bounds = match (
             attrs.ax_value::<Point>(POSITION, kAXValueTypeCGPoint),
             attrs.ax_value::<Size>(SIZE, kAXValueTypeCGSize),

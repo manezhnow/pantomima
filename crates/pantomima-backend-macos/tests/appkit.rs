@@ -221,6 +221,21 @@ fn opens_menus_and_clicks_items() {
 }
 
 #[test]
+fn clicks_items_in_the_menu_bar() {
+    if !enabled() {
+        return;
+    }
+    let (app, mut s) = start();
+    let pid = app.child.id();
+    // The menu bar hangs off the application, not the window: it is a top-level element of the app.
+    let bar = format!("app={pid} >> role=menubar");
+    assert_eq!(s.count(&bar).unwrap(), 1, "{:?}", s.windows().unwrap());
+    let item = format!(r#"app={pid} >> role=menuitem[name="Make Plain Text"]"#);
+    s.act(&item, &Action::Click, T).unwrap();
+    s.wait_for(&within(r#"text="Menu: Make Plain Text""#), WaitState::Visible, T).unwrap();
+}
+
+#[test]
 fn sets_slider_values() {
     if !enabled() {
         return;
