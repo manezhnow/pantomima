@@ -368,9 +368,17 @@ fn reads_a_virtualized_grid_loaded_asynchronously() {
     assert_eq!(grid.name, "Orders");
     // The first rows are realized and readable; most of the 5000 are not in the tree at all.
     s.wait_for(&within(r#"testid=orders >> text="Petrova""#), WaitState::Visible, T).unwrap();
-    let rows = s.count(&within("testid=orders >> role=listitem")).unwrap();
+    let rows = s.count(&within("testid=orders >> role=row")).unwrap();
     eprintln!("realized grid rows: {rows} of 5000\n{}", dump(&mut s).lines().take(40).collect::<Vec<_>>().join("\n"));
     assert!(rows > 0 && rows < 500, "{rows} rows in the tree");
+    // A row scrolled out of view is found by its name, and an action on it scrolls it in.
+    let far =
+        r#"testid=orders >> role=row[name="Order { Id = 4000, Customer = Kowalski, Amount = 22, State = Open }"]"#;
+    let started = Instant::now();
+    assert_eq!(s.count(&within(far)).unwrap(), 1);
+    eprintln!("found row 4000 in {} ms", started.elapsed().as_millis());
+    s.act(&within(far), &Action::Select, T).unwrap();
+    assert!(s.info(&within(far), T).unwrap().states.selected);
 }
 
 #[test]

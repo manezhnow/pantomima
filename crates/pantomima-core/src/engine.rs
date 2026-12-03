@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
-use pantomima_protocol::{ActionResult, Effect, ElementInfo, ErrorData, ErrorKind, Rect, Snapshot};
+use pantomima_protocol::{ActionResult, Effect, ElementInfo, ErrorData, ErrorKind, Rect, Role, Snapshot};
 
 use crate::backend::{Action, Backend, BackendError, CaptureKind, Image, NodeId, Pointer, TreeNode};
 use crate::selector::{Part, Selector, SelectorError};
@@ -589,9 +589,33 @@ impl Session {
             Err(BackendError::Gone) => return Ok(()),
             Err(e) => return Err(e.into()),
         };
-        for t in tree.into_iter().skip(usize::from(!include_self)) {
+        let name = part.item_name().map(str::to_owned);
+        let mut containers = Vec::new();
+        for (i, t) in tree.into_iter().enumerate() {
+            if name.is_some() && matches!(t.info.role, Role::Table | Role::List | Role::Tree) {
+                containers.push(t.node.clone());
+            }
+            if i == 0 && !include_self {
+                continue;
+            }
             if part.matches(&t.info) && seen.insert(t.node.clone()) {
                 out.push(t.node);
+            }
+        }
+        // A virtualizing grid or list holds only the rows on screen: ask it for the others by
+        // name, so a row scrolled out of view is found, and strictness counts it.
+        if let Some(name) = name {
+            for c in containers {
+                let Ok(Some(items)) = self.backend.find_items(&c, &name) else { continue };
+                for item in items {
+                    if seen.contains(&item) {
+                        continue;
+                    }
+                    if self.backend.info(&item).is_ok_and(|info| part.matches(&info)) {
+                        seen.insert(item.clone());
+                        out.push(item);
+                    }
+                }
             }
         }
         Ok(())
@@ -678,4 +702,69 @@ fn encode_png(image: &Image) -> Result<Capture, String> {
     writer.write_image_data(&image.rgba).map_err(|e| e.to_string())?;
     writer.finish().map_err(|e| e.to_string())?;
     Ok(Capture { png, width: image.width, height: image.height, scale: image.scale, bounds: image.bounds })
+}
+
+#[cfg(test)]
+mod virtualized_tests {
+    use super::*;
+    use pantomima_protocol::States;
+
+    /// A window with a grid that holds one realized row, "near", and can look up "far".
+    struct Grid;
+
+    fn info(role: Role, name: &str) -> ElementInfo {
+        ElementInfo {
+            role,
+            name: name.into(),
+            value: None,
+            test_id: None,
+            native_role: None,
+            pid: Some(1),
+            states: States { visible: true, enabled: true, ..Default::default() },
+            bounds: None,
+        }
+    }
+
+    impl Backend for Grid {
+        fn name(&self) -> &'static str {
+            "grid"
+        }
+        fn roots(&mut self) -> Result<Vec<NodeId>, BackendError> {
+            Ok(vec![NodeId("w".into())])
+        }
+        fn children(&mut self, node: &NodeId) -> Result<Vec<NodeId>, BackendError> {
+            Ok(match node.0.as_str() {
+                "w" => vec![NodeId("g".into())],
+                "g" => vec![NodeId("near".into())],
+                _ => Vec::new(),
+            })
+        }
+        fn info(&mut self, node: &NodeId) -> Result<ElementInfo, BackendError> {
+            Ok(match node.0.as_str() {
+                "w" => info(Role::Window, "Win"),
+                "g" => info(Role::Table, "Orders"),
+                name => info(Role::Row, name),
+            })
+        }
+        fn find_items(&mut self, container: &NodeId, name: &str) -> Result<Option<Vec<NodeId>>, BackendError> {
+            Ok((container.0 == "g")
+                .then(|| ["near", "far"].iter().filter(|n| **n == name).map(|n| NodeId((*n).into())).collect()))
+        }
+        fn perform(&mut self, _: &NodeId, _: &Action) -> Result<ActionResult, BackendError> {
+            Err(BackendError::Gone)
+        }
+    }
+
+    #[test]
+    fn a_row_out_of_view_is_found_by_its_exact_name() {
+        let mut s = Session::new(Box::new(Grid));
+        assert_eq!(s.count(r#"role=table >> role=row[name="far"]"#).unwrap(), 1);
+        assert_eq!(s.count(r#"role=row[name="far"]"#).unwrap(), 1);
+        // Found in the tree and by the container: counted once.
+        assert_eq!(s.count(r#"role=row[name="near"]"#).unwrap(), 1);
+        // Only an item role with an exact name asks the container.
+        assert_eq!(s.count(r#"role=row[name~="far"]"#).unwrap(), 0);
+        assert_eq!(s.count(r#"text="far""#).unwrap(), 0);
+        assert_eq!(s.count("role=row").unwrap(), 1);
+    }
 }

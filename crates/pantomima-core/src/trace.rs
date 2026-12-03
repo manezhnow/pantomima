@@ -122,6 +122,10 @@ impl Backend for Traced {
         self.time("scroll_into_view", |b| b.scroll_into_view(node), none)
     }
 
+    fn find_items(&mut self, container: &NodeId, name: &str) -> Result<Option<Vec<NodeId>>, BackendError> {
+        self.time("find_items", |b| b.find_items(container, name), none)
+    }
+
     fn capture(&mut self, node: &NodeId, kind: CaptureKind) -> Result<Image, BackendError> {
         self.time("capture", |b| b.capture(node, kind), none)
     }
