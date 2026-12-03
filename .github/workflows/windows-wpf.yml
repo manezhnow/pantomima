@@ -36,6 +36,10 @@ jobs:
       - name: Build the WPF test app
         run: dotnet build fixtures/apps/wpf -c Release
 
+      - name: Warm up the WPF test app
+        shell: pwsh
+        run: scripts/warm-up-app.ps1 fixtures\apps\wpf\bin\Release\net10.0-windows\PantomimaWpfTestApp.exe
+
       - name: Drive the WPF test app
         env:
           PANTOMIMA_WINDOWS_E2E: "1"
