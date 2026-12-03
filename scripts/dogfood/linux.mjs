@@ -269,7 +269,18 @@ await run.scenario('zenity-big-list', async () => {
       const info = await rows.nth(i).info();
       if (info.states.selected) selected.push(info.name);
     }
-    throw new Error(`not selected; row ${b(await row.info())}, window ${b(await win.info())}, X11: ${tree}; selected rows: ${selected.join(', ') || 'none'}`);
+    const before = await row.info();
+    await sleep(1000);
+    const later = await row.info();
+    // Does a slower pointer, or the keyboard, select it?
+    await row.hover();
+    await sleep(500);
+    const hovered = await row.isSelected();
+    const viaKey = await row.press('space').then(() => sleep(300)).then(() => row.isSelected()).catch((e) => `error ${e.message}`);
+    throw new Error(
+      `not selected; row ${b(before)} (1 s later ${b(later)}, states ${JSON.stringify(later.states)}), window ${b(await win.info())}, X11: ${tree}; ` +
+        `selected rows: ${selected.join(', ') || 'none'}; after hover ${hovered}; after Space ${viaKey}`,
+    );
   });
   await run.step('press OK', () => win.getByRole('button', { name: 'OK', exact: true }).click());
   await run.step('the dialog closes', () => win.waitFor({ state: 'detached', timeout: 5000 }).then(() => 'closed'));
