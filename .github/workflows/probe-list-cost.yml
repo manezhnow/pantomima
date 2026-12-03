@@ -1,0 +1,15 @@
+name: Probe list cost (temporary)
+on:
+  push:
+    branches: [claude/project-thread-0wgxq7-probe]
+jobs:
+  probe:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --release -p pantomima-backend-windows --example list_cost
+      - run: target\release\examples\list_cost.exe C:\Windows\System32
+      - run: target\release\examples\list_cost.exe C:\Windows
