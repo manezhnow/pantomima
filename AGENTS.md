@@ -32,3 +32,5 @@ the headless desktop for the GTK suites and the Windows/macOS Rust targets. Then
   The AppKit (.NET for macOS) app builds only on macOS.
 - macOS dogfood on a real Mac: `scripts/dogfood/tart-macos.sh [ref]` runs `scripts/dogfood/macos.mjs` in a
   throwaway clone of the `pantomima-dogfood-base` Tart VM (set-up steps in the script) and copies the results back.
+- Windows dogfood on a real desktop: `scripts/dogfood/utm-windows/run.sh [out] [ref]` runs it in a throwaway
+  clone of the `pantomima-win-base` UTM VM (Windows 11 ARM64; set-up in `scripts/dogfood/utm-windows/README.md`).
