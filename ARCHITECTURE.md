@@ -60,8 +60,12 @@ no client knows which backend is running.
 ### Engine and backends ([ADR 0003](docs/adr/0003-engine-owns-behaviour.md))
 
 6. Anything that would otherwise be written once per platform (finding, waiting, retrying,
-   strictness, geometry checks, read-back policy) goes in `pantomima-core`. A backend answers
-   "what is this node" and "do this one thing to this node".
+   strictness, geometry checks, read-back policy, parsing key chords) goes in `pantomima-core`.
+   A backend answers "what is this subtree", "what is this node" and "do this one thing to
+   this node". The engine reads trees with `Backend::subtree`, never by walking `children` and
+   `info` itself; a backend that can read a subtree in one platform call overrides it and tests
+   the override against the default `read_subtree`
+   ([ADR 0005](docs/adr/0005-batched-tree-reads-and-chords-in-core.md)).
 7. Backends try semantic routes first (UIA patterns, AX actions, AT-SPI actions), then input.
    They report the route they actually used and only claim `confirmed` after reading the tree
    back.

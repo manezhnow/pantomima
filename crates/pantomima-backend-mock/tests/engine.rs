@@ -426,3 +426,30 @@ fn scrolls_items_into_view_before_acting() {
     assert_eq!(e.kind, ErrorKind::NotActionable, "{e:?}");
     assert!(e.message.contains("not visible"), "{}", e.message);
 }
+
+#[test]
+fn reads_trees_with_one_subtree_read_per_root() {
+    let backend = MockBackend::from_json(include_str!("../../../fixtures/notepad.json")).unwrap();
+    let reads = backend.reads.clone();
+    let mut s = Session::new(Box::new(backend));
+    s.query("role=button").unwrap();
+    s.snapshot(&SnapshotOptions::default()).unwrap();
+    s.inspect(&InspectOptions::default()).unwrap();
+    let (children, _, subtree) = reads.counts();
+    assert_eq!(children, 0, "the engine walked the tree node by node");
+    assert!(subtree > 0);
+}
+
+#[test]
+fn native_subtree_reads_match_the_node_by_node_default() {
+    use pantomima_core::{read_subtree, Backend};
+    let mut b = MockBackend::from_json(include_str!("../../../fixtures/notepad.json")).unwrap();
+    for root in b.roots().unwrap() {
+        for depth in [None, Some(0), Some(1), Some(2)] {
+            assert_eq!(b.subtree(&root, depth).unwrap(), read_subtree(&mut b, &root, depth).unwrap(), "{depth:?}");
+        }
+    }
+    let gone = pantomima_core::NodeId("9999".into());
+    assert_eq!(b.subtree(&gone, None), Err(pantomima_core::BackendError::Gone));
+    assert_eq!(read_subtree(&mut b, &gone, None), Err(pantomima_core::BackendError::Gone));
+}
