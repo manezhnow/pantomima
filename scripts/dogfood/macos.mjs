@@ -102,8 +102,20 @@ await run.scenario('textedit', async () => {
   await run.step('the save sheet has a name field', () => sheet.waitFor({ timeout: 5000 }).then(() => `field ${nameIndex}`));
   await run.step('type the name', () => sheet.fill('note'));
   await run.step('go to the folder with Mod+Shift+G', async () => {
+    const boxes = desktop.locator(`app=${app.pid} >> role=textbox`);
+    const before = await boxes.count();
     await sheet.press('Mod+Shift+G');
-    const go = desktop.locator(`app=${app.pid} >> role=textbox`).last();
+    // The Go to folder field is new; the save sheet's search field is not it.
+    let go;
+    for (let i = 0; i < 20 && !go; i++) {
+      await sleep(250);
+      const n = await boxes.count();
+      for (let j = n - 1; j >= 0 && n > before; j--) {
+        const info = await boxes.nth(j).info();
+        if (info.testId !== '_SC_SEARCH_FIELD' && j !== nameIndex) { go = boxes.nth(j); break; }
+      }
+    }
+    if (!go) throw new Error(`no Go to folder field: ${before} text fields before Mod+Shift+G, ${await boxes.count()} after`);
     await go.fill(work);
     await go.press('Enter');
     return 'typed folder';
@@ -202,19 +214,33 @@ await run.scenario('activity-monitor', async () => {
     out.push(`${i.elements.length} elements`);
     return out.join('; ');
   });
-  await run.step('search for Finder', async () => {
+  // Search for Activity Monitor itself: it is always running, unlike Finder on a CI runner.
+  const target = 'Activity Monitor';
+  await run.step('search for Activity Monitor', async () => {
     // The toolbar may show search as a button until it is clicked.
     if ((await win.getByRole('textbox').count()) === 0) {
       const button = win.getByRole('button', { name: 'Search', exact: false }).first();
       if (await button.count()) await button.click();
     }
     const search = win.getByRole('textbox').first();
-    await search.fill('Finder');
+    await search.fill(target);
     await search.press('Enter');
-    return 'typed';
+    await sleep(1000);
+    return `field holds ${JSON.stringify(await search.inputValue())}, ${await win.getByRole('treeitem').count()} tree items`;
   });
-  await run.step('the Finder row shows up', () => win.getByText('Finder', { exact: true }).first().waitFor({ timeout: 5000 }).then(() => 'found'));
-  await run.step('click the Finder row', () => win.getByText('Finder', { exact: true }).first().click());
+  const row = win.getByText(target, { exact: true }).first();
+  await run.step('the Activity Monitor row shows up', async () => {
+    try {
+      await row.waitFor({ timeout: 5000 });
+      return 'found';
+    } catch (e) {
+      const items = win.getByRole('treeitem');
+      const names = [];
+      for (let i = 0; i < Math.min(8, await items.count()); i++) names.push((await items.nth(i).info()).name);
+      throw new Error(`${e.message}; first rows: ${names.join(' | ')}`);
+    }
+  });
+  await run.step('click the Activity Monitor row', () => row.click());
   await run.step('switch to the Memory tab', () => win.getByRole('radio', { name: 'Memory' }).first().click()
     .catch(() => win.getByRole('button', { name: 'Memory' }).first().click()));
   await run.step('window screenshot', async () => run.save('activity-monitor.png', await win.windowScreenshot()));

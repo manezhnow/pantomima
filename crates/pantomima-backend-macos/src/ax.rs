@@ -701,6 +701,16 @@ impl Backend for AxBackend {
                 if has_focus != Some(true) {
                     let _ = e.set_attribute(&focused, CFBoolean::true_value().as_CFType());
                 }
+                // A sheet such as the save panel of a sandboxed app is drawn by another
+                // process, so keys posted to the app's process never reach it. Raise the
+                // app and type through the HID system, as a real keyboard would.
+                if in_sheet(&e) {
+                    let app = AXUIElement::application(pid as pid_t);
+                    let _ = app.set_messaging_timeout(MESSAGING_TIMEOUT);
+                    raise(&app, &e);
+                    post_key_hid(&key)?;
+                    return Ok(ActionResult { route: ActionRoute::ForegroundInput, effect: Effect::Unverifiable });
+                }
                 post_key(pid as pid_t, &key)?;
                 Ok(ActionResult { route: ActionRoute::BackgroundInput, effect: Effect::Unverifiable })
             }
@@ -1056,9 +1066,24 @@ fn set_number(e: &AXUIElement, text: &str) -> Result<ActionResult, BackendError>
     semantic(settles(|| number_attr(e, "AXValue").is_some_and(|v| (v - wanted).abs() < 1e-6)))
 }
 
+/// Whether `e` sits in a sheet (role AXSheet), such as a save or open panel.
+fn in_sheet(e: &AXUIElement) -> bool {
+    ancestors(e).iter().any(|a| string_attr(a, "AXRole").as_deref() == Some("AXSheet"))
+}
+
 /// Key down and key up, posted to one process: no other app sees them, and the
 /// target app does not have to be frontmost.
 fn post_key(pid: pid_t, key: &crate::keys::Key) -> Result<(), BackendError> {
+    post_key_with(key, |event| unsafe { CGEventPostToPid(pid, event) })
+}
+
+/// Key down and key up, posted to the HID system: they go to the frontmost app's key
+/// window, like a real keyboard.
+fn post_key_hid(key: &crate::keys::Key) -> Result<(), BackendError> {
+    post_key_with(key, |event| unsafe { CGEventPost(HID_EVENT_TAP, event as CFTypeRef) })
+}
+
+fn post_key_with(key: &crate::keys::Key, post: impl Fn(*mut c_void)) -> Result<(), BackendError> {
     let text: Vec<u16> = key.text.as_deref().unwrap_or("").encode_utf16().collect();
     for down in [true, false] {
         let event = unsafe { CGEventCreateKeyboardEvent(std::ptr::null(), key.code, down) };
@@ -1070,7 +1095,7 @@ fn post_key(pid: pid_t, key: &crate::keys::Key) -> Result<(), BackendError> {
             if !text.is_empty() {
                 CGEventKeyboardSetUnicodeString(event, text.len() as std::ffi::c_ulong, text.as_ptr());
             }
-            CGEventPostToPid(pid, event);
+            post(event);
             core_foundation::base::CFRelease(event as core_foundation::base::CFTypeRef);
         }
     }

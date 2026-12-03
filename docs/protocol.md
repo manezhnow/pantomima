@@ -73,6 +73,9 @@ error says so, and `windows.list` finds the existing window. A macOS app bundle 
 is `invalid_params`; a key the platform can't send yet (macOS: `Insert`, `ContextMenu`,
 `F13` and up; Windows: `ContextMenu`) is `unsupported`. The element gets keyboard focus first, unless it
 already has it. On Linux, keys go through the AT-SPI registry, which needs X11 with XTest.
+On macOS, keys are posted to the app's process (`background_input`), except in a sheet
+such as a save panel: a sandboxed app's panel is drawn by another process, so the app is
+raised and the keys go to the HID stream (`foreground_input`).
 
 `locator.fill` on a slider takes a number as its text (`"75"`) and sets the slider's value.
 A slider's `ElementInfo.value` is that number as a string, and a combobox's value is its
