@@ -55,23 +55,32 @@ await run.scenario('notepad', async () => {
     await editor.press('Enter');
     return editor.inputValue();
   });
-  await run.step('open the Format menu', () => win.getByRole('menuitem', { name: 'Format', exact: true }).click());
-  await run.step('click Font...', () => desktop.getByRole('menuitem', { name: 'Font' }).first().click());
-  const font = desktop.locator('window="Font"');
-  await run.step('the Font dialog opens', () => font.waitFor({ timeout: 5000 }).then(() => 'open'));
-  await snapshotStats(run, desktop, font, 'notepad-font.tree.yaml');
-  await run.step('pick the Bold style', () => font.getByRole('listitem', { name: 'Bold', exact: true }).first().click());
-  await run.step('choose size 16', () => font.getByRole('listitem', { name: '16', exact: true }).first().click());
-  await run.step('the sample updates (dialog screenshot)', async () => run.save('notepad-font.png', await font.windowScreenshot()));
-  await run.step('cancel the Font dialog', () => font.getByRole('button', { name: 'Cancel', exact: true }).click());
-  await run.step('the Font dialog closes', () => font.waitFor({ state: 'detached', timeout: 5000 }).then(() => 'closed'));
+  // The classic Notepad has Format > Font...; the Store Notepad (Windows 11) has no Format
+  // menu, and its font is a setting.
+  const format = win.getByRole('menuitem', { name: 'Format', exact: true });
+  if ((await format.count()) === 0) {
+    run.note('no Format menu (the Store Notepad): the Font dialog steps are skipped');
+    await run.step('click Bold in the formatting toolbar', () => win.getByRole('button', { name: 'Bold', exact: false }).first().click());
+  } else {
+    await run.step('open the Format menu', () => win.getByRole('menuitem', { name: 'Format', exact: true }).click());
+    await run.step('click Font...', () => desktop.getByRole('menuitem', { name: 'Font' }).first().click());
+    const font = desktop.locator('window="Font"');
+    await run.step('the Font dialog opens', () => font.waitFor({ timeout: 5000 }).then(() => 'open'));
+    await snapshotStats(run, desktop, font, 'notepad-font.tree.yaml');
+    await run.step('pick the Bold style', () => font.getByRole('listitem', { name: 'Bold', exact: true }).first().click());
+    await run.step('choose size 16', () => font.getByRole('listitem', { name: '16', exact: true }).first().click());
+    await run.step('the sample updates (dialog screenshot)', async () => run.save('notepad-font.png', await font.windowScreenshot()));
+    await run.step('cancel the Font dialog', () => font.getByRole('button', { name: 'Cancel', exact: true }).click());
+    await run.step('the Font dialog closes', () => font.waitFor({ state: 'detached', timeout: 5000 }).then(() => 'closed'));
+  }
   await run.step('right-click the editor', () => editor.click({ button: 'right' }));
   await run.step('the context menu shows Select All', () =>
     desktop.getByRole('menuitem', { name: 'Select All' }).first().waitFor({ timeout: 3000 }).then(() => 'seen'),
   );
   await run.step('click Select All in the context menu', () => desktop.getByRole('menuitem', { name: 'Select All' }).first().click());
   await run.step('press Mod+S for Save As', () => editor.press('Mod+S'));
-  const save = desktop.locator('window="Save As"');
+  // "Save As" in the classic Notepad, "Save as" in the Store one.
+  const save = desktop.locator('window~="Save as"');
   await run.step('the Save As dialog opens', () => save.waitFor({ timeout: 5000 }).then(() => 'open'));
   await snapshotStats(run, desktop, save, 'notepad-saveas.tree.yaml');
   // The file name box is an editable combobox. It and its edit both have AutomationId 1001.
