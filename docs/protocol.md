@@ -117,7 +117,7 @@ its bounds:
 | --- | --- | --- |
 | Windows | `SendInput` (the cursor moves) | `foreground_input` |
 | macOS | `CGEventPost` to the HID stream after raising the app (the cursor moves) | `foreground_input` |
-| Linux (X11) | `DeviceEventController.GenerateMouseEvent`, injected with XTest | `foreground_input` |
+| Linux (X11) | `DeviceEventController.GenerateMouseEvent`, injected with XTest: a move, 50 ms for the app to see it (GTK 4 picks the target from motion), then the click | `foreground_input` |
 
 The click fails with `not_actionable` when the element reports no bounds, its centre is
 off-screen (on Linux: outside its window), or a hit test finds another element on top
