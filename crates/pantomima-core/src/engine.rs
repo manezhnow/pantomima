@@ -292,7 +292,7 @@ impl Session {
         let changed = |now: &ElementInfo| -> Option<bool> {
             match action {
                 Action::Click => before.states.checked.map(|b| now.states.checked != Some(b)),
-                Action::Fill(text) => Some(now.value.as_deref() == Some(text.as_str())),
+                Action::Fill(text) => Some(now.value.as_deref().is_some_and(|v| v == text || masks(v, text))),
                 Action::Select => Some(now.states.selected),
                 Action::Expand => Some(now.states.expanded == Some(true)),
                 Action::Collapse => Some(now.states.expanded == Some(false)),
@@ -678,4 +678,30 @@ fn encode_png(image: &Image) -> Result<Capture, String> {
     writer.write_image_data(&image.rgba).map_err(|e| e.to_string())?;
     writer.finish().map_err(|e| e.to_string())?;
     Ok(Capture { png, width: image.width, height: image.height, scale: image.scale, bounds: image.bounds })
+}
+
+/// A password field reads back one mask character per typed character (GTK `●`, Win32 `•`, `*`).
+fn masks(value: &str, text: &str) -> bool {
+    let mut chars = value.chars();
+    match chars.next() {
+        Some(c @ ('●' | '•' | '*')) => {
+            chars.all(|x| x == c) && value.chars().count() == text.chars().count()
+        }
+        _ => false,
+    }
+}
+
+#[cfg(test)]
+mod masks_tests {
+    use super::masks;
+
+    #[test]
+    fn a_masked_value_of_the_same_length_counts_as_filled() {
+        assert!(masks("●●●●", "abcd"));
+        assert!(masks("****", "pass"));
+        assert!(!masks("●●●", "abcd"));
+        assert!(!masks("●*●●", "abcd"));
+        assert!(!masks("", ""));
+        assert!(!masks("abcd", "abcd"));
+    }
 }
