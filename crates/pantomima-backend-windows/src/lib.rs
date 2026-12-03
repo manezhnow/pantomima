@@ -6,6 +6,7 @@
 //!   the Value pattern for fills, all semantic routes that need no focus. Key presses use
 //!   `SendInput` after focusing the element, so they are foreground input. Elements with
 //!   none of those patterns are clicked at their centre with `SendInput` mouse events.
+//!   A common file dialog's name box is filled by typing, since Windows 11 ignores its Value.
 //! - Screenshots: `PrintWindow` of the element's top-level window, cut to the element's
 //!   bounds; `BitBlt` from the screen when PrintWindow fails. The driver is per-monitor DPI
 //!   aware, so bounds and pixels are both physical pixels.

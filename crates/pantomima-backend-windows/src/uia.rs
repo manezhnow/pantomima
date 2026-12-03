@@ -21,13 +21,14 @@ use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CLSCTX_INPRO
 use windows::Win32::UI::Accessibility::{CUIAutomation, CUIAutomation8, IUIAutomation, IUIAutomation2};
 use windows::Win32::UI::HiDpi::{SetProcessDpiAwarenessContext, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    SendInput, INPUT, INPUT_0, INPUT_MOUSE, MOUSEEVENTF_ABSOLUTE, MOUSEEVENTF_HWHEEL, MOUSEEVENTF_LEFTDOWN,
-    MOUSEEVENTF_LEFTUP, MOUSEEVENTF_MIDDLEDOWN, MOUSEEVENTF_MIDDLEUP, MOUSEEVENTF_MOVE, MOUSEEVENTF_RIGHTDOWN,
-    MOUSEEVENTF_RIGHTUP, MOUSEEVENTF_VIRTUALDESK, MOUSEEVENTF_WHEEL, MOUSEINPUT, MOUSE_EVENT_FLAGS,
+    SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, INPUT_MOUSE, KEYBDINPUT, KEYBD_EVENT_FLAGS, KEYEVENTF_KEYUP,
+    KEYEVENTF_UNICODE, MOUSEEVENTF_ABSOLUTE, MOUSEEVENTF_HWHEEL, MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP,
+    MOUSEEVENTF_MIDDLEDOWN, MOUSEEVENTF_MIDDLEUP, MOUSEEVENTF_MOVE, MOUSEEVENTF_RIGHTDOWN, MOUSEEVENTF_RIGHTUP,
+    MOUSEEVENTF_VIRTUALDESK, MOUSEEVENTF_WHEEL, MOUSEINPUT, MOUSE_EVENT_FLAGS, VIRTUAL_KEY, VK_A, VK_CONTROL,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    EnumWindows, GetAncestor, GetForegroundWindow, GetSystemMetrics, GetWindow, IsWindowVisible, GA_ROOT, GW_OWNER,
-    SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN,
+    EnumWindows, GetAncestor, GetClassNameW, GetForegroundWindow, GetSystemMetrics, GetWindow, IsWindowVisible,
+    GA_ROOT, GW_OWNER, SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN,
 };
 
 use crate::roles::map_control_type;
@@ -430,6 +431,21 @@ impl UiaBackend {
             current = walker.get_parent(&current).map_err(err)?;
         }
         Err(BackendError::Other("found no window handle above the element".into()))
+    }
+
+    /// The file name box of a common file dialog (Open, Save as): the edit with automation id
+    /// 1001 in a `#32770` dialog window. On Windows 11 the dialog ignores a Value pattern fill:
+    /// the box shows the text, but the dialog saves under its default name.
+    fn is_file_dialog_name(&self, e: &UIElement) -> bool {
+        if cached_string(e, UIProperty::AutomationId).as_deref() != Some("1001") {
+            return false;
+        }
+        let Ok(hwnd) = self.top_level_window(e) else {
+            return false;
+        };
+        let mut class = [0u16; 64];
+        let n = unsafe { GetClassNameW(hwnd, &mut class) };
+        n > 0 && String::from_utf16_lossy(&class[..n as usize]) == "#32770"
     }
 
     /// The element and its ancestors in the control view, up to the desktop.
@@ -1012,6 +1028,9 @@ impl Backend for UiaBackend {
                 let p = e
                     .get_pattern::<UIValuePattern>()
                     .map_err(|_| BackendError::Unsupported("this element has no Value pattern".into()))?;
+                if self.is_file_dialog_name(&e) {
+                    return type_into(&e, &p, text);
+                }
                 p.set_value(text).map_err(err)?;
                 semantic(match p.get_value() {
                     Ok(now) if &now == text => Effect::Confirmed,
@@ -1212,12 +1231,43 @@ fn button_flags(button: MouseButton) -> (MOUSE_EVENT_FLAGS, MOUSE_EVENT_FLAGS) {
     }
 }
 
+/// Fill a text box by typing, like a person: focus it, select all with Ctrl+A, then type
+/// `text` as Unicode key events in one SendInput call. For boxes whose app only notices typed
+/// input.
+fn type_into(e: &UIElement, value: &UIValuePattern, text: &str) -> Result<ActionResult, BackendError> {
+    e.set_focus().map_err(err)?;
+    let key = |vk: VIRTUAL_KEY, scan: u16, flags: KEYBD_EVENT_FLAGS| INPUT {
+        r#type: INPUT_KEYBOARD,
+        Anonymous: INPUT_0 { ki: KEYBDINPUT { wVk: vk, wScan: scan, dwFlags: flags, time: 0, dwExtraInfo: 0 } },
+    };
+    let none = KEYBD_EVENT_FLAGS(0);
+    let mut inputs = vec![
+        key(VK_CONTROL, 0, none),
+        key(VK_A, 0, none),
+        key(VK_A, 0, KEYEVENTF_KEYUP),
+        key(VK_CONTROL, 0, KEYEVENTF_KEYUP),
+    ];
+    for unit in text.encode_utf16() {
+        inputs.push(key(VIRTUAL_KEY(0), unit, KEYEVENTF_UNICODE));
+        inputs.push(key(VIRTUAL_KEY(0), unit, KEYEVENTF_UNICODE | KEYEVENTF_KEYUP));
+    }
+    send(&inputs)?;
+    let effect = if settles(|| value.get_value().is_ok_and(|v| v == text)) {
+        Effect::Confirmed
+    } else if value.get_value().is_ok() {
+        Effect::SuspectedNoop
+    } else {
+        Effect::Unverifiable
+    };
+    Ok(ActionResult { route: ActionRoute::ForegroundInput, effect })
+}
+
 /// Send `inputs` in one SendInput call, so no other input comes in between.
 fn send(inputs: &[INPUT]) -> Result<(), BackendError> {
     let sent = unsafe { SendInput(inputs, std::mem::size_of::<INPUT>() as i32) };
     if sent as usize != inputs.len() {
         return Err(BackendError::Other(format!(
-            "SendInput delivered {sent} of {} mouse events; is the desktop locked, or the app elevated?",
+            "SendInput delivered {sent} of {} input events; is the desktop locked, or the app elevated?",
             inputs.len()
         )));
     }

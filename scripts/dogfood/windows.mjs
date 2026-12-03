@@ -93,27 +93,9 @@ await run.scenario('notepad', async () => {
   // The file name box is an editable combobox. It and its edit both have AutomationId 1001.
   const fileName = save.getByRole('textbox', { name: 'File name:', exact: true });
   await run.step('fill the file name', () => fileName.fill(file));
-  // The Windows 11 Save dialog saved under its default name after a fill (reported
-  // confirmed) and a click on Save. Enter in the field is tried next; if the file is still
-  // not there, Save As again with the path typed as keys, to tell whether the dialog only
-  // takes typed input.
+  // The Windows 11 Save dialog ignores a Value pattern fill, so the backend types into
+  // this box; the route says which way it went.
   await run.step('press Enter in the file name', () => fileName.press('Enter'));
-  const saved = () => existsSync(file);
-  for (let i = 0; i < 12 && !saved(); i++) await sleep(250);
-  if (!saved()) {
-    run.note('the Save dialog did not take the filled name; trying again with typed keys');
-    await run.step('Save As again with Mod+Shift+S', async () => {
-      await editor.press('Mod+Shift+S');
-      await save.waitFor({ timeout: 5000 });
-      return 'open';
-    });
-    await run.step('type the path as keys', async () => {
-      await fileName.press('Mod+A');
-      for (const ch of file) await fileName.press(ch === ' ' ? 'Space' : ch);
-      await fileName.press('Enter');
-      return 'typed';
-    });
-  }
   await run.step('the file is on disk', async () => {
     for (let i = 0; i < 20 && !existsSync(file); i++) await sleep(250);
     return readFileSync(file, 'utf8');
