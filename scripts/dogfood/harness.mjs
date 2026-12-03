@@ -229,6 +229,9 @@ export class Run {
         lines.push(`| ${esc(r.app)} | ${esc(r.name)} | ${r.ms} | ${t.requests} | ${Math.max(0, r.ms - t.driverMs)} | ${t.otherMs} | ${esc(backend)} |`);
       }
     }
+    // CI artifacts are not always reachable, so the log carries the breakdown too.
+    const where = lines.indexOf('### Where the time went (steps of 300 ms or more)');
+    if (where >= 0) console.log(`\n${lines.slice(where).join('\n')}`);
     if (this.notes.length) lines.push('', '### Notes', '', ...this.notes.map((n) => `- **${n.app}**: ${n.text}`));
     const md = `${lines.join('\n')}\n`;
     this.save('report.md', md);
