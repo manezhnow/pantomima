@@ -28,7 +28,8 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     EnumWindows, GetAncestor, GetClassNameW, GetForegroundWindow, GetSystemMetrics, GetWindow, IsWindowVisible,
-    GA_ROOT, GW_OWNER, SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN,
+    GA_ROOT, GW_CHILD, GW_HWNDNEXT, GW_OWNER, SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN,
+    SM_YVIRTUALSCREEN,
 };
 
 use crate::roles::map_control_type;
@@ -50,6 +51,7 @@ const COMBOBOX: i32 = 50003;
 const POINTER_SETTLE: Duration = Duration::from_millis(50);
 
 const MENU: i32 = 50009;
+const PANE: i32 = 50033;
 const MENU_ITEM: i32 = 50011;
 const SLIDER: i32 = 50015;
 const WINDOW: i32 = 50032;
@@ -679,6 +681,9 @@ impl UiaBackend {
         if (children.is_empty() && !is_win32_item(parent)) || self.misses_proxied_items(parent, &children) {
             children = self.walk_children(parent);
         }
+        if children.is_empty() {
+            children = self.island_children(parent);
+        }
         let now = Instant::now();
         let mut out = Vec::with_capacity(children.len());
         for (i, child) in children.into_iter().enumerate() {
@@ -790,7 +795,8 @@ impl UiaBackend {
             let children = if self.is_proxied_combobox(&element) { Vec::new() } else { children };
             // An empty list, tab or menu may hold items only the MSAA proxy knows, which cache
             // requests miss: leave it to `children_of`, which walks one sibling at a time.
-            let container = cached_i32(&element, UIProperty::ControlType).is_some_and(|t| CONTAINERS.contains(&t));
+            let container = cached_i32(&element, UIProperty::ControlType).is_some_and(|t| CONTAINERS.contains(&t))
+                || cached_i32(&element, UIProperty::ControlType) == Some(PANE);
             if !(children.is_empty() && container) {
                 self.subtrees.insert(id.clone(), CachedChildren { children, fetched: now });
             }
@@ -817,6 +823,41 @@ impl UiaBackend {
             && cached_string(parent, UIProperty::FrameworkId).as_deref() == Some("Win32")
             && cached_i32(parent, UIProperty::ControlType).is_some_and(|t| CONTAINERS.contains(&t))
             && !children.iter().any(|c| cached_i32(c, UIProperty::ControlType).is_some_and(|t| ITEMS.contains(&t)))
+    }
+
+    /// Children of an empty pane, found another way: the raw view, then (for a pane with
+    /// its own window handle) the elements of its child windows. A WinUI 3 popup window (the Windows 11
+    /// Notepad's context menu) shows an empty pane in the control view while its menu is drawn.
+    fn island_children(&self, parent: &UIElement) -> Vec<UIElement> {
+        if cached_i32(parent, UIProperty::ControlType) != Some(PANE) {
+            return Vec::new();
+        }
+        let mut out = Vec::new();
+        if let Ok(walker) = self.automation.get_raw_view_walker() {
+            let mut next = walker.get_first_child_build_cache(parent, &self.element_request).ok();
+            for _ in 0..1000 {
+                let Some(child) = next else { break };
+                next = walker.get_next_sibling_build_cache(&child, &self.element_request).ok();
+                out.push(child);
+            }
+        }
+        if !out.is_empty() || !is_window_pane(parent) {
+            return out;
+        }
+        let Ok(handle) = parent.get_cached_native_window_handle() else {
+            return out;
+        };
+        let mut child = unsafe { GetWindow(HWND::from(handle), GW_CHILD) }.ok();
+        for _ in 0..64 {
+            let Some(hwnd) = child.filter(|h| !h.is_invalid()) else { break };
+            if let Ok(e) = self.automation.element_from_handle_build_cache(hwnd.into(), &self.element_request) {
+                if !self.automation.compare_elements(&e, parent).unwrap_or(true) {
+                    out.push(e);
+                }
+            }
+            child = unsafe { GetWindow(hwnd, GW_HWNDNEXT) }.ok();
+        }
+        out
     }
 
     fn walk_children(&self, parent: &UIElement) -> Vec<UIElement> {
@@ -1210,6 +1251,12 @@ fn is_xaml_popup(hwnd: HWND) -> bool {
     let mut class = [0u16; 64];
     let n = unsafe { GetClassNameW(hwnd, &mut class) };
     n > 0 && XAML_POPUP_CLASSES.contains(&String::from_utf16_lossy(&class[..n as usize]).as_str())
+}
+
+/// A pane that has its own window handle.
+fn is_window_pane(e: &UIElement) -> bool {
+    cached_i32(e, UIProperty::ControlType) == Some(PANE)
+        && e.get_cached_native_window_handle().is_ok_and(|h| !HWND::from(h).is_invalid())
 }
 
 fn root_owner(hwnd: HWND) -> Option<HWND> {

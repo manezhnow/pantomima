@@ -86,7 +86,7 @@ await run.scenario('notepad', async () => {
       return `${png.length} bytes`;
     });
     await run.step('screenshot the Notepad window with the menu', async () => {
-      const png = await win.screenshot();
+      const png = await win.first().screenshot();
       run.save('notepad-contextmenu.png', png);
       return `${png.length} bytes`;
     });
@@ -168,9 +168,25 @@ foreach ($h in [W]::All()) {
   $o = [W]::GetWindow($h, 4)
   $ct = try { [Windows.Automation.AutomationElement]::FromHandle($h).Current.ControlType.ProgrammaticName } catch { '?' }
   "$h owner=$o pid=$p class=$c type=$ct title=$t"
+  if ("$c" -eq 'Microsoft.UI.Content.PopupWindowSiteBridge') {
+    $e = [Windows.Automation.AutomationElement]::FromHandle($h)
+    foreach ($view in 'raw', 'control') {
+      $walker = if ($view -eq 'raw') { [Windows.Automation.TreeWalker]::RawViewWalker } else { [Windows.Automation.TreeWalker]::ControlViewWalker }
+      $script:n = 0
+      function Dump($x, $d) {
+        if ($script:n -ge 60) { return }; $script:n++
+        "  $view $('  ' * $d)$($x.Current.ControlType.ProgrammaticName) '$($x.Current.Name)' class=$($x.Current.ClassName) hwnd=$($x.Current.NativeWindowHandle)"
+        $k = $walker.GetFirstChild($x)
+        while ($k -ne $null) { Dump $k ($d + 1); $k = $walker.GetNextSibling($k) }
+      }
+      Dump $e 0
+    }
+    $k = [W]::GetWindow($h, 5)
+    while ($k -ne [IntPtr]::Zero) { $kc = New-Object Text.StringBuilder 256; [void][W]::GetClassName($k, $kc, 256); "  child hwnd $k class=$kc"; $k = [W]::GetWindow($k, 2) }
+  }
 }`;
   const r = spawnSync('powershell', ['-NoProfile', '-Command', ps], { encoding: 'utf8', timeout: 20000 });
-  return (r.stdout || r.stderr || String(r.error)).split('\n').slice(0, 40).join('\n');
+  return (r.stdout || r.stderr || String(r.error)).split('\n').slice(0, 200).join('\n');
 }
 
 await run.scenario('codegen-cli', async () => {
