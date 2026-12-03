@@ -62,7 +62,10 @@ impl Apps {
                         let _ = child.wait();
                     }
                     let pid = w.pid.unwrap_or(pid);
-                    if !p.detach {
+                    // Only a process that showed no window before the launch is ours to close:
+                    // a launcher may hand off to an instance the user already had open (the Store
+                    // Notepad with their tabs), and that one must outlive the driver.
+                    if !p.detach && !showed_window(before.iter(), pid) {
                         self.handed_off.insert(pid);
                     }
                     return Ok(Launched { pid, window: Some(w), handed_off: true });
@@ -199,6 +202,12 @@ fn window_key(w: &ElementInfo) -> String {
     format!("{:?} {:?} {:?}", w.pid, w.name, b)
 }
 
+/// Whether `pid` owned one of the windows keyed in `before` (keys start with the window's pid).
+fn showed_window<'a>(before: impl Iterator<Item = &'a String>, pid: u32) -> bool {
+    let key = format!("{:?}", Some(pid));
+    before.filter_map(|k| k.split(' ').next()).any(|p| p == key)
+}
+
 /// Wait for a visible window of `child`. If `child` exits successfully first, it may have
 /// handed off to another process, new or already running (the Store Notepad and Calculator
 /// on Windows): wait for a window that was not shown before the launch, preferring one of
@@ -290,5 +299,18 @@ mod tests {
         assert_eq!(program("/usr/bin/true"), PathBuf::from("/usr/bin/true"));
         assert_eq!(program("Missing.app"), PathBuf::from("Missing.app"));
         std::fs::remove_dir_all(dir).unwrap();
+    }
+}
+
+#[cfg(test)]
+mod hand_off_tests {
+    use super::showed_window;
+
+    #[test]
+    fn a_pid_with_a_window_before_the_launch_is_not_fresh() {
+        let before = ["Some(42) \"Untitled - Notepad\" None".to_string(), "None \"Taskbar\" None".to_string()];
+        assert!(showed_window(before.iter(), 42));
+        assert!(!showed_window(before.iter(), 4));
+        assert!(!showed_window(before.iter(), 420));
     }
 }

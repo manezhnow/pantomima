@@ -197,7 +197,9 @@ pub struct Launched {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub window: Option<ElementInfo>,
     /// The launcher handed off to another process (`calc.exe` starting the Store Calculator):
-    /// `pid` is that process, which the driver did not start, so `app.close` cannot stop it.
+    /// `pid` is that process. When it showed no window before the launch, the driver treats it as
+    /// its own: `app.close` and shutdown end it (politely, then forcibly after 2 s). When it was
+    /// already running (the user's Store Notepad), it is left alone and `app.close` refuses it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub handed_off: bool,
 }

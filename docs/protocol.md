@@ -66,8 +66,11 @@ that exits successfully before showing a window may have handed off to another p
 (`calc.exe` on Windows starts the Store Calculator; the Store Notepad passes a new window to
 the Notepad that is already running): the driver then waits for a top-level window that was
 not shown before the launch (by process, title and place), preferring one of a process that
-showed none, and returns that window's process `pid`. It is not the driver's, so `app.close`
-cannot stop it; the result then has `handedOff: true`. Any other app that opens a window during
+showed none, and returns that window's process `pid`; the result then has `handedOff: true`.
+If that process showed no window before the launch, the driver owns it: `app.close` and
+shutdown end it by pid (`taskkill`, then `taskkill /F` after 2 s; `SIGTERM`, then `SIGKILL`
+elsewhere). If it was already running, such as the Notepad holding the user's tabs, the
+driver leaves it alone and `app.close` refuses it. Any other app that opens a window during
 the wait, such as an updater, could be taken for it. A launcher that stays up
 while another process opens the window (the Store Notepad's first start) is handled the same
 way after 0.5 s, but only for a new process whose window title contains the program's name
@@ -118,7 +121,13 @@ with `unsupported`.
   delivered to the app without taking focus or moving the cursor) or `foreground_input`
   (real input the user would notice: keys to the focused element, or a click that moves
   the cursor).
-- `effect`: `confirmed` (read back from the tree), `unverifiable` or `suspected_noop`.
+- `effect`: `confirmed` (read back from the tree), `unverifiable` or `suspected_noop`. Before
+  reporting `suspected_noop` for a click on a checkable element, a fill, a select, an expand
+  or a collapse, the engine re-reads the element every 25 ms for up to 1.5 s (never past the
+  call's timeout) and reports `confirmed` once the change shows: the check state flips, the
+  value equals the text (or reads back as one mask character per typed character), the item
+  is selected, or the expanded state is the requested one. A real no-op therefore costs up to
+  1.5 s more than the backend's own wait.
 
 `locator.click` uses the element's accessibility action (UIA Invoke, Toggle, SelectionItem
 or ExpandCollapse; AXPress; an AT-SPI action) when it has one. An element without one, such

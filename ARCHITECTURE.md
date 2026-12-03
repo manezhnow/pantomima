@@ -32,6 +32,7 @@ no client knows which backend is running.
 | `pantomima-backend-mock` | A fixture-driven backend that behaves like a real one, so engine and client tests run anywhere | Grow test-only shortcuts that real backends can't honour |
 | `pantomima-driver` | CLI flags, picking a backend, JSON-RPC dispatch, launching and closing app processes | Hold engine logic (it calls `Session`) |
 | `packages/pantomima` (TS), `clients/dotnet`, later `clients/python` | Idiomatic API over the protocol: `Desktop`, `App`, `Locator`, assertions | Re-implement engine behaviour (matching, waiting for actions, strictness) client-side |
+| `experiments/`, `crates/*/tests/experiments.rs`, the `Experiments` workflow | Measurements of ideas from earlier versions against the current code on real apps, with their results; they never gate | Hold product code or be depended on |
 | `packages/cli`, `packages/mcp`, `packages/test` | User-facing surfaces built on the public TS client API | Spawn the driver or speak JSON-RPC directly (they go through `pantomima`) |
 
 `scripts/check-architecture.py` checks the dependency rules above in CI

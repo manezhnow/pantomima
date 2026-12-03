@@ -438,7 +438,7 @@
       "description": "What `app.launch` returns.",
       "properties": {
         "handedOff": {
-          "description": "The launcher handed off to another process (`calc.exe` starting the Store Calculator):\n`pid` is that process, which the driver did not start, so `app.close` cannot stop it.",
+          "description": "The launcher handed off to another process (`calc.exe` starting the Store Calculator):\n`pid` is that process. When it showed no window before the launch, the driver treats it as\nits own: `app.close` and shutdown end it (politely, then forcibly after 2 s). When it was\nalready running (the user's Store Notepad), it is left alone and `app.close` refuses it.",
           "type": "boolean"
         },
         "pid": {

@@ -11,6 +11,7 @@ pub mod keys;
 pub mod pointer;
 pub mod record;
 pub mod selector;
+pub mod text;
 pub mod trace;
 
 pub use backend::{

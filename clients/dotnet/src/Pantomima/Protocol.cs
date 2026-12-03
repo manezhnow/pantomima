@@ -169,7 +169,9 @@ public enum ErrorKind
 /// <param name="Pid">The app's process.</param>
 /// <param name="Window">The app's first visible window, unless launched with <c>waitForWindow: false</c>.</param>
 /// <param name="HandedOff">The launcher handed off to another process: <c>Pid</c> is that
-/// process, which the driver did not start, so <c>app.close</c> cannot stop it. <c>null</c> when it did not.</param>
+/// process. When it showed no window before the launch, <c>app.close</c> and driver shutdown end it
+/// (politely, then forcibly after 2 s); when it was already running, it is left alone and
+/// <c>app.close</c> refuses it. <c>null</c> when there was no hand-off.</param>
 public sealed record Launched(int Pid, ElementInfo? Window, bool? HandedOff = null);
 
 /// <summary>A stopped app, as <c>app.close</c> returns it.</summary>

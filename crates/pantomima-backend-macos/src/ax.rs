@@ -99,8 +99,6 @@ const MAX_DEPTH: usize = 64;
 const MESSAGING_TIMEOUT: f32 = 2.0;
 
 /// How long to wait for a selection, value or menu to change after an action.
-/// How long an app that did not answer is not asked again (experiment E2).
-const BUSY_BACKOFF: Duration = Duration::from_millis(1000);
 const SETTLE_TIMEOUT: Duration = Duration::from_millis(2000);
 
 /// Actions that mean "click", in order of preference.
@@ -118,15 +116,6 @@ pub struct AxBackend {
     /// The app (pid) of each top-level window the last `roots` saw: its children end with the
     /// app's menu bar.
     window_apps: HashMap<NodeId, pid_t>,
-    /// Each app's windows as the last `roots` that got an answer saw them. An app that does
-    /// not answer in time (kAXErrorCannotComplete) keeps these, so a busy app reads as busy,
-    /// not as gone (experiment E2).
-    last_windows: HashMap<pid_t, Vec<AXUIElement>>,
-    /// The last info each top-level window answered with, for the same reason.
-    last_window_info: HashMap<NodeId, ElementInfo>,
-    /// Apps that did not answer in time, and until when they are not asked again: one hung app
-    /// would otherwise cost every read of the desktop a messaging timeout per element.
-    busy_until: HashMap<pid_t, std::time::Instant>,
 }
 
 /// Attributes `info` reads, fetched together with AXUIElementCopyMultipleAttributeValues.
@@ -219,15 +208,6 @@ impl Attrs {
 }
 
 fn copy_attributes(e: &AXUIElement, names: &CFArray<CFString>) -> Result<Vec<Option<CFType>>, BackendError> {
-    copy_attributes_or_busy(e, names).map_err(|(e, _)| e)
-}
-
-/// [`copy_attributes`], also saying whether the app did not answer in time
-/// (kAXErrorCannotComplete), which `err` folds into `Gone`.
-fn copy_attributes_or_busy(
-    e: &AXUIElement,
-    names: &CFArray<CFString>,
-) -> Result<Vec<Option<CFType>>, (BackendError, bool)> {
     let mut out: CFArrayRef = std::ptr::null();
     // Options 0: a missing attribute becomes an AXError value instead of failing the call.
     let code = unsafe {
@@ -236,13 +216,13 @@ fn copy_attributes_or_busy(
     // An element of a menu that is closing answers kAXErrorIllegalArgument: it is gone,
     // and a walk over the desktop goes on without it.
     if code == kAXErrorIllegalArgument {
-        return Err((BackendError::Gone, false));
+        return Err(BackendError::Gone);
     }
     if code != kAXErrorSuccess {
-        return Err((err(accessibility::Error::Ax(code)), code == kAXErrorCannotComplete));
+        return Err(err(accessibility::Error::Ax(code)));
     }
     if out.is_null() {
-        return Err((BackendError::Gone, false));
+        return Err(BackendError::Gone);
     }
     let values: CFArray<CFType> = unsafe { CFArray::wrap_under_create_rule(out) };
     let ax_value_type = unsafe { AXValueGetTypeID() };
@@ -288,9 +268,6 @@ impl AxBackend {
             recorder: None,
             recorded: Default::default(),
             window_apps: HashMap::new(),
-            last_windows: HashMap::new(),
-            last_window_info: HashMap::new(),
-            busy_until: HashMap::new(),
         })
     }
 
@@ -559,33 +536,12 @@ impl Backend for AxBackend {
         for pid in Self::window_owner_pids() {
             let app = AXUIElement::application(pid);
             let _ = app.set_messaging_timeout(MESSAGING_TIMEOUT);
-            let busy = self.busy_until.get(&pid).is_some_and(|t| *t > std::time::Instant::now());
-            let read = if busy {
-                Err(accessibility::Error::Ax(kAXErrorCannotComplete))
-            } else {
-                app.attribute(&AXAttribute::windows())
-            };
-            let windows: Vec<AXUIElement> = match read {
-                Ok(windows) => {
-                    let windows: Vec<AXUIElement> = windows.iter().map(|w| w.clone()).collect();
-                    self.last_windows.insert(pid, windows.clone());
-                    windows
+            if let Ok(windows) = app.attribute(&AXAttribute::windows()) {
+                for w in windows.iter() {
+                    let node = self.remember(w.clone());
+                    self.window_apps.insert(node.clone(), pid);
+                    out.push(node);
                 }
-                Err(accessibility::Error::Ax(code)) if code == kAXErrorCannotComplete => {
-                    if !busy {
-                        self.busy_until.insert(pid, std::time::Instant::now() + BUSY_BACKOFF);
-                    }
-                    self.last_windows.get(&pid).cloned().unwrap_or_default()
-                }
-                Err(_) => {
-                    self.last_windows.remove(&pid);
-                    Vec::new()
-                }
-            };
-            for w in windows {
-                let node = self.remember(w);
-                self.window_apps.insert(node.clone(), pid);
-                out.push(node);
             }
         }
         Ok(out)
@@ -610,32 +566,10 @@ impl Backend for AxBackend {
     }
 
     fn info(&mut self, node: &NodeId) -> Result<ElementInfo, BackendError> {
-        let window_pid = self.window_apps.get(node).copied();
-        if let Some(pid) = window_pid {
-            if self.busy_until.get(&pid).is_some_and(|t| *t > std::time::Instant::now()) {
-                if let Some(info) = self.last_window_info.get(node) {
-                    return Ok(info.clone());
-                }
-            }
-        }
         let e = self.element(node)?;
         // One round trip to the app for everything below, instead of one per attribute.
-        let Some(pid) = window_pid else {
-            return info_from(e, &Attrs(copy_attributes(e, &self.info_attrs)?), || row_text(e));
-        };
-        match copy_attributes_or_busy(e, &self.info_attrs) {
-            Ok(attrs) => {
-                let info = info_from(e, &Attrs(attrs), || row_text(e))?;
-                self.busy_until.remove(&pid);
-                self.last_window_info.insert(node.clone(), info.clone());
-                Ok(info)
-            }
-            Err((e, true)) => {
-                self.busy_until.insert(pid, std::time::Instant::now() + BUSY_BACKOFF);
-                self.last_window_info.get(node).cloned().ok_or(e)
-            }
-            Err((e, false)) => Err(e),
-        }
+        let attrs = Attrs(copy_attributes(e, &self.info_attrs)?);
+        info_from(e, &attrs, || row_text(e))
     }
 
     /// One `AXUIElementCopyMultipleAttributeValues` call per element, children included,

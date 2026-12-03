@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
+use pantomima_core::text::same_text;
 use pantomima_core::{
     Action, Backend, BackendError, CaptureKind, Chord, Image, Key, MouseButton, NamedKey, NodeId, Pointer, TreeNode,
     UserEvent,
@@ -431,6 +432,18 @@ impl UiaBackend {
             self.framed_pids.insert(node.0.clone(), pid);
         }
         pid
+    }
+
+    /// `info_of`, with a Store app's frame window reporting the hosted app's process. Both
+    /// `info` and `subtree` go through here, so they agree (ADR 0005).
+    fn info_with_frame(&mut self, node: &NodeId, element: &UIElement) -> Result<ElementInfo, BackendError> {
+        let mut info = info_of(element)?;
+        if cached_string(element, UIProperty::ClassName).as_deref() == Some("ApplicationFrameWindow") {
+            if let Some(pid) = self.framed_pid(node, element) {
+                info.pid = Some(pid);
+            }
+        }
+        Ok(info)
     }
 
     fn fresh(&mut self, node: &NodeId) -> Result<UIElement, BackendError> {
@@ -909,13 +922,7 @@ impl Backend for UiaBackend {
 
     fn info(&mut self, node: &NodeId) -> Result<ElementInfo, BackendError> {
         let element = self.fresh(node)?;
-        let mut info = info_of(&element)?;
-        if cached_string(&element, UIProperty::ClassName).as_deref() == Some("ApplicationFrameWindow") {
-            if let Some(pid) = self.framed_pid(node, &element) {
-                info.pid = Some(pid);
-            }
-        }
-        Ok(info)
+        self.info_with_frame(node, &element)
     }
 
     /// Children come with their properties from one call per parent (or one call for the whole
@@ -927,7 +934,7 @@ impl Backend for UiaBackend {
         let mut out = Vec::new();
         let mut stack = vec![(node.clone(), root, 0usize)];
         while let Some((id, element, depth)) = stack.pop() {
-            let info = match info_of(&element) {
+            let info = match self.info_with_frame(&id, &element) {
                 Ok(i) => i,
                 Err(BackendError::Gone) if depth > 0 => continue,
                 Err(e) => return Err(e),
@@ -1301,13 +1308,6 @@ fn button_flags(button: MouseButton) -> (MOUSE_EVENT_FLAGS, MOUSE_EVENT_FLAGS) {
         MouseButton::Right => (MOUSEEVENTF_RIGHTDOWN, MOUSEEVENTF_RIGHTUP),
         MouseButton::Middle => (MOUSEEVENTF_MIDDLEDOWN, MOUSEEVENTF_MIDDLEUP),
     }
-}
-
-/// Whether a text box's value is the text filled in, line breaks aside: `\r\n`, `\r` and
-/// `\n` count as the same, and trailing ones are ignored.
-fn same_text(value: &str, text: &str) -> bool {
-    let norm = |s: &str| s.replace("\r\n", "\n").replace('\r', "\n").trim_end_matches('\n').to_string();
-    norm(value) == norm(text)
 }
 
 /// Fill a text box by typing, like a person: focus it, select all with Ctrl+A, then type

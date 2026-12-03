@@ -32,3 +32,7 @@ the engine testable anywhere, so it must behave like a real backend.
 - When two backends grow the same helper, that's a signal to move it into core.
 - Core grows a little platform-neutral code (geometry, hit classification) that only some
   backends use. That's fine.
+- Waiting for an action's effect is engine behaviour: `Session::act` re-reads the element for
+  up to 1.5 s, within the call's timeout, before it reports `suspected_noop`, and compares a
+  fill's read-back with the same `same_text` and mask rules on every platform. Backends may
+  still wait on their own; that wait should shrink as the engine's takes over.
