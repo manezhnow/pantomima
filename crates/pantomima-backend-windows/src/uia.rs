@@ -362,6 +362,16 @@ fn is_offscreen_win32_row(e: &UIElement) -> bool {
     is_win32_item(e) && cached_bool(e, UIProperty::IsOffscreen).unwrap_or(false)
 }
 
+/// Temporary: append a line to the file `PANTOMIMA_DEBUG_UIA` names.
+fn debug_log(line: String) {
+    use std::io::Write;
+    if let Some(path) = std::env::var_os("PANTOMIMA_DEBUG_UIA") {
+        if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
+            let _ = writeln!(f, "{line}");
+        }
+    }
+}
+
 fn runtime_id(e: &UIElement) -> Option<String> {
     match cached(e, UIProperty::RuntimeId)? {
         Value::ArrayI4(ids) if !ids.is_empty() => Some(ids.iter().map(|n| n.to_string()).collect::<Vec<_>>().join(".")),
@@ -649,8 +659,24 @@ impl UiaBackend {
         let updated = parent.build_updated_cache(&self.children_request).map_err(err)?;
         // A null array (no children) comes back as an error.
         let mut children = updated.get_cached_children().unwrap_or_default();
+        let debug = std::env::var_os("PANTOMIMA_DEBUG_UIA").is_some()
+            && cached_i32(parent, UIProperty::ControlType).is_some_and(|t| CONTAINERS.contains(&t));
+        let types = |c: &[UIElement]| -> Vec<Option<i32>> { c.iter().map(|e| cached_i32(e, UIProperty::ControlType)).collect() };
+        if debug {
+            debug_log(format!(
+                "uia: children of {:?} {:?} framework {:?}: cache {:?}, misses {}",
+                cached_i32(parent, UIProperty::ControlType),
+                cached_string(parent, UIProperty::Name),
+                cached_string(parent, UIProperty::FrameworkId),
+                types(&children),
+                self.misses_proxied_items(parent, &children)
+            ));
+        }
         if (children.is_empty() && !is_win32_item(parent)) || self.misses_proxied_items(parent, &children) {
             children = self.walk_children(parent);
+            if debug {
+                debug_log(format!("uia:   walked {:?}", types(&children)));
+            }
         }
         let now = Instant::now();
         let mut out = Vec::with_capacity(children.len());

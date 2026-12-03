@@ -14,6 +14,14 @@ await run.scenario('cli', async () => {
   await run.step('pantomima windows', () => run.cli(['windows']));
 });
 
+// Temporary: log how the Windows backend reads containers (regedit's tree loses its items).
+const uiaLog = join(work, 'uia.log');
+process.env.PANTOMIMA_DEBUG_UIA = uiaLog;
+const dumpUiaLog = (label) => {
+  const text = existsSync(uiaLog) ? readFileSync(uiaLog, 'utf8') : '';
+  const lines = text.trim().split('\n');
+  console.log(`--- uia log (${label}), last 40 of ${lines.length} lines ---\n${lines.slice(-40).join('\n')}`);
+};
 const desktop = await pantomima.connect();
 
 await run.scenario('notepad', async () => {
@@ -120,6 +128,7 @@ await run.scenario('regedit', async () => {
   await run.step('expand HKEY_LOCAL_MACHINE', () => tree.getByRole('treeitem', { name: 'HKEY_LOCAL_MACHINE', exact: true }).expand());
   await run.step('expand SOFTWARE', () => tree.getByRole('treeitem', { name: 'SOFTWARE', exact: true }).first().expand());
   await run.step('count tree items', () => tree.getByRole('treeitem').count());
+  dumpUiaLog('count');
   await run.step('snapshot the expanded tree', async () => {
     const t0 = performance.now();
     const snap = await desktop.snapshot({ scope: tree });
@@ -140,8 +149,10 @@ await run.scenario('regedit', async () => {
     return `${i.elements.length} elements, ${items.length} tree items`;
   };
   await run.step('tree items before the scroll', treeItems);
+  dumpUiaLog('before the scroll');
   await run.step('scroll the tree', () => tree.scroll({ deltaY: 10 }));
   await run.step('tree items after the scroll', treeItems);
+  dumpUiaLog('after the scroll');
   await run.step('select an off-screen key (WOW6432Node)', () =>
     tree.getByRole('treeitem', { name: 'WOW6432Node', exact: true }).first().click(),
   );
