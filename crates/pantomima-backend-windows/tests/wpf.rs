@@ -212,6 +212,106 @@ fn selects_tabs_and_list_items() {
 }
 
 #[test]
+fn selects_options_by_name() {
+    if !enabled() {
+        return;
+    }
+    let (_app, mut s) = start();
+    open_tab(&mut s, "Widgets", "testid=fruits");
+    let r = s.act(&within("testid=fruits"), &Action::SelectOption("Cherry".into()), T).unwrap();
+    assert_eq!(r.effect, Effect::Confirmed);
+    status_is(&mut s, "Fruit: Cherry");
+    // The tab list picks its tabs by name too.
+    s.act(&within("role=tablist"), &Action::SelectOption("General".into()), T).unwrap();
+    eventually(&mut s, &within(r#"role=tab[name="General"]"#), "selected", |i| i.states.selected);
+    s.wait_for(&within("testid=editor"), WaitState::Visible, T).unwrap();
+}
+
+#[test]
+fn selects_combobox_options_and_expands() {
+    if !enabled() {
+        return;
+    }
+    let (_app, mut s) = start();
+    open_tab(&mut s, "Widgets", "testid=size");
+    let size = within("testid=size");
+    // A WPF ComboBox has native ExpandCollapse and Selection patterns, unlike WinForms.
+    assert_eq!(s.info(&size, T).unwrap().states.expanded, Some(false));
+    let r = s.act(&size, &Action::SelectOption("Large".into()), T).unwrap();
+    assert_eq!(r.effect, Effect::Confirmed, "{r:?}");
+    status_is(&mut s, "Size: Large");
+
+    let e = s.act(&size, &Action::SelectOption("Huge".into()), T).unwrap_err();
+    assert_eq!(e.kind, ErrorKind::NotActionable, "{e:?}");
+    assert!(e.hint.as_deref().is_some_and(|h| h.contains("Medium")), "{e:?}");
+    status_is(&mut s, "Size: Large");
+
+    s.act(&size, &Action::Expand, T).unwrap();
+    eventually(&mut s, &size, "expanded", |i| i.states.expanded == Some(true));
+    s.act(&size, &Action::Collapse, T).unwrap();
+    eventually(&mut s, &size, "collapsed", |i| i.states.expanded == Some(false));
+}
+
+#[test]
+fn expands_menus() {
+    if !enabled() {
+        return;
+    }
+    let (app, mut s) = start();
+    let pid = app.child.id();
+    s.act(&within(r#"role=menuitem[name="Edit"]"#), &Action::Expand, T).unwrap();
+    s.act(&format!(r#"app={pid} >> role=menuitem[name="Paste"]"#), &Action::Click, T).unwrap();
+    status_is(&mut s, "Menu: Paste");
+}
+
+#[test]
+fn sets_slider_values() {
+    if !enabled() {
+        return;
+    }
+    let (_app, mut s) = start();
+    open_tab(&mut s, "Widgets", "testid=volume");
+    let volume = within("testid=volume");
+    assert_eq!(s.info(&volume, T).unwrap().value.as_deref(), Some("20"));
+    let r = s.act(&volume, &Action::Fill("75".into()), T).unwrap();
+    assert_eq!((r.route, r.effect), (ActionRoute::Semantic, Effect::Confirmed));
+    // RangeValue goes through the Slider's own peer, so the Value binding sees it.
+    status_is(&mut s, "Volume: 75");
+    let e = s.act(&volume, &Action::Fill("loud".into()), T).unwrap_err();
+    assert_eq!(e.kind, ErrorKind::Unsupported);
+}
+
+#[test]
+fn clicks_a_custom_control_with_the_pointer() {
+    if !enabled() {
+        return;
+    }
+    let (_app, mut s) = start();
+    // A self-drawn control whose automation peer has a name and bounds but no patterns.
+    let tile = within("testid=colorTile");
+    let info = s.info(&tile, T).unwrap();
+    assert_eq!(info.name, "Color tile");
+    assert!(info.bounds.is_some_and(|b| b.width > 0.0 && b.height > 0.0), "{info:?}");
+    let r = s.act(&tile, &Action::Click, T).unwrap();
+    assert_eq!((r.route, r.effect), (ActionRoute::ForegroundInput, Effect::Unverifiable));
+    status_is(&mut s, "Tile clicked");
+}
+
+#[test]
+fn refuses_a_pointer_click_on_a_covered_control() {
+    if !enabled() {
+        return;
+    }
+    let (_app, mut s) = start();
+    let e = s.act(&within("testid=hiddenTile"), &Action::Click, T).unwrap_err();
+    assert_eq!(e.kind, ErrorKind::NotActionable, "{e:?}");
+    assert!(e.message.contains("Cover"), "{}", e.message);
+    // Give a click that slipped through time to land, then check it did not.
+    std::thread::sleep(Duration::from_millis(300));
+    status_is(&mut s, "Ready");
+}
+
+#[test]
 fn fill_reaches_a_lost_focus_binding() {
     if !enabled() {
         return;
