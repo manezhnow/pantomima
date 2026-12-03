@@ -74,10 +74,24 @@ await run.scenario('notepad', async () => {
     await run.step('the Font dialog closes', () => font.waitFor({ state: 'detached', timeout: 5000 }).then(() => 'closed'));
   }
   await run.step('right-click the editor', () => editor.click({ button: 'right' }));
-  await run.step('the context menu shows Select All', () =>
-    desktop.getByRole('menuitem', { name: 'Select All' }).first().waitFor({ timeout: 3000 }).then(() => 'seen'),
-  );
-  await run.step('click Select All in the context menu', () => desktop.getByRole('menuitem', { name: 'Select All' }).first().click());
+  // A classic menu item, or in the Store Notepad an icon button in the menu's bottom row,
+  // inside the popup window WinUI 3 draws the menu in.
+  const classic = desktop.getByRole('menuitem', { name: 'Select All', exact: true });
+  const store = desktop.locator('window="PopupHost"').getByRole('button', { name: 'Select all', exact: true });
+  let selectAll = null;
+  await run.step('the context menu shows Select All', async () => {
+    for (let i = 0; i < 15 && !selectAll; i++) {
+      if ((await classic.count()) > 0) selectAll = classic;
+      else if ((await store.count()) > 0) selectAll = store;
+      else await sleep(200);
+    }
+    if (!selectAll) {
+      run.note(`top-level windows with the menu open:\n${topLevelWindows()}`);
+      throw new Error('no Select All in a context menu');
+    }
+    return selectAll === classic ? 'menu item' : 'button in the menu';
+  });
+  if (selectAll) await run.step('click Select All in the context menu', () => selectAll.first().click());
   await run.step('press Mod+S for Save As', () => editor.press('Mod+S'));
   // With formatting on, the Store Notepad first asks, inside its window, whether to keep it
   // as Markdown.
@@ -134,6 +148,51 @@ await run.scenario('notepad', async () => {
   }, { expect: (v) => (v?.startsWith('0 ') ? 'recorded nothing' : undefined) });
   await app.close().catch(() => {});
 });
+
+/** Visible top-level windows (class, owner, pid, title, UIA control type), for a menu UIA misses. */
+function topLevelWindows() {
+  const ps = `
+Add-Type -AssemblyName UIAutomationClient
+Add-Type @'
+using System; using System.Text; using System.Runtime.InteropServices; using System.Collections.Generic;
+public static class W {
+  public delegate bool P(IntPtr h, IntPtr l);
+  [DllImport("user32.dll")] public static extern bool EnumWindows(P p, IntPtr l);
+  [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32.dll")] public static extern IntPtr GetWindow(IntPtr h, uint c);
+  [DllImport("user32.dll")] public static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+  [DllImport("user32.dll")] public static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
+  [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint p);
+  public static List<IntPtr> All() { var l = new List<IntPtr>(); EnumWindows((h, x) => { if (IsWindowVisible(h)) l.Add(h); return true; }, IntPtr.Zero); return l; }
+}
+'@
+foreach ($h in [W]::All()) {
+  $c = New-Object Text.StringBuilder 256; [void][W]::GetClassName($h, $c, 256)
+  $t = New-Object Text.StringBuilder 256; [void][W]::GetWindowText($h, $t, 256)
+  $p = 0; [void][W]::GetWindowThreadProcessId($h, [ref]$p)
+  $o = [W]::GetWindow($h, 4)
+  $ct = try { [Windows.Automation.AutomationElement]::FromHandle($h).Current.ControlType.ProgrammaticName } catch { '?' }
+  "$h owner=$o pid=$p class=$c type=$ct title=$t"
+  if ("$c" -eq 'Microsoft.UI.Content.PopupWindowSiteBridge') {
+    $e = [Windows.Automation.AutomationElement]::FromHandle($h)
+    foreach ($view in 'raw', 'control') {
+      $walker = if ($view -eq 'raw') { [Windows.Automation.TreeWalker]::RawViewWalker } else { [Windows.Automation.TreeWalker]::ControlViewWalker }
+      $script:n = 0
+      function Dump($x, $d) {
+        if ($script:n -ge 60) { return }; $script:n++
+        "  $view $('  ' * $d)$($x.Current.ControlType.ProgrammaticName) '$($x.Current.Name)' class=$($x.Current.ClassName) hwnd=$($x.Current.NativeWindowHandle) fw=$($x.Current.FrameworkId) offscreen=$($x.Current.IsOffscreen) rect=$($x.Current.BoundingRectangle)"
+        $k = $walker.GetFirstChild($x)
+        while ($k -ne $null) { Dump $k ($d + 1); $k = $walker.GetNextSibling($k) }
+      }
+      Dump $e 0
+    }
+    $k = [W]::GetWindow($h, 5)
+    while ($k -ne [IntPtr]::Zero) { $kc = New-Object Text.StringBuilder 256; [void][W]::GetClassName($k, $kc, 256); "  child hwnd $k class=$kc"; $k = [W]::GetWindow($k, 2) }
+  }
+}`;
+  const r = spawnSync('powershell', ['-NoProfile', '-Command', ps], { encoding: 'utf8', timeout: 20000 });
+  return (r.stdout || r.stderr || String(r.error)).split('\n').slice(0, 200).join('\n');
+}
 
 await run.scenario('codegen-cli', async () => {
   closeNotepad();

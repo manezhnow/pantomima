@@ -46,6 +46,10 @@ const CACHE_TTL: Duration = Duration::from_millis(250);
 
 const CHECKBOX: i32 = 50002;
 const COMBOBOX: i32 = 50003;
+/// How long the pointer rests where it moved before a click.
+const POINTER_SETTLE: Duration = Duration::from_millis(50);
+
+const MENU: i32 = 50009;
 const MENU_ITEM: i32 = 50011;
 const SLIDER: i32 = 50015;
 const WINDOW: i32 = 50032;
@@ -93,6 +97,7 @@ const PROPERTIES: &[UIProperty] = &[
     UIProperty::RangeValueValue,
     UIProperty::NativeWindowHandle,
     UIProperty::FrameworkId,
+    UIProperty::ClassName,
 ];
 
 /// Elements one subtree read may return before it gives up and the walk goes back to
@@ -338,7 +343,7 @@ fn info_of(e: &UIElement) -> Result<ElementInfo, BackendError> {
             .or_else(|| Some(format!("control type {control_type}"))),
         pid: cached_i32(e, UIProperty::ProcessId).and_then(|p| u32::try_from(p).ok()).filter(|p| *p != 0),
         states: States {
-            visible: !cached_bool(e, UIProperty::IsOffscreen).unwrap_or(false),
+            visible: !cached_bool(e, UIProperty::IsOffscreen).unwrap_or(false) || is_xaml_popup_root(e),
             enabled: cached_bool(e, UIProperty::IsEnabled).unwrap_or(true),
             focused: has(UIProperty::HasKeyboardFocus),
             checked,
@@ -504,8 +509,12 @@ impl UiaBackend {
         match gesture {
             Pointer::Click { button, count } => {
                 let (down, up) = button_flags(*button);
-                // One SendInput call, so no other input comes in between and the clicks are
-                // close enough in time and place to count as a double click.
+                // Move first and let the app see the pointer arrive: WinUI 3 (the Windows 11
+                // Notepad) picks the target of a press from the pointer's last move.
+                send(&[to(x, y)])?;
+                std::thread::sleep(POINTER_SETTLE);
+                // Then one SendInput call, so no other input comes in between and the clicks
+                // are close enough in time and place to count as a double click.
                 let mut inputs = vec![to(x, y)];
                 for _ in 0..*count {
                     inputs.push(mouse(down, 0, 0, 0));
@@ -711,8 +720,11 @@ impl UiaBackend {
             else {
                 continue;
             };
-            // Tooltips, menus and other popups are owned too; only dialogs and tool windows count.
-            if cached_i32(&element, UIProperty::ControlType) != Some(WINDOW) {
+            // Tooltips and other popups are owned too; dialogs, tool windows and menus count.
+            // WinUI 3 apps (the Windows 11 Notepad) draw a context menu in an owned popup
+            // window whose element may be a pane, so those popup classes count as well.
+            let kind = cached_i32(&element, UIProperty::ControlType);
+            if kind != Some(WINDOW) && kind != Some(MENU) && !is_xaml_popup(hwnd) {
                 continue;
             }
             let Some(id) = runtime_id(&element) else { continue };
@@ -1186,7 +1198,23 @@ impl Opener {
     }
 }
 
-/// The bounding box of all monitors, in physical pixels.
+/// Window classes that host a XAML popup (a menu or flyout) outside its app's window:
+/// WinUI 3, and UWP or XAML Islands.
+const XAML_POPUP_CLASSES: &[&str] = &["Microsoft.UI.Content.PopupWindowSiteBridge", "Xaml_WindowedPopupClass"];
+
+fn is_xaml_popup(hwnd: HWND) -> bool {
+    let mut class = [0u16; 64];
+    let n = unsafe { GetClassNameW(hwnd, &mut class) };
+    n > 0 && XAML_POPUP_CLASSES.contains(&String::from_utf16_lossy(&class[..n as usize]).as_str())
+}
+
+/// The root of an open XAML popup (a context menu or flyout): it reports itself offscreen,
+/// with empty bounds, while the menu under it is on screen.
+fn is_xaml_popup_root(e: &UIElement) -> bool {
+    cached_string(e, UIProperty::ClassName).as_deref() == Some("Popup")
+        && cached_string(e, UIProperty::FrameworkId).as_deref() == Some("XAML")
+}
+
 /// The last window up the owner chain of a top-level window, or `None` when it has no owner.
 ///
 /// GW_OWNER rather than GetAncestor(GA_ROOTOWNER): that one follows GetParent, which returns
@@ -1202,6 +1230,7 @@ fn root_owner(hwnd: HWND) -> Option<HWND> {
     Some(owner)
 }
 
+/// The bounding box of all monitors, in physical pixels.
 fn virtual_screen() -> Rect {
     let metric = |m| unsafe { GetSystemMetrics(m) } as f64;
     Rect {
