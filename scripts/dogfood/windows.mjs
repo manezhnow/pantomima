@@ -91,7 +91,11 @@ await run.scenario('notepad', async () => {
   await run.step('the Save As dialog opens', () => save.waitFor({ timeout: 5000 }).then(() => 'open'));
   await snapshotStats(run, desktop, save, 'notepad-saveas.tree.yaml');
   // The file name box is an editable combobox. It and its edit both have AutomationId 1001.
-  await run.step('fill the file name', () => save.getByRole('textbox', { name: 'File name:', exact: true }).fill(file));
+  const fileName = save.getByRole('textbox', { name: 'File name:', exact: true });
+  await run.step('fill the file name', () => fileName.fill(file));
+  // The Windows 11 Save dialog saved under its default name after a bare fill: a key in
+  // the field tells whether it only takes typed input.
+  await run.step('press End in the file name', () => fileName.press('End'));
   await run.step('click Save', () => save.getByRole('button', { name: 'Save', exact: true }).click());
   await run.step('the file is on disk', async () => {
     for (let i = 0; i < 20 && !existsSync(file); i++) await sleep(250);
@@ -201,7 +205,8 @@ await run.scenario('charmap', async () => {
   await run.step('click Select (picks the current character)', () => win.getByRole('button', { name: 'Select', exact: true }).click());
   await run.step('the copy box has a character', () => win.getByRole('textbox').first().inputValue());
   await run.step('fill Characters to copy', () => win.getByRole('textbox').first().fill('Pantomima'));
-  await run.step('window screenshot', async () => run.save('charmap.png', await app.screenshot()));
+  // By title: Character Map can show a second top-level window for a moment (a pop-up).
+  await run.step('window screenshot', async () => run.save('charmap.png', await desktop.locator('window="Character Map"').windowScreenshot()));
   await run.step('close', () => app.close());
 });
 
