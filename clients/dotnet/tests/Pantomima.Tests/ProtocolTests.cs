@@ -1,7 +1,10 @@
-// The C# protocol types are written by hand. These tests keep them in step with the Rust crate
-// (the source of truth) and with what the driver really sends.
+// The C# protocol types are written by hand. These tests check them against
+// protocol/pantomima.schema.json, which is generated from the Rust crate (the source of truth,
+// ADR 0002), and against what the driver really sends.
+using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using Xunit;
 
@@ -9,35 +12,100 @@ namespace Pantomima.Tests;
 
 public sealed partial class ProtocolTests(NotepadFixture fixture) : IClassFixture<NotepadFixture>
 {
-    private static readonly string RustProtocol = File.ReadAllText(Repo.Path("crates", "pantomima-protocol", "src", "lib.rs"));
+    private static readonly JsonNode Schema = JsonNode.Parse(File.ReadAllText(Repo.Path("protocol", "pantomima.schema.json")))!;
+
+    private static JsonObject Def(string name) =>
+        Schema["$defs"]?[name]?.AsObject() ?? throw new InvalidOperationException($"{name} is not a protocol type in the schema");
 
     [Fact]
-    public void Protocol_version_matches_the_rust_crate()
+    public void Protocol_version_matches_the_schema()
     {
-        var version = Regex.Match(RustProtocol, @"PROTOCOL_VERSION: u32 = (\d+);").Groups[1].Value;
-        Assert.Equal(version, Protocol.Version.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        Assert.Equal(Schema["protocolVersion"]!.GetValue<int>(), Protocol.Version);
     }
 
     [Theory]
-    [InlineData("Role", typeof(Role), "lowercase")]
-    [InlineData("ActionRoute", typeof(ActionRoute), "snake_case")]
-    [InlineData("Effect", typeof(Effect), "snake_case")]
-    [InlineData("ErrorKind", typeof(ErrorKind), "snake_case")]
-    public void Enums_match_the_rust_crate(string rustName, Type type, string casing)
+    [InlineData(typeof(Role))]
+    [InlineData(typeof(ActionRoute))]
+    [InlineData(typeof(Effect))]
+    [InlineData(typeof(ErrorKind))]
+    public void Enums_match_the_schema(Type type)
     {
-        var body = Regex.Match(RustProtocol, $@"pub enum {rustName} \{{(?<body>[^}}]*)\}}").Groups["body"].Value;
-        var expected = VariantPattern().Matches(body).Select(m => Wire(m.Groups[1].Value, casing)).ToList();
+        var expected = EnumValues(Def(type.Name)).Order(StringComparer.Ordinal).ToList();
         Assert.NotEmpty(expected);
 
         var actual = Enum.GetValues(type).Cast<object>().Select(v => JsonSerializer.Serialize(v, type).Trim('"')).ToList();
         if (type == typeof(ErrorKind)) actual.Remove("driver"); // Client-side only.
-        Assert.Equal(expected, actual);
+        Assert.Equal(expected, actual.Order(StringComparer.Ordinal));
 
         if (type == typeof(Role))
         {
-            Assert.Equal(expected, Enum.GetValues<Role>().Select(Selectors.RoleName));
+            Assert.Equal(expected, Enum.GetValues<Role>().Select(Selectors.RoleName).Order(StringComparer.Ordinal));
         }
     }
+
+    [Theory]
+    [InlineData(typeof(Rect))]
+    [InlineData(typeof(States))]
+    [InlineData(typeof(ElementInfo))]
+    [InlineData(typeof(ActionResult))]
+    [InlineData(typeof(Snapshot))]
+    [InlineData(typeof(Screenshot))]
+    [InlineData(typeof(Hello))]
+    [InlineData(typeof(Launched))]
+    [InlineData(typeof(Closed))]
+    public void Records_have_the_fields_of_the_schema(Type type)
+    {
+        var def = Def(type.Name);
+        var fields = def["properties"]!.AsObject();
+        var required = def["required"]?.AsArray().Select(r => r!.GetValue<string>()).ToHashSet(StringComparer.Ordinal) ?? [];
+        var props = type.GetProperties(BindingFlags.Public | BindingFlags.Instance);
+
+        Assert.Equal(
+            fields.Select(f => f.Key).Order(StringComparer.Ordinal),
+            props.Select(JsonName).Order(StringComparer.Ordinal));
+
+        var nullability = new NullabilityInfoContext();
+        foreach (var prop in props)
+        {
+            var name = JsonName(prop);
+            // Optional fields may be missing, so they must be nullable here; required ones only when they can be null.
+            var shouldBeNullable = !required.Contains(name) || AllowsNull(fields[name]!);
+            var isNullable = nullability.Create(prop).ReadState == NullabilityState.Nullable;
+            Assert.Equal((type.Name, prop.Name, Nullable: shouldBeNullable), (type.Name, prop.Name, Nullable: isNullable));
+        }
+    }
+
+    [Fact]
+    public void Calls_only_driver_methods()
+    {
+        var methods = Schema["methods"]!.AsObject();
+        var called = Directory.EnumerateFiles(Repo.Path("clients", "dotnet", "src"), "*.cs", SearchOption.AllDirectories)
+            .SelectMany(f => MethodCall().Matches(File.ReadAllText(f)).Select(m => m.Groups[1].Value))
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+        Assert.Contains("locator.click", called);
+        foreach (var method in called)
+        {
+            Assert.True(methods.TryGetPropertyValue(method, out _), $"{method} is not a driver method in the schema");
+        }
+    }
+
+    private static IEnumerable<string> EnumValues(JsonObject def)
+    {
+        if (def["enum"] is JsonArray values) return values.Select(v => v!.GetValue<string>());
+        return def["oneOf"]!.AsArray().Select(o => o!["const"]!.GetValue<string>());
+    }
+
+    private static bool AllowsNull(JsonNode field) =>
+        (field["type"] is JsonArray types && types.Any(t => t!.GetValue<string>() == "null"))
+        || (field["anyOf"] is JsonArray any && any.Any(a => a!["type"]?.GetValue<string>() == "null"));
+
+    private static string JsonName(PropertyInfo prop) =>
+        prop.GetCustomAttribute<JsonPropertyNameAttribute>()?.Name ?? JsonNamingPolicy.CamelCase.ConvertName(prop.Name);
+
+    // SendAsync<T>("method", ...) and SendRawAsync("method", ...).
+    [GeneratedRegex(@"Send\w*Async\b[^(;]*\(\s*""([a-z][A-Za-z.]*)""")]
+    private static partial Regex MethodCall();
 
     [Fact]
     public async Task Element_info_round_trips_everything_the_driver_sends()
@@ -106,13 +174,4 @@ public sealed partial class ProtocolTests(NotepadFixture fixture) : IClassFixtur
         }
         return node;
     }
-
-    private static string Wire(string variant, string casing) =>
-        casing == "lowercase" ? variant.ToLowerInvariant() : SnakeCase().Replace(variant, "$1_$2").ToLowerInvariant();
-
-    [GeneratedRegex(@"^\s*([A-Z]\w*),", RegexOptions.Multiline)]
-    private static partial Regex VariantPattern();
-
-    [GeneratedRegex("([a-z])([A-Z])")]
-    private static partial Regex SnakeCase();
 }

@@ -1,0 +1,1108 @@
+{
+  "$defs": {
+    "ActionResult": {
+      "properties": {
+        "effect": {
+          "$ref": "#/$defs/Effect"
+        },
+        "route": {
+          "$ref": "#/$defs/ActionRoute"
+        }
+      },
+      "required": [
+        "route",
+        "effect"
+      ],
+      "type": "object"
+    },
+    "ActionRoute": {
+      "description": "How an action reached the app, from least to most intrusive.",
+      "oneOf": [
+        {
+          "const": "semantic",
+          "description": "An accessibility pattern or action (UIA Invoke, AXPress, AT-SPI Action).",
+          "type": "string"
+        },
+        {
+          "const": "background_input",
+          "description": "Synthesized input delivered to the app without taking focus or moving the cursor\n(macOS key presses posted to the app's process).",
+          "type": "string"
+        },
+        {
+          "const": "foreground_input",
+          "description": "Real input the user would notice: keys sent to the focused element, or pointer\ninput that moves the cursor (Windows SendInput, macOS HID events, X11 XTest).",
+          "type": "string"
+        }
+      ]
+    },
+    "ClickParams": {
+      "description": "`locator.click`.",
+      "properties": {
+        "button": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MouseButton"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Default `left`. Any other button, or more than one click, uses pointer input."
+        },
+        "clickCount": {
+          "description": "1 to 3 (default 1); 2 is a double click.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "selector": {
+          "type": "string"
+        },
+        "timeoutMs": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "selector"
+      ],
+      "type": "object"
+    },
+    "Closed": {
+      "description": "What `app.close` returns.",
+      "properties": {
+        "exitCode": {
+          "description": "`null` when the platform reports no code, e.g. the app was killed by a signal.",
+          "format": "int32",
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "exitCode"
+      ],
+      "type": "object"
+    },
+    "DragToParams": {
+      "description": "`locator.dragTo`.",
+      "properties": {
+        "selector": {
+          "type": "string"
+        },
+        "target": {
+          "description": "Selector of the element to drop on.",
+          "type": "string"
+        },
+        "timeoutMs": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "selector",
+        "target"
+      ],
+      "type": "object"
+    },
+    "Effect": {
+      "description": "Whether the driver could confirm the action had an effect.",
+      "oneOf": [
+        {
+          "const": "confirmed",
+          "description": "Read back from the accessibility tree.",
+          "type": "string"
+        },
+        {
+          "const": "unverifiable",
+          "description": "Delivered, but nothing in the tree can prove it worked.",
+          "type": "string"
+        },
+        {
+          "const": "suspected_noop",
+          "description": "Delivered, and the tree shows no change where one was expected.",
+          "type": "string"
+        }
+      ]
+    },
+    "ElementInfo": {
+      "description": "What a client learns about one element.",
+      "properties": {
+        "bounds": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Rect"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "nativeRole": {
+          "description": "The role as the platform reports it, for debugging and native selectors.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "pid": {
+          "description": "Id of the process that owns the element, when the platform reports one.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "role": {
+          "$ref": "#/$defs/Role"
+        },
+        "states": {
+          "$ref": "#/$defs/States"
+        },
+        "testId": {
+          "description": "AutomationId on Windows, AXIdentifier on macOS, accessible-id on Linux.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "value": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "role",
+        "name",
+        "states"
+      ],
+      "type": "object"
+    },
+    "ErrorData": {
+      "properties": {
+        "candidates": {
+          "description": "Elements that matched, for strict mode violations and timeouts.",
+          "items": {
+            "$ref": "#/$defs/ElementInfo"
+          },
+          "type": "array"
+        },
+        "hint": {
+          "description": "A short hint an agent or a person can act on.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "kind": {
+          "$ref": "#/$defs/ErrorKind"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "type": "object"
+    },
+    "ErrorKind": {
+      "description": "Machine-readable error kinds, sent in `error.data.kind`.",
+      "enum": [
+        "invalid_selector",
+        "timeout",
+        "strict_mode_violation",
+        "stale_ref",
+        "not_actionable",
+        "unsupported",
+        "backend",
+        "invalid_params",
+        "method_not_found"
+      ],
+      "type": "string"
+    },
+    "FillParams": {
+      "description": "`locator.fill`.",
+      "properties": {
+        "selector": {
+          "type": "string"
+        },
+        "text": {
+          "description": "Replaces the element's value. On a slider, a number such as `\"75\"`.",
+          "type": "string"
+        },
+        "timeoutMs": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "selector",
+        "text"
+      ],
+      "type": "object"
+    },
+    "Hello": {
+      "properties": {
+        "backend": {
+          "type": "string"
+        },
+        "driverVersion": {
+          "type": "string"
+        },
+        "platform": {
+          "type": "string"
+        },
+        "protocolVersion": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "protocolVersion",
+        "driverVersion",
+        "backend",
+        "platform"
+      ],
+      "type": "object"
+    },
+    "InspectParams": {
+      "description": "`inspect`.",
+      "properties": {
+        "depth": {
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "ignorePids": {
+          "description": "Never pick a window of these processes (such as the terminal running the CLI).",
+          "items": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "scope": {
+          "description": "Inspect this element instead of the focused window.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "InspectedElement": {
+      "description": "One element of an [`Inspection`].",
+      "properties": {
+        "depth": {
+          "description": "0 for the window (or scope), 1 for its children, and so on.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "info": {
+          "$ref": "#/$defs/ElementInfo"
+        },
+        "ref": {
+          "description": "A ref like `s3e12`, valid while this inspection is the latest snapshot.",
+          "type": "string"
+        },
+        "selector": {
+          "description": "A selector that matches this element and nothing else right now, starting\nfrom the window, for tests and scripts.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ref",
+        "depth",
+        "selector",
+        "info"
+      ],
+      "type": "object"
+    },
+    "Inspection": {
+      "description": "The tree of one window, with refs and suggested selectors (`inspect`).",
+      "properties": {
+        "elements": {
+          "description": "Visible elements in tree order, the window first.",
+          "items": {
+            "$ref": "#/$defs/InspectedElement"
+          },
+          "type": "array"
+        },
+        "snapshotId": {
+          "description": "Inspections are snapshots: their refs replace the previous snapshot's.",
+          "type": "string"
+        },
+        "text": {
+          "description": "The same, as an outline with a selector on every line.",
+          "type": "string"
+        },
+        "window": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ElementInfo"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The inspected window, or `None` when no window could be found."
+        }
+      },
+      "required": [
+        "snapshotId",
+        "elements",
+        "text"
+      ],
+      "type": "object"
+    },
+    "LaunchParams": {
+      "description": "`app.launch`.",
+      "properties": {
+        "args": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "cwd": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "detach": {
+          "description": "Leave the app running, and out of the driver's hands, when the driver exits.",
+          "type": "boolean"
+        },
+        "env": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Extra environment variables, added to the driver's own.",
+          "type": "object"
+        },
+        "path": {
+          "description": "Executable path or a name looked up on `PATH`.",
+          "type": "string"
+        },
+        "timeoutMs": {
+          "description": "How long to wait for the first window (default 30000).",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "waitForWindow": {
+          "description": "Wait for a visible top-level window owned by the new process (default true).",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "type": "object"
+    },
+    "Launched": {
+      "description": "What `app.launch` returns.",
+      "properties": {
+        "pid": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "window": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ElementInfo"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The first visible window of the process, unless launched with `waitForWindow: false`."
+        }
+      },
+      "required": [
+        "pid"
+      ],
+      "type": "object"
+    },
+    "LocatorParams": {
+      "description": "A selector, for methods that only read (`locator.count`) or take no other input\n(`locator.select`, `locator.hover`, screenshots, ...).",
+      "properties": {
+        "selector": {
+          "type": "string"
+        },
+        "timeoutMs": {
+          "description": "How long to wait for exactly one actionable match (default 5000). `locator.count` ignores it.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "selector"
+      ],
+      "type": "object"
+    },
+    "MouseButton": {
+      "description": "A pointer button, for `locator.click`.",
+      "enum": [
+        "left",
+        "right",
+        "middle"
+      ],
+      "type": "string"
+    },
+    "PidParams": {
+      "description": "`app.close`.",
+      "properties": {
+        "pid": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "pid"
+      ],
+      "type": "object"
+    },
+    "PressParams": {
+      "description": "`locator.press`.",
+      "properties": {
+        "key": {
+          "description": "A key or chord such as `Enter` or `Mod+S` (`Mod` is Ctrl, or Cmd on macOS).",
+          "type": "string"
+        },
+        "selector": {
+          "type": "string"
+        },
+        "timeoutMs": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "selector",
+        "key"
+      ],
+      "type": "object"
+    },
+    "RecordedAction": {
+      "description": "One thing a person did while recording (`recorder.poll`).",
+      "properties": {
+        "action": {
+          "$ref": "#/$defs/RecordedKind"
+        },
+        "info": {
+          "$ref": "#/$defs/ElementInfo"
+        },
+        "selector": {
+          "description": "A selector that matched the element, and only it, when the action was seen.",
+          "type": "string"
+        },
+        "value": {
+          "description": "The text, for `fill`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "action",
+        "selector",
+        "info"
+      ],
+      "type": "object"
+    },
+    "RecordedKind": {
+      "description": "What a recorded action does, in the client's terms.",
+      "enum": [
+        "click",
+        "fill"
+      ],
+      "type": "string"
+    },
+    "RecorderStartParams": {
+      "description": "`recorder.start`.",
+      "properties": {
+        "ignorePids": {
+          "description": "Don't record what happens in these processes.",
+          "items": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "Rect": {
+      "properties": {
+        "height": {
+          "format": "double",
+          "type": "number"
+        },
+        "width": {
+          "format": "double",
+          "type": "number"
+        },
+        "x": {
+          "format": "double",
+          "type": "number"
+        },
+        "y": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "x",
+        "y",
+        "width",
+        "height"
+      ],
+      "type": "object"
+    },
+    "Role": {
+      "description": "Normalized role vocabulary, shared by every platform.\n\nBackends map native roles (UIA control types, AX roles, AT-SPI roles,\nAndroid and iOS classes later) onto this list. Names follow ARIA where an\nARIA role exists.",
+      "enum": [
+        "application",
+        "window",
+        "dialog",
+        "button",
+        "checkbox",
+        "radio",
+        "textbox",
+        "combobox",
+        "list",
+        "listitem",
+        "menu",
+        "menubar",
+        "menuitem",
+        "tab",
+        "tablist",
+        "tree",
+        "treeitem",
+        "table",
+        "row",
+        "cell",
+        "slider",
+        "progressbar",
+        "scrollbar",
+        "statusbar",
+        "toolbar",
+        "text",
+        "image",
+        "link",
+        "group",
+        "pane",
+        "unknown"
+      ],
+      "type": "string"
+    },
+    "Screenshot": {
+      "description": "A PNG of an element or a window, from `element.screenshot` or `window.screenshot`.",
+      "properties": {
+        "bounds": {
+          "$ref": "#/$defs/Rect",
+          "description": "The area captured, in the same screen coordinates as `ElementInfo.bounds`. Parts of an\nelement outside its window or the screen are cut off."
+        },
+        "data": {
+          "description": "The image, base64-encoded.",
+          "type": "string"
+        },
+        "height": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "mimeType": {
+          "description": "Always `image/png` for now.",
+          "type": "string"
+        },
+        "scale": {
+          "description": "Image pixels per unit of `bounds`: 2 on a Retina display, where bounds are in points.",
+          "format": "double",
+          "type": "number"
+        },
+        "width": {
+          "description": "Size of the image in pixels.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "mimeType",
+        "data",
+        "width",
+        "height",
+        "scale",
+        "bounds"
+      ],
+      "type": "object"
+    },
+    "ScrollParams": {
+      "description": "`locator.scroll`: wheel notches; give at least one of the two.",
+      "properties": {
+        "deltaX": {
+          "description": "Positive scrolls right, at most 100 per call.",
+          "format": "int32",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "deltaY": {
+          "description": "Positive scrolls down, at most 100 per call.",
+          "format": "int32",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "selector": {
+          "type": "string"
+        },
+        "timeoutMs": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "selector"
+      ],
+      "type": "object"
+    },
+    "SelectOptionParams": {
+      "description": "`locator.selectOption`.",
+      "properties": {
+        "option": {
+          "description": "The exact name of the option to select.",
+          "type": "string"
+        },
+        "selector": {
+          "type": "string"
+        },
+        "timeoutMs": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "selector",
+        "option"
+      ],
+      "type": "object"
+    },
+    "Snapshot": {
+      "properties": {
+        "snapshotId": {
+          "description": "Refs in `text` look like `s3e12`; they only resolve while `s3` is the\nlatest snapshot of the session.",
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "snapshotId",
+        "text"
+      ],
+      "type": "object"
+    },
+    "SnapshotParams": {
+      "description": "`snapshot`.",
+      "properties": {
+        "depth": {
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "scope": {
+          "description": "Only this element's subtree.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "States": {
+      "properties": {
+        "checked": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "expanded": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "focused": {
+          "default": false,
+          "type": "boolean"
+        },
+        "selected": {
+          "default": false,
+          "type": "boolean"
+        },
+        "visible": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "visible",
+        "enabled",
+        "focused",
+        "selected"
+      ],
+      "type": "object"
+    },
+    "WaitForParams": {
+      "description": "`locator.waitFor`.",
+      "properties": {
+        "selector": {
+          "type": "string"
+        },
+        "state": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/WaitForState"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Default `visible`."
+        },
+        "timeoutMs": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "selector"
+      ],
+      "type": "object"
+    },
+    "WaitForState": {
+      "description": "What `locator.waitFor` waits for.",
+      "oneOf": [
+        {
+          "const": "attached",
+          "description": "At least one match exists.",
+          "type": "string"
+        },
+        {
+          "const": "detached",
+          "description": "No match exists.",
+          "type": "string"
+        },
+        {
+          "const": "visible",
+          "description": "At least one match is visible.",
+          "type": "string"
+        },
+        {
+          "const": "hidden",
+          "description": "No match is visible.",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "$id": "https://github.com/manezhnow/pantomima/blob/main/protocol/pantomima.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Generated from crates/pantomima-protocol; do not edit. Regenerate with `PANTOMIMA_UPDATE_SCHEMA=1 cargo test -p pantomima-protocol`.",
+  "errorData": {
+    "$ref": "#/$defs/ErrorData"
+  },
+  "methods": {
+    "app.close": {
+      "params": {
+        "$ref": "#/$defs/PidParams"
+      },
+      "paramsOptional": false,
+      "result": {
+        "$ref": "#/$defs/Closed"
+      }
+    },
+    "app.launch": {
+      "params": {
+        "$ref": "#/$defs/LaunchParams"
+      },
+      "paramsOptional": false,
+      "result": {
+        "$ref": "#/$defs/Launched"
+      }
+    },
+    "element.screenshot": {
+      "params": {
+        "$ref": "#/$defs/LocatorParams"
+      },
+      "paramsOptional": false,
+      "result": {
+        "$ref": "#/$defs/Screenshot"
+      }
+    },
+    "hello": {
+      "paramsOptional": true,
+      "result": {
+        "$ref": "#/$defs/Hello"
+      }
+    },
+    "inspect": {
+      "params": {
+        "$ref": "#/$defs/InspectParams"
+      },
+      "paramsOptional": true,
+      "result": {
+        "$ref": "#/$defs/Inspection"
+      }
+    },
+    "locator.click": {
+      "params": {
+        "$ref": "#/$defs/ClickParams"
+      },
+      "paramsOptional": false,
+      "result": {
+        "$ref": "#/$defs/ActionResult"
+      }
+    },
+    "locator.collapse": {
+      "params": {
+        "$ref": "#/$defs/LocatorParams"
+      },
+      "paramsOptional": false,
+      "result": {
+        "$ref": "#/$defs/ActionResult"
+      }
+    },
+    "locator.count": {
+      "params": {
+        "$ref": "#/$defs/LocatorParams"
+      },
+      "paramsOptional": false,
+      "result": {
+        "format": "uint",
+        "minimum": 0,
+        "type": "integer"
+      }
+    },
+    "locator.dragTo": {
+      "params": {
+        "$ref": "#/$defs/DragToParams"
+      },
+      "paramsOptional": false,
+      "result": {
+        "$ref": "#/$defs/ActionResult"
+      }
+    },
+    "locator.expand": {
+      "params": {
+        "$ref": "#/$defs/LocatorParams"
+      },
+      "paramsOptional": false,
+      "result": {
+        "$ref": "#/$defs/ActionResult"
+      }
+    },
+    "locator.fill": {
+      "params": {
+        "$ref": "#/$defs/FillParams"
+      },
+      "paramsOptional": false,
+      "result": {
+        "$ref": "#/$defs/ActionResult"
+      }
+    },
+    "locator.hover": {
+      "params": {
+        "$ref": "#/$defs/LocatorParams"
+      },
+      "paramsOptional": false,
+      "result": {
+        "$ref": "#/$defs/ActionResult"
+      }
+    },
+    "locator.info": {
+      "params": {
+        "$ref": "#/$defs/LocatorParams"
+      },
+      "paramsOptional": false,
+      "result": {
+        "$ref": "#/$defs/ElementInfo"
+      }
+    },
+    "locator.press": {
+      "params": {
+        "$ref": "#/$defs/PressParams"
+      },
+      "paramsOptional": false,
+      "result": {
+        "$ref": "#/$defs/ActionResult"
+      }
+    },
+    "locator.scroll": {
+      "params": {
+        "$ref": "#/$defs/ScrollParams"
+      },
+      "paramsOptional": false,
+      "result": {
+        "$ref": "#/$defs/ActionResult"
+      }
+    },
+    "locator.select": {
+      "params": {
+        "$ref": "#/$defs/LocatorParams"
+      },
+      "paramsOptional": false,
+      "result": {
+        "$ref": "#/$defs/ActionResult"
+      }
+    },
+    "locator.selectOption": {
+      "params": {
+        "$ref": "#/$defs/SelectOptionParams"
+      },
+      "paramsOptional": false,
+      "result": {
+        "$ref": "#/$defs/ActionResult"
+      }
+    },
+    "locator.waitFor": {
+      "params": {
+        "$ref": "#/$defs/WaitForParams"
+      },
+      "paramsOptional": false,
+      "result": {
+        "type": "null"
+      }
+    },
+    "recorder.poll": {
+      "paramsOptional": true,
+      "result": {
+        "items": {
+          "$ref": "#/$defs/RecordedAction"
+        },
+        "type": "array"
+      }
+    },
+    "recorder.start": {
+      "params": {
+        "$ref": "#/$defs/RecorderStartParams"
+      },
+      "paramsOptional": true,
+      "result": {
+        "type": "null"
+      }
+    },
+    "recorder.stop": {
+      "paramsOptional": true,
+      "result": {
+        "type": "null"
+      }
+    },
+    "shutdown": {
+      "paramsOptional": true,
+      "result": {
+        "type": "null"
+      }
+    },
+    "snapshot": {
+      "params": {
+        "$ref": "#/$defs/SnapshotParams"
+      },
+      "paramsOptional": true,
+      "result": {
+        "$ref": "#/$defs/Snapshot"
+      }
+    },
+    "window.screenshot": {
+      "params": {
+        "$ref": "#/$defs/LocatorParams"
+      },
+      "paramsOptional": false,
+      "result": {
+        "$ref": "#/$defs/Screenshot"
+      }
+    },
+    "windows.list": {
+      "paramsOptional": true,
+      "result": {
+        "items": {
+          "$ref": "#/$defs/ElementInfo"
+        },
+        "type": "array"
+      }
+    }
+  },
+  "protocolVersion": 1,
+  "title": "Pantomima driver protocol"
+}

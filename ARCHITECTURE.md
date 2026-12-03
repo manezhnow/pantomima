@@ -26,7 +26,7 @@ no client knows which backend is running.
 
 | Module | Owns | Must not |
 | --- | --- | --- |
-| `pantomima-protocol` | Every type that crosses the wire, `PROTOCOL_VERSION`, the role vocabulary | Depend on anything but `serde`/`serde_json`; contain behaviour |
+| `pantomima-protocol` | Every type that crosses the wire, including each method's params and result, `PROTOCOL_VERSION`, the role vocabulary, the generated schema (`protocol/pantomima.schema.json`) | Depend on any workspace crate; contain behaviour |
 | `pantomima-core` | `Backend` trait, `Action`, selectors, auto-waiting, strictness, snapshots and refs, mapping `BackendError` to `ErrorKind`, platform-neutral helpers backends share | Call platform APIs; depend on a backend or the driver |
 | `pantomima-backend-*` | Walking one platform's tree, reading `ElementInfo`, performing one `Action` on one node, native role mapping (`roles.rs`) | Depend on another backend or the driver; parse selectors; wait or retry for a match; decide strictness |
 | `pantomima-backend-mock` | A fixture-driven backend that behaves like a real one, so engine and client tests run anywhere | Grow test-only shortcuts that real backends can't honour |
@@ -41,12 +41,14 @@ no client knows which backend is running.
 
 ### Protocol ([ADR 0001](docs/adr/0001-protocol-is-the-contract.md), [ADR 0002](docs/adr/0002-protocol-schema-and-codegen.md))
 
-1. `crates/pantomima-protocol` is the single source of truth for wire shapes. Client copies
-   (`packages/pantomima/src/protocol.ts`, `clients/dotnet/src/Pantomima/Protocol.cs`) mirror it
-   and never add fields of their own.
-2. A wire change lands in one PR across the Rust types, every client mirror and
+1. `crates/pantomima-protocol` is the single source of truth for wire shapes, method params
+   included. It generates `protocol/pantomima.schema.json`; client copies
+   (`packages/pantomima/src/protocol.ts`, `clients/dotnet/src/Pantomima/Protocol.cs`) mirror it,
+   never add shapes or fields of their own, and are checked against the schema in their tests.
+2. A wire change lands in one PR across the Rust types, the regenerated schema
+   (`PANTOMIMA_UPDATE_SCHEMA=1 cargo test -p pantomima-protocol`), every client mirror and
    `docs/protocol.md`. A new method that a client doesn't expose yet is fine; a mirror that
-   disagrees with Rust is not.
+   disagrees with the schema is not, and fails that client's tests.
 3. Additive changes (new method, new optional field, new enum value clients must tolerate)
    keep `PROTOCOL_VERSION`. Removing or renaming anything, or changing a meaning, bumps it.
 4. Names on the wire: methods `noun.verb` in camelCase (`locator.selectOption`), fields
@@ -100,12 +102,12 @@ no client knows which backend is running.
 
 | You are adding | Put it in |
 | --- | --- |
-| A new action (`locator.foo`) | `Action` in core, a method in the driver, wire docs, every backend (or `unsupported`), the mock, the TS client; other clients follow (rule 13) |
+| A new action (`locator.foo`) | `Action` in core, its params type and an entry in `pantomima-protocol/src/schema.rs`, a method in the driver, wire docs, every backend (or `unsupported`), the mock, the TS client; other clients follow (rule 13) |
 | A new element field or state | `pantomima-protocol` + all mirrors + docs (rule 2), then backends fill it |
 | A selector feature | `pantomima-core/src/selector.rs` and the engine, tested through the mock |
 | A platform-specific workaround | That backend only, with a comment saying why |
 | A new platform (Android, iOS) | A new `pantomima-backend-*` crate behind the same trait; nothing above core changes |
-| A new language client | `clients/<lang>`, a mirror of the protocol checked against the Rust types in its tests, its own workflow |
+| A new language client | `clients/<lang>`, a mirror of the protocol checked against `protocol/pantomima.schema.json` in its tests (or generated from it), its own workflow |
 
 ## Reviews
 

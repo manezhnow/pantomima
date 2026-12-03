@@ -3,10 +3,12 @@
 Clients talk to `pantomima-driver` with [JSON-RPC 2.0](https://www.jsonrpc.org/specification),
 one JSON object per line over the driver's stdin and stdout. The driver logs to stderr only.
 
-The Rust types in `crates/pantomima-protocol` are the source of truth. The TypeScript copy
-lives in `packages/pantomima/src/protocol.ts` and the C# copy in
-`clients/dotnet/src/Pantomima/Protocol.cs` (its `ProtocolTests` fail when it drifts). Generating both from one schema is planned
-before the Python client (milestone M4).
+The Rust types in `crates/pantomima-protocol` are the source of truth, params included. They
+generate [`protocol/pantomima.schema.json`](../protocol/pantomima.schema.json), a JSON Schema
+(2020-12) of every method's params and result, the error data and all shapes, which a test keeps
+up to date. The TypeScript copy lives in `packages/pantomima/src/protocol.ts` and the C# copy in
+`clients/dotnet/src/Pantomima/Protocol.cs`; both clients' tests check them, and the methods they
+call, against the schema. New clients can generate their types from it.
 
 ## Starting the driver
 

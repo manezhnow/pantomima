@@ -17,7 +17,9 @@ use pantomima_core::{
     SnapshotOptions, WaitState, DEFAULT_TIMEOUT,
 };
 use pantomima_protocol::{
-    ErrorData, ErrorKind, Hello, MouseButton, Request, Response, RpcError, Screenshot, PROTOCOL_VERSION,
+    ClickParams, DragToParams, ErrorData, ErrorKind, FillParams, Hello, InspectParams, LaunchParams, LocatorParams,
+    MouseButton, PidParams, PressParams, RecorderStartParams, Request, Response, RpcError, Screenshot, ScrollParams,
+    SelectOptionParams, SnapshotParams, WaitForParams, WaitForState, PROTOCOL_VERSION,
 };
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -124,62 +126,10 @@ fn handle_line(driver: &mut Driver, line: &str) -> (Option<Response>, bool) {
     (Some(response), false)
 }
 
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct SelectorParams {
-    selector: String,
-    #[serde(default)]
-    timeout_ms: Option<u64>,
-    #[serde(default)]
-    text: Option<String>,
-    #[serde(default)]
-    key: Option<String>,
-    #[serde(default)]
-    state: Option<String>,
-    #[serde(default)]
-    button: Option<MouseButton>,
-    #[serde(default)]
-    click_count: Option<u32>,
-    #[serde(default)]
-    delta_x: Option<i32>,
-    #[serde(default)]
-    delta_y: Option<i32>,
-    #[serde(default)]
-    target: Option<String>,
-    #[serde(default)]
-    option: Option<String>,
-}
-
 /// Most clicks `locator.click` makes in a row (a triple click selects a line or paragraph).
 const MAX_CLICK_COUNT: u32 = 3;
 /// Most wheel notches `locator.scroll` turns in one call, per axis.
 const MAX_SCROLL: i32 = 100;
-
-#[derive(Deserialize, Default)]
-#[serde(rename_all = "camelCase")]
-struct SnapshotParams {
-    #[serde(default)]
-    scope: Option<String>,
-    #[serde(default)]
-    depth: Option<usize>,
-}
-
-#[derive(Deserialize, Default)]
-#[serde(rename_all = "camelCase")]
-struct InspectParams {
-    #[serde(default)]
-    scope: Option<String>,
-    #[serde(default)]
-    depth: Option<usize>,
-    #[serde(default)]
-    ignore_pids: Vec<u32>,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct PidParams {
-    pid: u32,
-}
 
 fn dispatch(driver: &mut Driver, method: &str, params: Value) -> Result<Value, RpcError> {
     let session = &mut driver.session;
@@ -192,17 +142,17 @@ fn dispatch(driver: &mut Driver, method: &str, params: Value) -> Result<Value, R
         })),
         "windows.list" => Ok(to_value(&session.windows().map_err(engine_error)?)),
         "snapshot" => {
-            let p: SnapshotParams = if params.is_null() { SnapshotParams::default() } else { parse(params)? };
+            let p: SnapshotParams = parse_optional(params)?;
             let snap = session.snapshot(&SnapshotOptions { scope: p.scope, depth: p.depth }).map_err(engine_error)?;
             Ok(to_value(&snap))
         }
         "inspect" => {
-            let p: InspectParams = if params.is_null() { InspectParams::default() } else { parse(params)? };
+            let p: InspectParams = parse_optional(params)?;
             let options = InspectOptions { scope: p.scope, depth: p.depth, ignore_pids: p.ignore_pids };
             Ok(to_value(&session.inspect(&options).map_err(engine_error)?))
         }
         "recorder.start" => {
-            let ignore_pids = if params.is_null() { Vec::new() } else { parse::<InspectParams>(params)?.ignore_pids };
+            let ignore_pids = parse_optional::<RecorderStartParams>(params)?.ignore_pids;
             session.start_recording(RecordOptions { ignore_pids }).map_err(engine_error)?;
             Ok(Value::Null)
         }
@@ -212,46 +162,49 @@ fn dispatch(driver: &mut Driver, method: &str, params: Value) -> Result<Value, R
             Ok(Value::Null)
         }
         "locator.count" => {
-            let p: SelectorParams = parse(params)?;
+            let p: LocatorParams = parse(params)?;
             Ok(json!(session.count(&p.selector).map_err(engine_error)?))
         }
         "locator.info" => {
-            let p: SelectorParams = parse(params)?;
+            let p: LocatorParams = parse(params)?;
             Ok(to_value(&session.info(&p.selector, timeout(p.timeout_ms)).map_err(engine_error)?))
         }
-        "locator.click"
-        | "locator.fill"
-        | "locator.press"
-        | "locator.select"
-        | "locator.selectOption"
-        | "locator.expand"
-        | "locator.collapse"
-        | "locator.hover"
-        | "locator.scroll" => {
-            let p: SelectorParams = parse(params)?;
+        "locator.click" => {
+            let p: ClickParams = parse(params)?;
+            act(session, &p.selector, p.timeout_ms, click_action(&p)?)
+        }
+        "locator.fill" => {
+            let p: FillParams = parse(params)?;
+            act(session, &p.selector, p.timeout_ms, Action::Fill(p.text))
+        }
+        "locator.press" => {
+            let p: PressParams = parse(params)?;
+            act(session, &p.selector, p.timeout_ms, Action::Press(p.key))
+        }
+        "locator.selectOption" => {
+            let p: SelectOptionParams = parse(params)?;
+            act(session, &p.selector, p.timeout_ms, Action::SelectOption(p.option))
+        }
+        "locator.scroll" => {
+            let p: ScrollParams = parse(params)?;
+            act(session, &p.selector, p.timeout_ms, scroll_action(&p)?)
+        }
+        "locator.select" | "locator.expand" | "locator.collapse" | "locator.hover" => {
+            let p: LocatorParams = parse(params)?;
             let action = match method {
-                "locator.click" => click_action(&p)?,
-                "locator.hover" => Action::Pointer(Pointer::Hover),
-                "locator.scroll" => scroll_action(&p)?,
-                "locator.fill" => Action::Fill(p.text.clone().ok_or_else(|| invalid("`text` is required"))?),
                 "locator.select" => Action::Select,
-                "locator.selectOption" => {
-                    Action::SelectOption(p.option.clone().ok_or_else(|| invalid("`option` is required"))?)
-                }
                 "locator.expand" => Action::Expand,
                 "locator.collapse" => Action::Collapse,
-                _ => Action::Press(p.key.clone().ok_or_else(|| invalid("`key` is required"))?),
+                _ => Action::Pointer(Pointer::Hover),
             };
-            let r = session.act(&p.selector, &action, timeout(p.timeout_ms)).map_err(engine_error)?;
-            Ok(to_value(&r))
+            act(session, &p.selector, p.timeout_ms, action)
         }
         "locator.dragTo" => {
-            let p: SelectorParams = parse(params)?;
-            let target = p.target.as_deref().ok_or_else(|| invalid("`target` is required"))?;
-            Ok(to_value(&session.drag(&p.selector, target, timeout(p.timeout_ms)).map_err(engine_error)?))
+            let p: DragToParams = parse(params)?;
+            Ok(to_value(&session.drag(&p.selector, &p.target, timeout(p.timeout_ms)).map_err(engine_error)?))
         }
         "element.screenshot" | "window.screenshot" => {
-            let p: SelectorParams = parse(params)?;
+            let p: LocatorParams = parse(params)?;
             let kind = if method == "window.screenshot" { CaptureKind::Window } else { CaptureKind::Element };
             let c = session.screenshot(&p.selector, kind, timeout(p.timeout_ms)).map_err(engine_error)?;
             Ok(to_value(&Screenshot {
@@ -264,10 +217,9 @@ fn dispatch(driver: &mut Driver, method: &str, params: Value) -> Result<Value, R
             }))
         }
         "app.launch" => {
-            let timeout_ms = params.get("timeoutMs").and_then(Value::as_u64);
-            let p: apps::LaunchParams = parse(params)?;
+            let p: LaunchParams = parse(params)?;
             // Apps take longer to start than elements take to appear.
-            let t = timeout_ms.map(Duration::from_millis).unwrap_or(LAUNCH_TIMEOUT);
+            let t = p.timeout_ms.map(Duration::from_millis).unwrap_or(LAUNCH_TIMEOUT);
             Ok(to_value(&driver.apps.launch(session, p, t).map_err(engine_error)?))
         }
         "app.close" => {
@@ -275,13 +227,12 @@ fn dispatch(driver: &mut Driver, method: &str, params: Value) -> Result<Value, R
             Ok(to_value(&driver.apps.close(p.pid).map_err(engine_error)?))
         }
         "locator.waitFor" => {
-            let p: SelectorParams = parse(params)?;
-            let state = match p.state.as_deref().unwrap_or("visible") {
-                "attached" => WaitState::Attached,
-                "detached" => WaitState::Detached,
-                "visible" => WaitState::Visible,
-                "hidden" => WaitState::Hidden,
-                other => return Err(invalid(&format!("unknown state `{other}`"))),
+            let p: WaitForParams = parse(params)?;
+            let state = match p.state.unwrap_or_default() {
+                WaitForState::Attached => WaitState::Attached,
+                WaitForState::Detached => WaitState::Detached,
+                WaitForState::Visible => WaitState::Visible,
+                WaitForState::Hidden => WaitState::Hidden,
             };
             session.wait_for(&p.selector, state, timeout(p.timeout_ms)).map_err(engine_error)?;
             Ok(Value::Null)
@@ -297,7 +248,7 @@ fn dispatch(driver: &mut Driver, method: &str, params: Value) -> Result<Value, R
 const LAUNCH_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// A plain left click keeps the semantic route; any other button or count is a pointer gesture.
-fn click_action(p: &SelectorParams) -> Result<Action, RpcError> {
+fn click_action(p: &ClickParams) -> Result<Action, RpcError> {
     let button = p.button.unwrap_or_default();
     let count = p.click_count.unwrap_or(1);
     if !(1..=MAX_CLICK_COUNT).contains(&count) {
@@ -310,7 +261,7 @@ fn click_action(p: &SelectorParams) -> Result<Action, RpcError> {
     })
 }
 
-fn scroll_action(p: &SelectorParams) -> Result<Action, RpcError> {
+fn scroll_action(p: &ScrollParams) -> Result<Action, RpcError> {
     let (dx, dy) = (p.delta_x.unwrap_or(0), p.delta_y.unwrap_or(0));
     if dx == 0 && dy == 0 {
         return Err(invalid("give `deltaX` or `deltaY`, in wheel notches"));
@@ -319,6 +270,10 @@ fn scroll_action(p: &SelectorParams) -> Result<Action, RpcError> {
         return Err(invalid(&format!("scroll at most {MAX_SCROLL} notches per axis in one call")));
     }
     Ok(Action::Pointer(Pointer::Scroll { dx, dy }))
+}
+
+fn act(session: &mut Session, selector: &str, timeout_ms: Option<u64>, action: Action) -> Result<Value, RpcError> {
+    Ok(to_value(&session.act(selector, &action, timeout(timeout_ms)).map_err(engine_error)?))
 }
 
 fn to_value<T: serde::Serialize>(v: &T) -> Value {
@@ -331,6 +286,15 @@ fn timeout(ms: Option<u64>) -> Duration {
 
 fn parse<T: for<'de> Deserialize<'de>>(params: Value) -> Result<T, RpcError> {
     serde_json::from_value(params).map_err(|e| invalid(&e.to_string()))
+}
+
+/// Params that may be left out entirely (`snapshot`, `inspect`, `recorder.start`).
+fn parse_optional<T: for<'de> Deserialize<'de> + Default>(params: Value) -> Result<T, RpcError> {
+    if params.is_null() {
+        Ok(T::default())
+    } else {
+        parse(params)
+    }
 }
 
 fn invalid(msg: &str) -> RpcError {
@@ -512,6 +476,15 @@ mod tests {
         assert_eq!(r["result"][0]["selector"], r#"window="Untitled - Notepad" >> testid=save"#);
         call(&mut s, &request("recorder.stop", Value::Null));
         assert!(call(&mut s, &request("recorder.poll", Value::Null)).get("error").is_some());
+    }
+
+    #[test]
+    fn answers_every_method_in_the_schema() {
+        for method in pantomima_protocol::method_names() {
+            let mut s = session();
+            let r = call(&mut s, &request(method, json!({})));
+            assert_ne!(r["error"]["data"]["kind"], "method_not_found", "{method} is in the schema but not dispatched");
+        }
     }
 
     #[test]
