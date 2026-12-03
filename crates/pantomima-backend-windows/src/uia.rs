@@ -893,20 +893,41 @@ impl Backend for UiaBackend {
         let mut out = Vec::new();
         let mut stack = vec![(node.clone(), root, 0usize)];
         while let Some((id, element, depth)) = stack.pop() {
+            let item = cached_i32(&element, UIProperty::ControlType) == Some(50024);
             let info = match info_of(&element) {
                 Ok(i) => i,
-                Err(BackendError::Gone) if depth > 0 => continue,
+                Err(BackendError::Gone) if depth > 0 => {
+                    if item {
+                        debug_log(format!("uia: subtree: item {id} gone at depth {depth}"));
+                    }
+                    continue;
+                }
                 Err(e) => return Err(e),
             };
+            if item {
+                debug_log(format!("uia: subtree: item {id} {:?} {:?} depth {depth}", info.name, info.role));
+            }
             out.push(TreeNode { node: id.clone(), info, depth });
             if max_depth.is_some_and(|d| depth >= d) {
                 continue;
             }
             let kids = match self.children(&id) {
                 Ok(k) => k,
-                Err(BackendError::Gone) => continue,
+                Err(BackendError::Gone) => {
+                    if item {
+                        debug_log(format!("uia: subtree: children of {id} gone"));
+                    }
+                    continue;
+                }
                 Err(e) => return Err(e),
             };
+            if item {
+                debug_log(format!(
+                    "uia: subtree: {id} has {} children: {:?}",
+                    kids.len(),
+                    kids.iter().map(|k| &k.0).collect::<Vec<_>>()
+                ));
+            }
             let kids: Vec<_> =
                 kids.into_iter().filter_map(|k| self.element(&k).ok().cloned().map(|e| (k, e, depth + 1))).collect();
             stack.extend(kids.into_iter().rev());

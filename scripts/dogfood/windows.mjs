@@ -20,7 +20,7 @@ process.env.PANTOMIMA_DEBUG_UIA = uiaLog;
 const dumpUiaLog = (label) => {
   const text = existsSync(uiaLog) ? readFileSync(uiaLog, 'utf8') : '';
   const lines = text.trim().split('\n');
-  console.log(`--- uia log (${label}), last 40 of ${lines.length} lines ---\n${lines.slice(-40).join('\n')}`);
+  console.log(`--- uia log (${label}), last 40 of ${lines.length} lines ---\n${lines.slice(-80).join('\n')}`);
 };
 const desktop = await pantomima.connect();
 
