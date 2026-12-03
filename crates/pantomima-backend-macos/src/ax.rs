@@ -667,6 +667,16 @@ impl Backend for AxBackend {
     }
 
     /// ScreenCaptureKit capture of the element's window, cropped to the element.
+    /// AXScrollToVisible, which AppKit rows, cells and controls inside scroll views have.
+    fn scroll_into_view(&mut self, node: &NodeId) -> Result<(), BackendError> {
+        let e = self.element(node)?.clone();
+        let names: Vec<String> = e.action_names().map_err(err)?.iter().map(|n| n.to_string()).collect();
+        if !names.iter().any(|n| n == "AXScrollToVisible") {
+            return Err(BackendError::Unsupported("this element has no AXScrollToVisible action".into()));
+        }
+        e.perform_action(&CFString::from_static_string("AXScrollToVisible")).map_err(err)
+    }
+
     fn capture(&mut self, node: &NodeId, _kind: CaptureKind) -> Result<Image, BackendError> {
         let bounds = self.info(node)?.bounds.ok_or_else(|| BackendError::Other("the element has no bounds".into()))?;
         let e = self.element(node)?.clone();

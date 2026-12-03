@@ -6,8 +6,8 @@ use pantomima_protocol::{ActionResult, ActionRoute, Effect, ElementInfo, Rect, S
 use uiautomation::core::UICacheRequest;
 use uiautomation::inputs::Keyboard;
 use uiautomation::patterns::{
-    UIExpandCollapsePattern, UIInvokePattern, UIRangeValuePattern, UISelectionItemPattern, UITogglePattern,
-    UIValuePattern,
+    UIExpandCollapsePattern, UIInvokePattern, UIRangeValuePattern, UIScrollItemPattern, UISelectionItemPattern,
+    UITogglePattern, UIValuePattern,
 };
 use uiautomation::types::{ControlType, ExpandCollapseState, Point, TreeScope, UIProperty};
 use uiautomation::variants::Value;
@@ -41,6 +41,9 @@ const CHECKBOX: i32 = 50002;
 const COMBOBOX: i32 = 50003;
 const MENU_ITEM: i32 = 50011;
 const SLIDER: i32 = 50015;
+/// List, tree and data grid items: Invoke on them is a double click (7-Zip opens the file,
+/// regedit expands the key), so a click selects them like a single click does.
+const ITEMS: &[i32] = &[50007, 50024, 50029];
 
 /// How long to wait for a selection, value or expand state to change after an action.
 const SETTLE_TIMEOUT: Duration = Duration::from_millis(1000);
@@ -78,10 +81,25 @@ const PROPERTIES: &[UIProperty] = &[
     UIProperty::SelectionItemIsSelected,
     UIProperty::IsRangeValuePatternAvailable,
     UIProperty::RangeValueValue,
+    UIProperty::FrameworkId,
 ];
+
+/// Elements one subtree read may return before it gives up and the walk goes back to
+/// reading one parent at a time.
+const MAX_SUBTREE: usize = 50_000;
+
+/// Control types whose items may come only through the MSAA proxy: list, menu, menu bar, tab,
+/// tree and data grid.
+const CONTAINERS: &[i32] = &[50008, 50009, 50010, 50018, 50023, 50028];
 
 struct Cached {
     element: UIElement,
+    fetched: Instant,
+}
+
+/// A node's children as read by one subtree read.
+struct CachedChildren {
+    children: Vec<NodeId>,
     fetched: Instant,
 }
 
@@ -89,6 +107,10 @@ pub struct UiaBackend {
     automation: UIAutomation,
     /// Caches PROPERTIES for the children of an element, in the control view.
     children_request: UICacheRequest,
+    /// Caches PROPERTIES for an element and everything under it, in the control view.
+    subtree_request: UICacheRequest,
+    /// Children read by the latest subtree reads, by parent node id.
+    subtrees: HashMap<String, CachedChildren>,
     /// Caches PROPERTIES for one element.
     element_request: UICacheRequest,
     /// Elements seen so far, by runtime id, with their cached properties.
@@ -252,10 +274,13 @@ impl UiaBackend {
         }
         let automation = create_automation()?;
         let children_request = cache_request(&automation, TreeScope::Children)?;
+        let subtree_request = cache_request(&automation, TreeScope::Subtree)?;
         let element_request = cache_request(&automation, TreeScope::Element)?;
         Ok(UiaBackend {
             automation,
             children_request,
+            subtree_request,
+            subtrees: HashMap::new(),
             element_request,
             elements: HashMap::new(),
             last_action: Instant::now(),
@@ -534,6 +559,64 @@ impl UiaBackend {
         Ok(out)
     }
 
+    /// Children from a subtree read that is still fresh: younger than `CACHE_TTL` and newer than
+    /// the last action.
+    fn cached_children(&self, node: &NodeId) -> Option<Vec<NodeId>> {
+        let entry = self.subtrees.get(&node.0)?;
+        (entry.fetched > self.last_action && entry.fetched.elapsed() < CACHE_TTL).then(|| entry.children.clone())
+    }
+
+    /// Read `parent` and everything under it in one cross-process call, and remember each
+    /// node's children for `children`. A selector walk then costs one call per scope instead
+    /// of one per element (a 7-Zip list of 4665 files took 80 s one parent at a time).
+    ///
+    /// Returns false when the subtree cannot be read that way: WinForms apps, whose items come
+    /// through the MSAA proxy and are missing from cache requests (and whose open comboboxes
+    /// overflow the proxy's stack when asked for children), or a read that fails or is too big.
+    fn read_subtree(&mut self, parent: &UIElement, parent_id: &str) -> bool {
+        if cached_string(parent, UIProperty::FrameworkId).as_deref() == Some("WinForm") {
+            return false;
+        }
+        let Ok(updated) = parent.build_updated_cache(&self.subtree_request) else {
+            return false;
+        };
+        let now = Instant::now();
+        let mut found: Vec<(String, UIElement, Vec<NodeId>)> = Vec::new();
+        let mut stack = vec![(parent_id.to_string(), updated)];
+        while let Some((id, element)) = stack.pop() {
+            if found.len() > MAX_SUBTREE {
+                return false;
+            }
+            let kids = element.get_cached_children().unwrap_or_default();
+            let mut ids = Vec::with_capacity(kids.len());
+            for (i, child) in kids.into_iter().enumerate() {
+                let child_id = runtime_id(&child).unwrap_or_else(|| format!("{id}/{i}"));
+                ids.push(NodeId(child_id.clone()));
+                stack.push((child_id, child));
+            }
+            found.push((id, element, ids));
+        }
+        for (id, element, children) in found {
+            // Combobox children are never reported (see `children_of`).
+            let children = if self.is_proxied_combobox(&element) { Vec::new() } else { children };
+            // An empty list, tab or menu may hold items only the MSAA proxy knows, which cache
+            // requests miss: leave it to `children_of`, which walks one sibling at a time.
+            let container = cached_i32(&element, UIProperty::ControlType).is_some_and(|t| CONTAINERS.contains(&t));
+            if !(children.is_empty() && container) {
+                self.subtrees.insert(id.clone(), CachedChildren { children, fetched: now });
+            }
+            if id != parent_id {
+                self.elements.insert(id, Cached { element, fetched: now });
+            }
+        }
+        true
+    }
+
+    fn is_proxied_combobox(&self, e: &UIElement) -> bool {
+        cached_i32(e, UIProperty::ControlType) == Some(COMBOBOX)
+            && !cached_bool(e, UIProperty::IsExpandCollapsePatternAvailable).unwrap_or(false)
+    }
+
     fn walk_children(&self, parent: &UIElement) -> Vec<UIElement> {
         let mut out = Vec::new();
         self.walk_until(parent, |c| {
@@ -570,7 +653,15 @@ impl Backend for UiaBackend {
     }
 
     fn children(&mut self, node: &NodeId) -> Result<Vec<NodeId>, BackendError> {
+        if let Some(children) = self.cached_children(node) {
+            return Ok(children);
+        }
         let element = self.element(node)?.clone();
+        if self.read_subtree(&element, &node.0) {
+            if let Some(children) = self.cached_children(node) {
+                return Ok(children);
+            }
+        }
         self.children_of(&element, &node.0)
     }
 
@@ -679,7 +770,19 @@ impl Backend for UiaBackend {
             Action::Click => {
                 // Checkboxes toggle; some (WinForms through the MSAA proxy) also expose
                 // Invoke, which gives no way to confirm the result.
-                let is_checkbox = cached_i32(&e, UIProperty::ControlType) == Some(CHECKBOX);
+                let control_type = cached_i32(&e, UIProperty::ControlType);
+                let is_checkbox = control_type == Some(CHECKBOX);
+                if control_type.is_some_and(|t| ITEMS.contains(&t)) {
+                    if let Ok(p) = e.get_pattern::<UISelectionItemPattern>() {
+                        p.select().map_err(err)?;
+                        let _ = e.set_focus();
+                        return semantic(if p.is_selected().unwrap_or(false) {
+                            Effect::Confirmed
+                        } else {
+                            Effect::Unverifiable
+                        });
+                    }
+                }
                 if !is_checkbox {
                     if let Ok(p) = e.get_pattern::<UIInvokePattern>() {
                         p.invoke().map_err(err)?;
@@ -783,6 +886,18 @@ impl Backend for UiaBackend {
                 }
             }
         }
+    }
+
+    /// ScrollItemPattern.ScrollIntoView, which list, tree and grid items (also Win32 ones) have.
+    fn scroll_into_view(&mut self, node: &NodeId) -> Result<(), BackendError> {
+        let e = self.element(node)?.clone();
+        self.last_action = Instant::now();
+        let p = e.get_pattern::<UIScrollItemPattern>().map_err(|_| {
+            BackendError::Unsupported(
+                "this element has no ScrollItem pattern, so it cannot be scrolled into view".into(),
+            )
+        })?;
+        p.scroll_into_view().map_err(err)
     }
 
     /// PrintWindow of the element's top-level window, cut to the element's bounds (for a

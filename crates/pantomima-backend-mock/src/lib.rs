@@ -53,6 +53,10 @@ pub struct FixtureNode {
     /// Screen bounds; screenshots need them.
     #[serde(default)]
     pub bounds: Option<Rect>,
+    /// Scrolled out of its list: not visible until `scroll_into_view`, and a pointer gesture
+    /// on it is refused as off-screen.
+    #[serde(default)]
+    pub scrolled_out: bool,
     #[serde(default)]
     pub children: Vec<FixtureNode>,
 }
@@ -94,6 +98,7 @@ struct Node {
     on_click: Option<OnClick>,
     pid: Option<u32>,
     bounds: Option<Rect>,
+    scrolled_out: bool,
     parent: Option<usize>,
     children: Vec<usize>,
 }
@@ -144,6 +149,7 @@ impl MockBackend {
             on_click: n.on_click,
             pid,
             bounds: n.bounds,
+            scrolled_out: n.scrolled_out,
             parent,
             children: Vec::new(),
         });
@@ -204,7 +210,7 @@ impl Backend for MockBackend {
             native_role: Some(format!("mock:{}", n.role.as_str())),
             pid: n.pid,
             states: States {
-                visible: n.visible && self.elapsed_past(n.appear_after),
+                visible: n.visible && !n.scrolled_out && self.elapsed_past(n.appear_after),
                 enabled: n.enabled && self.elapsed_past(n.enable_after),
                 checked: n.checked,
                 selected: n.selected,
@@ -277,6 +283,9 @@ impl Backend for MockBackend {
                 other => Err(BackendError::Unsupported(format!("cannot fill a {}", other.as_str()))),
             },
             Action::Press(_) => Ok(ActionResult { route: ActionRoute::BackgroundInput, effect: Effect::Unverifiable }),
+            Action::Pointer(_) if self.nodes[i].scrolled_out => {
+                Err(BackendError::OffScreen("the element's centre is off-screen".into()))
+            }
             // No screen to point at: gestures are only logged.
             Action::Pointer(pointer) => {
                 if let Pointer::DragTo(to) = pointer {
@@ -318,6 +327,13 @@ impl Backend for MockBackend {
                 Ok(ActionResult { route: ActionRoute::Semantic, effect: Effect::Confirmed })
             }
         }
+    }
+
+    fn scroll_into_view(&mut self, node: &NodeId) -> Result<(), BackendError> {
+        let i = self.idx(node)?;
+        self.log.push(format!("scroll {} into view", self.nodes[i].name));
+        self.nodes[i].scrolled_out = false;
+        Ok(())
     }
 
     /// A flat picture: the element's colour (from its index) inside a one-pixel dark border.
