@@ -116,6 +116,10 @@ pub struct AxBackend {
     /// The app (pid) of each top-level window the last `roots` saw: its children end with the
     /// app's menu bar.
     window_apps: HashMap<NodeId, pid_t>,
+    /// Each app's windows as the last `roots` that got an answer saw them. An app that does
+    /// not answer in time (kAXErrorCannotComplete) keeps these, so a busy app reads as busy,
+    /// not as gone (experiment E2).
+    last_windows: HashMap<pid_t, Vec<AXUIElement>>,
 }
 
 /// Attributes `info` reads, fetched together with AXUIElementCopyMultipleAttributeValues.
@@ -268,6 +272,7 @@ impl AxBackend {
             recorder: None,
             recorded: Default::default(),
             window_apps: HashMap::new(),
+            last_windows: HashMap::new(),
         })
     }
 
@@ -536,12 +541,24 @@ impl Backend for AxBackend {
         for pid in Self::window_owner_pids() {
             let app = AXUIElement::application(pid);
             let _ = app.set_messaging_timeout(MESSAGING_TIMEOUT);
-            if let Ok(windows) = app.attribute(&AXAttribute::windows()) {
-                for w in windows.iter() {
-                    let node = self.remember(w.clone());
-                    self.window_apps.insert(node.clone(), pid);
-                    out.push(node);
+            let windows: Vec<AXUIElement> = match app.attribute(&AXAttribute::windows()) {
+                Ok(windows) => {
+                    let windows: Vec<AXUIElement> = windows.iter().map(|w| w.clone()).collect();
+                    self.last_windows.insert(pid, windows.clone());
+                    windows
                 }
+                Err(accessibility::Error::Ax(code)) if code == kAXErrorCannotComplete => {
+                    self.last_windows.get(&pid).cloned().unwrap_or_default()
+                }
+                Err(_) => {
+                    self.last_windows.remove(&pid);
+                    Vec::new()
+                }
+            };
+            for w in windows {
+                let node = self.remember(w);
+                self.window_apps.insert(node.clone(), pid);
+                out.push(node);
             }
         }
         Ok(out)
@@ -678,7 +695,10 @@ impl Backend for AxBackend {
                         raise(&app, &e);
                     }
                 }
-                e.perform_action(&CFString::from_static_string(chosen)).map_err(err)?;
+                // A press that opens an app-modal alert or a menu runs the app's modal loop before
+                // AXPress returns, so the call times out (kAXErrorCannotComplete) although the
+                // press happened: that is an unknown outcome, not a gone element (experiment E1).
+                perform_opening(&e, chosen)?;
                 Ok(ActionResult { route: ActionRoute::Semantic, effect: Effect::Unverifiable })
             }
             Action::Fill(text) if string_attr(&e, "AXRole").as_deref() == Some("AXSlider") => set_number(&e, text),

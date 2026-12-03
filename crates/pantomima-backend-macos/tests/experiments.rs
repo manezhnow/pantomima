@@ -99,7 +99,7 @@ fn e1_press_that_opens_a_modal() {
     }
 }
 
-/// E2: reads and actions while the app does not answer for 3 s. Pass: waits outlast the hang,
+/// E2: reads and actions while the app does not answer for 5 s. Pass: waits outlast the hang,
 /// and reads during it do not report the window as gone.
 #[test]
 fn e2_app_that_does_not_answer() {

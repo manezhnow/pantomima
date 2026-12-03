@@ -1,0 +1,25 @@
+{"exp":"E1","button":"Open alert","run":0,"ms":2480,"ok":false,"kind":"Backend","message":"element is gone","presses":1,"presses_after_retry":1}
+{"exp":"E1","button":"Open alert","run":1,"ms":2145,"ok":false,"kind":"Backend","message":"element is gone","presses":1,"presses_after_retry":1}
+{"exp":"E1","button":"Open alert","run":2,"ms":2052,"ok":false,"kind":"Backend","message":"element is gone","presses":1,"presses_after_retry":1}
+{"exp":"E1","button":"Open alert","run":3,"ms":2116,"ok":false,"kind":"Backend","message":"element is gone","presses":1,"presses_after_retry":1}
+{"exp":"E1","button":"Open alert","run":4,"ms":2079,"ok":false,"kind":"Backend","message":"element is gone","presses":1,"presses_after_retry":1}
+{"exp":"E1","button":"Open sheet","run":0,"ms":391,"ok":true,"result":"ActionResult { route: Semantic, effect: Unverifiable }","presses":1,"presses_after_retry":1}
+{"exp":"E1","button":"Open sheet","run":1,"ms":568,"ok":true,"result":"ActionResult { route: Semantic, effect: Unverifiable }","presses":1,"presses_after_retry":1}
+{"exp":"E1","button":"Open sheet","run":2,"ms":287,"ok":true,"result":"ActionResult { route: Semantic, effect: Unverifiable }","presses":1,"presses_after_retry":1}
+{"exp":"E1","button":"Open sheet","run":3,"ms":436,"ok":true,"result":"ActionResult { route: Semantic, effect: Unverifiable }","presses":1,"presses_after_retry":1}
+{"exp":"E1","button":"Open sheet","run":4,"ms":179,"ok":true,"result":"ActionResult { route: Semantic, effect: Unverifiable }","presses":1,"presses_after_retry":1}
+{"exp":"E1","button":"Open menu","run":0,"ms":2117,"ok":false,"kind":"Backend","message":"element is gone","presses":1,"presses_after_retry":2}
+{"exp":"E1","button":"Open menu","run":1,"ms":2214,"ok":false,"kind":"Backend","message":"element is gone","presses":1,"presses_after_retry":2}
+{"exp":"E1","button":"Open menu","run":2,"ms":2076,"ok":false,"kind":"Backend","message":"element is gone","presses":1,"presses_after_retry":2}
+{"exp":"E1","button":"Open menu","run":3,"ms":2140,"ok":false,"kind":"Backend","message":"element is gone","presses":1,"presses_after_retry":2}
+{"exp":"E1","button":"Open menu","run":4,"ms":2077,"ok":false,"kind":"Backend","message":"element is gone","presses":1,"presses_after_retry":2}
+{"exp":"E1","button":"Open window","run":0,"ms":149,"ok":true,"result":"ActionResult { route: Semantic, effect: Unverifiable }","presses":1,"presses_after_retry":1}
+{"exp":"E1","button":"Open window","run":1,"ms":421,"ok":true,"result":"ActionResult { route: Semantic, effect: Unverifiable }","presses":1,"presses_after_retry":1}
+{"exp":"E1","button":"Open window","run":2,"ms":184,"ok":true,"result":"ActionResult { route: Semantic, effect: Unverifiable }","presses":1,"presses_after_retry":1}
+{"exp":"E1","button":"Open window","run":3,"ms":265,"ok":true,"result":"ActionResult { route: Semantic, effect: Unverifiable }","presses":1,"presses_after_retry":1}
+{"exp":"E1","button":"Open window","run":4,"ms":139,"ok":true,"result":"ActionResult { route: Semantic, effect: Unverifiable }","presses":1,"presses_after_retry":1}
+{"exp":"E2","run":0,"count_during_hang":{"ok":true,"result":"0","ms":2022},"info_during_hang":{"ok":true,"result":"\"Open window\"","ms":400},"wait_past_hang":{"ok":true,"result":"()","ms":20}}
+{"exp":"E2","run":1,"count_during_hang":{"ok":true,"result":"0","ms":2023},"info_during_hang":{"ok":true,"result":"\"Open window\"","ms":481},"wait_past_hang":{"ok":true,"result":"()","ms":15}}
+{"exp":"E2","run":2,"count_during_hang":{"ok":true,"result":"0","ms":2070},"info_during_hang":{"ok":true,"result":"\"Open window\"","ms":305},"wait_past_hang":{"ok":true,"result":"()","ms":13}}
+{"exp":"E2","run":3,"count_during_hang":{"ok":true,"result":"0","ms":2018},"info_during_hang":{"ok":true,"result":"\"Open window\"","ms":477},"wait_past_hang":{"ok":true,"result":"()","ms":17}}
+{"exp":"E2","run":4,"count_during_hang":{"ok":true,"result":"0","ms":2074},"info_during_hang":{"ok":true,"result":"\"Open window\"","ms":392},"wait_past_hang":{"ok":true,"result":"()","ms":12}}

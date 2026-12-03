@@ -62,13 +62,13 @@ final class Delegate: NSObject, NSApplicationDelegate {
         w.makeKeyAndOrderFront(nil)
     }
 
-    // Blocks the main thread (so Accessibility calls time out) for 3 s, starting 300 ms after
+    // Blocks the main thread (so Accessibility calls time out) for 5 s, starting 300 ms after
     // the press so the press itself returns.
     @objc func hang(_ sender: Any?) {
         pressed()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
             self.status.stringValue = "Hanging"
-            Thread.sleep(forTimeInterval: 3)
+            Thread.sleep(forTimeInterval: 5)
             self.status.stringValue = "Recovered"
         }
     }
