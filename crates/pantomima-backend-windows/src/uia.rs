@@ -898,14 +898,14 @@ impl Backend for UiaBackend {
                 Ok(i) => i,
                 Err(BackendError::Gone) if depth > 0 => {
                     if item {
-                        debug_log(format!("uia: subtree: item {id} gone at depth {depth}"));
+                        debug_log(format!("uia: subtree: item {} gone at depth {depth}", id.0));
                     }
                     continue;
                 }
                 Err(e) => return Err(e),
             };
             if item {
-                debug_log(format!("uia: subtree: item {id} {:?} {:?} depth {depth}", info.name, info.role));
+                debug_log(format!("uia: subtree: item {} {:?} {:?} depth {depth}", id.0, info.name, info.role));
             }
             out.push(TreeNode { node: id.clone(), info, depth });
             if max_depth.is_some_and(|d| depth >= d) {
@@ -915,7 +915,7 @@ impl Backend for UiaBackend {
                 Ok(k) => k,
                 Err(BackendError::Gone) => {
                     if item {
-                        debug_log(format!("uia: subtree: children of {id} gone"));
+                        debug_log(format!("uia: subtree: children of {} gone", id.0));
                     }
                     continue;
                 }
@@ -923,7 +923,8 @@ impl Backend for UiaBackend {
             };
             if item {
                 debug_log(format!(
-                    "uia: subtree: {id} has {} children: {:?}",
+                    "uia: subtree: {} has {} children: {:?}",
+                    id.0,
                     kids.len(),
                     kids.iter().map(|k| &k.0).collect::<Vec<_>>()
                 ));
