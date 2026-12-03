@@ -120,6 +120,8 @@ pub struct AxBackend {
     /// not answer in time (kAXErrorCannotComplete) keeps these, so a busy app reads as busy,
     /// not as gone (experiment E2).
     last_windows: HashMap<pid_t, Vec<AXUIElement>>,
+    /// The last info each top-level window answered with, for the same reason.
+    last_window_info: HashMap<NodeId, ElementInfo>,
 }
 
 /// Attributes `info` reads, fetched together with AXUIElementCopyMultipleAttributeValues.
@@ -273,6 +275,7 @@ impl AxBackend {
             recorded: Default::default(),
             window_apps: HashMap::new(),
             last_windows: HashMap::new(),
+            last_window_info: HashMap::new(),
         })
     }
 
@@ -585,8 +588,18 @@ impl Backend for AxBackend {
     fn info(&mut self, node: &NodeId) -> Result<ElementInfo, BackendError> {
         let e = self.element(node)?;
         // One round trip to the app for everything below, instead of one per attribute.
-        let attrs = Attrs(copy_attributes(e, &self.info_attrs)?);
-        info_from(e, &attrs, || row_text(e))
+        let read = copy_attributes(e, &self.info_attrs).and_then(|a| info_from(e, &Attrs(a), || row_text(e)));
+        if !self.window_apps.contains_key(node) {
+            return read;
+        }
+        match read {
+            Ok(info) => {
+                self.last_window_info.insert(node.clone(), info.clone());
+                Ok(info)
+            }
+            Err(BackendError::Gone) => self.last_window_info.get(node).cloned().ok_or(BackendError::Gone),
+            Err(e) => Err(e),
+        }
     }
 
     /// One `AXUIElementCopyMultipleAttributeValues` call per element, children included,
