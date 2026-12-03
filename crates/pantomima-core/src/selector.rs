@@ -56,6 +56,18 @@ pub enum Part {
 }
 
 impl Part {
+    /// The exact name this part asks for, if any: `role=row[name="X"]` or `text="X"`.
+    pub fn exact_name(&self) -> Option<&str> {
+        match self {
+            Part::Role { attrs, .. } => attrs.iter().find_map(|a| match a {
+                Attr::Name(TextMatch::Exact(n)) => Some(n.as_str()),
+                _ => None,
+            }),
+            Part::Text(TextMatch::Exact(n)) => Some(n.as_str()),
+            _ => None,
+        }
+    }
+
     pub fn matches(&self, info: &ElementInfo) -> bool {
         match self {
             Part::Role { role, attrs } => {

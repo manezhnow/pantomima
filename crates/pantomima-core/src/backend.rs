@@ -196,6 +196,15 @@ pub trait Backend: Send {
         Err(BackendError::Unsupported(format!("the {} backend cannot scroll elements into view yet", self.name())))
     }
 
+    /// Items of a virtualizing container (a grid or list that builds only the rows on screen)
+    /// whose name is exactly `name`, including items that are not in the tree because they are
+    /// scrolled out of view (UIA ItemContainer). `None` when the backend or the container cannot
+    /// look items up; the engine then sees only the items in the tree.
+    fn find_items(&mut self, container: &NodeId, name: &str) -> Result<Option<Vec<NodeId>>, BackendError> {
+        let _ = (container, name);
+        Ok(None)
+    }
+
     /// Capture the element's pixels, or its whole window for `CaptureKind::Window` (the engine
     /// only asks that for top-level elements).
     fn capture(&mut self, node: &NodeId, kind: CaptureKind) -> Result<Image, BackendError> {

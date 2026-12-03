@@ -209,6 +209,20 @@ fn e5_wpf_orders_grid() {
     s.wait_for(win, WaitState::Visible, Duration::from_secs(30)).unwrap();
     s.act(&format!(r#"{win} >> role=tab[name="Orders"]"#), &Action::Select, Duration::from_secs(10)).unwrap();
     s.wait_for(&format!(r#"{win} >> text="5000 orders loaded""#), WaitState::Visible, Duration::from_secs(20)).unwrap();
+    // E6: before anything here realizes it, the engine finds row 4000 by name.
+    let far_sel =
+        r#"testid=orders >> role=row[name="Order { Id = 4000, Customer = Kowalski, Amount = 22, State = Open }"]"#;
+    let t = Instant::now();
+    let r = s.count(&format!("{win} >> {far_sel}")).map_err(|e| e.message);
+    line("wpf-orders", "E6 engine count far row by name, cold", t.elapsed().as_millis(), &format!("{r:?}"));
+    let (ms, r) = best(|| s.count(&format!("{win} >> {far_sel}")).map_err(|e| e.message));
+    line("wpf-orders", "E6 engine count far row by name, warm", ms, &format!("{r:?}"));
+    let t = Instant::now();
+    let r = s
+        .act(&format!("{win} >> {far_sel}"), &Action::Select, Duration::from_secs(10))
+        .map(|r| r.effect)
+        .map_err(|e| e.message);
+    line("wpf-orders", "E6 engine select far row", t.elapsed().as_millis(), &format!("{r:?}"));
     let a = UIAutomation::new().unwrap();
     let w = top_window(&a, app.0.id());
     let grid = first_of(&a, &w, ControlType::DataGrid);

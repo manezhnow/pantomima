@@ -10,8 +10,8 @@ use pantomima_protocol::{ActionResult, ActionRoute, Effect, ElementInfo, Rect, S
 use uiautomation::core::UICacheRequest;
 use uiautomation::inputs::Keyboard;
 use uiautomation::patterns::{
-    UIExpandCollapsePattern, UIInvokePattern, UIRangeValuePattern, UIScrollItemPattern, UISelectionItemPattern,
-    UITogglePattern, UIValuePattern,
+    UIExpandCollapsePattern, UIInvokePattern, UIItemContainerPattern, UIRangeValuePattern, UIScrollItemPattern,
+    UISelectionItemPattern, UITogglePattern, UIValuePattern, UIVirtualizedItemPattern,
 };
 use uiautomation::types::{ControlType, ExpandCollapseState, Point, TreeScope, UIProperty};
 use uiautomation::variants::Value;
@@ -19,7 +19,10 @@ use uiautomation::{UIAutomation, UIElement};
 use windows::core::Interface;
 use windows::Win32::Foundation::{HWND, LPARAM};
 use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED};
-use windows::Win32::UI::Accessibility::{CUIAutomation, CUIAutomation8, IUIAutomation, IUIAutomation2};
+use windows::Win32::UI::Accessibility::{
+    CUIAutomation, CUIAutomation8, IUIAutomation, IUIAutomation2, IUIAutomationElement,
+    IUIAutomationItemContainerPattern, UIA_NamePropertyId,
+};
 use windows::Win32::UI::HiDpi::{SetProcessDpiAwarenessContext, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, INPUT_MOUSE, KEYBDINPUT, KEYBD_EVENT_FLAGS, KEYEVENTF_KEYUP,
@@ -33,6 +36,10 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 
 use crate::roles::map_control_type;
+
+/// The most items `find_items` returns: enough to show a selector is ambiguous, without walking
+/// a grid of thousands of equal names.
+const FIND_ITEMS_LIMIT: usize = 20;
 
 /// An app that stops answering must not hang the driver (UIA's default is 20 s).
 const CONNECTION_TIMEOUT: Duration = Duration::from_secs(2);
@@ -1135,9 +1142,50 @@ impl Backend for UiaBackend {
     }
 
     /// ScrollItemPattern.ScrollIntoView, which list, tree and grid items (also Win32 ones) have.
+    /// UIA ItemContainer: `FindItemByProperty(Name)` from the start of the container, then from
+    /// each match on, so every item with that name is found, whether the virtualizing panel has
+    /// built it or not. An item that is not built yet is a placeholder with few properties;
+    /// `VirtualizedItem.Realize` builds it (and scrolls it into view) only when its properties
+    /// cannot be read otherwise.
+    fn find_items(&mut self, container: &NodeId, name: &str) -> Result<Option<Vec<NodeId>>, BackendError> {
+        let element = self.element(container)?.clone();
+        let Ok(pattern) = element.get_pattern::<UIItemContainerPattern>() else {
+            return Ok(None);
+        };
+        let raw: &IUIAutomationItemContainerPattern = pattern.as_ref();
+        let value = uiautomation::variants::Variant::from(name);
+        let mut out = Vec::new();
+        let mut prev: Option<IUIAutomationElement> = None;
+        while out.len() < FIND_ITEMS_LIMIT {
+            let found = unsafe { raw.FindItemByProperty(prev.as_ref(), UIA_NamePropertyId, value.as_ref()) };
+            let Ok(item) = found else { break };
+            prev = Some(item.clone());
+            let item = UIElement::from(item);
+            let cached = match item.build_updated_cache(&self.element_request) {
+                Ok(c) if runtime_id(&c).is_some() => c,
+                _ => {
+                    let _ = item.get_pattern::<UIVirtualizedItemPattern>().and_then(|v| v.realize());
+                    self.last_action = Instant::now();
+                    match item.build_updated_cache(&self.element_request) {
+                        Ok(c) => c,
+                        Err(_) => continue,
+                    }
+                }
+            };
+            let Some(id) = runtime_id(&cached) else { continue };
+            self.elements.insert(id.clone(), Cached { element: cached, fetched: Instant::now() });
+            out.push(NodeId(id));
+        }
+        Ok(Some(out))
+    }
+
     fn scroll_into_view(&mut self, node: &NodeId) -> Result<(), BackendError> {
         let e = self.element(node)?.clone();
         self.last_action = Instant::now();
+        // A placeholder of a virtualizing panel has to be built before it can scroll.
+        if let Ok(v) = e.get_pattern::<UIVirtualizedItemPattern>() {
+            let _ = v.realize();
+        }
         let p = e.get_pattern::<UIScrollItemPattern>().map_err(|_| {
             BackendError::Unsupported(
                 "this element has no ScrollItem pattern, so it cannot be scrolled into view".into(),

@@ -9,7 +9,8 @@ pub fn map_control_type(id: i32) -> Role {
         50004 | 50016 => Role::Textbox,       // Edit, Spinner
         50005 => Role::Link,                  // Hyperlink
         50006 => Role::Image,                 // Image
-        50007 | 50029 => Role::Listitem,      // ListItem, DataItem
+        50007 => Role::Listitem,              // ListItem
+        50029 => Role::Row,                   // DataItem: a row of a DataGrid or a details ListView
         50008 => Role::List,                  // List
         50009 => Role::Menu,                  // Menu
         50010 => Role::Menubar,               // MenuBar
@@ -46,6 +47,7 @@ mod tests {
         assert_eq!(map_control_type(50003), Role::Combobox);
         assert_eq!(map_control_type(50008), Role::List);
         assert_eq!(map_control_type(50007), Role::Listitem);
+        assert_eq!(map_control_type(50029), Role::Row);
         assert_eq!(map_control_type(50010), Role::Menubar);
         assert_eq!(map_control_type(50011), Role::Menuitem);
         assert_eq!(map_control_type(50018), Role::Tablist);
