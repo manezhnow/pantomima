@@ -67,9 +67,11 @@ await run.scenario('textedit', async () => {
     for (let i = 0; i < n; i++) pids.push((await desktop.getByRole('menubar').nth(i).info()).pid);
     return `${n} menubars, pids ${pids.join(', ')}`;
   });
-  await run.step('open the Format menu with role=menubar[pid=...]', () =>
-    desktop.locator(`role=menubar[pid=${app.pid}] >> role=menuitem[name="Format"]`).first().click(),
-  );
+  // The menu opened above is still open: a second click on Format would close it.
+  await run.step('find the Format menu with role=menubar[pid=...]', async () => {
+    const format = await desktop.locator(`role=menubar[pid=${app.pid}] >> role=menuitem[name="Format"]`).first().info();
+    return `expanded: ${format.states.expanded}`;
+  });
   await run.step('click Make Plain Text', () => desktop.getByRole('menuitem', { name: 'Make Plain Text' }).first().click());
   await run.step('the Make Plain Text confirmation (if any) is accepted', async () => {
     const ok = desktop.locator(`app=${app.pid} >> role=button[name="OK"]`);

@@ -5,6 +5,7 @@
 //! with `detach: true`.
 
 use std::collections::HashMap;
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
@@ -25,7 +26,7 @@ impl Apps {
         p: LaunchParams,
         timeout: Duration,
     ) -> Result<Launched, EngineError> {
-        let mut cmd = Command::new(&p.path);
+        let mut cmd = Command::new(program(&p.path));
         cmd.args(&p.args).envs(&p.env).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
         if let Some(cwd) = &p.cwd {
             cmd.current_dir(cwd);
@@ -75,6 +76,37 @@ impl Apps {
     }
 }
 
+/// What to run for `path`. A macOS app bundle (`TextEdit.app`) is a folder: run the
+/// executable inside it, named by `CFBundleExecutable` in its Info.plist, so the process is
+/// ours to wait for and close, as `open` would not give us.
+fn program(path: &str) -> PathBuf {
+    let bundle = Path::new(path);
+    if bundle.extension().is_none_or(|e| e != "app") || !bundle.is_dir() {
+        return PathBuf::from(path);
+    }
+    let macos = bundle.join("Contents").join("MacOS");
+    let named = bundle_executable(&bundle.join("Contents").join("Info.plist"));
+    let stem = bundle.file_stem().map(|s| s.to_string_lossy().into_owned());
+    named
+        .into_iter()
+        .chain(stem)
+        .map(|name| macos.join(name))
+        .find(|p| p.is_file())
+        .unwrap_or_else(|| PathBuf::from(path))
+}
+
+/// `CFBundleExecutable` from an Info.plist, binary or XML, through `plutil` (macOS).
+fn bundle_executable(plist: &Path) -> Option<String> {
+    let out = Command::new("plutil")
+        .args(["-extract", "CFBundleExecutable", "raw", "-o", "-"])
+        .arg(plist)
+        .stderr(Stdio::null())
+        .output()
+        .ok()?;
+    let name = String::from_utf8(out.stdout).ok()?.trim().to_string();
+    (out.status.success() && !name.is_empty()).then_some(name)
+}
+
 impl Drop for Apps {
     fn drop(&mut self) {
         self.close_all();
@@ -106,5 +138,23 @@ fn wait_for_window(session: &mut Session, child: &mut Child, timeout: Duration) 
             .hint("raise timeoutMs for slow apps, or pass waitForWindow: false"));
         }
         std::thread::sleep(POLL);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn runs_the_executable_inside_an_app_bundle() {
+        let dir = std::env::temp_dir().join(format!("pantomima-bundle-{}", std::process::id()));
+        let macos = dir.join("Thing.app").join("Contents").join("MacOS");
+        std::fs::create_dir_all(&macos).unwrap();
+        std::fs::write(macos.join("Thing"), "").unwrap();
+        let bundle = dir.join("Thing.app");
+        assert_eq!(program(bundle.to_str().unwrap()), macos.join("Thing"));
+        assert_eq!(program("/usr/bin/true"), PathBuf::from("/usr/bin/true"));
+        assert_eq!(program("Missing.app"), PathBuf::from("Missing.app"));
+        std::fs::remove_dir_all(dir).unwrap();
     }
 }
