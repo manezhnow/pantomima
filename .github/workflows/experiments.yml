@@ -1,0 +1,40 @@
+name: Experiments
+
+# Measurements behind experiments/README.md. They report, never gate. Runs on demand and on
+# pushes to claude/*experiment* branches that touch the experiments.
+on:
+  workflow_dispatch:
+  push:
+    branches: ["claude/**"]
+    paths:
+      - "experiments/**"
+      - "crates/pantomima-backend-macos/tests/experiments.rs"
+      - "fixtures/apps/appkit_experiments_app.swift"
+      - ".github/workflows/experiments.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    name: E1-E2 on macOS
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust
+        run: rustup toolchain install stable --profile minimal && rustup default stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Run experiments
+        env:
+          PANTOMIMA_MACOS_E2E: "1"
+        run: |
+          mkdir -p experiment-results
+          cargo test -p pantomima-backend-macos --test experiments -- --nocapture --test-threads=1 2>&1 | tee experiment-results/macos.log
+          grep '^EXP ' experiment-results/macos.log | sed 's/^EXP //' > experiment-results/macos.jsonl
+          { echo '```'; cat experiment-results/macos.jsonl; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: experiments-macos
+          path: experiment-results/
