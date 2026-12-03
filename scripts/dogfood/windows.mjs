@@ -55,28 +55,65 @@ await run.scenario('notepad', async () => {
     await editor.press('Enter');
     return editor.inputValue();
   });
-  await run.step('open the Format menu', () => win.getByRole('menuitem', { name: 'Format', exact: true }).click());
-  await run.step('click Font...', () => desktop.getByRole('menuitem', { name: 'Font' }).first().click());
-  const font = desktop.locator('window="Font"');
-  await run.step('the Font dialog opens', () => font.waitFor({ timeout: 5000 }).then(() => 'open'));
-  await snapshotStats(run, desktop, font, 'notepad-font.tree.yaml');
-  await run.step('pick the Bold style', () => font.getByRole('listitem', { name: 'Bold', exact: true }).first().click());
-  await run.step('choose size 16', () => font.getByRole('listitem', { name: '16', exact: true }).first().click());
-  await run.step('the sample updates (dialog screenshot)', async () => run.save('notepad-font.png', await font.windowScreenshot()));
-  await run.step('cancel the Font dialog', () => font.getByRole('button', { name: 'Cancel', exact: true }).click());
-  await run.step('the Font dialog closes', () => font.waitFor({ state: 'detached', timeout: 5000 }).then(() => 'closed'));
+  // The classic Notepad has Format > Font...; the Store Notepad (Windows 11) has no Format
+  // menu, and its font is a setting.
+  const format = win.getByRole('menuitem', { name: 'Format', exact: true });
+  if ((await format.count()) === 0) {
+    run.note('no Format menu (the Store Notepad): the Font dialog steps are skipped');
+    await run.step('click Bold in the formatting toolbar', () => win.getByRole('button', { name: 'Bold', exact: false }).first().click());
+  } else {
+    await run.step('open the Format menu', () => win.getByRole('menuitem', { name: 'Format', exact: true }).click());
+    await run.step('click Font...', () => desktop.getByRole('menuitem', { name: 'Font' }).first().click());
+    const font = desktop.locator('window="Font"');
+    await run.step('the Font dialog opens', () => font.waitFor({ timeout: 5000 }).then(() => 'open'));
+    await snapshotStats(run, desktop, font, 'notepad-font.tree.yaml');
+    await run.step('pick the Bold style', () => font.getByRole('listitem', { name: 'Bold', exact: true }).first().click());
+    await run.step('choose size 16', () => font.getByRole('listitem', { name: '16', exact: true }).first().click());
+    await run.step('the sample updates (dialog screenshot)', async () => run.save('notepad-font.png', await font.windowScreenshot()));
+    await run.step('cancel the Font dialog', () => font.getByRole('button', { name: 'Cancel', exact: true }).click());
+    await run.step('the Font dialog closes', () => font.waitFor({ state: 'detached', timeout: 5000 }).then(() => 'closed'));
+  }
   await run.step('right-click the editor', () => editor.click({ button: 'right' }));
   await run.step('the context menu shows Select All', () =>
     desktop.getByRole('menuitem', { name: 'Select All' }).first().waitFor({ timeout: 3000 }).then(() => 'seen'),
   );
   await run.step('click Select All in the context menu', () => desktop.getByRole('menuitem', { name: 'Select All' }).first().click());
   await run.step('press Mod+S for Save As', () => editor.press('Mod+S'));
-  const save = desktop.locator('window="Save As"');
+  // With formatting on, the Store Notepad first asks, inside its window, whether to keep it
+  // as Markdown.
+  const asText = win.getByRole('button', { name: 'Save as text file', exact: true });
+  for (let i = 0; i < 10 && (await asText.count()) === 0; i++) await sleep(200);
+  if ((await asText.count()) > 0) {
+    await run.step('save as a text file (the formatting prompt)', () => asText.first().click());
+  }
+  // "Save As" in the classic Notepad, "Save as" in the Store one.
+  const save = desktop.locator('window~="Save as"');
   await run.step('the Save As dialog opens', () => save.waitFor({ timeout: 5000 }).then(() => 'open'));
   await snapshotStats(run, desktop, save, 'notepad-saveas.tree.yaml');
   // The file name box is an editable combobox. It and its edit both have AutomationId 1001.
-  await run.step('fill the file name', () => save.getByRole('textbox', { name: 'File name:', exact: true }).fill(file));
-  await run.step('click Save', () => save.getByRole('button', { name: 'Save', exact: true }).click());
+  const fileName = save.getByRole('textbox', { name: 'File name:', exact: true });
+  await run.step('fill the file name', () => fileName.fill(file));
+  // The Windows 11 Save dialog saved under its default name after a fill (reported
+  // confirmed) and a click on Save. Enter in the field is tried next; if the file is still
+  // not there, Save As again with the path typed as keys, to tell whether the dialog only
+  // takes typed input.
+  await run.step('press Enter in the file name', () => fileName.press('Enter'));
+  const saved = () => existsSync(file);
+  for (let i = 0; i < 12 && !saved(); i++) await sleep(250);
+  if (!saved()) {
+    run.note('the Save dialog did not take the filled name; trying again with typed keys');
+    await run.step('Save As again with Mod+Shift+S', async () => {
+      await editor.press('Mod+Shift+S');
+      await save.waitFor({ timeout: 5000 });
+      return 'open';
+    });
+    await run.step('type the path as keys', async () => {
+      await fileName.press('Mod+A');
+      for (const ch of file) await fileName.press(ch === ' ' ? 'Space' : ch);
+      await fileName.press('Enter');
+      return 'typed';
+    });
+  }
   await run.step('the file is on disk', async () => {
     for (let i = 0; i < 20 && !existsSync(file); i++) await sleep(250);
     return readFileSync(file, 'utf8');
@@ -88,9 +125,18 @@ await run.scenario('notepad', async () => {
     await editor.fill('changed');
     return win.getByRole('button', { name: 'Close', exact: true }).first().click();
   });
+  // The classic Notepad asks about unsaved changes; the Store one keeps them in its
+  // session and closes.
   const prompt = desktop.locator('window="Notepad"');
-  await run.step('the unsaved-changes prompt appears', () => prompt.waitFor({ timeout: 5000 }).then(() => 'shown'));
-  await run.step("click Don't Save", () => prompt.getByRole('button', { name: "Don't Save" }).first().click());
+  const asked = await run.step('the unsaved-changes prompt appears', async () => {
+    for (let i = 0; i < 25; i++) {
+      if ((await prompt.count()) > 0) return 'shown';
+      if ((await win.count()) === 0) return 'closed without asking';
+      await sleep(200);
+    }
+    throw new Error('no prompt, and Notepad is still open');
+  });
+  if (asked === 'shown') await run.step("click Don't Save", () => prompt.getByRole('button', { name: "Don't Save" }).first().click());
   await run.step('Notepad exits', () => win.waitFor({ state: 'detached', timeout: 5000 }).then(() => 'gone'));
   await run.step('the recorder saw our actions', async () => {
     const actions = await desktop.recordedActions();
@@ -176,7 +222,8 @@ await run.scenario('charmap', async () => {
   await run.step('click Select (picks the current character)', () => win.getByRole('button', { name: 'Select', exact: true }).click());
   await run.step('the copy box has a character', () => win.getByRole('textbox').first().inputValue());
   await run.step('fill Characters to copy', () => win.getByRole('textbox').first().fill('Pantomima'));
-  await run.step('window screenshot', async () => run.save('charmap.png', await app.screenshot()));
+  // By title: Character Map can show a second top-level window for a moment (a pop-up).
+  await run.step('window screenshot', async () => run.save('charmap.png', await desktop.locator('window="Character Map"').windowScreenshot()));
   await run.step('close', () => app.close());
 });
 

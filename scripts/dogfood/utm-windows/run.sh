@@ -5,6 +5,7 @@
 #
 #   scripts/dogfood/utm-windows/run.sh [out-dir] [git-ref]
 #
+# PRE_SHUTDOWN='<powershell>' runs a command in the VM after dogfood, before shutdown (e.g. list files).
 # KEY_DIR holds id_ed25519 for the VM's `pantomima` account (default ~/VMs/pantomima-win).
 # Run only one of the base VM and a clone at a time: they share QMP/VNC ports.
 set -euo pipefail
@@ -15,7 +16,15 @@ U=utmctl
 ssh_vm() { ssh -i "$KEY_DIR/id_ed25519" -o IdentitiesOnly=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR "pantomima@$IP" "$@"; }
 t() { echo "[$(( $(date +%s) - T0 ))s] $*"; }
 T0=$(date +%s)
-$U status "$RUN" >/dev/null 2>&1 && { $U stop "$RUN" --kill 2>/dev/null || true; $U delete "$RUN"; }
+# One run at a time on this Mac (clones share QMP/VNC ports), whoever starts it. Never delete a
+# clone another run is using: wait for the lock instead.
+LOCK=${LOCK:-/tmp/pantomima-win.lock}
+until mkdir "$LOCK" 2>/dev/null; do echo "waiting for $LOCK (another run)"; sleep 10; done
+trap 'rmdir "$LOCK" 2>/dev/null || true' EXIT
+if $U status "$RUN" >/dev/null 2>&1; then
+  echo "$RUN exists but no run holds $LOCK: a leftover from a crashed run; delete it with utmctl delete $RUN" >&2
+  exit 1
+fi
 $U clone "$BASE" --name "$RUN"; t cloned
 $U start "$RUN"
 IP=
@@ -30,6 +39,7 @@ t built
 "$here/win-run.sh" "$IP" 'cd /d C:\pantomima && set PANTOMIMA_DRIVER=C:\pantomima\target\release\pantomima-driver.exe && node scripts\dogfood\windows.mjs' || true
 t "dogfood done"
 mkdir -p "$OUT"; ssh_vm 'tar -C C:\pantomima -cf - dogfood-results' | tar -C "$OUT" -xf -; t "results in $OUT"
+if [ -n "${PRE_SHUTDOWN:-}" ]; then ssh_vm "$PRE_SHUTDOWN" || true; fi
 ssh_vm 'Stop-Computer -Force' || true
 for _ in $(seq 1 60); do [ "$($U status "$RUN")" = stopped ] && break; sleep 3; done
 $U stop "$RUN" --kill 2>/dev/null || true
