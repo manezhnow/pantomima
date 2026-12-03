@@ -20,7 +20,7 @@ public sealed partial class ProtocolTests(NotepadFixture fixture) : IClassFixtur
     [Fact]
     public void Protocol_version_matches_the_schema()
     {
-        Assert.Equal(Schema["protocolVersion"]!.GetValue<int>(), Protocol.Version);
+        Assert.Equal(Protocol.Version, Schema["protocolVersion"]!.GetValue<int>());
     }
 
     [Theory]
