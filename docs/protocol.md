@@ -95,6 +95,10 @@ raised and the keys go to the HID stream (`foreground_input`).
 A slider's `ElementInfo.value` is that number as a string, and a combobox's value is its
 selected option.
 
+On Windows, `locator.fill` on the file name box of an Open or Save as dialog types the text
+(Ctrl+A, then the characters in one `SendInput` call), so its route is `foreground_input`.
+The Windows 11 dialog shows a Value pattern fill but saves under its default name.
+
 `locator.select` selects a list item, table row, tab or tree item: UIA SelectionItem, AT-SPI
 Selection on the parent, `AXSelected` (or a press, for tabs) on macOS.
 `locator.selectOption` selects the child with exactly the name `option` inside a combobox,
