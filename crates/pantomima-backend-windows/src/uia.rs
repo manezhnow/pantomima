@@ -661,7 +661,9 @@ impl UiaBackend {
         let mut children = updated.get_cached_children().unwrap_or_default();
         let debug = std::env::var_os("PANTOMIMA_DEBUG_UIA").is_some()
             && cached_i32(parent, UIProperty::ControlType).is_some_and(|t| CONTAINERS.contains(&t));
-        let types = |c: &[UIElement]| -> Vec<Option<i32>> { c.iter().map(|e| cached_i32(e, UIProperty::ControlType)).collect() };
+        let types = |c: &[UIElement]| -> Vec<Option<i32>> {
+            c.iter().map(|e| cached_i32(e, UIProperty::ControlType)).collect()
+        };
         if debug {
             debug_log(format!(
                 "uia: children of {:?} {:?} framework {:?}: cache {:?}, misses {}",
