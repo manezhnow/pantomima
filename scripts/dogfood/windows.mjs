@@ -29,8 +29,9 @@ await run.scenario('notepad', async () => {
     const i = await desktop.inspect({ scope: win });
     return i.elements.filter((e) => e.info.states.focused || /edit|document|text/i.test(e.info.nativeRole ?? '')).map((e) => `${e.info.role} "${e.info.name}" (${e.info.nativeRole}) ${e.selector}`).join('; ');
   });
-  // The classic Notepad has an Edit control (textbox); the new one (Windows 11, Server 2025) a RichEdit document.
-  const editor = (await win.getByRole('textbox').count()) > 0 ? win.getByRole('textbox').first() : win.getByRole('pane', { name: 'Text editor' }).first();
+  // The classic Notepad has an Edit control, the new one (Windows 11, Server 2025) an editable
+  // RichEdit document: both are textboxes.
+  const editor = win.getByRole('textbox').first();
   await desktop.startRecording({ ignorePids: [process.pid] }).catch((e) => run.note(`could not start recording: ${e.message}`));
   await run.step('fill the editor', () => editor.fill('Hello from Pantomima\r\nline two'));
   await run.step('read the text back', () => editor.inputValue(), {
@@ -60,8 +61,8 @@ await run.scenario('notepad', async () => {
   const save = desktop.locator('window="Save As"');
   await run.step('the Save As dialog opens', () => save.waitFor({ timeout: 5000 }).then(() => 'open'));
   await snapshotStats(run, desktop, save, 'notepad-saveas.tree.yaml');
-  // The file name box is an editable combobox; its edit has AutomationId 1001.
-  await run.step('fill the file name', () => save.getByTestId('1001').fill(file));
+  // The file name box is an editable combobox. It and its edit both have AutomationId 1001.
+  await run.step('fill the file name', () => save.getByRole('textbox', { name: 'File name:', exact: true }).fill(file));
   await run.step('click Save', () => save.getByRole('button', { name: 'Save', exact: true }).click());
   await run.step('the file is on disk', async () => {
     for (let i = 0; i < 20 && !existsSync(file); i++) await sleep(250);
@@ -150,8 +151,12 @@ await run.scenario('charmap', async () => {
   const advanced = win.getByRole('checkbox', { name: 'Advanced view' });
   await run.step('tick Advanced view', () => advanced.click());
   await run.step('Advanced view is checked', () => advanced.isChecked(), { expect: (v) => (v ? undefined : 'not checked') });
-  await run.step('choose the Arial font', () => win.getByRole('combobox').first().selectOption('Arial'));
-  await run.step('the font combobox shows Arial', () => win.getByRole('combobox').first().inputValue().catch(() => win.getByRole('combobox').first().name()));
+  // Advanced view adds the Character set combobox before the Font one.
+  const fontBox = win.getByRole('combobox', { name: 'Font', exact: false }).first();
+  await run.step('choose the Courier New font', () => fontBox.selectOption('Courier New'));
+  await run.step('the font combobox shows Courier New', () => fontBox.inputValue(), {
+    expect: (v) => (v === 'Courier New' ? undefined : `shows ${JSON.stringify(v)}`),
+  });
   await run.step('click Select (picks the current character)', () => win.getByRole('button', { name: 'Select', exact: true }).click());
   await run.step('the copy box has a character', () => win.getByRole('textbox').first().inputValue());
   await run.step('fill Characters to copy', () => win.getByRole('textbox').first().fill('Pantomima'));
