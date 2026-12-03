@@ -10,7 +10,7 @@ permissions:
 
 concurrency:
   group: dotnet-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   DOTNET_NOLOGO: "1"
@@ -20,6 +20,7 @@ jobs:
   mock:
     name: dotnet ${{ matrix.os }} (mock backend)
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -57,6 +58,7 @@ jobs:
   linux-gtk:
     name: dotnet e2e (GTK app over AT-SPI)
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 
@@ -88,6 +90,7 @@ jobs:
   windows-wpf:
     name: dotnet e2e (WPF app over UI Automation)
     runs-on: windows-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 
