@@ -1,6 +1,7 @@
 // Dogfood on macOS (Accessibility): TextEdit, Calculator and Activity Monitor, which
 // ship with every Mac, so also with the GitHub-hosted macos-latest image.
-import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Run, inspectStats, median, pantomima, sleep, snapshotStats } from './harness.mjs';
@@ -107,9 +108,18 @@ await run.scenario('textedit', async () => {
     await go.press('Enter');
     return 'typed folder';
   });
+  await run.step('the save sheet after Go to folder', async () => {
+    const snap = await desktop.snapshot({ scope: desktop.locator(`app=${app.pid}`).first() });
+    run.save('textedit-save-sheet.tree.yaml', snap.text);
+    return snap.text.split('\n').filter((l) => /textbox|button "Save"|sheet|dialog/.test(l)).slice(0, 12).join(' | ');
+  });
   await run.step('press Enter to save', () => sheet.press('Enter'));
   await run.step('the file is on disk', async () => {
     for (let i = 0; i < 20 && !existsSync(file); i++) await sleep(250);
+    if (!existsSync(file)) {
+      const look = (d) => { try { return readdirSync(d).filter((f) => /^note|^Untitled/.test(f)).join(', ') || 'none'; } catch (e) { return e.code; } };
+      throw new Error(`no ${file}; in the folder: ${look(work)}; in Documents: ${look(join(homedir(), 'Documents'))}; on the Desktop: ${look(join(homedir(), 'Desktop'))}`);
+    }
     return readFileSync(file, 'utf8');
   }, { expect: (v) => (v?.startsWith('Hello from Pantomima') ? undefined : `got ${JSON.stringify(v)}`) });
   await run.step('the recorder saw our actions', async () => {
@@ -169,7 +179,17 @@ await run.scenario('activity-monitor', async () => {
     run.save('activity-monitor.tree.yaml', snap.text);
     return `${snap.text.split('\n').length} lines`;
   });
-  await run.step('count rows', () => win.getByRole('row').count());
+  // The process table is an outline: its rows are tree items.
+  await run.step('count rows', async () => `${await win.getByRole('row').count()} rows, ${await win.getByRole('treeitem').count()} tree items`);
+  await run.step('what the app exposes', async () => {
+    const out = [];
+    for (const role of ['window', 'toolbar', 'textbox', 'button', 'group']) {
+      out.push(`${role}: ${await desktop.locator(`app=${app.pid} >> role=${role}`).count()}`);
+    }
+    const i = await desktop.inspect({ scope: win });
+    out.push(`native roles: ${[...new Set(i.elements.map((e) => e.info.nativeRole))].join(', ')}`);
+    return out.join('; ');
+  });
   await run.step('search for Finder', async () => {
     const search = win.getByRole('textbox').first();
     await search.fill('Finder');
