@@ -453,3 +453,31 @@ fn native_subtree_reads_match_the_node_by_node_default() {
     assert_eq!(b.subtree(&gone, None), Err(pantomima_core::BackendError::Gone));
     assert_eq!(read_subtree(&mut b, &gone, None), Err(pantomima_core::BackendError::Gone));
 }
+
+/// A session whose backend counts its calls.
+fn traced_session() -> (Session, pantomima_core::trace::TraceHandle) {
+    let json = include_str!("../../../fixtures/notepad.json");
+    let (traced, stats) = pantomima_core::trace::Traced::new(Box::new(MockBackend::from_json(json).unwrap()));
+    (Session::new(Box::new(traced)), stats)
+}
+
+#[test]
+fn a_chained_selector_reads_each_tree_once() {
+    let (mut s, stats) = traced_session();
+    let window = r#"window="Untitled - Notepad""#;
+    let read = s.query(window).unwrap();
+    stats.take();
+    // The window's tree holds the group and its buttons: the later parts look inside it.
+    let chained = format!("{window} >> role=group >> nth=0 >> role=button");
+    assert_eq!(s.count(&chained).unwrap(), 4);
+    let calls = stats.take();
+    assert_eq!(calls["subtree"].calls, 1, "{calls:?}");
+    // Every query reads afresh: nothing is kept between calls.
+    assert_eq!(s.count(&chained).unwrap(), 4);
+    assert_eq!(stats.take()["subtree"].calls, 1);
+    // A scoped snapshot looks inside the tree its scope query read, with depths from the scope.
+    let snap = s.snapshot(&SnapshotOptions { scope: Some(format!("{window} >> role=group")), depth: None }).unwrap();
+    assert_eq!(stats.take()["subtree"].calls, 1);
+    assert!(snap.text.starts_with("- group"), "{}", snap.text);
+    assert_eq!(read.len(), 1);
+}
