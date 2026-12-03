@@ -78,11 +78,15 @@ def non_test(text):
 def adr_0005_problems():
     core = ROOT / "crates/pantomima-core/src"
     for path in sorted(core.rglob("*.rs")):
+        # backend.rs defines the default subtree read.
         if path.name == "backend.rs":
             continue
         text = non_test(path.read_text(encoding="utf-8"))
         for m in re.finditer(r"\.children\(", text):
             line = text.count("\n", 0, m.start()) + 1
+            # The tracing wrapper forwards `children` to the backend it wraps; that is not a walk.
+            if path.name == "trace.rs" and "|b| b.children(node)" in text.splitlines()[line - 1]:
+                continue
             yield f"{path.relative_to(ROOT)}:{line} walks the tree with `children`; read it with `Backend::subtree` (ADR 0005)"
     for crate in sorted((ROOT / "crates").glob("pantomima-backend-*")):
         sources = {p: non_test(p.read_text(encoding="utf-8")) for p in sorted((crate / "src").rglob("*.rs"))}
@@ -96,8 +100,36 @@ def adr_0005_problems():
                 yield f"{crate.name} overrides `subtree` without a test against `read_subtree` in tests/ (ADR 0005)"
 
 
+def trait_methods(text, header):
+    """Names of the `fn`s in the block that starts with `header` (a trait or an impl)."""
+    start = text.find(header)
+    if start < 0:
+        return None
+    depth, i = 0, text.index("{", start)
+    for j in range(i, len(text)):
+        depth += {"{": 1, "}": -1}.get(text[j], 0)
+        if depth == 0:
+            body = text[i:j]
+            break
+    # Only the block's own methods: those indented one level.
+    return set(re.findall(r"^    fn (\w+)", body, re.M))
+
+
+def trace_problems():
+    """`Traced` must forward every `Backend` method, or a traced run times the trait default
+    instead of the backend's override."""
+    core = ROOT / "crates/pantomima-core/src"
+    trait = trait_methods((core / "backend.rs").read_text(encoding="utf-8"), "pub trait Backend")
+    traced = trait_methods(non_test((core / "trace.rs").read_text(encoding="utf-8")), "impl Backend for Traced")
+    if trait is None or traced is None:
+        yield "cannot find `trait Backend` or `impl Backend for Traced`"
+        return
+    for name in sorted(trait - traced):
+        yield f"crates/pantomima-core/src/trace.rs: `Traced` does not forward `Backend::{name}`; add it so traced runs use the backend's override"
+
+
 def main():
-    problems = list(rust_problems()) + list(ts_problems()) + list(adr_0005_problems())
+    problems = list(rust_problems()) + list(ts_problems()) + list(adr_0005_problems()) + list(trace_problems())
     for p in problems:
         print(f"architecture: {p}", file=sys.stderr)
     if problems:

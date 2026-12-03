@@ -20,6 +20,11 @@ pantomima-driver [--backend auto|mock|windows-uia|macos-ax|linux-atspi] [--fixtu
 (see `fixtures/notepad.json`) and runs anywhere. If the backend cannot start, the driver
 prints the reason to stderr and exits with code 2.
 
+With `PANTOMIMA_TRACE=<file>` (or `stderr`) the driver appends one JSON line per request:
+`{ method, selector, ok, ms, backendMs, otherMs, backend: { <method>: { calls, ms, nodes } } }`.
+`backend` is the time spent in each backend method (tree reads, actions); `otherMs` is the rest
+(engine polling and waits). The dogfood harness turns it on and adds the lines up per step.
+
 ## Methods
 
 | Method | Params | Result |
