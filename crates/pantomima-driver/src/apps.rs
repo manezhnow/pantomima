@@ -23,6 +23,9 @@ const HAND_OFF_AFTER: Duration = Duration::from_millis(500);
 #[derive(Default)]
 pub struct Apps {
     owned: HashMap<u32, Child>,
+    /// Apps a launcher handed off to (the Store Calculator for calc.exe): not our child
+    /// processes, but ours to close (experiment E3).
+    handed_off: HashSet<u32>,
 }
 
 impl Apps {
@@ -59,6 +62,9 @@ impl Apps {
                         let _ = child.wait();
                     }
                     let pid = w.pid.unwrap_or(pid);
+                    if !p.detach {
+                        self.handed_off.insert(pid);
+                    }
                     return Ok(Launched { pid, window: Some(w), handed_off: true });
                 }
                 Ok(w) => Some(w),
@@ -78,6 +84,9 @@ impl Apps {
     }
 
     pub fn close(&mut self, pid: u32) -> Result<Closed, EngineError> {
+        if self.handed_off.remove(&pid) {
+            return close_pid(pid);
+        }
         let mut child = self.owned.remove(&pid).ok_or_else(|| {
             EngineError::new(ErrorKind::InvalidParams, format!("process {pid} was not launched by this driver"))
                 .hint("only apps started with app.launch (and not detached) can be closed")
@@ -91,6 +100,9 @@ impl Apps {
 
     /// Kill every app this driver owns. Called on shutdown.
     pub fn close_all(&mut self) {
+        for pid in std::mem::take(&mut self.handed_off) {
+            let _ = close_pid(pid);
+        }
         for (_, mut child) in self.owned.drain() {
             let _ = child.kill();
             let _ = child.wait();
@@ -127,6 +139,43 @@ fn bundle_executable(plist: &Path) -> Option<String> {
         .ok()?;
     let name = String::from_utf8(out.stdout).ok()?.trim().to_string();
     (out.status.success() && !name.is_empty()).then_some(name)
+}
+
+/// Stop a process that is not our child: ask its windows to close (WM_CLOSE through
+/// `taskkill` without `/F`), and force it after 2 s.
+fn close_pid(pid: u32) -> Result<Closed, EngineError> {
+    let alive = |pid: u32| -> bool {
+        if cfg!(windows) {
+            Command::new("tasklist")
+                .args(["/FI", &format!("PID eq {pid}"), "/NH"])
+                .output()
+                .map(|o| String::from_utf8_lossy(&o.stdout).contains(&pid.to_string()))
+                .unwrap_or(false)
+        } else {
+            Command::new("kill").args(["-0", &pid.to_string()]).status().map(|s| s.success()).unwrap_or(false)
+        }
+    };
+    let ask = |force: bool| {
+        let _ = if cfg!(windows) {
+            let mut c = Command::new("taskkill");
+            c.args(["/PID", &pid.to_string()]);
+            if force {
+                c.arg("/F");
+            }
+            c.stdout(Stdio::null()).stderr(Stdio::null()).status()
+        } else {
+            Command::new("kill").args([if force { "-KILL" } else { "-TERM" }, &pid.to_string()]).status()
+        };
+    };
+    ask(false);
+    let deadline = Instant::now() + Duration::from_secs(2);
+    while alive(pid) && Instant::now() < deadline {
+        std::thread::sleep(POLL);
+    }
+    if alive(pid) {
+        ask(true);
+    }
+    Ok(Closed { exit_code: None })
 }
 
 impl Drop for Apps {

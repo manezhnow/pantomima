@@ -133,6 +133,9 @@ pub struct UiaBackend {
     element_request: UICacheRequest,
     /// Elements seen so far, by runtime id, with their cached properties.
     elements: HashMap<String, Cached>,
+    /// The process of the app a Store app's frame window (ApplicationFrameHost.exe) hosts, by
+    /// the frame's node: experiment E3.
+    framed_pids: HashMap<String, Option<u32>>,
     last_action: Instant,
     recorder: Option<crate::record::Recorder>,
     recorded: crate::record::Shared,
@@ -397,6 +400,7 @@ impl UiaBackend {
             no_subtree: Default::default(),
             element_request,
             elements: HashMap::new(),
+            framed_pids: HashMap::new(),
             last_action: Instant::now(),
             recorder: None,
             recorded: Default::default(),
@@ -409,6 +413,26 @@ impl UiaBackend {
     }
 
     /// The node's element with fresh cached properties, refetched (one call) when stale.
+    /// A Store app's window is a frame that ApplicationFrameHost.exe owns, for every framed app at
+    /// once; the app itself draws into a CoreWindow child of its own process. Report that
+    /// process, as earlier Pantomima did, so `app=<pid>` and `app.close` mean the app.
+    fn framed_pid(&mut self, node: &NodeId, frame: &UIElement) -> Option<u32> {
+        if let Some(Some(pid)) = self.framed_pids.get(&node.0) {
+            return Some(*pid);
+        }
+        let cond = self
+            .automation
+            .create_property_condition(UIProperty::ClassName, "Windows.UI.Core.CoreWindow".into(), None)
+            .ok()?;
+        let core = frame.find_first(TreeScope::Children, &cond).ok();
+        let pid = core.and_then(|c| c.get_process_id().ok()).filter(|p| *p != 0);
+        // A minimized or suspended app may show no CoreWindow yet: ask again next time.
+        if pid.is_some() {
+            self.framed_pids.insert(node.0.clone(), pid);
+        }
+        pid
+    }
+
     fn fresh(&mut self, node: &NodeId) -> Result<UIElement, BackendError> {
         let entry = self.elements.get(&node.0).ok_or(BackendError::Gone)?;
         if entry.fetched > self.last_action && entry.fetched.elapsed() < CACHE_TTL {
@@ -884,7 +908,14 @@ impl Backend for UiaBackend {
     }
 
     fn info(&mut self, node: &NodeId) -> Result<ElementInfo, BackendError> {
-        info_of(&self.fresh(node)?)
+        let element = self.fresh(node)?;
+        let mut info = info_of(&element)?;
+        if cached_string(&element, UIProperty::ClassName).as_deref() == Some("ApplicationFrameWindow") {
+            if let Some(pid) = self.framed_pid(node, &element) {
+                info.pid = Some(pid);
+            }
+        }
+        Ok(info)
     }
 
     /// Children come with their properties from one call per parent (or one call for the whole
