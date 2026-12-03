@@ -115,6 +115,12 @@ UIA ScrollItem, AXScrollToVisible or AT-SPI `Component.ScrollTo`. An element the
 cannot scroll fails as before. Items a virtualized list has not created yet are not in the
 tree at all, so they are still not found.
 
+On Linux a showing menu item (`menu item`, `check menu item`, `radio menu item`) is clicked
+with the pointer (`foreground_input`), not with its AT-SPI action: GTK 3 runs the command
+inside the action call, so a command that opens a modal dialog (File > Save As...) blocked the
+call and left the app answering no AT-SPI call until the dialog closed. A hidden menu item, or
+one without bounds, still uses its action.
+
 ### Pointer gestures
 
 Some gestures only a pointer can make, so these always use pointer input at the centre of

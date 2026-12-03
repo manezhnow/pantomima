@@ -254,6 +254,26 @@ fn opens_menus_and_clicks_items() {
 }
 
 #[test]
+fn a_menu_item_that_opens_a_modal_dialog_does_not_hang_the_app() {
+    if !enabled() {
+        return;
+    }
+    let (_app, mut s) = start();
+    s.act(&within(r#"role=menuitem[name="File"]"#), &Action::Expand, T).unwrap();
+    // GTK 3 runs a menu item's command inside DoAction; Gtk.Dialog.run() would block it, and
+    // every AT-SPI call after it, until the dialog closes. A showing menu item is clicked with
+    // the pointer instead.
+    let reset = within(r#"role=menuitem[name="Reset..."]"#);
+    s.wait_for(&reset, WaitState::Visible, T).unwrap();
+    s.act(&reset, &Action::Click, T).unwrap();
+    let dialog = r#"window="Confirm reset""#;
+    s.wait_for(dialog, WaitState::Visible, T).unwrap();
+    s.act(&format!(r#"{dialog} >> role=button[name="Reset"]"#), &Action::Click, T).unwrap();
+    s.wait_for(dialog, WaitState::Detached, T).unwrap();
+    s.wait_for(&within(r#"text="Reset""#), WaitState::Visible, T).unwrap();
+}
+
+#[test]
 fn sets_slider_values() {
     if !enabled() {
         return;
