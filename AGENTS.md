@@ -30,3 +30,5 @@ the headless desktop for the GTK suites and the Windows/macOS Rust targets. Then
   and `PANTOMIMA_LINUX_E2E=1 PANTOMIMA_PYTHON=/usr/bin/python3.12 scripts/with-linux-desktop.sh cargo test -p pantomima-backend-linux --test gtk -- --test-threads=1`.
 - WPF test app compiles on Linux: `dotnet build fixtures/apps/wpf -p:EnableWindowsTargeting=true`.
   The AppKit (.NET for macOS) app builds only on macOS.
+- macOS dogfood on a real Mac: `scripts/dogfood/tart-macos.sh [ref]` runs `scripts/dogfood/macos.mjs` in a
+  throwaway clone of the `pantomima-dogfood-base` Tart VM (set-up steps in the script) and copies the results back.

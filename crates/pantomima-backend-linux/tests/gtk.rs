@@ -42,7 +42,9 @@ fn start() -> (App, Session) {
     let child = Command::new(python).arg(script).spawn().expect("start the GTK test app");
     let app = App { child };
     let mut session = Session::new(pantomima_backend_linux::connect().expect("connect to AT-SPI"));
-    session.wait_for(WINDOW, WaitState::Visible, Duration::from_secs(10)).expect("test app window appears");
+    // The first start on a fresh runner loads GTK and its typelibs from a cold disk cache and has
+    // taken over 10 s; later starts take about a second.
+    session.wait_for(WINDOW, WaitState::Visible, Duration::from_secs(30)).expect("test app window appears");
     (app, session)
 }
 
