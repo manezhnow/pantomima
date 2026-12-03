@@ -70,8 +70,8 @@ showed none, and returns that window's process `pid`. It is not the driver's, so
 cannot stop it; the result then has `handedOff: true`. Any other app that opens a window during
 the wait, such as an updater, could be taken for it. A launcher that stays up
 while another process opens the window (the Store Notepad's first start) is handled the same
-way after 3 s, but only for a new process whose window title contains the program's name
-(`notepad` for `notepad.exe`). A hand-off that opens no new window (a tab in an existing
+way after 0.5 s, but only for a new process whose window title contains the program's name
+(`notepad` for `notepad.exe`); a splash window that a helper process of the app opens first, or the window of a second launch of the same program, can be taken for it. A hand-off that opens no new window (a tab in an existing
 one) fails once `timeoutMs` runs out; `windows.list` finds the window. A macOS app bundle path
 (`/System/Applications/TextEdit.app`) runs the executable inside it, named by its Info.plist
 `CFBundleExecutable`, so the driver owns the process.

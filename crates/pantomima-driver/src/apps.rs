@@ -14,8 +14,11 @@ use pantomima_protocol::{Closed, ElementInfo, ErrorKind, LaunchParams, Launched}
 
 const POLL: Duration = Duration::from_millis(100);
 /// How long a launcher that is still running may show no window before a new window of
-/// another process, titled after the program, is taken for its hand-off.
-const HAND_OFF_AFTER: Duration = Duration::from_secs(3);
+/// another process, titled after the program, is taken for its hand-off. Only a window of a
+/// process that showed none before the launch and whose title names the program counts, so
+/// a short grace is enough; at 3 s it was most of every Store Notepad launch on Windows 11
+/// (3.8 s, with the window up after about 1 s).
+const HAND_OFF_AFTER: Duration = Duration::from_millis(500);
 
 #[derive(Default)]
 pub struct Apps {
