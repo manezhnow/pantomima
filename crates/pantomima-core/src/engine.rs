@@ -1,13 +1,16 @@
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
-use pantomima_protocol::{ActionResult, ElementInfo, ErrorData, ErrorKind, Rect, Snapshot};
+use pantomima_protocol::{ActionResult, Effect, ElementInfo, ErrorData, ErrorKind, Rect, Snapshot};
 
 use crate::backend::{Action, Backend, BackendError, CaptureKind, Image, NodeId, Pointer, TreeNode};
 use crate::selector::{Part, Selector, SelectorError};
 
 pub const DEFAULT_TIMEOUT: Duration = Duration::from_millis(5000);
 const POLL_INTERVAL: Duration = Duration::from_millis(50);
+/// How long the engine re-reads an element whose backend saw no change after an action.
+const SETTLE_LIMIT: Duration = Duration::from_millis(1500);
+const SETTLE_POLL: Duration = Duration::from_millis(25);
 
 /// An engine error with the data clients and agents need to recover.
 #[derive(Debug, Clone, PartialEq)]
@@ -272,8 +275,45 @@ impl Session {
     /// Several matches fail at once (strict mode). No match, or a match that is
     /// hidden or disabled, is retried until the timeout.
     pub fn act(&mut self, selector: &str, action: &Action, timeout: Duration) -> Result<ActionResult, EngineError> {
-        let node = self.actionable(selector, Instant::now() + timeout, timeout)?;
-        Ok(self.perform_in_view(&node, action)?)
+        let deadline = Instant::now() + timeout;
+        let (node, before) = self.actionable_info(selector, deadline, timeout)?;
+        let mut result = self.perform_in_view(&node, action)?;
+        if result.effect == Effect::SuspectedNoop {
+            result.effect = self.settle_effect(&node, action, &before, deadline);
+        }
+        Ok(result)
+    }
+
+    /// A backend that saw no change right after an action may have looked too early: apps
+    /// apply changes asynchronously (a WPF checkbox shows its new state 350-480 ms later). Read
+    /// the element again until the change shows or the call's deadline (at most
+    /// `SETTLE_LIMIT`) passes. Only changes the engine can see in `ElementInfo` are checked.
+    fn settle_effect(&mut self, node: &NodeId, action: &Action, before: &ElementInfo, deadline: Instant) -> Effect {
+        let changed = |now: &ElementInfo| -> Option<bool> {
+            match action {
+                Action::Click => before.states.checked.map(|b| now.states.checked != Some(b)),
+                Action::Fill(text) => Some(now.value.as_deref() == Some(text.as_str())),
+                Action::Select => Some(now.states.selected),
+                Action::Expand => Some(now.states.expanded == Some(true)),
+                Action::Collapse => Some(now.states.expanded == Some(false)),
+                _ => None,
+            }
+        };
+        let limit = deadline.min(Instant::now() + SETTLE_LIMIT);
+        loop {
+            match self.backend.info(node) {
+                Ok(now) => match changed(&now) {
+                    Some(true) => return Effect::Confirmed,
+                    Some(false) => {}
+                    None => return Effect::SuspectedNoop,
+                },
+                Err(_) => return Effect::SuspectedNoop,
+            }
+            if Instant::now() >= limit {
+                return Effect::SuspectedNoop;
+            }
+            std::thread::sleep(SETTLE_POLL);
+        }
     }
 
     /// Perform `action`; when the backend refuses because the element is off-screen, scroll it
@@ -300,7 +340,17 @@ impl Session {
 
     /// The single visible, enabled element `selector` matches, waiting until `deadline`.
     fn actionable(&mut self, selector: &str, deadline: Instant, timeout: Duration) -> Result<NodeId, EngineError> {
-        let (node, _) = self.wait_ready(selector, deadline, timeout, true, |info| {
+        Ok(self.actionable_info(selector, deadline, timeout)?.0)
+    }
+
+    /// [`Session::actionable`], with the element's info as it was when it became ready.
+    fn actionable_info(
+        &mut self,
+        selector: &str,
+        deadline: Instant,
+        timeout: Duration,
+    ) -> Result<(NodeId, ElementInfo), EngineError> {
+        self.wait_ready(selector, deadline, timeout, true, |info| {
             if !info.states.visible {
                 Some("not visible")
             } else if !info.states.enabled {
@@ -308,8 +358,7 @@ impl Session {
             } else {
                 None
             }
-        })?;
-        Ok(node)
+        })
     }
 
     /// A PNG of the single matching element, or of the top-level window or dialog it is
