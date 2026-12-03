@@ -77,6 +77,25 @@ impl Screen {
         self.conn.flush().map_err(|e| x(e.to_string()))
     }
 
+    /// Whether the X input focus is in a top-level window of process `pid` (picked as in
+    /// [`Screen::content_origin`]) or in one of its subwindows. `None` when the window is not
+    /// found.
+    pub fn has_focus(&self, pid: u32, title: &str, size: (i32, i32)) -> Option<bool> {
+        let (window, _) = self.find_window(pid, title, size)?;
+        let root = self.conn.setup().roots[self.screen].root;
+        let mut focus = self.conn.get_input_focus().ok()?.reply().ok()?.focus;
+        for _ in 0..32 {
+            if focus == window {
+                return Some(true);
+            }
+            if focus == root || focus == x11rb::NONE || focus == 1 {
+                return Some(false);
+            }
+            focus = self.conn.query_tree(focus).ok()?.reply().ok()?.parent;
+        }
+        Some(false)
+    }
+
     fn atom(&self, name: &str) -> Option<u32> {
         self.conn.intern_atom(false, name.as_bytes()).ok()?.reply().ok().map(|r| r.atom)
     }

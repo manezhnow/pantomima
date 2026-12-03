@@ -135,12 +135,18 @@ GTK 4 apps on Linux differ from GTK 3 in what AT-SPI shows, and the driver evens
   names of what labels it (the LABELLED_BY relation), and a list item, menu item, tree item,
   tab, row or cell without either takes the labels inside it.
 - `GetText(0, -1)` answers with nothing, so text is read up to the character count.
-- There is no `GrabFocus`. `locator.press` makes the element's window active over X11
-  (`_NET_ACTIVE_WINDOW`), clicks an editable text to focus it, and otherwise sends the key to
-  whatever has the focus in that window.
+- There is no `GrabFocus`. `locator.press` clicks an editable text to focus it, and otherwise
+  sends the key to whatever has the focus in the element's window.
 - A drop-down (GtkDropDown) has no Selection interface. `locator.selectOption` opens its popup
-  and picks the option with the arrow keys and Enter (`foreground_input`), and the drop-down's
-  value is the label on its button.
+  and moves to the option with the arrow keys, watching the focused row, then presses Enter
+  (`foreground_input`). A click on the drop-down opens its popup, and a click on a row of the
+  popup chooses that row the same way, since the popup's screen position is not known. The
+  drop-down's value is the label on its button.
+
+On Linux, keys (`locator.press`) first make the element's window the active one over X11
+(`_NET_ACTIVE_WINDOW`, or the input focus without a window manager) when the X input focus is
+elsewhere: a dialog the app opened is not always made active by the window manager. Keys on a
+menu or menu item go to the open menu, which holds the keyboard.
 
 A key also waits until 300 ms after the last click: a GTK button emits `clicked` 250 ms after
 its AT-SPI click, so a key sent right away landed first.

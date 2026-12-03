@@ -615,8 +615,13 @@ impl AtspiBackend {
             })
         };
         if !shown(self) {
+            // The keys go to the popup through the active window. Once the popup is open
+            // the window no longer reports itself active, and activating it would close it.
+            let window = self.top_level(combo);
+            self.activate(&window)?;
             let index = self.action_named(toggle, &["click", "press", "activate"])?.unwrap_or(0);
             let _: bool = self.call(toggle, ACTION, "DoAction", &(index,))?;
+            self.last_do_action = Instant::now();
             if !self.settles(shown) {
                 return Err(BackendError::NotActionable("the drop-down's list did not open".into()));
             }
@@ -629,16 +634,22 @@ impl AtspiBackend {
                 options: names.into_iter().filter(|n| !n.is_empty()).collect(),
             });
         };
-        let current = items
-            .iter()
-            .position(|i| self.focused(i).unwrap_or(false))
-            .or_else(|| items.iter().position(|i| self.is_selected(i)))
-            .unwrap_or(0);
-        let window = self.top_level(combo);
-        self.activate(&window)?;
-        let (key, steps) = if target >= current { (DOWN, target - current) } else { (UP, current - target) };
-        for _ in 0..steps {
+        std::thread::sleep(INPUT_AFTER_ACTION.saturating_sub(self.last_do_action.elapsed()));
+        // Where the keyboard is in the list is not always where a row reports focus (on a
+        // popup opened again, the first Down only moves into the list), so watch the
+        // focused row move after every key.
+        let focused_row = |b: &Self| items.iter().position(|i| b.focused(i).unwrap_or(false));
+        for _ in 0..items.len() * 2 + 2 {
+            let at = focused_row(self);
+            if at == Some(target) {
+                break;
+            }
+            let key = if at.is_some_and(|a| a > target) { UP } else { DOWN };
             self.generate_key(key, 0)?;
+            let deadline = Instant::now() + Duration::from_millis(300);
+            while focused_row(self) == at && Instant::now() < deadline {
+                std::thread::sleep(Duration::from_millis(20));
+            }
         }
         self.generate_key(RETURN, 0)?;
         self.last_action = Instant::now();
@@ -845,13 +856,16 @@ impl AtspiBackend {
     /// is clicked to focus it, and keys for anything else go to whatever has the focus in
     /// that window, as they would for a person typing at it.
     fn focus_for_keys(&mut self, node: &NodeId) -> Result<(), BackendError> {
-        if self.focused(node)? {
-            return Ok(());
-        }
         // An open menu holds the keyboard grab, and its items are never focused, only
         // selected: keys for an item go to the menu.
-        let role = self.role_name(node)?;
-        if MENU_ITEMS.contains(&role.as_str()) || role == "menu" {
+        if matches!(map_role(&self.role_name(node)?), Role::Menu | Role::Menuitem) {
+            return Ok(());
+        }
+        // A focused widget only has the focus within its window: the keys go to the active
+        // window. A dialog the app opened is not always made active by the window manager.
+        let window = self.top_level(node);
+        let activated = self.activate(&window);
+        if self.focused(node)? {
             return Ok(());
         }
         match self.call::<_, bool>(node, COMPONENT, "GrabFocus", &()) {
@@ -859,8 +873,7 @@ impl AtspiBackend {
             Err(BackendError::Other(e)) if e.contains("NotSupported") => {}
             Err(e) => return Err(e),
         }
-        let window = self.top_level(node);
-        self.activate(&window)?;
+        activated?;
         if self.interfaces(node).iter().any(|i| i == EDITABLE_TEXT) {
             self.pointer_click(node)?;
             return self.wait_focused(node);
@@ -868,14 +881,10 @@ impl AtspiBackend {
         Ok(())
     }
 
-    /// Make a top-level window the active one, through X11, and wait for it to be.
+    /// Make a top-level window the active one, through X11, and wait until the X input
+    /// focus is in it. GTK 4 does not always report the active state again after a popover
+    /// closes, so X11 decides; AT-SPI's state is the fallback without X11.
     fn activate(&mut self, window: &NodeId) -> Result<(), BackendError> {
-        let active = |b: &Self| -> bool {
-            b.call::<_, Vec<u32>>(window, ACCESSIBLE, "GetState", &()).is_ok_and(|s| has_state(&s, STATE_ACTIVE))
-        };
-        if active(self) {
-            return Ok(());
-        }
         let pid = self
             .pid(window)
             .ok_or_else(|| BackendError::NotActionable("cannot tell which process owns the window".into()))?;
@@ -884,12 +893,23 @@ impl AtspiBackend {
         if self.screen.is_none() {
             self.screen = Some(crate::x11::Screen::connect()?);
         }
+        let active = |b: &Self| -> bool {
+            match b.screen.as_ref().and_then(|s| s.has_focus(pid, &title, (w, h))) {
+                Some(focused) => focused,
+                None => b
+                    .call::<_, Vec<u32>>(window, ACCESSIBLE, "GetState", &())
+                    .is_ok_and(|s| has_state(&s, STATE_ACTIVE)),
+            }
+        };
+        if active(self) {
+            return Ok(());
+        }
         self.screen.as_ref().expect("connected above").activate(pid, &title, (w, h))?;
         let deadline = Instant::now() + FOCUS_TIMEOUT;
         while !active(self) && Instant::now() < deadline {
             std::thread::sleep(Duration::from_millis(20));
         }
-        // An app may not report the state; the key is sent anyway.
+        // The key is sent anyway: the window manager may have its reasons.
         Ok(())
     }
 
@@ -973,6 +993,44 @@ impl AtspiBackend {
             ),
             other => other,
         })
+    }
+
+    /// A GTK 4 drop-down and the rows of its popup. The drop-down itself has no action:
+    /// clicking it clicks its toggle button. A row of the popup lies on a surface of its own,
+    /// whose screen position AT-SPI does not tell, so it is chosen as `selectOption` would.
+    /// `None` for anything else.
+    fn click_in_dropdown(&mut self, node: &NodeId) -> Option<Result<ActionResult, BackendError>> {
+        let role = self.role_name(node).ok()?;
+        if role == "combo box" && !self.interfaces(node).iter().any(|i| i == SELECTION) {
+            let toggle = self.find_child(node, "toggle button")?;
+            // The popup takes keys through the active window, and activating the window
+            // later would close it (see `select_in_dropdown`).
+            let window = self.top_level(node);
+            if let Err(e) = self.activate(&window) {
+                return Some(Err(e));
+            }
+            let index = self.action_named(&toggle, &["click", "press", "activate"]).ok()?.unwrap_or(0);
+            return Some(self.call::<_, bool>(&toggle, ACTION, "DoAction", &(index,)).map(|ok| {
+                self.last_do_action = Instant::now();
+                ActionResult {
+                    route: ActionRoute::Semantic,
+                    effect: if ok { Effect::Unverifiable } else { Effect::SuspectedNoop },
+                }
+            }));
+        }
+        if role != "list item" {
+            return None;
+        }
+        let mut current = node.clone();
+        for _ in 0..8 {
+            current = self.parent(&current)?;
+            if self.role_name(&current).ok()? == "combo box" {
+                let toggle = self.find_child(&current, "toggle button")?;
+                let name = async_io::block_on(self.content_name(node, 3));
+                return Some(self.select_in_dropdown(&current, &toggle, &name));
+            }
+        }
+        None
     }
 
     /// Click a showing menu item with the pointer, as a person would, so that a command that
@@ -1160,6 +1218,9 @@ impl Backend for AtspiBackend {
         match action {
             Action::Click => {
                 if let Some(result) = self.click_menu_item(node) {
+                    return result;
+                }
+                if let Some(result) = self.click_in_dropdown(node) {
                     return result;
                 }
                 let Some(index) = self.click_action(node)? else {
