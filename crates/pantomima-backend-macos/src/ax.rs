@@ -5,9 +5,10 @@ use accessibility::{AXAttribute, AXUIElement};
 use std::ffi::c_void;
 
 use accessibility_sys::{
-    kAXErrorCannotComplete, kAXErrorInvalidUIElement, kAXErrorSuccess, kAXValueTypeAXError, kAXValueTypeCGPoint,
-    kAXValueTypeCGSize, pid_t, AXUIElementCopyElementAtPosition, AXUIElementCopyMultipleAttributeValues,
-    AXUIElementRef, AXValueGetType, AXValueGetTypeID, AXValueGetValue, AXValueRef,
+    kAXErrorCannotComplete, kAXErrorIllegalArgument, kAXErrorInvalidUIElement, kAXErrorSuccess, kAXValueTypeAXError,
+    kAXValueTypeCGPoint, kAXValueTypeCGSize, pid_t, AXUIElementCopyElementAtPosition,
+    AXUIElementCopyMultipleAttributeValues, AXUIElementRef, AXValueGetType, AXValueGetTypeID, AXValueGetValue,
+    AXValueRef,
 };
 use core_foundation::array::{CFArray, CFArrayRef};
 use core_foundation::base::{CFHash, CFRelease, CFType, CFTypeRef, TCFType};
@@ -212,6 +213,11 @@ fn copy_attributes(e: &AXUIElement, names: &CFArray<CFString>) -> Result<Vec<Opt
     let code = unsafe {
         AXUIElementCopyMultipleAttributeValues(e.as_concrete_TypeRef(), names.as_concrete_TypeRef(), 0, &mut out)
     };
+    // An element of a menu that is closing answers kAXErrorIllegalArgument: it is gone,
+    // and a walk over the desktop goes on without it.
+    if code == kAXErrorIllegalArgument {
+        return Err(BackendError::Gone);
+    }
     if code != kAXErrorSuccess {
         return Err(err(accessibility::Error::Ax(code)));
     }
