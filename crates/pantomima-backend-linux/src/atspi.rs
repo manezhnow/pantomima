@@ -1,7 +1,8 @@
 use std::time::{Duration, Instant};
 
 use pantomima_core::{
-    Action, Backend, BackendError, CaptureKind, Chord, Image, Key, MouseButton, NamedKey, NodeId, Pointer, UserEvent,
+    Action, Backend, BackendError, CaptureKind, Chord, Image, Key, MouseButton, NamedKey, NodeId, Pointer, TreeNode,
+    UserEvent,
 };
 use pantomima_protocol::{ActionResult, ActionRoute, Effect, ElementInfo, Rect, Role, States};
 use zbus::blocking::Connection;
@@ -83,6 +84,10 @@ const SETTLE_TIMEOUT: Duration = Duration::from_millis(1000);
 /// Prefetched info younger than this is reused, unless an action ran since.
 /// Every selector query re-walks the tree, so this only matters for refs.
 const CACHE_TTL: Duration = Duration::from_millis(250);
+
+/// Elements whose calls a subtree read sends together before waiting for the replies (each
+/// costs up to five calls), so a big level doesn't flood the accessibility bus.
+const BATCH: usize = 128;
 
 struct Prefetched {
     info: ElementInfo,
@@ -923,11 +928,25 @@ impl AtspiBackend {
 
     fn children_of(&self, node: &NodeId) -> Result<Vec<NodeId>, BackendError> {
         let kids: Vec<(String, OwnedObjectPath)> = self.call(node, ACCESSIBLE, "GetChildren", &())?;
-        Ok(kids
-            .into_iter()
-            .filter(|(_, p)| p.as_str() != "/org/a11y/atspi/null")
-            .map(|(b, p)| node_id(&b, p.as_str()))
-            .collect())
+        Ok(child_ids(kids))
+    }
+
+    /// The async twin of `children_of`.
+    async fn children_async(&self, node: &NodeId) -> Result<Vec<NodeId>, BackendError> {
+        let kids: Vec<(String, OwnedObjectPath)> = self.call_async(node, ACCESSIBLE, "GetChildren", &()).await?;
+        Ok(child_ids(kids))
+    }
+
+    /// Remember the top-level window of `kids` (whose parent is `parent`) for apps that report
+    /// window-relative extents, so their bounds can be moved onto the screen.
+    fn note_top_level(&mut self, parent: &NodeId, kids: &[NodeId]) {
+        let Ok((bus, _)) = split(parent) else { return };
+        if self.window_relative.get(bus) == Some(&true) {
+            let top = self.top_levels.get(parent).cloned().unwrap_or_else(|| self.top_level(parent));
+            for k in kids {
+                self.top_levels.insert(k.clone(), top.clone());
+            }
+        }
     }
 
     fn interfaces(&self, node: &NodeId) -> Vec<String> {
@@ -1155,12 +1174,7 @@ impl Backend for AtspiBackend {
     fn children(&mut self, node: &NodeId) -> Result<Vec<NodeId>, BackendError> {
         let kids = self.children_of(node)?;
         self.note_toolkit(node);
-        if self.window_relative.get(split(node)?.0) == Some(&true) {
-            let top = self.top_levels.get(node).cloned().unwrap_or_else(|| self.top_level(node));
-            for k in &kids {
-                self.top_levels.insert(k.clone(), top.clone());
-            }
-        }
+        self.note_top_level(node, &kids);
         let fetched = async_io::block_on(futures_util::future::join_all(
             kids.iter().map(|k| self.fetch(k, self.interfaces.get(k).cloned())),
         ));
@@ -1211,6 +1225,72 @@ impl Backend for AtspiBackend {
             }
         }
         self.fresh_info(node)
+    }
+
+    /// Level by level: the children of every element on a level, then the info of every
+    /// element on the next, each batch sent before waiting for any reply. A tree costs two
+    /// round trips per level instead of two per parent, and nothing is fetched twice because
+    /// a prefetch got older than `CACHE_TTL` while the walk was elsewhere.
+    fn subtree(&mut self, node: &NodeId, max_depth: Option<usize>) -> Result<Vec<TreeNode>, BackendError> {
+        struct Read {
+            node: NodeId,
+            info: ElementInfo,
+            depth: usize,
+            children: Vec<usize>,
+        }
+        let info = self.info(node)?;
+        let mut read = vec![Read { node: node.clone(), info, depth: 0, children: Vec::new() }];
+        let mut level = vec![0];
+        let mut depth = 0;
+        while !level.is_empty() && max_depth.is_none_or(|d| depth < d) {
+            let mut next: Vec<(usize, NodeId)> = Vec::new();
+            for batch in level.chunks(BATCH) {
+                for &i in batch {
+                    self.note_toolkit(&read[i].node);
+                }
+                let lists = async_io::block_on(futures_util::future::join_all(
+                    batch.iter().map(|&i| self.children_async(&read[i].node)),
+                ));
+                for (&i, kids) in batch.iter().zip(lists) {
+                    let kids = match kids {
+                        Ok(k) => k,
+                        Err(BackendError::Gone) => continue,
+                        Err(e) => return Err(e),
+                    };
+                    let parent = read[i].node.clone();
+                    self.note_top_level(&parent, &kids);
+                    next.extend(kids.into_iter().map(|k| (i, k)));
+                }
+            }
+            let mut next_level = Vec::with_capacity(next.len());
+            for batch in next.chunks(BATCH) {
+                let fetched = async_io::block_on(futures_util::future::join_all(
+                    batch.iter().map(|(_, k)| self.fetch(k, self.interfaces.get(k).cloned())),
+                ));
+                for ((parent, k), f) in batch.iter().zip(fetched) {
+                    match self.store(k, f) {
+                        Ok(info) => {
+                            let at = read.len();
+                            read[*parent].children.push(at);
+                            next_level.push(at);
+                            read.push(Read { node: k.clone(), info, depth: depth + 1, children: Vec::new() });
+                        }
+                        Err(BackendError::Gone) => {}
+                        Err(e) => return Err(e),
+                    }
+                }
+            }
+            level = next_level;
+            depth += 1;
+        }
+        // Back into tree order.
+        let mut out = Vec::with_capacity(read.len());
+        let mut stack = vec![0];
+        while let Some(i) = stack.pop() {
+            out.push(TreeNode { node: read[i].node.clone(), info: read[i].info.clone(), depth: read[i].depth });
+            stack.extend(read[i].children.iter().rev());
+        }
+        Ok(out)
     }
 
     fn perform(&mut self, node: &NodeId, action: &Action) -> Result<ActionResult, BackendError> {
@@ -1286,6 +1366,11 @@ impl Backend for AtspiBackend {
         }
         self.screen.as_ref().expect("connected above").capture(bounds)
     }
+}
+
+/// Node ids of the children `GetChildren` returned, without null references.
+fn child_ids(kids: Vec<(String, OwnedObjectPath)>) -> Vec<NodeId> {
+    kids.into_iter().filter(|(_, p)| p.as_str() != NULL_PATH).map(|(b, p)| node_id(&b, p.as_str())).collect()
 }
 
 /// X11 button numbers.

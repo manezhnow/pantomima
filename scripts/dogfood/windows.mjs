@@ -134,8 +134,9 @@ await run.scenario('regedit', async () => {
   );
   await run.step('the address bar shows the key', () => win.getByRole('textbox').first().inputValue().catch(() => win.getByRole('statusbar').first().name()));
   await run.step('scroll the tree', () => tree.scroll({ deltaY: 10 }));
+  // Spelled Wow6432Node on some images and WOW6432Node on others.
   await run.step('select an off-screen key (WOW6432Node)', () =>
-    tree.getByRole('treeitem', { name: 'WOW6432Node', exact: true }).first().click(),
+    tree.getByRole('treeitem', { name: 'wow6432node' }).first().click(),
   );
   await run.step('window screenshot', async () => run.save('regedit.png', await app.screenshot()));
   await run.step('close', () => app.close());
@@ -198,6 +199,10 @@ await run.scenario('7-zip-system32', async () => {
   await run.step('snapshot the window (big list)', async () => {
     const snap = await desktop.snapshot({ scope: win });
     run.save('7zip.tree.yaml', snap.text);
+    // The shape of the list items (do they have children?) decides what a walk over them costs.
+    console.log('::group::7-zip-system32: first lines of the tree');
+    console.log(snap.text.split('\n').slice(0, 60).join('\n'));
+    console.log('::endgroup::');
     return `${snap.text.split('\n').length} lines`;
   });
   const list = win.getByRole('list').first();

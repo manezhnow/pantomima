@@ -42,12 +42,36 @@ fn start() -> (App, Session) {
     let child = Command::new(python).arg(script).spawn().expect("start the GTK test app");
     let app = App { child };
     let mut session = Session::new(pantomima_backend_linux::connect().expect("connect to AT-SPI"));
-    session.wait_for(WINDOW, WaitState::Visible, Duration::from_secs(10)).expect("test app window appears");
+    // The first start on a fresh runner loads GTK and its typelibs from a cold disk cache and has
+    // taken over 10 s; later starts take about a second.
+    session.wait_for(WINDOW, WaitState::Visible, Duration::from_secs(30)).expect("test app window appears");
     (app, session)
 }
 
 fn within(selector: &str) -> String {
     format!("{WINDOW} >> {selector}")
+}
+
+#[test]
+fn subtree_reads_match_the_node_by_node_default() {
+    if !enabled() {
+        return;
+    }
+    let (_app, _s) = start();
+    let mut b = pantomima_backend_linux::connect().unwrap();
+    let roots = b.roots().unwrap();
+    let window = roots
+        .into_iter()
+        .find(|r| b.info(r).is_ok_and(|i| i.name == "Pantomima Test App"))
+        .expect("the test app's window is a root");
+    for depth in [None, Some(1), Some(3)] {
+        let native = b.subtree(&window, depth).unwrap();
+        let default = pantomima_core::read_subtree(&mut *b, &window, depth).unwrap();
+        assert_eq!(native.len(), default.len(), "depth {depth:?}");
+        for (n, d) in native.iter().zip(&default) {
+            assert_eq!(n, d, "depth {depth:?}");
+        }
+    }
 }
 
 #[test]
