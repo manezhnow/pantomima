@@ -23,7 +23,7 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
     MOUSEEVENTF_RIGHTUP, MOUSEEVENTF_VIRTUALDESK, MOUSEEVENTF_WHEEL, MOUSEINPUT, MOUSE_EVENT_FLAGS,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    EnumWindows, GetAncestor, GetForegroundWindow, GetSystemMetrics, IsWindowVisible, GA_ROOT, GA_ROOTOWNER,
+    EnumWindows, GetAncestor, GetForegroundWindow, GetSystemMetrics, GetWindow, IsWindowVisible, GA_ROOT, GW_OWNER,
     SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN,
 };
 
@@ -561,10 +561,7 @@ impl UiaBackend {
             if !unsafe { IsWindowVisible(hwnd) }.as_bool() {
                 continue;
             }
-            let owner = unsafe { GetAncestor(hwnd, GA_ROOTOWNER) };
-            if owner.is_invalid() || owner == hwnd {
-                continue;
-            }
+            let Some(owner) = root_owner(hwnd) else { continue };
             let Ok(element) = self.automation.element_from_handle_build_cache(hwnd.into(), &self.element_request)
             else {
                 continue;
@@ -934,6 +931,21 @@ impl Opener {
 }
 
 /// The bounding box of all monitors, in physical pixels.
+/// The last window up the owner chain of a top-level window, or `None` when it has no owner.
+///
+/// GW_OWNER rather than GetAncestor(GA_ROOTOWNER): that one follows GetParent, which returns
+/// the owner only for WS_POPUP windows, and WPF and most Win32 dialogs are not popups.
+fn root_owner(hwnd: HWND) -> Option<HWND> {
+    let mut owner = unsafe { GetWindow(hwnd, GW_OWNER) }.ok().filter(|h| !h.is_invalid())?;
+    for _ in 0..MAX_DEPTH {
+        match unsafe { GetWindow(owner, GW_OWNER) } {
+            Ok(next) if !next.is_invalid() => owner = next,
+            _ => break,
+        }
+    }
+    Some(owner)
+}
+
 fn virtual_screen() -> Rect {
     let metric = |m| unsafe { GetSystemMetrics(m) } as f64;
     Rect {
