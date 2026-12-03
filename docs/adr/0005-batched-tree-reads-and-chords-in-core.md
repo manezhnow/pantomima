@@ -37,6 +37,11 @@ itself, three times, with tests that drift.
   overrides `subtree`. Backend-private caches for tree walks can go.
 - Snapshots read hidden subtrees they then skip. That is cheap with a batched read; with the
   default it costs the same calls a query already makes.
+- Where a platform builds the children of hidden list rows one call at a time, the backend may
+  report a hidden row without children: the row stays matchable, its cells appear once it is
+  scrolled into view. Windows does this for classic Win32 list rows, whose cells cost a
+  cross-process message per property (a 7-Zip folder of 4665 files took about 80 s per query).
+  `children` and `subtree` agree on it, so the conformance rule above still holds.
 - Follow-up work: override `subtree` in the Windows (cache request), macOS and Linux backends,
   each with an e2e check against `fixtures/apps`; move chord parsing into core with the
   backends' existing tests.

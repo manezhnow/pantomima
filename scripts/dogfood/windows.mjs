@@ -133,7 +133,15 @@ await run.scenario('regedit', async () => {
     median(3, () => tree.getByRole('treeitem', { name: 'Microsoft', exact: true }).first().click()),
   );
   await run.step('the address bar shows the key', () => win.getByRole('textbox').first().inputValue().catch(() => win.getByRole('statusbar').first().name()));
+  const treeItems = async () => {
+    const i = await desktop.inspect({ scope: tree });
+    const items = i.elements.filter((e) => e.info.role === 'treeitem');
+    run.note(`tree items: ${items.map((e) => `${'  '.repeat(e.depth)}${e.info.name}${e.info.states.visible ? '' : ' (hidden)'}`).join(' | ')}`);
+    return `${i.elements.length} elements, ${items.length} tree items`;
+  };
+  await run.step('tree items before the scroll', treeItems);
   await run.step('scroll the tree', () => tree.scroll({ deltaY: 10 }));
+  await run.step('tree items after the scroll', treeItems);
   await run.step('select an off-screen key (WOW6432Node)', () =>
     tree.getByRole('treeitem', { name: 'WOW6432Node', exact: true }).first().click(),
   );

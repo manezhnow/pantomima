@@ -353,6 +353,15 @@ fn is_win32_item(e: &UIElement) -> bool {
         && cached_string(e, UIProperty::FrameworkId).as_deref() == Some("Win32")
 }
 
+/// A row of a classic Win32 list (SysListView32) scrolled out of view. Its children are the
+/// row's cells, which the list's UIA proxy builds one cross-process message per property; reading
+/// them for every row of a 7-Zip folder of 4665 files cost about 80 s per query. Such a row
+/// reports no children until it is scrolled into view; the row itself, with its name and state,
+/// is still there for selectors (ADR 0005).
+fn is_offscreen_win32_row(e: &UIElement) -> bool {
+    is_win32_item(e) && cached_bool(e, UIProperty::IsOffscreen).unwrap_or(false)
+}
+
 fn runtime_id(e: &UIElement) -> Option<String> {
     match cached(e, UIProperty::RuntimeId)? {
         Value::ArrayI4(ids) if !ids.is_empty() => Some(ids.iter().map(|n| n.to_string()).collect::<Vec<_>>().join(".")),
@@ -832,6 +841,9 @@ impl Backend for UiaBackend {
             return Ok(children);
         }
         let element = self.element(node)?.clone();
+        if is_offscreen_win32_row(&element) {
+            return Ok(Vec::new());
+        }
         if self.read_subtree(&element, &node.0) {
             if let Some(children) = self.cached_children(node) {
                 return Ok(children);
