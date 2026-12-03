@@ -92,6 +92,13 @@ await run.scenario('mousepad', async () => {
   await run.step('press Enter to save', () => dialog.getByRole('textbox').first().press('Enter'));
   await run.step('the file is on disk', async () => {
     for (let i = 0; i < 20 && !existsSync(file); i++) await sleep(250);
+    if (!existsSync(file)) {
+      // Which window had the keyboard when Enter went out.
+      const xprop = (args) => spawnSync('xprop', args, { encoding: 'utf8' }).stdout?.trim() ?? 'no xprop';
+      const active = xprop(['-root', '_NET_ACTIVE_WINDOW']);
+      const id = active.match(/0x[0-9a-f]+/)?.[0];
+      throw new Error(`${file} was not saved; ${active}${id ? `, ${xprop(['-id', id, '_NET_WM_NAME'])}` : ''}`);
+    }
     return readFileSync(file, 'utf8');
   }, { expect: (v) => (v?.startsWith('Hello from Pantomima') ? undefined : `got ${JSON.stringify(v)}`) });
   await run.step('title shows the file name', () => app.window().name(), {
