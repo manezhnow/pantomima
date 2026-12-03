@@ -30,7 +30,8 @@ reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate" /v DisableWindo
 Stop-Service wuauserv -Force; Set-Service wuauserv -StartupType Disabled
 Stop-Service UsoSvc -Force; Set-Service UsoSvc -StartupType Disabled
 # PantoRun: runs C:\pantomima-run\run.cmd in the logged-on desktop session (UI Automation needs it).
+# Headless console: a visible cmd window would sit on the desktop with focus and take foreground input.
 New-Item -ItemType Directory -Force C:\pantomima-run | Out-Null
-schtasks /Create /TN PantoRun /TR "cmd /c C:\pantomima-run\run.cmd > C:\pantomima-run\run.log 2>&1" /SC ONCE /ST 00:00 /RU pantomima /IT /RL HIGHEST /F
+schtasks /Create /TN PantoRun /TR "conhost.exe --headless cmd /c C:\pantomima-run\run.cmd > C:\pantomima-run\run.log 2>&1" /SC ONCE /ST 00:00 /RU pantomima /IT /RL HIGHEST /F
 'DONE' | Out-File C:\setup-done.txt
 Stop-Transcript
