@@ -1044,10 +1044,14 @@ impl Backend for UiaBackend {
                     return type_into(&e, &p, text);
                 }
                 p.set_value(text).map_err(err)?;
-                semantic(match p.get_value() {
-                    Ok(now) if &now == text => Effect::Confirmed,
-                    Ok(_) => Effect::SuspectedNoop,
-                    Err(_) => Effect::Unverifiable,
+                // Some controls take a moment to report the new value, and rich edits keep
+                // line breaks as \r with a final paragraph mark.
+                semantic(if settles(|| p.get_value().is_ok_and(|v| same_text(&v, text))) {
+                    Effect::Confirmed
+                } else if p.get_value().is_ok() {
+                    Effect::SuspectedNoop
+                } else {
+                    Effect::Unverifiable
                 })
             }
             Action::Press(key) => {
@@ -1268,6 +1272,13 @@ fn button_flags(button: MouseButton) -> (MOUSE_EVENT_FLAGS, MOUSE_EVENT_FLAGS) {
     }
 }
 
+/// Whether a text box's value is the text filled in, line breaks aside: `\r\n`, `\r` and
+/// `\n` count as the same, and trailing ones are ignored.
+fn same_text(value: &str, text: &str) -> bool {
+    let norm = |s: &str| s.replace("\r\n", "\n").replace('\r', "\n").trim_end_matches('\n').to_string();
+    norm(value) == norm(text)
+}
+
 /// Fill a text box by typing, like a person: focus it, select all with Ctrl+A, then type
 /// `text` as Unicode key events in one SendInput call. For boxes whose app only notices typed
 /// input.
@@ -1289,7 +1300,7 @@ fn type_into(e: &UIElement, value: &UIValuePattern, text: &str) -> Result<Action
         inputs.push(key(VIRTUAL_KEY(0), unit, KEYEVENTF_UNICODE | KEYEVENTF_KEYUP));
     }
     send(&inputs)?;
-    let effect = if settles(|| value.get_value().is_ok_and(|v| v == text)) {
+    let effect = if settles(|| value.get_value().is_ok_and(|v| same_text(&v, text))) {
         Effect::Confirmed
     } else if value.get_value().is_ok() {
         Effect::SuspectedNoop
@@ -1356,7 +1367,7 @@ fn to_send_keys(chord: &Chord) -> Result<String, BackendError> {
 mod tests {
     use pantomima_core::{Chord, ModKey};
 
-    use super::to_send_keys;
+    use super::{same_text, to_send_keys};
 
     fn keys(s: &str) -> String {
         to_send_keys(&Chord::parse(s, ModKey::Control).unwrap()).unwrap()
@@ -1371,5 +1382,13 @@ mod tests {
         assert_eq!(keys("Alt+F4"), "{ALT}{F4}");
         assert_eq!(keys("Mod+("), "{CTRL}{(}");
         assert_eq!(keys("A"), "A");
+    }
+
+    #[test]
+    fn line_breaks_do_not_count() {
+        assert!(same_text("Hello\rline two\r", "Hello\r\nline two"));
+        assert!(same_text("a\r\nb", "a\nb"));
+        assert!(!same_text("a b", "a\nb"));
+        assert!(!same_text("", "x"));
     }
 }
