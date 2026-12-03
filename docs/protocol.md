@@ -58,7 +58,9 @@ enabled. More than one match fails at once with `strict_mode_violation`.
 Launched apps belong to the driver: `app.close` stops one, and the driver stops the rest when
 it shuts down. `detach: true` leaves the app running and out of the driver's hands. An app
 that hands off to an instance that is already running exits before showing a window; the
-error says so, and `windows.list` finds the existing window.
+error says so, and `windows.list` finds the existing window. A macOS app bundle path
+(`/System/Applications/TextEdit.app`) runs the executable inside it, named by its Info.plist
+`CFBundleExecutable`, so the driver owns the process.
 
 `ElementInfo.pid` is the owning process id, where the platform reports one.
 
