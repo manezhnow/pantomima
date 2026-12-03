@@ -46,6 +46,7 @@ const CACHE_TTL: Duration = Duration::from_millis(250);
 
 const CHECKBOX: i32 = 50002;
 const COMBOBOX: i32 = 50003;
+const MENU: i32 = 50009;
 const MENU_ITEM: i32 = 50011;
 const SLIDER: i32 = 50015;
 const WINDOW: i32 = 50032;
@@ -711,8 +712,11 @@ impl UiaBackend {
             else {
                 continue;
             };
-            // Tooltips, menus and other popups are owned too; only dialogs and tool windows count.
-            if cached_i32(&element, UIProperty::ControlType) != Some(WINDOW) {
+            // Tooltips and other popups are owned too; dialogs, tool windows and menus count.
+            // WinUI 3 apps (the Windows 11 Notepad) draw a context menu in an owned popup
+            // window whose element may be a pane, so those popup classes count as well.
+            let kind = cached_i32(&element, UIProperty::ControlType);
+            if kind != Some(WINDOW) && kind != Some(MENU) && !is_xaml_popup(hwnd) {
                 continue;
             }
             let Some(id) = runtime_id(&element) else { continue };
@@ -1191,6 +1195,16 @@ impl Opener {
 ///
 /// GW_OWNER rather than GetAncestor(GA_ROOTOWNER): that one follows GetParent, which returns
 /// the owner only for WS_POPUP windows, and WPF and most Win32 dialogs are not popups.
+/// Window classes that host a XAML popup (a menu or flyout) outside its app's window:
+/// WinUI 3, and UWP or XAML Islands.
+const XAML_POPUP_CLASSES: &[&str] = &["Microsoft.UI.Content.PopupWindowSiteBridge", "Xaml_WindowedPopupClass"];
+
+fn is_xaml_popup(hwnd: HWND) -> bool {
+    let mut class = [0u16; 64];
+    let n = unsafe { GetClassNameW(hwnd, &mut class) };
+    n > 0 && XAML_POPUP_CLASSES.contains(&String::from_utf16_lossy(&class[..n as usize]).as_str())
+}
+
 fn root_owner(hwnd: HWND) -> Option<HWND> {
     let mut owner = unsafe { GetWindow(hwnd, GW_OWNER) }.ok().filter(|h| !h.is_invalid())?;
     for _ in 0..MAX_DEPTH {
