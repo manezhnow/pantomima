@@ -1,5 +1,7 @@
 use pantomima_protocol::{ActionResult, ElementInfo, MouseButton, Rect};
 
+use crate::keys::{Chord, ModKey};
+
 /// Opaque handle a backend uses to find an element again.
 ///
 /// Each backend decides what goes inside: a UIA runtime id, an AXUIElement
@@ -12,8 +14,8 @@ pub enum Action {
     Click,
     /// Replace the element's value with this text. On a slider, the text is a number.
     Fill(String),
-    /// A key or chord such as `Enter` or `Mod+S` (`Mod` is Ctrl, or Cmd on macOS).
-    Press(String),
+    /// A key or chord, parsed by [`Chord::parse`] with the backend's [`Backend::mod_key`].
+    Press(Chord),
     /// Select this item: a list item, tab, tree item or option.
     Select,
     /// Select the option with exactly this name inside a combobox, list or tab list.
@@ -133,6 +135,11 @@ pub struct TreeNode {
 pub trait Backend: Send {
     /// Short name such as `windows-uia`, `macos-ax`, `linux-atspi`, `mock`.
     fn name(&self) -> &'static str;
+
+    /// What `Mod` means in a chord on this platform: Control, or Command on macOS.
+    fn mod_key(&self) -> ModKey {
+        ModKey::Control
+    }
 
     /// Top-level windows, in z-order or creation order.
     fn roots(&mut self) -> Result<Vec<NodeId>, BackendError>;

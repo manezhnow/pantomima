@@ -118,6 +118,11 @@ impl Session {
         self.backend.name()
     }
 
+    /// Parse a key or chord such as `Mod+S` for this session's platform.
+    pub fn chord(&self, chord: &str) -> Result<crate::keys::Chord, String> {
+        crate::keys::Chord::parse(chord, self.backend.mod_key())
+    }
+
     /// Top-level windows.
     pub fn windows(&mut self) -> Result<Vec<ElementInfo>, EngineError> {
         let roots = self.backend.roots()?;

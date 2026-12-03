@@ -62,9 +62,14 @@ error says so, and `windows.list` finds the existing window.
 
 `ElementInfo.pid` is the owning process id, where the platform reports one.
 
-`locator.press` takes a key or a chord: `Enter`, `Tab`, `Escape`, `ArrowDown`, `F5`, a
-single character, or modifiers joined with `+` (`Mod+S`, `Shift+Tab`). `Mod` is Ctrl on
-Windows and Linux and Cmd on macOS. The element gets keyboard focus first, unless it
+`locator.press` takes a key or a chord: `Enter`, `Tab`, `Escape`, `Backspace`, `Delete`,
+`Insert`, `Space`, `Home`, `End`, `PageUp`, `PageDown`, `ArrowLeft`/`Up`/`Right`/`Down`,
+`ContextMenu`, `F1` to `F24`, a single character, or modifiers (`Mod`, `Ctrl`, `Shift`,
+`Alt`/`Option`, `Meta`/`Cmd`/`Win`/`Super`) joined with `+` (`Mod+S`, `Shift+Tab`, `Mod++`).
+`Mod` is Ctrl on Windows and Linux and Cmd on macOS. With a modifier, a letter names its key
+(`Mod+S` is not `Mod+Shift+S`); on its own, `A` types a capital A. An unknown key or modifier
+is `invalid_params`; a key the platform can't send yet (macOS: `Insert`, `ContextMenu`,
+`F13` and up; Windows: `ContextMenu`) is `unsupported`. The element gets keyboard focus first, unless it
 already has it. On Linux, keys go through the AT-SPI registry, which needs X11 with XTest.
 
 `locator.fill` on a slider takes a number as its text (`"75"`) and sets the slider's value.
