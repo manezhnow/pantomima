@@ -1320,11 +1320,18 @@ impl Backend for AtspiBackend {
                     return result;
                 }
                 // A click on a table row selects it, as a single click does. The row's own
-                // action (GTK 4 column view) leaves the selection as it was.
+                // action (GTK 4 column view) leaves the selection as it was, and Selection
+                // can pick another row (see `select`), so a row on screen gets a real click.
                 if matches!(self.role_name(node)?.as_str(), "row" | "table row")
                     && self.parent_node(node).is_ok_and(|p| self.interfaces(&p).iter().any(|i| i == SELECTION))
                 {
-                    return self.select(node);
+                    if self.is_selected(node) || !self.fresh_info(node)?.states.visible {
+                        return self.select(node);
+                    }
+                    let route = self.pointer_click(node)?.route;
+                    let effect =
+                        if self.settles(|b| b.is_selected(node)) { Effect::Confirmed } else { Effect::SuspectedNoop };
+                    return Ok(ActionResult { route, effect });
                 }
                 // A GTK 3 menu's "click" only opens it, but a click on an open menu's title
                 // closes it.

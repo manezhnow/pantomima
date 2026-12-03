@@ -60,7 +60,8 @@ it shuts down. `detach: true` leaves the app running and out of the driver's han
 that exits successfully before showing a window may have handed off to another process
 (`calc.exe` on Windows starts the Store Calculator): the driver then waits for a window of a
 process that showed none before the launch, and returns that process's `pid`. It is not the
-driver's, so `app.close` cannot stop it. An app that hands off to an instance that was already
+driver's, so `app.close` cannot stop it, and the result does not say so yet. Any other app
+that opens its first window during the wait, such as an updater, would be taken for it. An app that hands off to an instance that was already
 running shows no such window, and the launch fails once `timeoutMs` runs out; `windows.list`
 finds the existing window. A macOS app bundle path
 (`/System/Applications/TextEdit.app`) runs the executable inside it, named by its Info.plist
@@ -124,7 +125,8 @@ off-screen (on Linux: outside its window), or a hit test finds another element o
 On Windows a click on a list, tree or grid item that can be selected selects it (and focuses
 it), like a single click, instead of invoking it: Invoke on those is a double click, which
 opens the file in 7-Zip or Explorer. On Linux a click on a table row whose parent has the
-AT-SPI Selection interface selects it the same way.
+AT-SPI Selection interface selects it the same way: a row on screen is clicked with the
+pointer (`foreground_input`), one off screen is selected through Selection.
 
 On Linux, `locator.select` uses the parent's AT-SPI Selection. A GTK 4 list view selects by
 the row's place in its whole model, so a row scrolled into view would select another one:
