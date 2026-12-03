@@ -1,5 +1,7 @@
 use pantomima_protocol::{ActionResult, ElementInfo, MouseButton, Rect};
 
+use crate::keys::{Chord, ModKey};
+
 /// Opaque handle a backend uses to find an element again.
 ///
 /// Each backend decides what goes inside: a UIA runtime id, an AXUIElement
@@ -12,8 +14,8 @@ pub enum Action {
     Click,
     /// Replace the element's value with this text. On a slider, the text is a number.
     Fill(String),
-    /// A key or chord such as `Enter` or `Mod+S` (`Mod` is Ctrl, or Cmd on macOS).
-    Press(String),
+    /// A key or chord, parsed by [`Chord::parse`] with the backend's [`Backend::mod_key`].
+    Press(Chord),
     /// Select this item: a list item, tab, tree item or option.
     Select,
     /// Select the option with exactly this name inside a combobox, list or tab list.
@@ -116,6 +118,15 @@ impl std::fmt::Display for BackendError {
     }
 }
 
+/// One element of a subtree read, as [`Backend::subtree`] returns it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TreeNode {
+    pub node: NodeId,
+    pub info: ElementInfo,
+    /// Levels below the element the read started at, which has depth 0.
+    pub depth: usize,
+}
+
 /// The seam every platform plugs into.
 ///
 /// The engine owns selectors, waiting, strictness and snapshots; a backend only
@@ -125,12 +136,30 @@ pub trait Backend: Send {
     /// Short name such as `windows-uia`, `macos-ax`, `linux-atspi`, `mock`.
     fn name(&self) -> &'static str;
 
+    /// What `Mod` means in a chord on this platform: Control, or Command on macOS.
+    fn mod_key(&self) -> ModKey {
+        ModKey::Control
+    }
+
     /// Top-level windows, in z-order or creation order.
     fn roots(&mut self) -> Result<Vec<NodeId>, BackendError>;
 
     fn children(&mut self, node: &NodeId) -> Result<Vec<NodeId>, BackendError>;
 
     fn info(&mut self, node: &NodeId) -> Result<ElementInfo, BackendError>;
+
+    /// `node` and every element under it, at most `max_depth` levels down (all levels for
+    /// `None`), in tree order: each element comes before its children, and the children
+    /// keep the order [`Backend::children`] gives them (ADR 0005).
+    ///
+    /// The engine reads trees through this, so a backend whose platform can read a whole
+    /// subtree in one call (a UIA cache request with `TreeScope_Subtree`,
+    /// `AXUIElementCopyMultipleAttributeValues`) overrides it; the default asks
+    /// [`Backend::children`] and [`Backend::info`] node by node. `Gone` when `node` itself is
+    /// gone; elements that vanish during the read are left out with their subtrees.
+    fn subtree(&mut self, node: &NodeId, max_depth: Option<usize>) -> Result<Vec<TreeNode>, BackendError> {
+        read_subtree(self, node, max_depth)
+    }
 
     /// The top-level window that has keyboard focus, as one of [`Backend::roots`].
     ///
@@ -173,4 +202,44 @@ pub trait Backend: Send {
         let _ = (node, kind);
         Err(BackendError::Unsupported(format!("the {} backend cannot take screenshots yet", self.name())))
     }
+}
+
+/// [`Backend::subtree`] node by node, for backends that cannot read a subtree at once.
+pub fn read_subtree<B: Backend + ?Sized>(
+    backend: &mut B,
+    node: &NodeId,
+    max_depth: Option<usize>,
+) -> Result<Vec<TreeNode>, BackendError> {
+    fn below<B: Backend + ?Sized>(
+        backend: &mut B,
+        node: &NodeId,
+        depth: usize,
+        max_depth: Option<usize>,
+        out: &mut Vec<TreeNode>,
+    ) -> Result<(), BackendError> {
+        if max_depth.is_some_and(|d| depth >= d) {
+            return Ok(());
+        }
+        let children = match backend.children(node) {
+            Ok(c) => c,
+            Err(BackendError::Gone) => return Ok(()),
+            Err(e) => return Err(e),
+        };
+        for child in children {
+            match backend.info(&child) {
+                Ok(info) => {
+                    out.push(TreeNode { node: child.clone(), info, depth: depth + 1 });
+                    below(backend, &child, depth + 1, max_depth, out)?;
+                }
+                Err(BackendError::Gone) => {}
+                Err(e) => return Err(e),
+            }
+        }
+        Ok(())
+    }
+
+    let info = backend.info(node)?;
+    let mut out = vec![TreeNode { node: node.clone(), info, depth: 0 }];
+    below(backend, node, 0, max_depth, &mut out)?;
+    Ok(out)
 }

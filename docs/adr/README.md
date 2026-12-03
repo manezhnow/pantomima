@@ -7,8 +7,9 @@ replace them. [ARCHITECTURE.md](../../ARCHITECTURE.md) is the summary; these say
 | --- | --- | --- |
 | [0001](0001-protocol-is-the-contract.md) | The JSON-RPC protocol is the only contract between clients and the driver | Accepted |
 | [0002](0002-protocol-schema-and-codegen.md) | Generate a JSON Schema from the Rust protocol types and check every client against it | Accepted, built |
-| [0003](0003-engine-owns-behaviour.md) | The engine owns behaviour; backends only read their tree and perform one action | Accepted |
+| [0003](0003-engine-owns-behaviour.md) | The engine owns behaviour; backends only read their tree and perform one action | Accepted, partly superseded by 0005 |
 | [0004](0004-thin-clients-with-parity.md) | Clients are thin, behave the same, and keep feature parity visible | Accepted |
+| [0005](0005-batched-tree-reads-and-chords-in-core.md) | Backends read whole subtrees in one call; key chords are parsed in core | Accepted; engine and mock read subtrees, chords parsed in core |
 
 ## Writing one
 

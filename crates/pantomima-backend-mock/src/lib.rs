@@ -3,9 +3,13 @@
 //! It lets the engine, the driver and every client be tested on any machine,
 //! including CI runners with no desktop. See `fixtures/notepad.json`.
 
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use pantomima_core::{Action, Backend, BackendError, CaptureKind, Image, NodeId, Pointer, UserEvent, UserEventKind};
+use pantomima_core::{
+    Action, Backend, BackendError, CaptureKind, Image, NodeId, Pointer, TreeNode, UserEvent, UserEventKind,
+};
 use pantomima_protocol::{ActionResult, ActionRoute, Effect, ElementInfo, Rect, Role, States};
 use serde::Deserialize;
 
@@ -103,6 +107,22 @@ struct Node {
     children: Vec<usize>,
 }
 
+/// How often the engine asked the mock for tree data, so tests can check that it reads
+/// trees with [`Backend::subtree`] instead of node by node.
+#[derive(Debug, Default)]
+pub struct Reads {
+    pub children: AtomicUsize,
+    pub info: AtomicUsize,
+    pub subtree: AtomicUsize,
+}
+
+impl Reads {
+    /// `(children, info, subtree)` calls so far.
+    pub fn counts(&self) -> (usize, usize, usize) {
+        (self.children.load(Ordering::Relaxed), self.info.load(Ordering::Relaxed), self.subtree.load(Ordering::Relaxed))
+    }
+}
+
 pub struct MockBackend {
     nodes: Vec<Node>,
     roots: Vec<usize>,
@@ -111,6 +131,8 @@ pub struct MockBackend {
     pub log: Vec<String>,
     /// While recording, actions are reported back as if a person had done them.
     recording: Option<Vec<UserEvent>>,
+    /// Shared with tests; clone it before handing the backend to a session.
+    pub reads: Arc<Reads>,
 }
 
 impl MockBackend {
@@ -122,6 +144,7 @@ impl MockBackend {
             started: Instant::now(),
             log: Vec::new(),
             recording: None,
+            reads: Arc::default(),
         };
         for w in fixture.windows {
             let id = backend.add(w, None, None);
@@ -180,29 +203,9 @@ impl MockBackend {
         self.nodes[item].selected = true;
     }
 
-    fn elapsed_past(&self, d: Option<Duration>) -> bool {
-        d.is_none_or(|d| self.started.elapsed() >= d)
-    }
-}
-
-impl Backend for MockBackend {
-    fn name(&self) -> &'static str {
-        "mock"
-    }
-
-    fn roots(&mut self) -> Result<Vec<NodeId>, BackendError> {
-        Ok(self.roots.iter().map(|i| NodeId(i.to_string())).collect())
-    }
-
-    fn children(&mut self, node: &NodeId) -> Result<Vec<NodeId>, BackendError> {
-        let i = self.idx(node)?;
-        Ok(self.nodes[i].children.iter().map(|c| NodeId(c.to_string())).collect())
-    }
-
-    fn info(&mut self, node: &NodeId) -> Result<ElementInfo, BackendError> {
-        let i = self.idx(node)?;
+    fn element(&self, i: usize) -> ElementInfo {
         let n = &self.nodes[i];
-        Ok(ElementInfo {
+        ElementInfo {
             role: n.role,
             name: n.name.clone(),
             value: n.value.clone(),
@@ -218,7 +221,48 @@ impl Backend for MockBackend {
                 focused: n.focused,
             },
             bounds: n.bounds,
-        })
+        }
+    }
+
+    fn elapsed_past(&self, d: Option<Duration>) -> bool {
+        d.is_none_or(|d| self.started.elapsed() >= d)
+    }
+}
+
+impl Backend for MockBackend {
+    fn name(&self) -> &'static str {
+        "mock"
+    }
+
+    fn roots(&mut self) -> Result<Vec<NodeId>, BackendError> {
+        Ok(self.roots.iter().map(|i| NodeId(i.to_string())).collect())
+    }
+
+    fn children(&mut self, node: &NodeId) -> Result<Vec<NodeId>, BackendError> {
+        self.reads.children.fetch_add(1, Ordering::Relaxed);
+        let i = self.idx(node)?;
+        Ok(self.nodes[i].children.iter().map(|c| NodeId(c.to_string())).collect())
+    }
+
+    fn info(&mut self, node: &NodeId) -> Result<ElementInfo, BackendError> {
+        self.reads.info.fetch_add(1, Ordering::Relaxed);
+        let i = self.idx(node)?;
+        Ok(self.element(i))
+    }
+
+    /// One read for the whole subtree, as a platform with batched reads does it.
+    fn subtree(&mut self, node: &NodeId, max_depth: Option<usize>) -> Result<Vec<TreeNode>, BackendError> {
+        self.reads.subtree.fetch_add(1, Ordering::Relaxed);
+        let root = self.idx(node)?;
+        let mut out = Vec::new();
+        let mut stack = vec![(root, 0)];
+        while let Some((i, depth)) = stack.pop() {
+            out.push(TreeNode { node: NodeId(i.to_string()), info: self.element(i), depth });
+            if max_depth.is_none_or(|d| depth < d) {
+                stack.extend(self.nodes[i].children.iter().rev().map(|&c| (c, depth + 1)));
+            }
+        }
+        Ok(out)
     }
 
     fn start_recording(&mut self) -> Result<(), BackendError> {

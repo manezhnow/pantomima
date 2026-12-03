@@ -1,6 +1,8 @@
 use std::time::{Duration, Instant};
 
-use pantomima_core::{Action, Backend, BackendError, CaptureKind, Image, MouseButton, NodeId, Pointer, UserEvent};
+use pantomima_core::{
+    Action, Backend, BackendError, CaptureKind, Chord, Image, Key, MouseButton, NamedKey, NodeId, Pointer, UserEvent,
+};
 use pantomima_protocol::{ActionResult, ActionRoute, Effect, ElementInfo, Rect, Role, States};
 use zbus::blocking::Connection;
 use zbus::zvariant::{OwnedObjectPath, OwnedValue};
@@ -680,7 +682,8 @@ impl AtspiBackend {
             }
             _ if popup => {
                 // An open menu holds the keyboard grab: Escape closes it.
-                let (mods, keysym) = crate::keys::parse_chord("Escape").map_err(BackendError::Other)?;
+                let escape = Chord { modifiers: Default::default(), key: Key::Named(NamedKey::Escape) };
+                let (mods, keysym) = crate::keys::x11_key(&escape);
                 self.generate_key(keysym, mods)?;
                 route = ActionRoute::ForegroundInput;
             }
@@ -1185,7 +1188,7 @@ impl Backend for AtspiBackend {
                 Ok(ActionResult { route: ActionRoute::Semantic, effect })
             }
             Action::Press(chord) => {
-                let (mods, keysym) = crate::keys::parse_chord(chord).map_err(BackendError::Unsupported)?;
+                let (mods, keysym) = crate::keys::x11_key(chord);
                 self.focus_for_keys(node)?;
                 std::thread::sleep(INPUT_AFTER_ACTION.saturating_sub(self.last_do_action.elapsed()));
                 self.generate_key(keysym, mods)?;

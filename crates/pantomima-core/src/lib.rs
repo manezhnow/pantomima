@@ -7,13 +7,18 @@
 pub mod backend;
 pub mod engine;
 pub mod inspect;
+pub mod keys;
 pub mod pointer;
 pub mod record;
 pub mod selector;
 
-pub use backend::{Action, Backend, BackendError, CaptureKind, Image, NodeId, Pointer, UserEvent, UserEventKind};
+pub use backend::{
+    read_subtree, Action, Backend, BackendError, CaptureKind, Image, NodeId, Pointer, TreeNode, UserEvent,
+    UserEventKind,
+};
 pub use engine::{Capture, EngineError, Session, SnapshotOptions, WaitState, DEFAULT_TIMEOUT};
 pub use inspect::InspectOptions;
+pub use keys::{Chord, Key, ModKey, Modifiers, NamedKey};
 pub use pantomima_protocol::MouseButton;
 pub use record::RecordOptions;
 pub use selector::{Selector, SelectorError};

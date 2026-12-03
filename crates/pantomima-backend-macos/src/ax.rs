@@ -15,7 +15,9 @@ use core_foundation::boolean::CFBoolean;
 use core_foundation::dictionary::CFDictionary;
 use core_foundation::number::CFNumber;
 use core_foundation::string::{CFString, CFStringRef};
-use pantomima_core::{Action, Backend, BackendError, CaptureKind, Image, MouseButton, NodeId, Pointer, UserEvent};
+use pantomima_core::{
+    Action, Backend, BackendError, CaptureKind, Image, ModKey, MouseButton, NodeId, Pointer, UserEvent,
+};
 use pantomima_protocol::{ActionResult, ActionRoute, Effect, ElementInfo, Rect, Role, States};
 
 use crate::roles::map_role;
@@ -488,6 +490,10 @@ impl Backend for AxBackend {
         crate::NAME
     }
 
+    fn mod_key(&self) -> ModKey {
+        ModKey::Meta
+    }
+
     fn roots(&mut self) -> Result<Vec<NodeId>, BackendError> {
         let mut out = Vec::new();
         self.window_apps.clear();
@@ -660,7 +666,7 @@ impl Backend for AxBackend {
                 Ok(ActionResult { route: ActionRoute::Semantic, effect })
             }
             Action::Press(chord) => {
-                let key = crate::keys::parse_chord(chord).map_err(BackendError::Unsupported)?;
+                let key = crate::keys::mac_key(chord).map_err(BackendError::Unsupported)?;
                 let pid = element_pid(&e)
                     .ok_or_else(|| BackendError::Other("cannot tell which app owns this element".into()))?;
                 // Only when needed: focusing a text field again selects all of its text.
