@@ -646,6 +646,15 @@ impl Backend for AxBackend {
                 let Some(chosen) = CLICK_ACTIONS.iter().find(|a| names.iter().any(|n| n == *a)) else {
                     return self.pointer_click(node, &e);
                 };
+                // Only the frontmost app's menu bar is on screen, and a press on another app's
+                // menu bar item opens nothing: bring the app to the front first.
+                if matches!(string_attr(&e, "AXRole").as_deref(), Some("AXMenuBarItem" | "AXMenuItem")) {
+                    if let Some(pid) = element_pid(&e) {
+                        let app = AXUIElement::application(pid as pid_t);
+                        let _ = app.set_messaging_timeout(MESSAGING_TIMEOUT);
+                        raise(&app, &e);
+                    }
+                }
                 e.perform_action(&CFString::from_static_string(chosen)).map_err(err)?;
                 Ok(ActionResult { route: ActionRoute::Semantic, effect: Effect::Unverifiable })
             }
