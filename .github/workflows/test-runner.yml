@@ -16,6 +16,7 @@ jobs:
   gtk-suite:
     name: "@pantomima/test suite (GTK app over AT-SPI)"
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
 

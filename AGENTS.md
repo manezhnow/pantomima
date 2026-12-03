@@ -13,3 +13,22 @@
 - Test engine behaviour through the mock backend and `fixtures/*.json`, so tests run on any CI runner.
 - Architecture: read `ARCHITECTURE.md` before changing module boundaries or the protocol; decisions are in
   `docs/adr`. `python3 scripts/check-architecture.py` checks crate and package boundaries.
+
+## Check locally before pushing
+
+CI needs a full round trip, so run what you can here first. On Linux (cloud agent containers too),
+`scripts/setup-linux-dev.sh` installs the .NET SDK from apt (dot.net downloads are often blocked),
+the headless desktop for the GTK suites and the Windows/macOS Rust targets. Then, per CI job:
+
+- Rust, TypeScript, architecture: the commands above, plus `python3 scripts/check-architecture.py`.
+- Windows and macOS backends: `cargo clippy -p pantomima-backend-windows --target x86_64-pc-windows-msvc --all-targets -- -D warnings`,
+  and the same for `pantomima-backend-macos` with `--target aarch64-apple-darwin`. Their e2e tests run only in CI.
+- .NET client: `cd clients/dotnet && dotnet format --verify-no-changes && dotnet test`.
+- GTK e2e (Rust, C# and `@pantomima/test`) need a Python that can `import gi`; the setup script prints it
+  (`/usr/bin/python3.12` on Ubuntu 24.04 when `python3` is newer). For example:
+  `PANTOMIMA_E2E_APP=/usr/bin/python3.12 PANTOMIMA_E2E_ARGS=$PWD/fixtures/apps/gtk3_test_app.py scripts/with-linux-desktop.sh dotnet test clients/dotnet/tests/Pantomima.E2E.Tests`
+  and `PANTOMIMA_LINUX_E2E=1 PANTOMIMA_PYTHON=/usr/bin/python3.12 scripts/with-linux-desktop.sh cargo test -p pantomima-backend-linux --test gtk -- --test-threads=1`.
+- WPF test app compiles on Linux: `dotnet build fixtures/apps/wpf -p:EnableWindowsTargeting=true`.
+  The AppKit (.NET for macOS) app builds only on macOS.
+- macOS dogfood on a real Mac: `scripts/dogfood/tart-macos.sh [ref]` runs `scripts/dogfood/macos.mjs` in a
+  throwaway clone of the `pantomima-dogfood-base` Tart VM (set-up steps in the script) and copies the results back.

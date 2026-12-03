@@ -64,9 +64,17 @@ const EXPAND_ACTIONS: &[&str] = &["expand or contract", "expand or collapse", "t
 /// AT-SPI call until the dialog closes. A showing one is clicked with the pointer instead.
 const MENU_ITEMS: &[&str] = &["menu item", "check menu item", "radio menu item"];
 
+/// Roles that GTK 4 leaves without a name, showing a label inside instead.
+const NAMED_BY_CONTENT: &[Role] = &[Role::Listitem, Role::Treeitem, Role::Menuitem, Role::Tab, Role::Row, Role::Cell];
+
 /// Roles whose popup (a combobox's menu, a menu's items) is their first child:
 /// they are expanded while that child is showing.
 const POPUP_OWNERS: &[&str] = &["combo box", "menu"];
+
+/// A GTK button's AT-SPI click shows the button pressed and emits `clicked` 250 ms later
+/// (`ACTIVATE_TIMEOUT` in GTK 3 and 4), so a key sent right after a click lands before the
+/// click does. Keys wait this long after an action.
+const INPUT_AFTER_ACTION: Duration = Duration::from_millis(300);
 
 /// How long to wait for a selection, value or popup to change after an action.
 const SETTLE_TIMEOUT: Duration = Duration::from_millis(1000);
@@ -84,6 +92,8 @@ pub struct AtspiBackend {
     conn: Connection,
     prefetched: std::collections::HashMap<NodeId, Prefetched>,
     last_action: Instant,
+    /// When the last AT-SPI action ran (see `INPUT_AFTER_ACTION`).
+    last_do_action: Instant,
     /// Interfaces of each node; they are fixed for the life of an object.
     interfaces: std::collections::HashMap<NodeId, Vec<String>>,
     /// Process id of each app's bus name; it never changes while the name exists.
@@ -146,6 +156,7 @@ impl AtspiBackend {
             conn,
             prefetched: Default::default(),
             last_action: Instant::now(),
+            last_do_action: Instant::now(),
             interfaces: Default::default(),
             pids: Default::default(),
             address,
@@ -261,11 +272,13 @@ impl AtspiBackend {
         };
         let popup_owner = POPUP_OWNERS.contains(&role_name.as_str());
         let value = if has_iface(TEXT) && role == Role::Textbox {
-            self.call_async::<_, String>(node, TEXT, "GetText", &(0i32, -1i32)).await.ok()
+            self.all_text(node).await
         } else if has_iface(VALUE) && matches!(role, Role::Slider | Role::Progressbar | Role::Scrollbar) {
             self.current_value(node).await.map(format_number)
         } else if has_iface(SELECTION) && role == Role::Combobox {
             self.selected_name(node).await
+        } else if role == Role::Combobox {
+            self.dropdown_value(node).await
         } else {
             None
         };
@@ -276,9 +289,16 @@ impl AtspiBackend {
             width: w as f64,
             height: h as f64,
         });
+        let mut name = prop("Name").unwrap_or_default();
+        if name.is_empty() && !matches!(role, Role::Group | Role::Pane | Role::Text | Role::Unknown) {
+            name = self.labelled_by_name(node).await;
+        }
+        if name.is_empty() && NAMED_BY_CONTENT.contains(&role) {
+            name = self.content_name(node, 3).await;
+        }
         let info = ElementInfo {
             role,
-            name: prop("Name").unwrap_or_default(),
+            name,
             value,
             test_id: prop("AccessibleId").filter(|s| !s.is_empty()),
             native_role: Some(role_name.clone()),
@@ -300,6 +320,101 @@ impl AtspiBackend {
     async fn current_value(&self, node: &NodeId) -> Option<f64> {
         let v: OwnedValue = self.call_async(node, PROPERTIES, "Get", &(VALUE, "CurrentValue")).await.ok()?;
         f64::try_from(v).ok()
+    }
+
+    /// What a GTK 4 drop-down shows: the label on its toggle button.
+    async fn dropdown_value(&self, node: &NodeId) -> Option<String> {
+        let kids: Vec<(String, OwnedObjectPath)> = self.call_async(node, ACCESSIBLE, "GetChildren", &()).await.ok()?;
+        for (bus, path) in kids {
+            let kid = node_id(&bus, path.as_str());
+            if self.call_async::<_, String>(&kid, ACCESSIBLE, "GetRoleName", &()).await.as_deref()
+                == Ok("toggle button")
+            {
+                return Some(self.content_name(&kid, 8).await).filter(|v| !v.is_empty());
+            }
+        }
+        None
+    }
+
+    /// The name of what labels an element (the LABELLED_BY relation), for elements without
+    /// a name of their own, such as GTK 4 popover menu items.
+    async fn labelled_by_name(&self, node: &NodeId) -> String {
+        const LABELLED_BY: u32 = 2;
+        type Relations = Vec<(u32, Vec<(String, OwnedObjectPath)>)>;
+        let Ok(relations) = self.call_async::<_, Relations>(node, ACCESSIBLE, "GetRelationSet", &()).await else {
+            return String::new();
+        };
+        let mut names = Vec::new();
+        for (bus, path) in relations.into_iter().filter(|(kind, _)| *kind == LABELLED_BY).flat_map(|(_, t)| t) {
+            let label = node_id(&bus, path.as_str());
+            let name = self
+                .call_async::<_, OwnedValue>(&label, PROPERTIES, "Get", &(ACCESSIBLE, "Name"))
+                .await
+                .ok()
+                .and_then(|v| String::try_from(v).ok())
+                .filter(|n| !n.is_empty());
+            let name = match name {
+                Some(n) => Some(n),
+                None => self.all_text(&label).await,
+            };
+            names.extend(name.filter(|n| !n.is_empty()));
+        }
+        names.join(" ")
+    }
+
+    /// The labels inside an element, for GTK 4 list rows and the like, which have no name
+    /// of their own: what a person reads on them.
+    async fn content_name(&self, node: &NodeId, depth: usize) -> String {
+        const MAX_LABELS: usize = 4;
+        let mut labels = Vec::new();
+        let mut level = vec![node.clone()];
+        for _ in 0..depth {
+            let mut next = Vec::new();
+            for n in &level {
+                let Ok(kids) =
+                    self.call_async::<_, Vec<(String, OwnedObjectPath)>>(n, ACCESSIBLE, "GetChildren", &()).await
+                else {
+                    continue;
+                };
+                for (bus, path) in kids {
+                    if path.as_str() == NULL_PATH {
+                        continue;
+                    }
+                    let kid = node_id(&bus, path.as_str());
+                    if self.call_async::<_, String>(&kid, ACCESSIBLE, "GetRoleName", &()).await.as_deref()
+                        == Ok("label")
+                    {
+                        let name: Option<String> = self
+                            .call_async::<_, OwnedValue>(&kid, PROPERTIES, "Get", &(ACCESSIBLE, "Name"))
+                            .await
+                            .ok()
+                            .and_then(|v| String::try_from(v).ok());
+                        labels.extend(name.filter(|n| !n.is_empty()));
+                        if labels.len() >= MAX_LABELS {
+                            return labels.join(" ");
+                        }
+                    } else {
+                        next.push(kid);
+                    }
+                }
+            }
+            level = next;
+        }
+        labels.join(" ")
+    }
+
+    /// All of an element's text. GTK 4 answers `GetText(0, -1)` with nothing, so the end
+    /// is the character count there.
+    async fn all_text(&self, node: &NodeId) -> Option<String> {
+        let text = self.call_async::<_, String>(node, TEXT, "GetText", &(0i32, -1i32)).await.ok()?;
+        if !text.is_empty() {
+            return Some(text);
+        }
+        let count: OwnedValue = self.call_async(node, PROPERTIES, "Get", &(TEXT, "CharacterCount")).await.ok()?;
+        match i32::try_from(count) {
+            Ok(n) if n > 0 => self.call_async::<_, String>(node, TEXT, "GetText", &(0i32, n)).await.ok(),
+            _ => Some(text),
+        }
     }
 
     /// The name of the first selected child, such as a combobox's chosen option.
@@ -409,6 +524,11 @@ impl AtspiBackend {
 
     /// Select the child (or grandchild, for a combobox's menu) named `option`.
     fn select_option(&mut self, node: &NodeId, option: &str) -> Result<ActionResult, BackendError> {
+        if self.role_name(node)? == "combo box" && !self.interfaces(node).iter().any(|i| i == SELECTION) {
+            if let Some(toggle) = self.find_child(node, "toggle button") {
+                return self.select_in_dropdown(node, &toggle, option);
+            }
+        }
         let kids = self.children_of(node)?;
         let mut seen = Vec::new();
         let mut target = None;
@@ -450,6 +570,92 @@ impl AtspiBackend {
             .settles(|b| b.is_selected(&item) || async_io::block_on(b.selected_name(node)).as_deref() == Some(option));
         Ok(ActionResult {
             route: ActionRoute::Semantic,
+            effect: if confirmed { Effect::Confirmed } else { Effect::SuspectedNoop },
+        })
+    }
+
+    /// The first child of `node` with AT-SPI role `role`.
+    fn find_child(&self, node: &NodeId, role: &str) -> Option<NodeId> {
+        self.children_of(node).ok()?.into_iter().find(|k| self.role_name(k).is_ok_and(|r| r == role))
+    }
+
+    /// The rows of a GTK 4 drop-down's popup list: combo box > list box > ... > list.
+    fn dropdown_items(&self, combo: &NodeId) -> Option<Vec<NodeId>> {
+        let mut level = vec![self.find_child(combo, "list box")?];
+        for _ in 0..8 {
+            let mut next = Vec::new();
+            for n in &level {
+                let kids = self.children_of(n).ok()?;
+                if self.role_name(n).is_ok_and(|r| r == "list") {
+                    return Some(kids);
+                }
+                next.extend(kids);
+            }
+            level = next;
+        }
+        None
+    }
+
+    /// Choose an option of a GTK 4 drop-down (GtkDropDown), which has no Selection
+    /// interface: open its popup with its toggle button, then move to the option with the
+    /// arrow keys and press Enter, as a person would. Selecting a row of the popup's list
+    /// through its Selection interface does not change the drop-down.
+    fn select_in_dropdown(
+        &mut self,
+        combo: &NodeId,
+        toggle: &NodeId,
+        option: &str,
+    ) -> Result<ActionResult, BackendError> {
+        const DOWN: u32 = 0xff54;
+        const UP: u32 = 0xff52;
+        const RETURN: u32 = 0xff0d;
+        let shown = |b: &Self| {
+            b.dropdown_items(combo).is_some_and(|items| {
+                items.first().is_some_and(|i| b.state(i).is_ok_and(|s| has_state(&s, STATE_SHOWING)))
+            })
+        };
+        if !shown(self) {
+            // The keys go to the popup through the active window. Once the popup is open
+            // the window no longer reports itself active, and activating it would close it.
+            let window = self.top_level(combo);
+            self.activate(&window)?;
+            let index = self.action_named(toggle, &["click", "press", "activate"])?.unwrap_or(0);
+            let _: bool = self.call(toggle, ACTION, "DoAction", &(index,))?;
+            self.last_do_action = Instant::now();
+            if !self.settles(shown) {
+                return Err(BackendError::NotActionable("the drop-down's list did not open".into()));
+            }
+        }
+        let items = self.dropdown_items(combo).unwrap_or_default();
+        let names: Vec<String> = items.iter().map(|i| async_io::block_on(self.content_name(i, 3))).collect();
+        let Some(target) = names.iter().position(|n| n == option) else {
+            return Err(BackendError::NoSuchOption {
+                option: option.to_string(),
+                options: names.into_iter().filter(|n| !n.is_empty()).collect(),
+            });
+        };
+        std::thread::sleep(INPUT_AFTER_ACTION.saturating_sub(self.last_do_action.elapsed()));
+        // Where the keyboard is in the list is not always where a row reports focus (on a
+        // popup opened again, the first Down only moves into the list), so watch the
+        // focused row move after every key.
+        let focused_row = |b: &Self| items.iter().position(|i| b.focused(i).unwrap_or(false));
+        for _ in 0..items.len() * 2 + 2 {
+            let at = focused_row(self);
+            if at == Some(target) {
+                break;
+            }
+            let key = if at.is_some_and(|a| a > target) { UP } else { DOWN };
+            self.generate_key(key, 0)?;
+            let deadline = Instant::now() + Duration::from_millis(300);
+            while focused_row(self) == at && Instant::now() < deadline {
+                std::thread::sleep(Duration::from_millis(20));
+            }
+        }
+        self.generate_key(RETURN, 0)?;
+        self.last_action = Instant::now();
+        let confirmed = self.settles(|b| async_io::block_on(b.content_name(toggle, 8)) == option);
+        Ok(ActionResult {
+            route: ActionRoute::ForegroundInput,
             effect: if confirmed { Effect::Confirmed } else { Effect::SuspectedNoop },
         })
     }
@@ -621,6 +827,92 @@ impl AtspiBackend {
         Some((f64::from(sx - x), f64::from(sy - y)))
     }
 
+    /// Whether `node` has the keyboard focus.
+    fn focused(&self, node: &NodeId) -> Result<bool, BackendError> {
+        let state: Vec<u32> = self.call(node, ACCESSIBLE, "GetState", &())?;
+        Ok(has_state(&state, STATE_FOCUSED))
+    }
+
+    /// Wait for focus to land on `node`: it moves asynchronously, and a key sent before it
+    /// lands goes elsewhere.
+    fn wait_focused(&self, node: &NodeId) -> Result<(), BackendError> {
+        let deadline = Instant::now() + FOCUS_TIMEOUT;
+        while !self.focused(node)? {
+            if Instant::now() >= deadline {
+                return Err(BackendError::Other(
+                    "the element did not take keyboard focus; is its window active?".into(),
+                ));
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        Ok(())
+    }
+
+    /// Get keys sent next to `node`. Keys go to the focused widget, so focus it first, and
+    /// only when needed: grabbing focus again can select the whole field (GTK entries do),
+    /// and the next key would replace the text.
+    ///
+    /// GTK 4 has no `GrabFocus`. There the element's window is made active, an editable text
+    /// is clicked to focus it, and keys for anything else go to whatever has the focus in
+    /// that window, as they would for a person typing at it.
+    fn focus_for_keys(&mut self, node: &NodeId) -> Result<(), BackendError> {
+        // An open menu holds the keyboard grab, and its items are never focused, only
+        // selected: keys for an item go to the menu.
+        if matches!(map_role(&self.role_name(node)?), Role::Menu | Role::Menuitem) {
+            return Ok(());
+        }
+        // A focused widget only has the focus within its window: the keys go to the active
+        // window. A dialog the app opened is not always made active by the window manager.
+        let window = self.top_level(node);
+        let activated = self.activate(&window);
+        if self.focused(node)? {
+            return Ok(());
+        }
+        match self.call::<_, bool>(node, COMPONENT, "GrabFocus", &()) {
+            Ok(_) => return self.wait_focused(node),
+            Err(BackendError::Other(e)) if e.contains("NotSupported") => {}
+            Err(e) => return Err(e),
+        }
+        activated?;
+        if self.interfaces(node).iter().any(|i| i == EDITABLE_TEXT) {
+            self.pointer_click(node)?;
+            return self.wait_focused(node);
+        }
+        Ok(())
+    }
+
+    /// Make a top-level window the active one, through X11, and wait until the X input
+    /// focus is in it. GTK 4 does not always report the active state again after a popover
+    /// closes, so X11 decides; AT-SPI's state is the fallback without X11.
+    fn activate(&mut self, window: &NodeId) -> Result<(), BackendError> {
+        let pid = self
+            .pid(window)
+            .ok_or_else(|| BackendError::NotActionable("cannot tell which process owns the window".into()))?;
+        let (_, _, w, h): (i32, i32, i32, i32) = self.call(window, COMPONENT, "GetExtents", &(WINDOW_COORDS,))?;
+        let title = self.name_of(window);
+        if self.screen.is_none() {
+            self.screen = Some(crate::x11::Screen::connect()?);
+        }
+        let active = |b: &Self| -> bool {
+            match b.screen.as_ref().and_then(|s| s.has_focus(pid, &title, (w, h))) {
+                Some(focused) => focused,
+                None => b
+                    .call::<_, Vec<u32>>(window, ACCESSIBLE, "GetState", &())
+                    .is_ok_and(|s| has_state(&s, STATE_ACTIVE)),
+            }
+        };
+        if active(self) {
+            return Ok(());
+        }
+        self.screen.as_ref().expect("connected above").activate(pid, &title, (w, h))?;
+        let deadline = Instant::now() + FOCUS_TIMEOUT;
+        while !active(self) && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        // The key is sent anyway: the window manager may have its reasons.
+        Ok(())
+    }
+
     /// Info read now, never from the prefetch.
     fn fresh_info(&mut self, node: &NodeId) -> Result<ElementInfo, BackendError> {
         self.note_toolkit(node);
@@ -642,7 +934,7 @@ impl AtspiBackend {
     }
 
     fn text(&self, node: &NodeId) -> Option<String> {
-        self.call::<_, String>(node, TEXT, "GetText", &(0i32, -1i32)).ok()
+        async_io::block_on(self.all_text(node))
     }
 
     fn parent(&self, node: &NodeId) -> Option<NodeId> {
@@ -701,6 +993,44 @@ impl AtspiBackend {
             ),
             other => other,
         })
+    }
+
+    /// A GTK 4 drop-down and the rows of its popup. The drop-down itself has no action:
+    /// clicking it clicks its toggle button. A row of the popup lies on a surface of its own,
+    /// whose screen position AT-SPI does not tell, so it is chosen as `selectOption` would.
+    /// `None` for anything else.
+    fn click_in_dropdown(&mut self, node: &NodeId) -> Option<Result<ActionResult, BackendError>> {
+        let role = self.role_name(node).ok()?;
+        if role == "combo box" && !self.interfaces(node).iter().any(|i| i == SELECTION) {
+            let toggle = self.find_child(node, "toggle button")?;
+            // The popup takes keys through the active window, and activating the window
+            // later would close it (see `select_in_dropdown`).
+            let window = self.top_level(node);
+            if let Err(e) = self.activate(&window) {
+                return Some(Err(e));
+            }
+            let index = self.action_named(&toggle, &["click", "press", "activate"]).ok()?.unwrap_or(0);
+            return Some(self.call::<_, bool>(&toggle, ACTION, "DoAction", &(index,)).map(|ok| {
+                self.last_do_action = Instant::now();
+                ActionResult {
+                    route: ActionRoute::Semantic,
+                    effect: if ok { Effect::Unverifiable } else { Effect::SuspectedNoop },
+                }
+            }));
+        }
+        if role != "list item" {
+            return None;
+        }
+        let mut current = node.clone();
+        for _ in 0..8 {
+            current = self.parent(&current)?;
+            if self.role_name(&current).ok()? == "combo box" {
+                let toggle = self.find_child(&current, "toggle button")?;
+                let name = async_io::block_on(self.content_name(node, 3));
+                return Some(self.select_in_dropdown(&current, &toggle, &name));
+            }
+        }
+        None
     }
 
     /// Click a showing menu item with the pointer, as a person would, so that a command that
@@ -890,10 +1220,14 @@ impl Backend for AtspiBackend {
                 if let Some(result) = self.click_menu_item(node) {
                     return result;
                 }
+                if let Some(result) = self.click_in_dropdown(node) {
+                    return result;
+                }
                 let Some(index) = self.click_action(node)? else {
                     return self.pointer_click(node);
                 };
                 let ok: bool = self.call(node, ACTION, "DoAction", &(index,))?;
+                self.last_do_action = Instant::now();
                 let effect = if ok { Effect::Unverifiable } else { Effect::SuspectedNoop };
                 Ok(ActionResult { route: ActionRoute::Semantic, effect })
             }
@@ -916,26 +1250,8 @@ impl Backend for AtspiBackend {
             }
             Action::Press(chord) => {
                 let (mods, keysym) = crate::keys::x11_key(chord);
-                // Keys go to the focused widget, so focus the element first.
-                // Only when needed: grabbing focus again can select the whole field
-                // (GTK entries do), and the next key would replace the text.
-                let focused = |b: &Self| -> Result<bool, BackendError> {
-                    let state: Vec<u32> = b.call(node, ACCESSIBLE, "GetState", &())?;
-                    Ok(state.first().is_some_and(|w| w & (1 << STATE_FOCUSED) != 0))
-                };
-                if !focused(self)? {
-                    let _: bool = self.call(node, COMPONENT, "GrabFocus", &())?;
-                    // Focus moves asynchronously; a key sent before it lands goes elsewhere.
-                    let deadline = Instant::now() + FOCUS_TIMEOUT;
-                    while !focused(self)? {
-                        if Instant::now() >= deadline {
-                            return Err(BackendError::Other(
-                                "the element did not take keyboard focus; is its window active?".into(),
-                            ));
-                        }
-                        std::thread::sleep(Duration::from_millis(20));
-                    }
-                }
+                self.focus_for_keys(node)?;
+                std::thread::sleep(INPUT_AFTER_ACTION.saturating_sub(self.last_do_action.elapsed()));
                 self.generate_key(keysym, mods)?;
                 Ok(ActionResult { route: ActionRoute::ForegroundInput, effect: Effect::Unverifiable })
             }

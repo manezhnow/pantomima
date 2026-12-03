@@ -49,9 +49,17 @@ fn start() -> (App, Session) {
     let child = Command::new(&exe)
         .spawn()
         .unwrap_or_else(|e| panic!("start {} (dotnet build fixtures/apps/wpf -c Release): {e}", exe.display()));
-    let app = App { child };
+    let mut app = App { child };
     let mut session = Session::new(pantomima_backend_windows::connect().expect("connect to UI Automation"));
-    session.wait_for(WINDOW, WaitState::Visible, Duration::from_secs(30)).expect("test app window appears");
+    if let Err(e) = session.wait_for(WINDOW, WaitState::Visible, Duration::from_secs(30)) {
+        // Say whether the app died, never showed a window, or showed one the selector missed.
+        let exited = app.child.try_wait().ok().flatten();
+        let windows: Vec<String> = session
+            .windows()
+            .map(|w| w.into_iter().map(|w| format!("{:?} pid {:?}", w.name, w.pid)).collect())
+            .unwrap_or_default();
+        panic!("test app window appears: {e:?}\napp {} exited: {exited:?}\nwindows: {windows:#?}", app.child.id());
+    }
     (app, session)
 }
 
