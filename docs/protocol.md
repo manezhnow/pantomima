@@ -262,7 +262,9 @@ searches every subtree. Modal and owned dialogs count as top-level everywhere: o
 where UI Automation puts an owned dialog (Font, Save As, "Save changes?") under its owner
 window, it is listed both there and among the top-level windows, just before its owner.
 So are owned menus, and the popup windows in which WinUI 3 and XAML apps (the Windows 11
-Notepad) draw a context menu or flyout.
+Notepad) draw a context menu or flyout. The XAML `Popup` element at the root of such a menu
+reports itself offscreen with empty bounds; the Windows backend counts it as visible, so the
+menu under it is.
 On macOS each app's menu bar is the last child of each of the app's windows, because it
 belongs to the application and not to a window: use
 `app=4242 >> role=menuitem[name="Make Plain Text"]`. It is visible only while its app is

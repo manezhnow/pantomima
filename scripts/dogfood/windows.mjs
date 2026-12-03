@@ -74,25 +74,24 @@ await run.scenario('notepad', async () => {
     await run.step('the Font dialog closes', () => font.waitFor({ state: 'detached', timeout: 5000 }).then(() => 'closed'));
   }
   await run.step('right-click the editor', () => editor.click({ button: 'right' }));
-  await run.step('the context menu shows Select All', () =>
-    desktop.getByRole('menuitem', { name: 'Select All' }).first().waitFor({ timeout: 3000 }).then(() => 'seen'),
-  );
-  if ((await desktop.getByRole('menuitem', { name: 'Select All' }).count()) === 0) {
-    run.note(`top-level windows with the menu open:\n${topLevelWindows()}`);
-    const popup = desktop.locator('window="PopupHost"');
-    await run.step('screenshot the popup host', async () => {
-      const png = await popup.first().screenshot();
-      run.save('notepad-popuphost.png', png);
-      return `${png.length} bytes`;
-    });
-    await run.step('screenshot the Notepad window with the menu', async () => {
-      const png = await win.first().screenshot();
-      run.save('notepad-contextmenu.png', png);
-      return `${png.length} bytes`;
-    });
-    await snapshotStats(run, desktop, popup, 'notepad-popuphost.tree.yaml');
-  }
-  await run.step('click Select All in the context menu', () => desktop.getByRole('menuitem', { name: 'Select All' }).first().click());
+  // A classic menu item, or in the Store Notepad an icon button in the menu's bottom row,
+  // inside the popup window WinUI 3 draws the menu in.
+  const classic = desktop.getByRole('menuitem', { name: 'Select All', exact: true });
+  const store = desktop.locator('window="PopupHost"').getByRole('button', { name: 'Select all', exact: true });
+  let selectAll = null;
+  await run.step('the context menu shows Select All', async () => {
+    for (let i = 0; i < 15 && !selectAll; i++) {
+      if ((await classic.count()) > 0) selectAll = classic;
+      else if ((await store.count()) > 0) selectAll = store;
+      else await sleep(200);
+    }
+    if (!selectAll) {
+      run.note(`top-level windows with the menu open:\n${topLevelWindows()}`);
+      throw new Error('no Select All in a context menu');
+    }
+    return selectAll === classic ? 'menu item' : 'button in the menu';
+  });
+  if (selectAll) await run.step('click Select All in the context menu', () => selectAll.first().click());
   await run.step('press Mod+S for Save As', () => editor.press('Mod+S'));
   // With formatting on, the Store Notepad first asks, inside its window, whether to keep it
   // as Markdown.

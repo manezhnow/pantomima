@@ -99,6 +99,7 @@ const PROPERTIES: &[UIProperty] = &[
     UIProperty::RangeValueValue,
     UIProperty::NativeWindowHandle,
     UIProperty::FrameworkId,
+    UIProperty::ClassName,
 ];
 
 /// Elements one subtree read may return before it gives up and the walk goes back to
@@ -344,7 +345,7 @@ fn info_of(e: &UIElement) -> Result<ElementInfo, BackendError> {
             .or_else(|| Some(format!("control type {control_type}"))),
         pid: cached_i32(e, UIProperty::ProcessId).and_then(|p| u32::try_from(p).ok()).filter(|p| *p != 0),
         states: States {
-            visible: !cached_bool(e, UIProperty::IsOffscreen).unwrap_or(false),
+            visible: !cached_bool(e, UIProperty::IsOffscreen).unwrap_or(false) || is_xaml_popup_root(e),
             enabled: cached_bool(e, UIProperty::IsEnabled).unwrap_or(true),
             focused: has(UIProperty::HasKeyboardFocus),
             checked,
@@ -1251,6 +1252,13 @@ fn is_xaml_popup(hwnd: HWND) -> bool {
     let mut class = [0u16; 64];
     let n = unsafe { GetClassNameW(hwnd, &mut class) };
     n > 0 && XAML_POPUP_CLASSES.contains(&String::from_utf16_lossy(&class[..n as usize]).as_str())
+}
+
+/// The root of an open XAML popup (a context menu or flyout): it reports itself offscreen,
+/// with empty bounds, while the menu under it is on screen.
+fn is_xaml_popup_root(e: &UIElement) -> bool {
+    cached_string(e, UIProperty::ClassName).as_deref() == Some("Popup")
+        && cached_string(e, UIProperty::FrameworkId).as_deref() == Some("XAML")
 }
 
 /// A pane that has its own window handle.
