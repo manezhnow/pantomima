@@ -6,8 +6,8 @@ use pantomima_protocol::{ActionResult, ActionRoute, Effect, ElementInfo, Rect, S
 use uiautomation::core::UICacheRequest;
 use uiautomation::inputs::Keyboard;
 use uiautomation::patterns::{
-    UIExpandCollapsePattern, UIInvokePattern, UIRangeValuePattern, UISelectionItemPattern, UITogglePattern,
-    UIValuePattern,
+    UIExpandCollapsePattern, UIInvokePattern, UIRangeValuePattern, UIScrollItemPattern, UISelectionItemPattern,
+    UITogglePattern, UIValuePattern,
 };
 use uiautomation::types::{ControlType, ExpandCollapseState, Point, TreeScope, UIProperty};
 use uiautomation::variants::Value;
@@ -41,6 +41,9 @@ const CHECKBOX: i32 = 50002;
 const COMBOBOX: i32 = 50003;
 const MENU_ITEM: i32 = 50011;
 const SLIDER: i32 = 50015;
+/// List, tree and data grid items: Invoke on them is a double click (7-Zip opens the file,
+/// regedit expands the key), so a click selects them like a single click does.
+const ITEMS: &[i32] = &[50007, 50024, 50029];
 
 /// How long to wait for a selection, value or expand state to change after an action.
 const SETTLE_TIMEOUT: Duration = Duration::from_millis(1000);
@@ -679,7 +682,19 @@ impl Backend for UiaBackend {
             Action::Click => {
                 // Checkboxes toggle; some (WinForms through the MSAA proxy) also expose
                 // Invoke, which gives no way to confirm the result.
-                let is_checkbox = cached_i32(&e, UIProperty::ControlType) == Some(CHECKBOX);
+                let control_type = cached_i32(&e, UIProperty::ControlType);
+                let is_checkbox = control_type == Some(CHECKBOX);
+                if control_type.is_some_and(|t| ITEMS.contains(&t)) {
+                    if let Ok(p) = e.get_pattern::<UISelectionItemPattern>() {
+                        p.select().map_err(err)?;
+                        let _ = e.set_focus();
+                        return semantic(if p.is_selected().unwrap_or(false) {
+                            Effect::Confirmed
+                        } else {
+                            Effect::Unverifiable
+                        });
+                    }
+                }
                 if !is_checkbox {
                     if let Ok(p) = e.get_pattern::<UIInvokePattern>() {
                         p.invoke().map_err(err)?;
@@ -783,6 +798,18 @@ impl Backend for UiaBackend {
                 }
             }
         }
+    }
+
+    /// ScrollItemPattern.ScrollIntoView, which list, tree and grid items (also Win32 ones) have.
+    fn scroll_into_view(&mut self, node: &NodeId) -> Result<(), BackendError> {
+        let e = self.element(node)?.clone();
+        self.last_action = Instant::now();
+        let p = e.get_pattern::<UIScrollItemPattern>().map_err(|_| {
+            BackendError::Unsupported(
+                "this element has no ScrollItem pattern, so it cannot be scrolled into view".into(),
+            )
+        })?;
+        p.scroll_into_view().map_err(err)
     }
 
     /// PrintWindow of the element's top-level window, cut to the element's bounds (for a

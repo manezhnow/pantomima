@@ -94,8 +94,11 @@ pub enum BackendError {
         options: Vec<String>,
     },
     /// The element exists but cannot take this action, for example a pointer click
-    /// on an element that is off-screen or covered.
+    /// on an element that is covered.
     NotActionable(String),
+    /// Like `NotActionable`, because the element is scrolled out of view or off every
+    /// screen. The engine scrolls it into view and tries once more.
+    OffScreen(String),
     Other(String),
 }
 
@@ -107,7 +110,7 @@ impl std::fmt::Display for BackendError {
             BackendError::NoSuchOption { option, options } => {
                 write!(f, "no option named `{option}`; options are {options:?}")
             }
-            BackendError::NotActionable(m) => write!(f, "{m}"),
+            BackendError::NotActionable(m) | BackendError::OffScreen(m) => write!(f, "{m}"),
             BackendError::Other(m) => write!(f, "{m}"),
         }
     }
@@ -155,6 +158,14 @@ pub trait Backend: Send {
     /// element with no accessibility action falls back to pointer input at the
     /// centre of its bounds (see [`crate::pointer`]).
     fn perform(&mut self, node: &NodeId, action: &Action) -> Result<ActionResult, BackendError>;
+
+    /// Scroll the containers around the element so that it is in view (UIA ScrollItem,
+    /// AXScrollToVisible, AT-SPI ScrollTo). The engine calls this before an action on an element
+    /// that is not visible, or whose pointer target is off-screen.
+    fn scroll_into_view(&mut self, node: &NodeId) -> Result<(), BackendError> {
+        let _ = node;
+        Err(BackendError::Unsupported(format!("the {} backend cannot scroll elements into view yet", self.name())))
+    }
 
     /// Capture the element's pixels, or its whole window for `CaptureKind::Window` (the engine
     /// only asks that for top-level elements).
