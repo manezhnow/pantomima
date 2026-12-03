@@ -433,16 +433,22 @@ impl Session {
     /// Matching descendants of `scopes`, or of the whole desktop (roots
     /// included) when `scopes` is `None`. Tree order, no duplicates.
     /// Top-level elements that pass `keep`, without walking any subtree.
+    /// The top-level elements `keep` accepts. Hidden ones are left out when a visible one
+    /// matches too: apps keep invisible top-level windows around (the Store Notepad and
+    /// Character Map on Windows 11), and `app=<pid>` means the one the user sees.
     fn top_level(&mut self, keep: impl Fn(&ElementInfo) -> bool) -> Result<Vec<NodeId>, EngineError> {
         let mut out = Vec::new();
         for root in self.backend.roots()? {
             match self.backend.info(&root) {
-                Ok(info) if keep(&info) => out.push(root),
+                Ok(info) if keep(&info) => out.push((root, info.states.visible)),
                 Ok(_) | Err(BackendError::Gone) => {}
                 Err(e) => return Err(e.into()),
             }
         }
-        Ok(out)
+        if out.iter().any(|(_, visible)| *visible) {
+            out.retain(|(_, visible)| *visible);
+        }
+        Ok(out.into_iter().map(|(n, _)| n).collect())
     }
 
     fn find_matching(&mut self, part: &Part, scopes: Option<Vec<NodeId>>) -> Result<Vec<NodeId>, EngineError> {

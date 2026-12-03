@@ -13,6 +13,9 @@ use pantomima_core::{EngineError, Session};
 use pantomima_protocol::{Closed, ElementInfo, ErrorKind, LaunchParams, Launched};
 
 const POLL: Duration = Duration::from_millis(100);
+/// How long a launcher that is still running may show no window before a new window of
+/// another process, titled after the program, is taken for its hand-off.
+const HAND_OFF_AFTER: Duration = Duration::from_secs(3);
 
 #[derive(Default)]
 pub struct Apps {
@@ -42,11 +45,16 @@ impl Apps {
         let pid = child.id();
 
         let window = if wait {
-            match wait_for_window(session, &mut child, &before, timeout) {
+            match wait_for_window(session, &mut child, &before, &program_stem(&p.path), timeout) {
                 // The launcher handed off to another process (calc.exe on Windows starts the
                 // Store Calculator): that one is not ours to close.
                 Ok(w) if w.pid.is_some_and(|other| other != pid) => {
-                    let _ = child.wait();
+                    // A launcher that is still up stays the driver's, to stop at shutdown.
+                    if child.try_wait().ok().flatten().is_none() && !p.detach {
+                        self.owned.insert(pid, child);
+                    } else {
+                        let _ = child.wait();
+                    }
                     let pid = w.pid.unwrap_or(pid);
                     return Ok(Launched { pid, window: Some(w) });
                 }
@@ -124,6 +132,14 @@ impl Drop for Apps {
     }
 }
 
+/// The program's file name without folder or extension, in lower case: `notepad` for
+/// `C:\\Windows\\notepad.exe`.
+fn program_stem(path: &str) -> String {
+    let name = path.rsplit(['/', '\\']).next().unwrap_or(path);
+    let stem = name.split('.').next().unwrap_or(name);
+    stem.to_lowercase()
+}
+
 /// A window by its process, title and place: what tells a new window from one that was
 /// already shown.
 fn window_key(w: &ElementInfo) -> String {
@@ -139,10 +155,12 @@ fn wait_for_window(
     session: &mut Session,
     child: &mut Child,
     before: &HashSet<String>,
+    stem: &str,
     timeout: Duration,
 ) -> Result<ElementInfo, EngineError> {
     let pid = child.id();
-    let deadline = Instant::now() + timeout;
+    let started = Instant::now();
+    let deadline = started + timeout;
     let mut exited = None;
     loop {
         if exited.is_none() {
@@ -154,16 +172,25 @@ fn wait_for_window(
         // A backend hiccup while the app starts up is not fatal; keep polling.
         if let Ok(windows) = session.windows() {
             let visible = windows.into_iter().filter(|w| w.states.visible);
+            let (own, new): (Vec<ElementInfo>, Vec<ElementInfo>) = visible
+                .filter(|w| w.pid == Some(pid) || !before.contains(&window_key(w)))
+                .partition(|w| w.pid == Some(pid));
+            let old_pids: HashSet<&str> = before.iter().filter_map(|k| k.split(' ').next()).collect();
+            let fresh = |w: &&ElementInfo| !old_pids.contains(format!("{:?}", w.pid).as_str());
+            let named = |w: &&ElementInfo| !stem.is_empty() && w.name.to_lowercase().contains(stem);
             let found = match exited {
-                None => visible.into_iter().find(|w| w.pid == Some(pid)),
-                Some(_) => {
-                    let new: Vec<ElementInfo> = visible
-                        .filter(|w| w.pid.is_some_and(|p| p != pid) && !before.contains(&window_key(w)))
-                        .collect();
-                    let old_pids: HashSet<&str> = before.iter().filter_map(|k| k.split(' ').next()).collect();
-                    let fresh = |w: &ElementInfo| !old_pids.contains(format!("{:?}", w.pid).as_str());
-                    new.iter().find(|w| fresh(w)).or(new.first()).cloned()
-                }
+                None if !own.is_empty() => own.into_iter().next(),
+                // A launcher that stays up while another process opens the window (the
+                // Store Notepad's first start): after a while, take a new window of a new
+                // process whose title names the program.
+                None if started.elapsed() >= HAND_OFF_AFTER => new.iter().find(|w| fresh(w) && named(w)).cloned(),
+                None => None,
+                Some(_) => new
+                    .iter()
+                    .find(|w| fresh(w) && named(w))
+                    .or_else(|| new.iter().find(fresh))
+                    .or(new.first())
+                    .cloned(),
             };
             if let Some(w) = found {
                 return Ok(w);
@@ -191,6 +218,14 @@ fn exited_early(status: std::process::ExitStatus) -> EngineError {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn program_stems() {
+        assert_eq!(program_stem("notepad.exe"), "notepad");
+        assert_eq!(program_stem(r"C:\Windows\System32\calc.exe"), "calc");
+        assert_eq!(program_stem("/usr/bin/gnome-calculator"), "gnome-calculator");
+        assert_eq!(program_stem("/System/Applications/TextEdit.app"), "textedit");
+    }
 
     #[test]
     fn runs_the_executable_inside_an_app_bundle() {

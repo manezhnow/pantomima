@@ -63,8 +63,11 @@ the Notepad that is already running): the driver then waits for a top-level wind
 not shown before the launch (by process, title and place), preferring one of a process that
 showed none, and returns that window's process `pid`. It is not the driver's, so `app.close`
 cannot stop it, and the result does not say so yet. Any other app that opens a window during
-the wait, such as an updater, could be taken for it. A hand-off that opens no new window (a
-tab in an existing one) fails once `timeoutMs` runs out; `windows.list` finds the window. A macOS app bundle path
+the wait, such as an updater, could be taken for it. A launcher that stays up
+while another process opens the window (the Store Notepad's first start) is handled the same
+way after 3 s, but only for a new process whose window title contains the program's name
+(`notepad` for `notepad.exe`). A hand-off that opens no new window (a tab in an existing
+one) fails once `timeoutMs` runs out; `windows.list` finds the window. A macOS app bundle path
 (`/System/Applications/TextEdit.app`) runs the executable inside it, named by its Info.plist
 `CFBundleExecutable`, so the driver owns the process.
 
@@ -243,7 +246,9 @@ role=window[pid=4242]                 elements owned by one process
 ```
 
 `ref=`, `window=` and `app=` must come first in a selector. `window=` and `app=` only
-check top-level elements, so they are much cheaper than `role=window[name=...]`, which
+check top-level elements, and leave out hidden ones when a visible one matches too (apps
+keep invisible top-level windows around, such as the Store Notepad and Character Map on
+Windows 11), so they are much cheaper than `role=window[name=...]`, which
 searches every subtree. Modal and owned dialogs count as top-level everywhere: on Windows,
 where UI Automation puts an owned dialog (Font, Save As, "Save changes?") under its owner
 window, it is listed both there and among the top-level windows, just before its owner.
