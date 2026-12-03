@@ -243,13 +243,14 @@ await run.scenario('zenity-big-list', async () => {
   await run.step('scroll until item 750 shows, then click it', async () => {
     const list = win.getByRole('list').first();
     const t0 = performance.now();
-    // About one row per notch in GTK 4, three in GTK 3.
-    for (let notches = 0; notches < 1500; notches += 25) {
+    // 0.7 to 1 row per notch in GTK 4, three in GTK 3: steps of 10 never skip past the
+    // 13 to 16 rows on screen.
+    for (let notches = 0; notches < 1500; notches += 10) {
       if ((await win.getByText('item 750', { exact: true }).count()) > 0) {
         const r = await win.getByText('item 750', { exact: true }).first().click();
         return `after ${notches} notches and ${Math.round(performance.now() - t0)} ms: ${r.route}, ${r.effect}`;
       }
-      await list.scroll({ deltaY: 25 });
+      await list.scroll({ deltaY: 10 });
     }
     throw new Error('item 750 never showed up');
   });
