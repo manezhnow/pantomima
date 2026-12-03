@@ -108,6 +108,9 @@ pub struct AxBackend {
     info_attrs: CFArray<CFString>,
     recorder: Option<crate::record::Recorder>,
     recorded: crate::record::Shared,
+    /// The app (pid) of each top-level window the last `roots` saw: its children end with the
+    /// app's menu bar.
+    window_apps: HashMap<NodeId, pid_t>,
 }
 
 /// Attributes `info` reads, fetched together with AXUIElementCopyMultipleAttributeValues.
@@ -236,6 +239,7 @@ impl AxBackend {
             info_attrs: CFArray::from_CFTypes(&names),
             recorder: None,
             recorded: Default::default(),
+            window_apps: HashMap::new(),
         })
     }
 
@@ -486,18 +490,26 @@ impl Backend for AxBackend {
 
     fn roots(&mut self) -> Result<Vec<NodeId>, BackendError> {
         let mut out = Vec::new();
+        self.window_apps.clear();
         for pid in Self::window_owner_pids() {
             let app = AXUIElement::application(pid);
             let _ = app.set_messaging_timeout(MESSAGING_TIMEOUT);
             if let Ok(windows) = app.attribute(&AXAttribute::windows()) {
                 for w in windows.iter() {
-                    out.push(self.remember(w.clone()));
+                    let node = self.remember(w.clone());
+                    self.window_apps.insert(node.clone(), pid);
+                    out.push(node);
                 }
             }
         }
         Ok(out)
     }
 
+    /// A top-level window's children end with its app's menu bar. On macOS the menu bar
+    /// belongs to the application element, not to a window, so without this
+    /// `app=<pid> >> role=menuitem[name="Format"]` would find nothing. With several windows the
+    /// bar is under each, as the same element, so a query still finds it once. It is visible
+    /// only while its app is frontmost, as on screen.
     fn children(&mut self, node: &NodeId) -> Result<Vec<NodeId>, BackendError> {
         let kids = match self.element(node)?.attribute(&AXAttribute::children()) {
             Ok(k) => k,
@@ -506,7 +518,16 @@ impl Backend for AxBackend {
             Err(e) => return Err(err(e)),
         };
         let kids: Vec<AXUIElement> = kids.iter().map(|k| k.clone()).collect();
-        Ok(kids.into_iter().map(|k| self.remember(k)).collect())
+        let mut out: Vec<NodeId> = kids.into_iter().map(|k| self.remember(k)).collect();
+        if let Some(pid) = self.window_apps.get(node).copied() {
+            let app = AXUIElement::application(pid);
+            let _ = app.set_messaging_timeout(MESSAGING_TIMEOUT);
+            let menu_bar = AXAttribute::new(&CFString::from_static_string("AXMenuBar"));
+            if let Some(bar) = app.attribute(&menu_bar).ok().and_then(|v| v.downcast::<AXUIElement>()) {
+                out.push(self.remember(bar));
+            }
+        }
+        Ok(out)
     }
 
     fn info(&mut self, node: &NodeId) -> Result<ElementInfo, BackendError> {
@@ -537,7 +558,17 @@ impl Backend for AxBackend {
             Role::Slider | Role::Progressbar => value_float.map(format_number),
             _ => None,
         };
-        let visible = role != Role::Window || !attrs.bool(MINIMIZED).unwrap_or(false);
+        let visible = match role {
+            Role::Window => !attrs.bool(MINIMIZED).unwrap_or(false),
+            // Every app has a menu bar; only the frontmost app's is on screen.
+            Role::Menubar => element_pid(e).is_none_or(|pid| {
+                AXUIElement::application(pid as pid_t)
+                    .attribute(&AXAttribute::frontmost())
+                    .map(bool::from)
+                    .unwrap_or(true)
+            }),
+            _ => true,
+        };
         let bounds = match (
             attrs.ax_value::<Point>(POSITION, kAXValueTypeCGPoint),
             attrs.ax_value::<Size>(SIZE, kAXValueTypeCGSize),

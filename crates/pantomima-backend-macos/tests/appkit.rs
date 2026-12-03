@@ -221,6 +221,24 @@ fn opens_menus_and_clicks_items() {
 }
 
 #[test]
+fn clicks_items_in_the_menu_bar() {
+    if !enabled() {
+        return;
+    }
+    let (app, mut s) = start();
+    let pid = app.child.id();
+    // The menu bar hangs off the application, not the window; it is listed under the window.
+    let format = format!(r#"app={pid} >> role=menuitem[name="Format"]"#);
+    assert_eq!(s.count(&format).unwrap(), 1, "{:?}", s.windows().unwrap());
+    assert!(s.windows().unwrap().iter().all(|w| w.role != pantomima_protocol::Role::Menubar));
+    // `app=` still names the one window, as App.window() expects.
+    assert_eq!(s.count(&format!("app={pid}")).unwrap(), 1);
+    let item = format!(r#"app={pid} >> role=menuitem[name="Make Plain Text"]"#);
+    s.act(&item, &Action::Click, T).unwrap();
+    s.wait_for(&within(r#"text="Menu: Make Plain Text""#), WaitState::Visible, T).unwrap();
+}
+
+#[test]
 fn sets_slider_values() {
     if !enabled() {
         return;
