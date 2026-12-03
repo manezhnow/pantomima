@@ -120,6 +120,12 @@ apps the driver reads window extents and adds where the window's content starts 
 from X11 (`_NET_WM_PID` and the title pick the window, `_GTK_FRAME_EXTENTS` the shadow). Under
 Wayland that is not known, and GTK 4 bounds stay relative to the window.
 
+On Linux a showing menu item (`menu item`, `check menu item`, `radio menu item`) is clicked
+with the pointer (`foreground_input`), not with its AT-SPI action: GTK 3 runs the command
+inside the action call, so a command that opens a modal dialog (File > Save As...) blocked the
+call and left the app answering no AT-SPI call until the dialog closed. A hidden menu item, or
+one without bounds, still uses its action.
+
 ### Pointer gestures
 
 Some gestures only a pointer can make, so these always use pointer input at the centre of

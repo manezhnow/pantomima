@@ -57,6 +57,11 @@ const CLICK_ACTIONS: &[&str] = &["click", "press", "activate", "toggle", "jump",
 /// Action names, in order of preference, that open or close an expandable element.
 const EXPAND_ACTIONS: &[&str] = &["expand or contract", "expand or collapse", "toggle", "activate"];
 
+/// Menu entries that run a command. GTK 3 runs their command inside DoAction, so one that
+/// opens a modal dialog (File > Save As...) never answers, and the app stops answering every
+/// AT-SPI call until the dialog closes. A showing one is clicked with the pointer instead.
+const MENU_ITEMS: &[&str] = &["menu item", "check menu item", "radio menu item"];
+
 /// Roles whose popup (a combobox's menu, a menu's items) is their first child:
 /// they are expanded while that child is showing.
 const POPUP_OWNERS: &[&str] = &["combo box", "menu"];
@@ -695,6 +700,24 @@ impl AtspiBackend {
         })
     }
 
+    /// Click a showing menu item with the pointer, as a person would, so that a command that
+    /// opens a modal dialog does not block the app's accessibility bridge (see `MENU_ITEMS`).
+    /// `None` when this is not a showing menu item with bounds: the caller uses its action.
+    ///
+    /// The window check of `pointer_target` is skipped: a menu pops up outside its window.
+    fn click_menu_item(&mut self, node: &NodeId) -> Option<Result<ActionResult, BackendError>> {
+        if !MENU_ITEMS.contains(&self.role_name(node).ok()?.as_str()) {
+            return None;
+        }
+        let info = self.fresh_info(node).ok()?;
+        let b = info.bounds.filter(|b| info.states.visible && b.width > 0.0 && b.height > 0.0)?;
+        let (x, y) = ((b.x + b.width / 2.0).round() as i32, (b.y + b.height / 2.0).round() as i32);
+        Some(
+            self.mouse_event(x, y, "b1c")
+                .map(|()| ActionResult { route: ActionRoute::ForegroundInput, effect: Effect::Unverifiable }),
+        )
+    }
+
     /// Click the centre of an element that has no AT-SPI action.
     fn pointer_click(&mut self, node: &NodeId) -> Result<ActionResult, BackendError> {
         self.pointer(node, &Pointer::Click { button: MouseButton::Left, count: 1 })
@@ -861,6 +884,9 @@ impl Backend for AtspiBackend {
         self.last_action = Instant::now();
         match action {
             Action::Click => {
+                if let Some(result) = self.click_menu_item(node) {
+                    return result;
+                }
                 let Some(index) = self.click_action(node)? else {
                     return self.pointer_click(node);
                 };
