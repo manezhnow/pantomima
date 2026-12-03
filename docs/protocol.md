@@ -125,8 +125,7 @@ off-screen (on Linux: outside its window), or a hit test finds another element o
 On Windows a click on a list, tree or grid item that can be selected selects it (and focuses
 it), like a single click, instead of invoking it: Invoke on those is a double click, which
 opens the file in 7-Zip or Explorer. On Linux a click on a table row whose parent has the
-AT-SPI Selection interface selects it the same way: a row on screen is clicked with the
-pointer (`foreground_input`), one off screen is selected through Selection.
+AT-SPI Selection interface selects it the same way, through Selection.
 
 On Linux, `locator.select` uses the parent's AT-SPI Selection. A GTK 4 list view selects by
 the row's place in its whole model, so a row scrolled into view would select another one:
