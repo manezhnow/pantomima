@@ -103,6 +103,12 @@ await run.scenario('notepad', async () => {
   await run.step('the title shows the file name', () => win.name(), {
     expect: (t) => (t?.includes('note') ? undefined : `title is ${JSON.stringify(t)}`),
   });
+  // Actions name their elements when they are read, so read them while Notepad is open;
+  // after it closes, its elements are gone and their actions are dropped.
+  const recorded = await desktop.recordedActions().catch((e) => {
+    run.note(`could not read recorded actions: ${e.message}`);
+    return [];
+  });
   await run.step('change the text, then close the window', async () => {
     await editor.fill('changed');
     return win.getByRole('button', { name: 'Close', exact: true }).first().click();
@@ -121,11 +127,11 @@ await run.scenario('notepad', async () => {
   if (asked === 'shown') await run.step("click Don't Save", () => prompt.getByRole('button', { name: "Don't Save" }).first().click());
   await run.step('Notepad exits', () => win.waitFor({ state: 'detached', timeout: 5000 }).then(() => 'gone'));
   await run.step('the recorder saw our actions', async () => {
-    const actions = await desktop.recordedActions();
+    const actions = [...recorded, ...(await desktop.recordedActions())];
     await desktop.stopRecording();
     run.save('notepad.recorded.json', JSON.stringify(actions, null, 2));
     return `${actions.length} actions: ${actions.map((a) => `${a.action} ${a.selector}`).join('; ')}`;
-  });
+  }, { expect: (v) => (v?.startsWith('0 ') ? 'recorded nothing' : undefined) });
   await app.close().catch(() => {});
 });
 
