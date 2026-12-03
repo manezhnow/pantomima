@@ -114,14 +114,18 @@ fn e2_app_that_does_not_answer() {
         let count = s.count(WINDOW);
         let count_ms = t.elapsed().as_millis();
         let t = Instant::now();
+        let count2 = s.count(WINDOW);
+        let count2_ms = t.elapsed().as_millis();
+        let t = Instant::now();
         let info = s.info(&within(r#"role=button[name="Open window"]"#), Duration::from_millis(500));
         let info_ms = t.elapsed().as_millis();
         let t = Instant::now();
         let wait = s.wait_for(&within(r#"text="Recovered""#), WaitState::Visible, Duration::from_secs(10));
         let wait_ms = t.elapsed().as_millis();
         println!(
-            r#"EXP {{"exp":"E2","run":{run},"count_during_hang":{{{},"ms":{count_ms}}},"info_during_hang":{{{},"ms":{info_ms}}},"wait_past_hang":{{{},"ms":{wait_ms}}}}}"#,
+            r#"EXP {{"exp":"E2","run":{run},"count_during_hang":{{{},"ms":{count_ms}}},"count_again":{{{},"ms":{count2_ms}}},"info_during_hang":{{{},"ms":{info_ms}}},"wait_past_hang":{{{},"ms":{wait_ms}}}}}"#,
             outcome(&count),
+            outcome(&count2),
             outcome(&info.map(|i| i.name)),
             outcome(&wait)
         );
