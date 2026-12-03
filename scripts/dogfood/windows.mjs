@@ -79,6 +79,13 @@ await run.scenario('notepad', async () => {
   );
   await run.step('click Select All in the context menu', () => desktop.getByRole('menuitem', { name: 'Select All' }).first().click());
   await run.step('press Mod+S for Save As', () => editor.press('Mod+S'));
+  // With formatting on, the Store Notepad first asks, inside its window, whether to keep it
+  // as Markdown.
+  const asText = win.getByRole('button', { name: 'Save as text file', exact: true });
+  for (let i = 0; i < 10 && (await asText.count()) === 0; i++) await sleep(200);
+  if ((await asText.count()) > 0) {
+    await run.step('save as a text file (the formatting prompt)', () => asText.first().click());
+  }
   // "Save As" in the classic Notepad, "Save as" in the Store one.
   const save = desktop.locator('window~="Save as"');
   await run.step('the Save As dialog opens', () => save.waitFor({ timeout: 5000 }).then(() => 'open'));
@@ -97,9 +104,18 @@ await run.scenario('notepad', async () => {
     await editor.fill('changed');
     return win.getByRole('button', { name: 'Close', exact: true }).first().click();
   });
+  // The classic Notepad asks about unsaved changes; the Store one keeps them in its
+  // session and closes.
   const prompt = desktop.locator('window="Notepad"');
-  await run.step('the unsaved-changes prompt appears', () => prompt.waitFor({ timeout: 5000 }).then(() => 'shown'));
-  await run.step("click Don't Save", () => prompt.getByRole('button', { name: "Don't Save" }).first().click());
+  const asked = await run.step('the unsaved-changes prompt appears', async () => {
+    for (let i = 0; i < 25; i++) {
+      if ((await prompt.count()) > 0) return 'shown';
+      if ((await win.count()) === 0) return 'closed without asking';
+      await sleep(200);
+    }
+    throw new Error('no prompt, and Notepad is still open');
+  });
+  if (asked === 'shown') await run.step("click Don't Save", () => prompt.getByRole('button', { name: "Don't Save" }).first().click());
   await run.step('Notepad exits', () => win.waitFor({ state: 'detached', timeout: 5000 }).then(() => 'gone'));
   await run.step('the recorder saw our actions', async () => {
     const actions = await desktop.recordedActions();
