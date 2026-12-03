@@ -20,8 +20,9 @@ const PROPERTIES: &str = "org.freedesktop.DBus.Properties";
 const DEVICE_EVENT_CONTROLLER: &str = "org.a11y.atspi.DeviceEventController";
 const DEVICE_EVENT_CONTROLLER_PATH: &str = "/org/a11y/atspi/registry/deviceeventcontroller";
 const NULL_PATH: &str = "/org/a11y/atspi/null";
-/// AT-SPI coordinate type for screen coordinates.
+/// AT-SPI coordinate types.
 const SCREEN_COORDS: u32 = 0;
+const WINDOW_COORDS: u32 = 1;
 /// Deeper than any real widget tree; stops a cycle in a broken tree.
 const MAX_DEPTH: usize = 64;
 
@@ -82,8 +83,15 @@ pub struct AtspiBackend {
     pids: std::collections::HashMap<String, Option<u32>>,
     address: String,
     recorder: Option<crate::record::Recorder>,
-    /// The X server, connected on the first screenshot.
+    /// The X server, connected on the first screenshot or GTK 4 window.
     screen: Option<crate::x11::Screen>,
+    /// Apps (by bus name) whose screen extents are useless: GTK 4 answers (0, 0) for every
+    /// element, so their window extents are read and moved by the window's place on screen.
+    window_relative: std::collections::HashMap<String, bool>,
+    /// The top-level window of each node a walk reached, for GTK 4 apps.
+    top_levels: std::collections::HashMap<NodeId, NodeId>,
+    /// Where each GTK 4 window's content starts on screen, read from X11.
+    origins: std::collections::HashMap<NodeId, (Instant, Option<(f64, f64)>)>,
 }
 
 /// A node is the D-Bus name of the app that owns it plus its object path.
@@ -136,6 +144,9 @@ impl AtspiBackend {
             address,
             recorder: None,
             screen: None,
+            window_relative: Default::default(),
+            top_levels: Default::default(),
+            origins: Default::default(),
         })
     }
 
@@ -208,6 +219,10 @@ impl AtspiBackend {
         node: &NodeId,
         known: Option<Vec<String>>,
     ) -> Result<(ElementInfo, Vec<String>), BackendError> {
+        let coords = match split(node) {
+            Ok((bus, _)) if self.window_relative.get(bus) == Some(&true) => WINDOW_COORDS,
+            _ => SCREEN_COORDS,
+        };
         use futures_util::future::join5;
         type Props = std::collections::HashMap<String, OwnedValue>;
         let (role_name, props, state, interfaces, extents) = join5(
@@ -220,7 +235,7 @@ impl AtspiBackend {
                     None => self.call_async::<_, Vec<String>>(node, ACCESSIBLE, "GetInterfaces", &()).await,
                 }
             },
-            self.call_async::<_, (i32, i32, i32, i32)>(node, COMPONENT, "GetExtents", &(0u32,)),
+            self.call_async::<_, (i32, i32, i32, i32)>(node, COMPONENT, "GetExtents", &(coords,)),
         )
         .await;
         let role_name = role_name?;
@@ -507,6 +522,12 @@ impl AtspiBackend {
             }
         };
         info.pid = self.pid(node);
+        if let Some(b) = info.bounds.as_mut() {
+            if let Some((dx, dy)) = self.window_offset(node, info.pid) {
+                b.x += dx;
+                b.y += dy;
+            }
+        }
         self.interfaces.entry(node.clone()).or_insert(interfaces);
         self.prefetched.insert(node.clone(), Prefetched { info: info.clone(), fetched: Instant::now() });
         Ok(info)
@@ -536,6 +557,67 @@ impl AtspiBackend {
             send(mods, UNLOCK_MODIFIERS)?;
         }
         result
+    }
+
+    /// Whether the app owning `node` reports extents relative to its window (GTK 4), asked of
+    /// its Application interface once per app.
+    fn note_toolkit(&mut self, node: &NodeId) {
+        let Ok((bus, _)) = split(node) else { return };
+        if self.window_relative.contains_key(bus) {
+            return;
+        }
+        let app = node_id(bus, ROOT_PATH);
+        let prop = |name: &str| {
+            self.call::<_, OwnedValue>(&app, PROPERTIES, "Get", &("org.a11y.atspi.Application", name))
+                .ok()
+                .and_then(|v| String::try_from(v).ok())
+                .unwrap_or_default()
+        };
+        let gtk4 = prop("ToolkitName").eq_ignore_ascii_case("gtk") && prop("Version").starts_with("4.");
+        self.window_relative.insert(bus.to_string(), gtk4);
+    }
+
+    /// What to add to window extents of `node` to get screen coordinates: `None` for apps
+    /// that report screen extents, or when the window cannot be found on X11 (Wayland).
+    fn window_offset(&mut self, node: &NodeId, pid: Option<u32>) -> Option<(f64, f64)> {
+        let (bus, _) = split(node).ok()?;
+        if self.window_relative.get(bus) != Some(&true) {
+            return None;
+        }
+        let window = match self.top_levels.get(node) {
+            Some(w) => w.clone(),
+            None => {
+                let w = self.top_level(node);
+                self.top_levels.insert(node.clone(), w.clone());
+                w
+            }
+        };
+        if let Some((at, origin)) = self.origins.get(&window) {
+            if at.elapsed() < CACHE_TTL && *at > self.last_action {
+                return *origin;
+            }
+        }
+        let origin = self.find_origin(&window, pid?);
+        self.origins.insert(window, (Instant::now(), origin));
+        origin
+    }
+
+    /// The screen position of a GTK 4 window's (0, 0), from X11.
+    fn find_origin(&mut self, window: &NodeId, pid: u32) -> Option<(f64, f64)> {
+        let (x, y, w, h): (i32, i32, i32, i32) = self.call(window, COMPONENT, "GetExtents", &(WINDOW_COORDS,)).ok()?;
+        let title = self.name_of(window);
+        if self.screen.is_none() {
+            self.screen = crate::x11::Screen::connect().ok();
+        }
+        let (sx, sy) = self.screen.as_ref()?.content_origin(pid, &title, (w, h))?;
+        Some((f64::from(sx - x), f64::from(sy - y)))
+    }
+
+    /// Info read now, never from the prefetch.
+    fn fresh_info(&mut self, node: &NodeId) -> Result<ElementInfo, BackendError> {
+        self.note_toolkit(node);
+        let fetched = async_io::block_on(self.fetch(node, self.interfaces.get(node).cloned()));
+        self.store(node, fetched)
     }
 
     fn children_of(&self, node: &NodeId) -> Result<Vec<NodeId>, BackendError> {
@@ -581,7 +663,7 @@ impl AtspiBackend {
     /// Where pointer input for `node` goes: the centre of its bounds, which must lie inside
     /// its window.
     fn pointer_target(&mut self, node: &NodeId) -> Result<(i32, i32), BackendError> {
-        let info = async_io::block_on(self.fetch(node, self.interfaces.get(node).cloned()))?.0;
+        let info = self.fresh_info(node)?;
         // The registry's own desktop extents are a fixed 1024x768, not the X screen, so
         // the screen check is left to the window: the point must hit inside it.
         let (x, y) = pantomima_core::pointer::click_point(info.bounds.as_ref(), &[])?;
@@ -589,8 +671,8 @@ impl AtspiBackend {
         // Only the window is checked: AT-SPI hit tests ignore z-order (a GTK overlay
         // reports the widget underneath), so they cannot tell whether something covers it.
         let window = self.top_level(node);
-        let extents: Result<(i32, i32, i32, i32), _> = self.call(&window, COMPONENT, "GetExtents", &(SCREEN_COORDS,));
-        if let Ok((wx, wy, ww, wh)) = extents {
+        if let Some(b) = self.fresh_info(&window).ok().and_then(|i| i.bounds) {
+            let (wx, wy, ww, wh) = (b.x as i32, b.y as i32, b.width as i32, b.height as i32);
             if ww > 0 && wh > 0 && (x < wx || y < wy || x >= wx + ww || y >= wy + wh) {
                 return Err(BackendError::NotActionable(format!(
                     "the element's centre ({x}, {y}) is outside its window; scroll it into view"
@@ -692,6 +774,9 @@ impl Backend for AtspiBackend {
     fn roots(&mut self) -> Result<Vec<NodeId>, BackendError> {
         // Each walk starts here: drop prefetched info no walk can use any more.
         self.prefetched.retain(|_, c| c.fetched.elapsed() < CACHE_TTL);
+        if self.top_levels.len() > 100_000 {
+            self.top_levels.clear();
+        }
         let root = node_id(REGISTRY, ROOT_PATH);
         let apps = self.children_of(&root)?;
         // Ask every app at once; a dead or hung app should not break the whole desktop.
@@ -712,6 +797,13 @@ impl Backend for AtspiBackend {
     /// asked for them reads it next, so a parent costs two round trips in total.
     fn children(&mut self, node: &NodeId) -> Result<Vec<NodeId>, BackendError> {
         let kids = self.children_of(node)?;
+        self.note_toolkit(node);
+        if self.window_relative.get(split(node)?.0) == Some(&true) {
+            let top = self.top_levels.get(node).cloned().unwrap_or_else(|| self.top_level(node));
+            for k in &kids {
+                self.top_levels.insert(k.clone(), top.clone());
+            }
+        }
         let fetched = async_io::block_on(futures_util::future::join_all(
             kids.iter().map(|k| self.fetch(k, self.interfaces.get(k).cloned())),
         ));
@@ -761,8 +853,7 @@ impl Backend for AtspiBackend {
                 return Ok(c.info.clone());
             }
         }
-        let fetched = async_io::block_on(self.fetch(node, self.interfaces.get(node).cloned()));
-        self.store(node, fetched)
+        self.fresh_info(node)
     }
 
     fn perform(&mut self, node: &NodeId, action: &Action) -> Result<ActionResult, BackendError> {
@@ -839,11 +930,13 @@ impl Backend for AtspiBackend {
     }
 
     fn capture(&mut self, node: &NodeId, _kind: CaptureKind) -> Result<Image, BackendError> {
-        let (x, y, width, height): (i32, i32, i32, i32) = self.call(node, COMPONENT, "GetExtents", &(0u32,))?;
+        let bounds = self
+            .fresh_info(node)?
+            .bounds
+            .ok_or_else(|| BackendError::NotActionable("the element reports no bounds".into()))?;
         if self.screen.is_none() {
             self.screen = Some(crate::x11::Screen::connect()?);
         }
-        let bounds = Rect { x: x as f64, y: y as f64, width: width as f64, height: height as f64 };
         self.screen.as_ref().expect("connected above").capture(bounds)
     }
 }

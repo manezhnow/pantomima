@@ -7,7 +7,7 @@
 use pantomima_core::{BackendError, Image};
 use pantomima_protocol::Rect;
 use x11rb::connection::Connection;
-use x11rb::protocol::xproto::{ConnectionExt, ImageFormat, ImageOrder};
+use x11rb::protocol::xproto::{AtomEnum, ConnectionExt, ImageFormat, ImageOrder, Window};
 use x11rb::rust_connection::RustConnection;
 
 pub struct Screen {
@@ -28,6 +28,73 @@ impl Screen {
         let (conn, screen) =
             x11rb::connect(None).map_err(|e| BackendError::Other(format!("cannot connect to the X server: {e}")))?;
         Ok(Screen { conn, screen })
+    }
+
+    /// Where the content of a top-level window of process `pid` starts on the screen: the
+    /// client window's origin plus GTK's client-side shadow (`_GTK_FRAME_EXTENTS`). Several
+    /// windows of the process are told apart by `title`, then by `size` (without the shadow).
+    pub fn content_origin(&self, pid: u32, title: &str, size: (i32, i32)) -> Option<(i32, i32)> {
+        let atom = |name: &str| self.conn.intern_atom(false, name.as_bytes()).ok()?.reply().ok().map(|r| r.atom);
+        let (pid_atom, name_atom, utf8, frame_atom) =
+            (atom("_NET_WM_PID")?, atom("_NET_WM_NAME")?, atom("UTF8_STRING")?, atom("_GTK_FRAME_EXTENTS")?);
+        let root = self.conn.setup().roots[self.screen].root;
+        let cardinals = |w: Window, prop: u32| -> Vec<u32> {
+            self.conn
+                .get_property(false, w, prop, AtomEnum::CARDINAL, 0, 4)
+                .ok()
+                .and_then(|c| c.reply().ok())
+                .and_then(|r| r.value32().map(|v| v.collect()))
+                .unwrap_or_default()
+        };
+        let mut candidates = Vec::new();
+        for w in self.client_windows(root, &atom) {
+            if cardinals(w, pid_atom).first() != Some(&pid) {
+                continue;
+            }
+            let name = self
+                .conn
+                .get_property(false, w, name_atom, utf8, 0, 1024)
+                .ok()
+                .and_then(|c| c.reply().ok())
+                .map(|r| String::from_utf8_lossy(&r.value).into_owned())
+                .unwrap_or_default();
+            let Some(geometry) = self.conn.get_geometry(w).ok().and_then(|c| c.reply().ok()) else { continue };
+            let Some(origin) = self.conn.translate_coordinates(w, root, 0, 0).ok().and_then(|c| c.reply().ok()) else {
+                continue;
+            };
+            // left, right, top, bottom
+            let frame = cardinals(w, frame_atom);
+            let f = |i: usize| frame.get(i).copied().unwrap_or(0) as i32;
+            let content = (i32::from(geometry.width) - f(0) - f(1), i32::from(geometry.height) - f(2) - f(3));
+            let at = (i32::from(origin.dst_x) + f(0), i32::from(origin.dst_y) + f(2));
+            candidates.push((name == title, content == size, at));
+        }
+        type Candidate = (bool, bool, (i32, i32));
+        let pick = |want: fn(&Candidate) -> bool| {
+            let found: Vec<_> = candidates.iter().filter(|c| want(c)).collect();
+            (found.len() == 1).then(|| found[0].2)
+        };
+        pick(|c| c.0 && c.1).or_else(|| pick(|c| c.0)).or_else(|| pick(|c| c.1)).or_else(|| pick(|_| true))
+    }
+
+    /// Top-level client windows: the window manager's `_NET_CLIENT_LIST`, or without one, the
+    /// root's children and their children (a reparenting window manager's frames).
+    fn client_windows(&self, root: Window, atom: &impl Fn(&str) -> Option<u32>) -> Vec<Window> {
+        let listed = atom("_NET_CLIENT_LIST").and_then(|list| {
+            let reply = self.conn.get_property(false, root, list, AtomEnum::WINDOW, 0, 4096).ok()?.reply().ok()?;
+            let windows: Vec<Window> = reply.value32()?.collect();
+            (!windows.is_empty()).then_some(windows)
+        });
+        if let Some(windows) = listed {
+            return windows;
+        }
+        let children = |w: Window| self.conn.query_tree(w).ok().and_then(|c| c.reply().ok()).map(|r| r.children);
+        let top = children(root).unwrap_or_default();
+        let mut out = top.clone();
+        for w in top {
+            out.extend(children(w).unwrap_or_default());
+        }
+        out
     }
 
     /// The pixels of `bounds` (screen coordinates), cut down to the part on the screen.

@@ -115,6 +115,11 @@ UIA ScrollItem, AXScrollToVisible or AT-SPI `Component.ScrollTo`. An element the
 cannot scroll fails as before. Items a virtualized list has not created yet are not in the
 tree at all, so they are still not found.
 
+On Linux, GTK 4 answers AT-SPI screen extents with (0, 0) for every element, so for GTK 4
+apps the driver reads window extents and adds where the window's content starts on screen,
+from X11 (`_NET_WM_PID` and the title pick the window, `_GTK_FRAME_EXTENTS` the shadow). Under
+Wayland that is not known, and GTK 4 bounds stay relative to the window.
+
 ### Pointer gestures
 
 Some gestures only a pointer can make, so these always use pointer input at the centre of
