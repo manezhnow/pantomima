@@ -43,6 +43,24 @@ describe('pantomima CLI', () => {
     assert.deepEqual(JSON.parse(text), { route: 'semantic', effect: 'confirmed' });
   });
 
+  it('pointer commands report pointer input', async () => {
+    const pointer = { route: 'foreground_input', effect: 'unverifiable' };
+    for (const args of [
+      ['hover', 'testid=save'],
+      ['dblclick', 'testid=save'],
+      ['click', 'testid=save', '--button', 'right'],
+      ['click', 'testid=save', '--count', '2'],
+      ['scroll', 'testid=save', 'down', '3'],
+      ['scroll', 'testid=save', 'left'],
+      ['drag', 'testid=save', 'testid=editor'],
+    ]) {
+      const { text } = await capture([...args, '--json']);
+      assert.deepEqual(JSON.parse(text), pointer, args.join(' '));
+    }
+    await assert.rejects(capture(['scroll', 'testid=save', 'sideways']), /usage: pantomima scroll/);
+    await assert.rejects(capture(['click', 'testid=save', '--button', 'back']), /unknown button/);
+  });
+
   it('count works on selectors', async () => {
     const { text } = await capture(['count', 'role=button']);
     assert.equal(text, '5');

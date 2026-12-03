@@ -1,6 +1,6 @@
 use std::time::{Duration, Instant};
 
-use pantomima_core::{Action, Backend, BackendError, CaptureKind, Image, NodeId};
+use pantomima_core::{Action, Backend, BackendError, CaptureKind, Image, MouseButton, NodeId, Pointer};
 use pantomima_protocol::{ActionResult, ActionRoute, Effect, ElementInfo, Rect, Role, States};
 use zbus::blocking::Connection;
 use zbus::zvariant::{OwnedObjectPath, OwnedValue};
@@ -24,6 +24,9 @@ const NULL_PATH: &str = "/org/a11y/atspi/null";
 const SCREEN_COORDS: u32 = 0;
 /// Deeper than any real widget tree; stops a cycle in a broken tree.
 const MAX_DEPTH: usize = 64;
+
+/// Pause between the pointer moves of a drag.
+const DRAG_STEP_DELAY: Duration = Duration::from_millis(15);
 
 /// How long to wait for an element to take focus before pressing keys.
 const FOCUS_TIMEOUT: Duration = Duration::from_secs(2);
@@ -571,9 +574,9 @@ impl AtspiBackend {
         current
     }
 
-    /// Click the centre of an element that has no AT-SPI action, with a pointer event that
-    /// the registry daemon injects through XTest. The real pointer moves.
-    fn pointer_click(&mut self, node: &NodeId) -> Result<ActionResult, BackendError> {
+    /// Where pointer input for `node` goes: the centre of its bounds, which must lie inside
+    /// its window.
+    fn pointer_target(&mut self, node: &NodeId) -> Result<(i32, i32), BackendError> {
         let info = async_io::block_on(self.fetch(node, self.interfaces.get(node).cloned()))?.0;
         // The registry's own desktop extents are a fixed 1024x768, not the X screen, so
         // the screen check is left to the window: the point must hit inside it.
@@ -590,16 +593,66 @@ impl AtspiBackend {
                 )));
             }
         }
+        Ok((x, y))
+    }
+
+    /// One pointer event that the registry daemon injects through XTest: `abs` moves the
+    /// pointer to (x, y); `b<n>p`, `b<n>r` and `b<n>c` move there, then press, release or
+    /// click button n. The real pointer moves.
+    fn mouse_event(&self, x: i32, y: i32, name: &str) -> Result<(), BackendError> {
         let dec = node_id(REGISTRY, DEVICE_EVENT_CONTROLLER_PATH);
-        // "b1c": press and release button 1 at (x, y).
-        self.call::<_, ()>(&dec, DEVICE_EVENT_CONTROLLER, "GenerateMouseEvent", &(x, y, "b1c")).map_err(
-            |e| match e {
-                BackendError::Gone => BackendError::Unsupported(
-                    "the AT-SPI registry cannot synthesize pointer input here (it needs X11 with XTest)".into(),
-                ),
-                other => other,
-            },
-        )?;
+        self.call::<_, ()>(&dec, DEVICE_EVENT_CONTROLLER, "GenerateMouseEvent", &(x, y, name)).map_err(|e| match e {
+            BackendError::Gone => BackendError::Unsupported(
+                "the AT-SPI registry cannot synthesize pointer input here (it needs X11 with XTest)".into(),
+            ),
+            other => other,
+        })
+    }
+
+    /// Click the centre of an element that has no AT-SPI action.
+    fn pointer_click(&mut self, node: &NodeId) -> Result<ActionResult, BackendError> {
+        self.pointer(node, &Pointer::Click { button: MouseButton::Left, count: 1 })
+    }
+
+    /// A pointer gesture at the centre of `node`, as X11 core pointer events.
+    fn pointer(&mut self, node: &NodeId, gesture: &Pointer) -> Result<ActionResult, BackendError> {
+        let (x, y) = self.pointer_target(node)?;
+        match gesture {
+            Pointer::Click { button, count } => {
+                let name = format!("b{}c", x11_button(*button));
+                for _ in 0..*count {
+                    self.mouse_event(x, y, &name)?;
+                }
+            }
+            Pointer::Hover => self.mouse_event(x, y, "abs")?,
+            Pointer::Scroll { dx, dy } => {
+                // X11 has no wheel axis: buttons 4 and 5 turn it up and down, 6 and 7 left
+                // and right, one notch per click.
+                self.mouse_event(x, y, "abs")?;
+                let notches = [(*dy, "b5c", "b4c"), (*dx, "b7c", "b6c")];
+                for (delta, forward, back) in notches {
+                    let name = if delta > 0 { forward } else { back };
+                    for _ in 0..delta.unsigned_abs() {
+                        self.mouse_event(x, y, name)?;
+                    }
+                }
+            }
+            Pointer::DragTo(to) => {
+                let (tx, ty) = self.pointer_target(to)?;
+                self.mouse_event(x, y, "b1p")?;
+                let path =
+                    pantomima_core::pointer::drag_path((f64::from(x), f64::from(y)), (f64::from(tx), f64::from(ty)));
+                let moved = path.iter().try_for_each(|(px, py)| {
+                    // Give the toolkit time to see each motion with the button down.
+                    std::thread::sleep(DRAG_STEP_DELAY);
+                    self.mouse_event(px.round() as i32, py.round() as i32, "abs")
+                });
+                std::thread::sleep(DRAG_STEP_DELAY);
+                // Release even when a move failed, so the button is never left down.
+                let released = self.mouse_event(tx, ty, "b1r");
+                moved.and(released)?;
+            }
+        }
         Ok(ActionResult { route: ActionRoute::ForegroundInput, effect: Effect::Unverifiable })
     }
 
@@ -700,6 +753,7 @@ impl Backend for AtspiBackend {
                 let effect = if ok { Effect::Unverifiable } else { Effect::SuspectedNoop };
                 Ok(ActionResult { route: ActionRoute::Semantic, effect })
             }
+            Action::Pointer(gesture) => self.pointer(node, gesture),
             Action::Fill(text) => {
                 let interfaces = self.interfaces(node);
                 if !interfaces.iter().any(|i| i == EDITABLE_TEXT) && interfaces.iter().any(|i| i == VALUE) {
@@ -756,5 +810,14 @@ impl Backend for AtspiBackend {
         }
         let bounds = Rect { x: x as f64, y: y as f64, width: width as f64, height: height as f64 };
         self.screen.as_ref().expect("connected above").capture(bounds)
+    }
+}
+
+/// X11 button numbers.
+fn x11_button(button: MouseButton) -> u8 {
+    match button {
+        MouseButton::Left => 1,
+        MouseButton::Middle => 2,
+        MouseButton::Right => 3,
     }
 }

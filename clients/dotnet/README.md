@@ -45,6 +45,10 @@ Targets .NET 10. Packages:
 - **Not in .NET yet:** the driver's `locator.select`, `locator.selectOption`, `locator.expand` and
   `locator.collapse` (lists, comboboxes, tabs and menus; see `docs/protocol.md`). Setting a slider
   works already: `FillAsync("75")`.
+- **Not here yet: pointer gestures.** The driver and the TypeScript client can hover, scroll the
+  wheel, drag, and right- or double-click (`locator.hover`, `locator.scroll`, `locator.dragTo`,
+  `locator.click` with `button` and `clickCount`; see `docs/protocol.md`). This client does not
+  wrap them yet.
 
 ## Making your app easy to find
 

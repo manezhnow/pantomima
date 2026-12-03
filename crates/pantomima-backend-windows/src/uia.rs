@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
-use pantomima_core::{Action, Backend, BackendError, CaptureKind, Image, NodeId};
+use pantomima_core::{Action, Backend, BackendError, CaptureKind, Image, MouseButton, NodeId, Pointer};
 use pantomima_protocol::{ActionResult, ActionRoute, Effect, ElementInfo, Rect, States};
 use uiautomation::core::UICacheRequest;
 use uiautomation::inputs::Keyboard;
@@ -18,8 +18,9 @@ use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CLSCTX_INPRO
 use windows::Win32::UI::Accessibility::{CUIAutomation, CUIAutomation8, IUIAutomation, IUIAutomation2};
 use windows::Win32::UI::HiDpi::{SetProcessDpiAwarenessContext, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    SendInput, INPUT, INPUT_0, INPUT_MOUSE, MOUSEEVENTF_ABSOLUTE, MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP,
-    MOUSEEVENTF_MOVE, MOUSEEVENTF_VIRTUALDESK, MOUSEINPUT, MOUSE_EVENT_FLAGS,
+    SendInput, INPUT, INPUT_0, INPUT_MOUSE, MOUSEEVENTF_ABSOLUTE, MOUSEEVENTF_HWHEEL, MOUSEEVENTF_LEFTDOWN,
+    MOUSEEVENTF_LEFTUP, MOUSEEVENTF_MIDDLEDOWN, MOUSEEVENTF_MIDDLEUP, MOUSEEVENTF_MOVE, MOUSEEVENTF_RIGHTDOWN,
+    MOUSEEVENTF_RIGHTUP, MOUSEEVENTF_VIRTUALDESK, MOUSEEVENTF_WHEEL, MOUSEINPUT, MOUSE_EVENT_FLAGS,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     GetAncestor, GetForegroundWindow, GetSystemMetrics, GA_ROOT, SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN,
@@ -46,6 +47,12 @@ const SETTLE_TIMEOUT: Duration = Duration::from_millis(1000);
 
 /// Deeper than any real UI tree; stops a walk up a broken tree.
 const MAX_DEPTH: usize = 64;
+
+/// One wheel notch (WHEEL_DELTA in WinUser.h).
+const WHEEL_DELTA: i32 = 120;
+
+/// Pause between the pointer moves of a drag.
+const DRAG_STEP_DELAY: Duration = Duration::from_millis(15);
 
 /// Every property `info` reads. Fetching them through a cache request costs one
 /// cross-process call per parent (for all of its children) instead of about
@@ -303,9 +310,9 @@ impl UiaBackend {
         chain
     }
 
-    /// Click the centre of an element that has no pattern for it, with real mouse input
-    /// (SendInput). Refuses when the centre is off-screen or another element is on top.
-    fn pointer_click(&mut self, node: &NodeId) -> Result<ActionResult, BackendError> {
+    /// Where pointer input for `node` goes: the centre of its bounds, in physical pixels.
+    /// Refuses when the centre is off-screen or another element is on top.
+    fn pointer_target(&mut self, node: &NodeId) -> Result<(i32, i32), BackendError> {
         let e = self.fresh(node)?;
         let bounds = e.get_cached_bounding_rectangle().ok().map(|r| Rect {
             x: r.get_left() as f64,
@@ -313,8 +320,7 @@ impl UiaBackend {
             width: (r.get_right() - r.get_left()) as f64,
             height: (r.get_bottom() - r.get_top()) as f64,
         });
-        let screen = virtual_screen();
-        let (x, y) = pantomima_core::pointer::click_point(bounds.as_ref(), &[screen])?;
+        let (x, y) = pantomima_core::pointer::click_point(bounds.as_ref(), &[virtual_screen()])?;
         let (x, y) = (x.floor() as i32, y.floor() as i32);
 
         use pantomima_core::pointer::{classify_hit, covered, Hit};
@@ -328,7 +334,59 @@ impl UiaBackend {
             };
             return Err(covered(&what));
         }
-        click_at(x, y, &screen)?;
+        Ok((x, y))
+    }
+
+    /// Click the centre of an element that has no pattern for it.
+    fn pointer_click(&mut self, node: &NodeId) -> Result<ActionResult, BackendError> {
+        self.pointer(node, &Pointer::Click { button: MouseButton::Left, count: 1 })
+    }
+
+    /// A pointer gesture at the centre of `node`, with real mouse input (SendInput): the
+    /// cursor moves.
+    fn pointer(&mut self, node: &NodeId, gesture: &Pointer) -> Result<ActionResult, BackendError> {
+        let (x, y) = self.pointer_target(node)?;
+        let screen = virtual_screen();
+        let to = |x: i32, y: i32| move_to(x, y, &screen);
+        match gesture {
+            Pointer::Click { button, count } => {
+                let (down, up) = button_flags(*button);
+                // One SendInput call, so no other input comes in between and the clicks are
+                // close enough in time and place to count as a double click.
+                let mut inputs = vec![to(x, y)];
+                for _ in 0..*count {
+                    inputs.push(mouse(down, 0, 0, 0));
+                    inputs.push(mouse(up, 0, 0, 0));
+                }
+                send(&inputs)?;
+            }
+            Pointer::Hover => send(&[to(x, y)])?,
+            Pointer::Scroll { dx, dy } => {
+                // One event per notch, like a real wheel. WHEEL is positive away from the
+                // user (up), HWHEEL positive to the right.
+                let mut inputs = vec![to(x, y)];
+                let notch = |delta: i32| if delta > 0 { WHEEL_DELTA } else { -WHEEL_DELTA };
+                inputs.extend((0..dy.unsigned_abs()).map(|_| mouse(MOUSEEVENTF_WHEEL, 0, 0, -notch(*dy))));
+                inputs.extend((0..dx.unsigned_abs()).map(|_| mouse(MOUSEEVENTF_HWHEEL, 0, 0, notch(*dx))));
+                send(&inputs)?;
+            }
+            Pointer::DragTo(target) => {
+                let (tx, ty) = self.pointer_target(target)?;
+                // Separate calls with pauses: the app must handle the press (and capture the
+                // mouse) before the moves, or the release may go to the window under it.
+                send(&[to(x, y), mouse(MOUSEEVENTF_LEFTDOWN, 0, 0, 0)])?;
+                let path =
+                    pantomima_core::pointer::drag_path((f64::from(x), f64::from(y)), (f64::from(tx), f64::from(ty)));
+                let moved = path.iter().try_for_each(|(px, py)| {
+                    std::thread::sleep(DRAG_STEP_DELAY);
+                    send(&[to(px.round() as i32, py.round() as i32)])
+                });
+                std::thread::sleep(DRAG_STEP_DELAY);
+                // Release even when a move failed, so the button is never left down.
+                let released = send(&[to(tx, ty), mouse(MOUSEEVENTF_LEFTUP, 0, 0, 0)]);
+                moved.and(released)?;
+            }
+        }
         Ok(ActionResult { route: ActionRoute::ForegroundInput, effect: Effect::Unverifiable })
     }
 
@@ -625,6 +683,7 @@ impl Backend for UiaBackend {
                 // No pattern: click it with the mouse, like a person would.
                 self.pointer_click(node)
             }
+            Action::Pointer(gesture) => self.pointer(node, gesture),
             Action::Fill(text) => {
                 if let Ok(p) = e.get_pattern::<UIRangeValuePattern>() {
                     let wanted: f64 = text
@@ -789,23 +848,36 @@ fn virtual_screen() -> Rect {
     }
 }
 
-/// Move the mouse to (x, y) and click the left button, in one SendInput call so no
-/// other input can come in between.
-fn click_at(x: i32, y: i32, screen: &Rect) -> Result<(), BackendError> {
+/// One mouse event. `data` is the wheel delta for wheel events.
+fn mouse(flags: MOUSE_EVENT_FLAGS, dx: i32, dy: i32, data: i32) -> INPUT {
+    INPUT {
+        r#type: INPUT_MOUSE,
+        Anonymous: INPUT_0 {
+            mi: MOUSEINPUT { dx, dy, mouseData: data as u32, dwFlags: flags, time: 0, dwExtraInfo: 0 },
+        },
+    }
+}
+
+/// Move the mouse to (x, y), in physical pixels on the virtual desktop.
+fn move_to(x: i32, y: i32, screen: &Rect) -> INPUT {
     // Absolute virtual-desktop coordinates are normalized to 0..=65535.
     let normalize =
         |v: i32, origin: f64, size: f64| (((v as f64 - origin) * 65535.0) / (size - 1.0).max(1.0)).round() as i32;
-    let event = |flags: MOUSE_EVENT_FLAGS, dx: i32, dy: i32| INPUT {
-        r#type: INPUT_MOUSE,
-        Anonymous: INPUT_0 { mi: MOUSEINPUT { dx, dy, mouseData: 0, dwFlags: flags, time: 0, dwExtraInfo: 0 } },
-    };
     let (dx, dy) = (normalize(x, screen.x, screen.width), normalize(y, screen.y, screen.height));
-    let inputs = [
-        event(MOUSEEVENTF_MOVE | MOUSEEVENTF_ABSOLUTE | MOUSEEVENTF_VIRTUALDESK, dx, dy),
-        event(MOUSEEVENTF_LEFTDOWN, 0, 0),
-        event(MOUSEEVENTF_LEFTUP, 0, 0),
-    ];
-    let sent = unsafe { SendInput(&inputs, std::mem::size_of::<INPUT>() as i32) };
+    mouse(MOUSEEVENTF_MOVE | MOUSEEVENTF_ABSOLUTE | MOUSEEVENTF_VIRTUALDESK, dx, dy, 0)
+}
+
+fn button_flags(button: MouseButton) -> (MOUSE_EVENT_FLAGS, MOUSE_EVENT_FLAGS) {
+    match button {
+        MouseButton::Left => (MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP),
+        MouseButton::Right => (MOUSEEVENTF_RIGHTDOWN, MOUSEEVENTF_RIGHTUP),
+        MouseButton::Middle => (MOUSEEVENTF_MIDDLEDOWN, MOUSEEVENTF_MIDDLEUP),
+    }
+}
+
+/// Send `inputs` in one SendInput call, so no other input comes in between.
+fn send(inputs: &[INPUT]) -> Result<(), BackendError> {
+    let sent = unsafe { SendInput(inputs, std::mem::size_of::<INPUT>() as i32) };
     if sent as usize != inputs.len() {
         return Err(BackendError::Other(format!(
             "SendInput delivered {sent} of {} mouse events; is the desktop locked, or the app elevated?",

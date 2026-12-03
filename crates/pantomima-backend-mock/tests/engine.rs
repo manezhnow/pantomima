@@ -3,7 +3,7 @@
 use std::time::{Duration, Instant};
 
 use pantomima_backend_mock::MockBackend;
-use pantomima_core::{Action, CaptureKind, InspectOptions, Session, SnapshotOptions, WaitState};
+use pantomima_core::{Action, CaptureKind, InspectOptions, MouseButton, Pointer, Session, SnapshotOptions, WaitState};
 use pantomima_protocol::{ActionRoute, Effect, ErrorKind};
 
 fn session() -> Session {
@@ -46,6 +46,37 @@ fn click_and_fill_report_route_and_effect() {
 
     s.act("role=checkbox", &Action::Click, SHORT).unwrap();
     assert_eq!(s.info("role=checkbox", T).unwrap().states.checked, Some(true));
+}
+
+#[test]
+fn pointer_gestures_wait_like_clicks_and_report_input() {
+    let mut s = session();
+    for pointer in [
+        Pointer::Hover,
+        Pointer::Click { button: MouseButton::Right, count: 1 },
+        Pointer::Click { button: MouseButton::Left, count: 2 },
+        Pointer::Scroll { dx: 0, dy: 3 },
+    ] {
+        // Publish becomes enabled after 300ms: gestures wait for it like clicks do.
+        let r = s.act(r#"role=button[name="Publish"]"#, &Action::Pointer(pointer.clone()), Duration::from_secs(2));
+        let r = r.unwrap_or_else(|e| panic!("{pointer:?}: {e:?}"));
+        assert_eq!((r.route, r.effect), (ActionRoute::ForegroundInput, Effect::Unverifiable), "{pointer:?}");
+    }
+    let e = s.act(r#"role=button[name="Cancel"]"#, &Action::Pointer(Pointer::Hover), SHORT).unwrap_err();
+    assert_eq!(e.kind, ErrorKind::NotActionable);
+}
+
+#[test]
+fn drag_needs_one_actionable_source_and_target() {
+    let mut s = session();
+    let r = s.drag(r#"role=button[name="Save"]"#, "testid=editor", SHORT).unwrap();
+    assert_eq!(r.route, ActionRoute::ForegroundInput);
+    let e = s.drag(r#"role=button[name="Save"]"#, r#"role=button[name="Cancel"]"#, SHORT).unwrap_err();
+    assert_eq!(e.kind, ErrorKind::NotActionable, "a disabled target: {e:?}");
+    let e = s.drag(r#"role=button[name="Save"]"#, "role=button", SHORT).unwrap_err();
+    assert_eq!(e.kind, ErrorKind::StrictModeViolation, "several targets: {e:?}");
+    let e = s.drag("testid=nope", "testid=editor", SHORT).unwrap_err();
+    assert_eq!(e.kind, ErrorKind::Timeout, "no source: {e:?}");
 }
 
 #[test]

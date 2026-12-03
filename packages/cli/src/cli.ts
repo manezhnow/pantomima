@@ -12,6 +12,7 @@ import {
   serveSession,
   sessionSocketPath,
   type DriverOptions,
+  type MouseButton,
   type SessionInfo,
 } from 'pantomima';
 
@@ -24,6 +25,11 @@ Commands:
   snapshot                    Print a YAML outline of the visible tree, with refs
   inspect                     Show the focused window's tree, live, with refs and selectors
   click <selector>            Click the element the selector matches
+                              (--button right|middle, --count 2 use the pointer)
+  dblclick <selector>         Double-click the element with the pointer
+  hover <selector>            Move the pointer onto the element
+  scroll <selector> <dir> [n] Turn the mouse wheel over it: up, down, left or right, n notches (default 1)
+  drag <selector> <target>    Drag the element onto the target with the pointer
   fill <selector> <text>      Replace the element's value
   press <selector> <key>      Press a key or chord such as Enter or Mod+S
   count <selector>            Count matching elements
@@ -38,6 +44,8 @@ Options:
   --once                      inspect: print once and exit (the default when not on a terminal)
   --interval <ms>             inspect: how often to refresh (default 1000)
   --timeout <ms>              Action timeout (default 5000)
+  --button <name>             click: left (default), right or middle
+  --count <n>                 click: clicks in a row, 1 to 3
   -o, --output <file>         screenshot: where to write the PNG (default screenshot.png)
   --window                    screenshot: capture the top-level window or dialog the selector matches
   --session <name>            Use this session (default: \`default\`, if it is running)
@@ -68,6 +76,8 @@ export async function run(argv: string[], out: (s: string) => void = console.log
       scope: { type: 'string' },
       depth: { type: 'string' },
       timeout: { type: 'string' },
+      button: { type: 'string' },
+      count: { type: 'string' },
       output: { type: 'string', short: 'o' },
       window: { type: 'boolean', default: false },
       session: { type: 'string' },
@@ -146,9 +156,47 @@ export async function run(argv: string[], out: (s: string) => void = console.log
         break;
       }
       case 'click': {
-        need(1, 'click <selector>');
-        const r = await desktop.locator(target(rest[0]!)).click({ timeout });
+        need(1, 'click <selector> [--button left|right|middle] [--count n]');
+        const button = values.button;
+        if (button !== undefined && !['left', 'right', 'middle'].includes(button)) {
+          throw new UsageError(`unknown button \`${button}\`; use left, right or middle`);
+        }
+        const clickCount = values.count !== undefined ? Number(values.count) : undefined;
+        const r = await desktop
+          .locator(target(rest[0]!))
+          .click({ button: button as MouseButton | undefined, clickCount, timeout });
         print(`clicked (${r.route}, ${r.effect})`, r);
+        break;
+      }
+      case 'dblclick': {
+        need(1, 'dblclick <selector>');
+        const r = await desktop.locator(target(rest[0]!)).dblclick({ timeout });
+        print(`double-clicked (${r.route}, ${r.effect})`, r);
+        break;
+      }
+      case 'hover': {
+        need(1, 'hover <selector>');
+        const r = await desktop.locator(target(rest[0]!)).hover({ timeout });
+        print(`hovered (${r.route}, ${r.effect})`, r);
+        break;
+      }
+      case 'scroll': {
+        const usage = 'scroll <selector> <up|down|left|right> [notches]';
+        need(2, usage);
+        const axis = SCROLL_DIRECTIONS[rest[1]!];
+        const notches = rest[2] !== undefined ? Number(rest[2]) : 1;
+        if (!axis || !Number.isInteger(notches) || notches < 1) throw new UsageError(`usage: pantomima ${usage}`);
+        const [x, y] = axis;
+        const r = await desktop
+          .locator(target(rest[0]!))
+          .scroll({ deltaX: x * notches || undefined, deltaY: y * notches || undefined, timeout });
+        print(`scrolled ${rest[1]} ${notches} (${r.route}, ${r.effect})`, r);
+        break;
+      }
+      case 'drag': {
+        need(2, 'drag <selector> <target>');
+        const r = await desktop.locator(target(rest[0]!)).dragTo(desktop.locator(target(rest[1]!)), { timeout });
+        print(`dragged (${r.route}, ${r.effect})`, r);
         break;
       }
       case 'fill': {
@@ -189,6 +237,13 @@ export async function run(argv: string[], out: (s: string) => void = console.log
 
 class UsageError extends Error {}
 
+/** Wheel direction -> [deltaX, deltaY] for one notch. */
+const SCROLL_DIRECTIONS: Record<string, [number, number]> = {
+  up: [0, -1],
+  down: [0, 1],
+  left: [-1, 0],
+  right: [1, 0],
+};
 function numberOption(v: string | undefined): number | undefined {
   if (v === undefined) return undefined;
   const n = Number(v);

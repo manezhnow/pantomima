@@ -4,7 +4,7 @@ import AppKit
 
 /// A view with only a click handler and no accessibility action, like many custom
 /// controls: clicking it needs pointer input.
-final class Tile: NSView {
+class Tile: NSView {
     let onClick: () -> Void
 
     init(label: String, onClick: @escaping () -> Void) {
@@ -24,6 +24,59 @@ final class Tile: NSView {
     override func mouseDown(with event: NSEvent) { onClick() }
 }
 
+/// Reports pointer gestures: hover, right and double click, and the wheel.
+final class PointerPad: Tile {
+    let report: (String) -> Void
+    var scrolled = 0
+
+    init(report: @escaping (String) -> Void) {
+        self.report = report
+        super.init(label: "Pointer pad") {}
+        addTrackingArea(NSTrackingArea(
+            rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self, userInfo: nil))
+    }
+
+    required init?(coder: NSCoder) { fatalError("not used") }
+
+    override func mouseEntered(with event: NSEvent) { report("Hovered") }
+    override func mouseExited(with event: NSEvent) { report("Not hovered") }
+    override func rightMouseDown(with event: NSEvent) { report("Right clicked") }
+    override func mouseDown(with event: NSEvent) {
+        if event.clickCount == 2 { report("Double clicked") }
+    }
+    override func scrollWheel(with event: NSEvent) {
+        // One event per notch. Count the way the wheel turned (positive is up), undoing
+        // "natural scrolling", which flips the delta the app sees.
+        var delta = event.scrollingDeltaY != 0 ? event.scrollingDeltaY : event.deltaY
+        if event.isDirectionInvertedFromDevice { delta = -delta }
+        if delta != 0 {
+            scrolled += delta < 0 ? 1 : -1
+            report("Scrolled \(scrolled)")
+        }
+    }
+}
+
+/// Drag it onto `target`: AppKit sends the release to the view that got the press, so
+/// the source checks where it happened.
+final class DragSource: Tile {
+    weak var target: NSView?
+    let onDrop: () -> Void
+
+    init(onDrop: @escaping () -> Void) {
+        self.onDrop = onDrop
+        super.init(label: "Drag source") {}
+    }
+
+    required init?(coder: NSCoder) { fatalError("not used") }
+
+    override func mouseDown(with event: NSEvent) {}
+    override func mouseDragged(with event: NSEvent) {}
+    override func mouseUp(with event: NSEvent) {
+        guard let target = target else { return }
+        if target.bounds.contains(target.convert(event.locationInWindow, from: nil)) { onDrop() }
+    }
+}
+
 final class Delegate: NSObject, NSApplicationDelegate, NSTableViewDataSource, NSTableViewDelegate,
     NSTabViewDelegate
 {
@@ -37,7 +90,7 @@ final class Delegate: NSObject, NSApplicationDelegate, NSTableViewDataSource, NS
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         window = NSWindow(
-            contentRect: NSRect(x: 200, y: 100, width: 480, height: 640),
+            contentRect: NSRect(x: 200, y: 40, width: 480, height: 800),
             styleMask: [.titled, .closable],
             backing: .buffered,
             defer: false)
@@ -126,8 +179,20 @@ final class Delegate: NSObject, NSApplicationDelegate, NSTableViewDataSource, NS
         slider.target = self
         slider.action = #selector(volumeChanged(_:))
 
+
+        // Pointer gestures report on their own label, so a cursor left over the pad by an
+        // earlier test cannot change the status.
+        let gestures = NSTextField(labelWithString: "Not hovered")
+        let pad = PointerPad { gestures.stringValue = $0 }
+        let dragSource = DragSource { gestures.stringValue = "Dropped on target" }
+        let dropTarget = Tile(label: "Drop target") {}
+        dragSource.target = dropTarget
+        let dragRow = NSStackView(views: [dragSource, dropTarget])
+        dragRow.spacing = 40
+
         let stack = NSStackView(views: [
-            editor, save, cancel, publish, wrap, tile, covered, status, edit, scroll, size, tabs, slider,
+            editor, save, cancel, publish, wrap, tile, covered, pad, dragRow, gestures, status, edit, scroll, size,
+            tabs, slider,
         ])
         stack.orientation = .vertical
         stack.alignment = .leading

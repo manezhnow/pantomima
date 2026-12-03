@@ -1,7 +1,8 @@
-//! Where a pointer fallback clicks, shared by every backend.
+//! Where pointer input goes, shared by every backend.
 //!
-//! Backends click with synthesized pointer input only when an element has no
-//! accessibility action. These checks keep that click from landing anywhere
+//! Backends use synthesized pointer input for a click on an element with no
+//! accessibility action, and for gestures only a pointer can make (hover, right and
+//! double click, wheel, drag). These checks keep that input from landing anywhere
 //! other than the element.
 
 use pantomima_protocol::Rect;
@@ -14,13 +15,11 @@ use crate::backend::BackendError;
 /// An empty `screens` list means the backend could not tell, and skips the screen check.
 pub fn click_point(bounds: Option<&Rect>, screens: &[Rect]) -> Result<(f64, f64), BackendError> {
     let b = bounds.ok_or_else(|| {
-        BackendError::NotActionable(
-            "the element has no accessibility action and reports no bounds, so there is nowhere to click".into(),
-        )
+        BackendError::NotActionable("the element reports no bounds, so there is nowhere to point the pointer".into())
     })?;
     if !(b.width > 0.0 && b.height > 0.0) {
         return Err(BackendError::NotActionable(format!(
-            "the element has no accessibility action and an empty box ({}x{}), so there is nowhere to click",
+            "the element has an empty box ({}x{}), so there is nowhere to point the pointer",
             b.width, b.height
         )));
     }
@@ -63,12 +62,27 @@ pub fn classify_hit<T>(hit_ancestors: &[T], target_ancestors: &[T], same: impl F
     }
 }
 
-/// The error for a click point covered by `what`.
+/// The error for a pointer target covered by `what`.
 pub fn covered(what: &str) -> BackendError {
     BackendError::NotActionable(format!(
-        "the element has no accessibility action, and its centre is covered by {what}; \
-         a pointer click would land there instead"
+        "the element's centre is covered by {what}; pointer input would land there instead"
     ))
+}
+
+/// How many pointer moves a drag makes between pressing and releasing the button.
+/// Toolkits start a drag only after the pointer has moved a few pixels with the
+/// button down, and some only look at motion events, so the drag goes in steps.
+pub const DRAG_STEPS: u32 = 10;
+
+/// The points a drag from `from` to `to` moves through, after pressing at `from`:
+/// `DRAG_STEPS` evenly spaced points that end exactly at `to`.
+pub fn drag_path(from: (f64, f64), to: (f64, f64)) -> Vec<(f64, f64)> {
+    (1..=DRAG_STEPS)
+        .map(|i| {
+            let t = f64::from(i) / f64::from(DRAG_STEPS);
+            (from.0 + (to.0 - from.0) * t, from.1 + (to.1 - from.1) * t)
+        })
+        .collect()
 }
 
 #[cfg(test)]
@@ -97,6 +111,14 @@ mod tests {
             let e = click_point(bounds.as_ref(), &screen).unwrap_err();
             assert!(matches!(e, BackendError::NotActionable(_)), "{bounds:?}: {e:?}");
         }
+    }
+
+    #[test]
+    fn drags_in_steps_that_end_on_the_target() {
+        let path = drag_path((10.0, 20.0), (110.0, 70.0));
+        assert_eq!(path.len(), DRAG_STEPS as usize);
+        assert_eq!(path[0], (20.0, 25.0));
+        assert_eq!(*path.last().unwrap(), (110.0, 70.0));
     }
 
     #[test]

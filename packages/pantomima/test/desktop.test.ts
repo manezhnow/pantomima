@@ -43,6 +43,20 @@ describe('Desktop over the mock backend', () => {
     assert.equal(await win.getByRole('statusbar').name(), 'Saved');
   });
 
+  it('sends pointer gestures, which always report pointer input', async () => {
+    const save = desktop.getByTestId('save');
+    const pointer = { route: 'foreground_input', effect: 'unverifiable' };
+    assert.deepEqual(await save.hover(), pointer);
+    assert.deepEqual(await save.click({ button: 'right' }), pointer);
+    assert.deepEqual(await save.dblclick(), pointer);
+    assert.deepEqual(await save.scroll({ deltaY: 2 }), pointer);
+    assert.deepEqual(await save.dragTo(desktop.getByTestId('editor')), pointer);
+    await assert.rejects(save.scroll({}), { kind: 'invalid_params' });
+    await assert.rejects(save.dragTo(desktop.getByRole('button', { name: 'Cancel' }), { timeout: 100 }), {
+      kind: 'not_actionable',
+    });
+  });
+
   it('fails fast on ambiguous locators, with candidates', async () => {
     await assert.rejects(desktop.getByRole('button', { name: 'save' }).click(), (e: unknown) => {
       assert.ok(e instanceof PantomimaError);

@@ -147,9 +147,19 @@ pub enum ActionRoute {
     /// Synthesized input delivered to the app without taking focus or moving the cursor
     /// (macOS key presses posted to the app's process).
     BackgroundInput,
-    /// Real input the user would notice: keys sent to the focused element, or a pointer
-    /// click that moves the cursor (Windows SendInput, macOS HID events, X11 XTest).
+    /// Real input the user would notice: keys sent to the focused element, or pointer
+    /// input that moves the cursor (Windows SendInput, macOS HID events, X11 XTest).
     ForegroundInput,
+}
+
+/// A pointer button, for `locator.click`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum MouseButton {
+    #[default]
+    Left,
+    Right,
+    Middle,
 }
 
 /// Whether the driver could confirm the action had an effect.

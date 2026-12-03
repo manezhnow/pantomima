@@ -7,8 +7,9 @@ AI agents alike. Desktop first (Windows, macOS, Linux), then Android, iOS and iP
 > CLI and MCP server work end to end, and real apps are driven on Windows (UI Automation),
 > macOS (Accessibility) and Linux (AT-SPI), each tested in CI. Key presses work on Windows
 > and Linux (X11), and on macOS. Elements without an accessibility action
-> are clicked with the pointer on all three. Element and window
-> screenshots work on all three (Linux on X11).
+> are clicked with the pointer on all three, and pointer gestures (hover, right and double
+> click, the wheel, drag and drop) work on all three. Element and window screenshots work on
+> all three (Linux on X11).
 
 ```ts
 import { pantomima } from 'pantomima';
@@ -20,6 +21,8 @@ const notepad = await desktop.launch('notepad.exe'); // waits for its window
 await notepad.getByRole('textbox').fill('hello');
 await notepad.getByRole('button', { name: 'Save', exact: true }).click();
 await expect(notepad.getByRole('statusbar')).toHaveText(/saved/i);
+// Pointer gestures: hover(), dblclick(), scroll({ deltaY: 3 }), dragTo(locator) and
+await notepad.getByRole('textbox').click({ button: 'right' }); // opens the context menu
 await desktop.close(); // also closes the apps it launched
 ```
 
