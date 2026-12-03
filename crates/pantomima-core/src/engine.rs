@@ -684,9 +684,7 @@ fn encode_png(image: &Image) -> Result<Capture, String> {
 fn masks(value: &str, text: &str) -> bool {
     let mut chars = value.chars();
     match chars.next() {
-        Some(c @ ('●' | '•' | '*')) => {
-            chars.all(|x| x == c) && value.chars().count() == text.chars().count()
-        }
+        Some(c @ ('●' | '•' | '*')) => chars.all(|x| x == c) && value.chars().count() == text.chars().count(),
         _ => false,
     }
 }

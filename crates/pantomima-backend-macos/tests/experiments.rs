@@ -85,7 +85,8 @@ fn e1_press_that_opens_a_modal() {
             let after = presses(&mut s);
             // What an agent does next when told the press failed: press again.
             let retried = if r.is_err() {
-                let _ = s.act(&within(&format!(r#"role=button[name="{button}"]"#)), &Action::Click, Duration::from_secs(3));
+                let _ =
+                    s.act(&within(&format!(r#"role=button[name="{button}"]"#)), &Action::Click, Duration::from_secs(3));
                 std::thread::sleep(Duration::from_millis(800));
                 presses(&mut s)
             } else {

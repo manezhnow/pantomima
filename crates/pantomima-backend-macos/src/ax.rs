@@ -560,7 +560,11 @@ impl Backend for AxBackend {
             let app = AXUIElement::application(pid);
             let _ = app.set_messaging_timeout(MESSAGING_TIMEOUT);
             let busy = self.busy_until.get(&pid).is_some_and(|t| *t > std::time::Instant::now());
-            let read = if busy { Err(accessibility::Error::Ax(kAXErrorCannotComplete)) } else { app.attribute(&AXAttribute::windows()) };
+            let read = if busy {
+                Err(accessibility::Error::Ax(kAXErrorCannotComplete))
+            } else {
+                app.attribute(&AXAttribute::windows())
+            };
             let windows: Vec<AXUIElement> = match read {
                 Ok(windows) => {
                     let windows: Vec<AXUIElement> = windows.iter().map(|w| w.clone()).collect();

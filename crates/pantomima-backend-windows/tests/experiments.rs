@@ -16,14 +16,30 @@ use uiautomation::variants::Variant;
 use uiautomation::UIAutomation;
 
 const FULL: &[UIProperty] = &[
-    UIProperty::RuntimeId, UIProperty::ControlType, UIProperty::LocalizedControlType, UIProperty::Name,
-    UIProperty::AutomationId, UIProperty::ProcessId, UIProperty::BoundingRectangle, UIProperty::IsOffscreen,
-    UIProperty::IsEnabled, UIProperty::HasKeyboardFocus, UIProperty::IsValuePatternAvailable, UIProperty::ValueValue,
-    UIProperty::ValueIsReadOnly, UIProperty::IsTogglePatternAvailable, UIProperty::ToggleToggleState,
-    UIProperty::IsExpandCollapsePatternAvailable, UIProperty::ExpandCollapseExpandCollapseState,
-    UIProperty::IsSelectionItemPatternAvailable, UIProperty::SelectionItemIsSelected,
-    UIProperty::IsRangeValuePatternAvailable, UIProperty::RangeValueValue, UIProperty::NativeWindowHandle,
-    UIProperty::FrameworkId, UIProperty::ClassName,
+    UIProperty::RuntimeId,
+    UIProperty::ControlType,
+    UIProperty::LocalizedControlType,
+    UIProperty::Name,
+    UIProperty::AutomationId,
+    UIProperty::ProcessId,
+    UIProperty::BoundingRectangle,
+    UIProperty::IsOffscreen,
+    UIProperty::IsEnabled,
+    UIProperty::HasKeyboardFocus,
+    UIProperty::IsValuePatternAvailable,
+    UIProperty::ValueValue,
+    UIProperty::ValueIsReadOnly,
+    UIProperty::IsTogglePatternAvailable,
+    UIProperty::ToggleToggleState,
+    UIProperty::IsExpandCollapsePatternAvailable,
+    UIProperty::ExpandCollapseExpandCollapseState,
+    UIProperty::IsSelectionItemPatternAvailable,
+    UIProperty::SelectionItemIsSelected,
+    UIProperty::IsRangeValuePatternAvailable,
+    UIProperty::RangeValueValue,
+    UIProperty::NativeWindowHandle,
+    UIProperty::FrameworkId,
+    UIProperty::ClassName,
 ];
 const SLIM: &[UIProperty] = &[UIProperty::RuntimeId, UIProperty::ControlType, UIProperty::Name];
 
@@ -98,9 +114,15 @@ fn probe(a: &UIAutomation, target: &str, list: &UIElement, item_type: ControlTyp
     let (ms, n) = best(|| list.find_all_build_cache(TreeScope::Descendants, &items, &slim).map(|v| v.len()));
     line(target, "find_all items, 3 properties", ms, &format!("{n:?}"));
     let by_name = a
-        .create_and_condition(items.clone(), a.create_property_condition(UIProperty::Name, Variant::from(name), None).unwrap())
+        .create_and_condition(
+            items.clone(),
+            a.create_property_condition(UIProperty::Name, Variant::from(name), None).unwrap(),
+        )
         .unwrap();
-    let (ms, found) = best(|| list.find_first_build_cache(TreeScope::Descendants, &by_name, &full).map(|e| e.get_cached_name().unwrap_or_default()));
+    let (ms, found) = best(|| {
+        list.find_first_build_cache(TreeScope::Descendants, &by_name, &full)
+            .map(|e| e.get_cached_name().unwrap_or_default())
+    });
     line(target, "find_first item by name (filter in UIA)", ms, &format!("{found:?}"));
     match list.get_pattern::<UIItemContainerPattern>() {
         Ok(p) => {
@@ -114,9 +136,16 @@ fn probe(a: &UIAutomation, target: &str, list: &UIElement, item_type: ControlTyp
                 let realized = e.get_pattern::<UIVirtualizedItemPattern>().and_then(|v| v.realize()).is_ok();
                 Ok((found_ms, realized, t.elapsed().as_millis(), e.get_name().unwrap_or_default()))
             });
-            line(target, "ItemContainer.FindItemByProperty + Realize", r.as_ref().map(|x| x.2).unwrap_or(0), &format!("{r:?}"));
+            line(
+                target,
+                "ItemContainer.FindItemByProperty + Realize",
+                r.as_ref().map(|x| x.2).unwrap_or(0),
+                &format!("{r:?}"),
+            );
         }
-        Err(e) => line(target, "ItemContainer.FindItemByProperty + Realize", 0, &format!("no ItemContainerPattern: {e}")),
+        Err(e) => {
+            line(target, "ItemContainer.FindItemByProperty + Realize", 0, &format!("no ItemContainerPattern: {e}"))
+        }
     }
     if let Ok(e) = list.find_first(TreeScope::Descendants, &by_name) {
         let t = Instant::now();
@@ -133,10 +162,20 @@ fn engine(s: &mut Session, target: &str, scope: &str, item_role: &str, name: &st
     line(target, "engine count items", ms, &format!("{n:?}"));
     let t = Instant::now();
     let r = s.info(&format!(r#"{scope} >> role={item_role}[name="{name}"]"#), Duration::from_secs(10));
-    line(target, "engine find item by name", t.elapsed().as_millis(), &format!("{:?}", r.map(|i| (i.name, i.states.visible)).map_err(|e| e.message)));
+    line(
+        target,
+        "engine find item by name",
+        t.elapsed().as_millis(),
+        &format!("{:?}", r.map(|i| (i.name, i.states.visible)).map_err(|e| e.message)),
+    );
     let t = Instant::now();
     let r = s.act(&format!(r#"{scope} >> role={item_role}[name="{name}"]"#), &Action::Select, Duration::from_secs(30));
-    line(target, "engine select far item", t.elapsed().as_millis(), &format!("{:?}", r.map(|r| r.effect).map_err(|e| e.message)));
+    line(
+        target,
+        "engine select far item",
+        t.elapsed().as_millis(),
+        &format!("{:?}", r.map(|r| r.effect).map_err(|e| e.message)),
+    );
 }
 
 #[test]
@@ -174,7 +213,9 @@ fn e5_wpf_orders_grid() {
     let w = top_window(&a, app.0.id());
     let grid = first_of(&a, &w, ControlType::DataGrid);
     // Rows are named after their item; take the name of the first row to learn the pattern.
-    let rows = a.create_property_condition(UIProperty::ControlType, Variant::from(ControlType::DataItem as i32), None).unwrap();
+    let rows = a
+        .create_property_condition(UIProperty::ControlType, Variant::from(ControlType::DataItem as i32), None)
+        .unwrap();
     let first = grid.find_first(TreeScope::Children, &rows).map(|r| r.get_name().unwrap_or_default());
     line("wpf-orders", "first row name", 0, &format!("{first:?}"));
     // The grid realizes only the rows on screen; ItemContainer can find any.
@@ -187,15 +228,26 @@ fn e5_wpf_orders_grid() {
             // possible through this crate; count steps of "next item" instead.
             let mut steps = 0;
             while steps < 3999 {
-                match p.find_item_by_property(e.clone(), UIProperty::ControlType, Variant::from(ControlType::DataItem as i32)) {
-                    Ok(next) => { e = next; steps += 1; }
+                match p.find_item_by_property(
+                    e.clone(),
+                    UIProperty::ControlType,
+                    Variant::from(ControlType::DataItem as i32),
+                ) {
+                    Ok(next) => {
+                        e = next;
+                        steps += 1;
+                    }
                     Err(_) => break,
                 }
             }
             let walked = t.elapsed().as_millis();
             let realized = e.get_pattern::<UIVirtualizedItemPattern>().and_then(|v| v.realize());
-            line("wpf-orders", "ItemContainer walk to row 4000 + Realize", t.elapsed().as_millis(),
-                 &format!("steps {steps}, walk {walked} ms, realize {realized:?}, name {:?}", e.get_name()));
+            line(
+                "wpf-orders",
+                "ItemContainer walk to row 4000 + Realize",
+                t.elapsed().as_millis(),
+                &format!("steps {steps}, walk {walked} ms, realize {realized:?}, name {:?}", e.get_name()),
+            );
         }
         Err(e) => line("wpf-orders", "ItemContainer", 0, &format!("no ItemContainerPattern: {e}")),
     }
@@ -209,8 +261,12 @@ fn e5_wpf_orders_grid() {
         let realized = found.as_ref().map_err(|e| e.to_string()).and_then(|e| {
             e.get_pattern::<UIVirtualizedItemPattern>().and_then(|v| v.realize()).map_err(|e| e.to_string())
         });
-        line("wpf-orders", "ItemContainer.FindItemByProperty(Name) + Realize", t.elapsed().as_millis(),
-             &format!("find {found_ms} ms, found {:?}, realize {realized:?}", found.map(|e| e.get_name())));
+        line(
+            "wpf-orders",
+            "ItemContainer.FindItemByProperty(Name) + Realize",
+            t.elapsed().as_millis(),
+            &format!("find {found_ms} ms, found {:?}, realize {realized:?}", found.map(|e| e.get_name())),
+        );
     }
     let (ms, n) = best(|| s.count(&format!("{win} >> testid=orders >> role=row")).map_err(|e| e.message));
     line("wpf-orders", "engine count role=row", ms, &format!("{n:?}"));
