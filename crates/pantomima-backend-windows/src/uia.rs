@@ -46,6 +46,9 @@ const CACHE_TTL: Duration = Duration::from_millis(250);
 
 const CHECKBOX: i32 = 50002;
 const COMBOBOX: i32 = 50003;
+/// How long the pointer rests where it moved before a click.
+const POINTER_SETTLE: Duration = Duration::from_millis(50);
+
 const MENU: i32 = 50009;
 const MENU_ITEM: i32 = 50011;
 const SLIDER: i32 = 50015;
@@ -505,8 +508,12 @@ impl UiaBackend {
         match gesture {
             Pointer::Click { button, count } => {
                 let (down, up) = button_flags(*button);
-                // One SendInput call, so no other input comes in between and the clicks are
-                // close enough in time and place to count as a double click.
+                // Move first and let the app see the pointer arrive: WinUI 3 (the Windows 11
+                // Notepad) picks the target of a press from the pointer's last move.
+                send(&[to(x, y)])?;
+                std::thread::sleep(POINTER_SETTLE);
+                // Then one SendInput call, so no other input comes in between and the clicks
+                // are close enough in time and place to count as a double click.
                 let mut inputs = vec![to(x, y)];
                 for _ in 0..*count {
                     inputs.push(mouse(down, 0, 0, 0));

@@ -79,6 +79,18 @@ await run.scenario('notepad', async () => {
   );
   if ((await desktop.getByRole('menuitem', { name: 'Select All' }).count()) === 0) {
     run.note(`top-level windows with the menu open:\n${topLevelWindows()}`);
+    const popup = desktop.locator('window="PopupHost"');
+    await run.step('screenshot the popup host', async () => {
+      const png = await popup.first().screenshot();
+      run.save('notepad-popuphost.png', png);
+      return `${png.length} bytes`;
+    });
+    await run.step('screenshot the Notepad window with the menu', async () => {
+      const png = await win.screenshot();
+      run.save('notepad-contextmenu.png', png);
+      return `${png.length} bytes`;
+    });
+    await snapshotStats(run, desktop, popup, 'notepad-popuphost.tree.yaml');
   }
   await run.step('click Select All in the context menu', () => desktop.getByRole('menuitem', { name: 'Select All' }).first().click());
   await run.step('press Mod+S for Save As', () => editor.press('Mod+S'));
