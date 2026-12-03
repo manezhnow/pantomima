@@ -5,13 +5,14 @@
 #
 #   scripts/dogfood/utm-windows/run.sh [out-dir] [git-ref]
 #
+# SCRIPT='experiments\\windows-store.mjs' runs another node script instead of the dogfood.
 # PRE_SHUTDOWN='<powershell>' runs a command in the VM after dogfood, before shutdown (e.g. list files).
 # KEY_DIR holds id_ed25519 for the VM's `pantomima` account (default ~/VMs/pantomima-win).
 # Run only one of the base VM and a clone at a time: they share QMP/VNC ports.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 export KEY_DIR=${KEY_DIR:-$HOME/VMs/pantomima-win}
-BASE=${BASE:-pantomima-win-base} RUN=${RUN:-pantomima-win-run} OUT=${1:-./dogfood-results-utm-windows} REF=${2:-}
+SCRIPT=${SCRIPT:-scripts\\dogfood\\windows.mjs} BASE=${BASE:-pantomima-win-base} RUN=${RUN:-pantomima-win-run} OUT=${1:-./dogfood-results-utm-windows} REF=${2:-}
 U=utmctl
 ssh_vm() { ssh -i "$KEY_DIR/id_ed25519" -o IdentitiesOnly=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR "pantomima@$IP" "$@"; }
 t() { echo "[$(( $(date +%s) - T0 ))s] $*"; }
@@ -36,7 +37,7 @@ t "booted, sshd up at $IP"
 if [ -n "$REF" ]; then UPD="git fetch -q origin $REF; git checkout -q FETCH_HEAD"; else UPD="git pull -q --ff-only"; fi
 ssh_vm "cd C:\\pantomima; $UPD; git log -1 --oneline; cargo build --release -p pantomima-driver 2>&1 | Select-Object -Last 1; pnpm install --frozen-lockfile | Out-Null; pnpm build | Out-Null; if (\$LASTEXITCODE) { exit 1 }"
 t built
-"$here/win-run.sh" "$IP" 'cd /d C:\pantomima && set PANTOMIMA_DRIVER=C:\pantomima\target\release\pantomima-driver.exe && node scripts\dogfood\windows.mjs' || true
+"$here/win-run.sh" "$IP" 'cd /d C:\pantomima && set PANTOMIMA_DRIVER=C:\pantomima\target\release\pantomima-driver.exe && node '"$SCRIPT" || true
 t "dogfood done"
 mkdir -p "$OUT"; ssh_vm 'tar -C C:\pantomima -cf - dogfood-results' | tar -C "$OUT" -xf -; t "results in $OUT"
 if [ -n "${PRE_SHUTDOWN:-}" ]; then ssh_vm "$PRE_SHUTDOWN" || true; fi

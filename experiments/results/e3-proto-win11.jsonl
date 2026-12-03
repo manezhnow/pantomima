@@ -1,0 +1,10 @@
+{"exp":"E3","run":0,"launch":{"pid":4832,"image":"CalculatorApp.exe","ms":848},"app_scope_count":1,"close":{"ok":true,"ms":2148},"calculator_left_after_close":0,"pass":true}
+{"exp":"E3","run":1,"launch":{"pid":6592,"image":"CalculatorApp.exe","ms":640},"app_scope_count":1,"close":{"ok":true,"ms":2135},"calculator_left_after_close":0,"pass":true}
+{"exp":"E3","run":2,"launch":{"pid":3416,"image":"CalculatorApp.exe","ms":457},"app_scope_count":1,"close":{"ok":true,"ms":2212},"calculator_left_after_close":0,"pass":true}
+{"exp":"E3","run":3,"launch":{"pid":5604,"image":"CalculatorApp.exe","ms":478},"app_scope_count":1,"close":{"ok":true,"ms":2212},"calculator_left_after_close":0,"pass":true}
+{"exp":"E3","run":4,"launch":{"pid":5776,"image":"CalculatorApp.exe","ms":770},"app_scope_count":1,"close":{"ok":true,"ms":2167},"calculator_left_after_close":0,"pass":true}
+{"exp":"E3","run":5,"launch":{"pid":3416,"image":"CalculatorApp.exe","ms":584},"app_scope_count":1,"close":{"ok":true,"ms":2212},"calculator_left_after_close":0,"pass":true}
+{"exp":"E3","run":6,"launch":{"pid":4016,"image":"CalculatorApp.exe","ms":457},"app_scope_count":1,"close":{"ok":true,"ms":2131},"calculator_left_after_close":0,"pass":true}
+{"exp":"E3","run":7,"launch":{"pid":9636,"image":"CalculatorApp.exe","ms":501},"app_scope_count":1,"close":{"ok":true,"ms":2193},"calculator_left_after_close":0,"pass":true}
+{"exp":"E3","run":8,"launch":{"pid":9400,"image":"CalculatorApp.exe","ms":698},"app_scope_count":1,"close":{"ok":true,"ms":2169},"calculator_left_after_close":0,"pass":true}
+{"exp":"E3","run":9,"launch":{"pid":10184,"image":"CalculatorApp.exe","ms":624},"app_scope_count":1,"close":{"ok":true,"ms":2159},"calculator_left_after_close":0,"pass":true}

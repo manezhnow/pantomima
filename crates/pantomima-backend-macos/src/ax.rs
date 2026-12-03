@@ -678,7 +678,10 @@ impl Backend for AxBackend {
                         raise(&app, &e);
                     }
                 }
-                e.perform_action(&CFString::from_static_string(chosen)).map_err(err)?;
+                // A press that opens an app-modal alert or a menu runs the app's modal loop before
+                // AXPress returns, so the call times out (kAXErrorCannotComplete) although the
+                // press happened: that is an unknown outcome, not a gone element (experiment E1).
+                perform_opening(&e, chosen)?;
                 Ok(ActionResult { route: ActionRoute::Semantic, effect: Effect::Unverifiable })
             }
             Action::Fill(text) if string_attr(&e, "AXRole").as_deref() == Some("AXSlider") => set_number(&e, text),

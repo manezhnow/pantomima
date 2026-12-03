@@ -1,0 +1,1 @@
+{"summary":"10/10 runs: launch(calc.exe) returned pid 9288 = ApplicationFrameHost.exe; app scope held only the Calculator window; close failed: process 9288 was not launched by this driver; Calculator stayed open. Full lines in the thread report; UTM Win11 ARM64 clone of pantomima-win-base, branch 8e4854e."}

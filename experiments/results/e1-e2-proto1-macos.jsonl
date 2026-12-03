@@ -1,0 +1,25 @@
+{"exp":"E1","button":"Open alert","run":0,"ms":2188,"ok":true,"result":"ActionResult { route: Semantic, effect: Unverifiable }","presses":1,"presses_after_retry":1}
+{"exp":"E1","button":"Open alert","run":1,"ms":2088,"ok":true,"result":"ActionResult { route: Semantic, effect: Unverifiable }","presses":1,"presses_after_retry":1}
+{"exp":"E1","button":"Open alert","run":2,"ms":2098,"ok":true,"result":"ActionResult { route: Semantic, effect: Unverifiable }","presses":1,"presses_after_retry":1}
+{"exp":"E1","button":"Open alert","run":3,"ms":2119,"ok":true,"result":"ActionResult { route: Semantic, effect: Unverifiable }","presses":1,"presses_after_retry":1}
+{"exp":"E1","button":"Open alert","run":4,"ms":2100,"ok":true,"result":"ActionResult { route: Semantic, effect: Unverifiable }","presses":1,"presses_after_retry":1}
+{"exp":"E1","button":"Open sheet","run":0,"ms":108,"ok":true,"result":"ActionResult { route: Semantic, effect: Unverifiable }","presses":1,"presses_after_retry":1}
+{"exp":"E1","button":"Open sheet","run":1,"ms":109,"ok":true,"result":"ActionResult { route: Semantic, effect: Unverifiable }","presses":1,"presses_after_retry":1}
+{"exp":"E1","button":"Open sheet","run":2,"ms":104,"ok":true,"result":"ActionResult { route: Semantic, effect: Unverifiable }","presses":1,"presses_after_retry":1}
+{"exp":"E1","button":"Open sheet","run":3,"ms":109,"ok":true,"result":"ActionResult { route: Semantic, effect: Unverifiable }","presses":1,"presses_after_retry":1}
+{"exp":"E1","button":"Open sheet","run":4,"ms":113,"ok":true,"result":"ActionResult { route: Semantic, effect: Unverifiable }","presses":1,"presses_after_retry":1}
+{"exp":"E1","button":"Open menu","run":0,"ms":2034,"ok":true,"result":"ActionResult { route: Semantic, effect: Unverifiable }","presses":1,"presses_after_retry":1}
+{"exp":"E1","button":"Open menu","run":1,"ms":2071,"ok":true,"result":"ActionResult { route: Semantic, effect: Unverifiable }","presses":1,"presses_after_retry":1}
+{"exp":"E1","button":"Open menu","run":2,"ms":2035,"ok":true,"result":"ActionResult { route: Semantic, effect: Unverifiable }","presses":1,"presses_after_retry":1}
+{"exp":"E1","button":"Open menu","run":3,"ms":2055,"ok":true,"result":"ActionResult { route: Semantic, effect: Unverifiable }","presses":1,"presses_after_retry":1}
+{"exp":"E1","button":"Open menu","run":4,"ms":2100,"ok":true,"result":"ActionResult { route: Semantic, effect: Unverifiable }","presses":1,"presses_after_retry":1}
+{"exp":"E1","button":"Open window","run":0,"ms":87,"ok":true,"result":"ActionResult { route: Semantic, effect: Unverifiable }","presses":1,"presses_after_retry":1}
+{"exp":"E1","button":"Open window","run":1,"ms":86,"ok":true,"result":"ActionResult { route: Semantic, effect: Unverifiable }","presses":1,"presses_after_retry":1}
+{"exp":"E1","button":"Open window","run":2,"ms":78,"ok":true,"result":"ActionResult { route: Semantic, effect: Unverifiable }","presses":1,"presses_after_retry":1}
+{"exp":"E1","button":"Open window","run":3,"ms":78,"ok":true,"result":"ActionResult { route: Semantic, effect: Unverifiable }","presses":1,"presses_after_retry":1}
+{"exp":"E1","button":"Open window","run":4,"ms":70,"ok":true,"result":"ActionResult { route: Semantic, effect: Unverifiable }","presses":1,"presses_after_retry":1}
+{"exp":"E2","run":0,"count_during_hang":{"ok":true,"result":"0","ms":4079},"info_during_hang":{"ok":true,"result":"\"Open window\"","ms":304},"wait_past_hang":{"ok":true,"result":"()","ms":10}}
+{"exp":"E2","run":1,"count_during_hang":{"ok":true,"result":"0","ms":4153},"info_during_hang":{"ok":true,"result":"\"Open window\"","ms":325},"wait_past_hang":{"ok":true,"result":"()","ms":9}}
+{"exp":"E2","run":2,"count_during_hang":{"ok":true,"result":"0","ms":4091},"info_during_hang":{"ok":true,"result":"\"Open window\"","ms":283},"wait_past_hang":{"ok":true,"result":"()","ms":9}}
+{"exp":"E2","run":3,"count_during_hang":{"ok":true,"result":"0","ms":4058},"info_during_hang":{"ok":true,"result":"\"Open window\"","ms":362},"wait_past_hang":{"ok":true,"result":"()","ms":9}}
+{"exp":"E2","run":4,"count_during_hang":{"ok":true,"result":"0","ms":4098},"info_during_hang":{"ok":true,"result":"\"Open window\"","ms":335},"wait_past_hang":{"ok":true,"result":"()","ms":8}}
