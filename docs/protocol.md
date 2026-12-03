@@ -105,6 +105,16 @@ The click fails with `not_actionable` when the element reports no bounds, its ce
 off-screen (on Linux: outside its window), or a hit test finds another element on top
 (Windows and macOS; AT-SPI hit tests ignore z-order, so Linux cannot check this).
 
+On Windows a click on a list, tree or grid item that can be selected selects it (and focuses
+it), like a single click, instead of invoking it: Invoke on those is a double click, which
+opens the file in 7-Zip or Explorer.
+
+Before any action (and a screenshot), an element that is scrolled out of view is scrolled
+into view once: when it is not visible, or when its pointer target is off-screen. This uses
+UIA ScrollItem, AXScrollToVisible or AT-SPI `Component.ScrollTo`. An element the platform
+cannot scroll fails as before. Items a virtualized list has not created yet are not in the
+tree at all, so they are still not found.
+
 ### Pointer gestures
 
 Some gestures only a pointer can make, so these always use pointer input at the centre of
