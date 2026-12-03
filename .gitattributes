@@ -1,0 +1,2 @@
+# The generated protocol schema is compared byte for byte in tests.
+protocol/*.json text eol=lf

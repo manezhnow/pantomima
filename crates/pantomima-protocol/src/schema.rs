@@ -148,7 +148,8 @@ mod tests {
             std::fs::write(&path, &fresh).unwrap();
             return;
         }
-        let committed = std::fs::read_to_string(&path).unwrap_or_default();
+        // Ignore CRLF from a Windows checkout.
+        let committed = std::fs::read_to_string(&path).unwrap_or_default().replace("\r\n", "\n");
         assert!(
             committed == fresh,
             "{SCHEMA_PATH} is out of date with the protocol types. Regenerate it with \
