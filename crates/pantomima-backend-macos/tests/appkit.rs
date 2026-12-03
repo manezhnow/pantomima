@@ -84,6 +84,28 @@ fn reads_the_tree() {
 }
 
 #[test]
+fn subtree_reads_match_the_node_by_node_default() {
+    if !enabled() {
+        return;
+    }
+    let (_app, _s) = start();
+    let mut b = pantomima_backend_macos::connect().unwrap();
+    let roots = b.roots().unwrap();
+    let window = roots
+        .into_iter()
+        .find(|r| b.info(r).is_ok_and(|i| i.name == "Pantomima Test App"))
+        .expect("the test app's window is a root");
+    for depth in [None, Some(1), Some(3)] {
+        let native = b.subtree(&window, depth).unwrap();
+        let default = pantomima_core::read_subtree(&mut *b, &window, depth).unwrap();
+        assert_eq!(native, default, "depth {depth:?}");
+        if depth.is_none() {
+            assert!(native.iter().any(|t| t.info.role == pantomima_protocol::Role::Row && !t.info.name.is_empty()));
+        }
+    }
+}
+
+#[test]
 fn fills_and_clicks() {
     if !enabled() {
         return;

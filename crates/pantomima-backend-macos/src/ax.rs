@@ -16,7 +16,7 @@ use core_foundation::dictionary::CFDictionary;
 use core_foundation::number::CFNumber;
 use core_foundation::string::{CFString, CFStringRef};
 use pantomima_core::{
-    Action, Backend, BackendError, CaptureKind, Image, ModKey, MouseButton, NodeId, Pointer, UserEvent,
+    Action, Backend, BackendError, CaptureKind, Image, ModKey, MouseButton, NodeId, Pointer, TreeNode, UserEvent,
 };
 use pantomima_protocol::{ActionResult, ActionRoute, Effect, ElementInfo, Rect, Role, States};
 
@@ -108,6 +108,8 @@ pub struct AxBackend {
     elements: HashMap<u64, Vec<AXUIElement>>,
     /// INFO_ATTRS as a CFArray, built once.
     info_attrs: CFArray<CFString>,
+    /// `INFO_ATTRS` plus `AXChildren`, for subtree reads.
+    tree_attrs: CFArray<CFString>,
     recorder: Option<crate::record::Recorder>,
     recorded: crate::record::Shared,
     /// The app (pid) of each top-level window the last `roots` saw: its children end with the
@@ -144,6 +146,8 @@ const EXPANDED: usize = 9;
 const SELECTED: usize = 10;
 const POSITION: usize = 11;
 const SIZE: usize = 12;
+/// Only in `tree_attrs`, after the others.
+const CHILDREN: usize = 13;
 
 #[repr(C)]
 #[derive(Clone, Copy, Default)]
@@ -169,6 +173,19 @@ impl Attrs {
 
     fn string(&self, i: usize) -> Option<String> {
         self.get(i).and_then(|v| v.downcast::<CFString>()).map(|s| s.to_string())
+    }
+
+    /// An array of elements, such as `AXChildren`; empty when missing.
+    fn elements(&self, i: usize) -> Vec<AXUIElement> {
+        let Some(array) = self.get(i).and_then(|v| v.downcast::<CFArray>()) else {
+            return Vec::new();
+        };
+        let element_type = unsafe { accessibility_sys::AXUIElementGetTypeID() };
+        array
+            .iter()
+            .filter(|p| !p.is_null() && unsafe { core_foundation::base::CFGetTypeID(**p) } == element_type)
+            .map(|p| unsafe { AXUIElement::wrap_under_get_rule(*p as AXUIElementRef) })
+            .collect()
     }
 
     fn bool(&self, i: usize) -> Option<bool> {
@@ -235,10 +252,13 @@ impl AxBackend {
                     .into(),
             ));
         }
-        let names: Vec<CFString> = INFO_ATTRS.iter().map(|n| CFString::from_static_string(n)).collect();
+        let mut names: Vec<CFString> = INFO_ATTRS.iter().map(|n| CFString::from_static_string(n)).collect();
+        let info_attrs = CFArray::from_CFTypes(&names);
+        names.push(CFString::from_static_string("AXChildren"));
         Ok(AxBackend {
             elements: HashMap::new(),
-            info_attrs: CFArray::from_CFTypes(&names),
+            info_attrs,
+            tree_attrs: CFArray::from_CFTypes(&names),
             recorder: None,
             recorded: Default::default(),
             window_apps: HashMap::new(),
@@ -257,6 +277,16 @@ impl AxBackend {
             }
         };
         NodeId(format!("{hash}#{index}"))
+    }
+
+    /// The app's menu bar, for a top-level window that the last `roots` saw (see `children`).
+    fn menu_bar_for(&mut self, node: &NodeId) -> Option<NodeId> {
+        let pid = self.window_apps.get(node).copied()?;
+        let app = AXUIElement::application(pid);
+        let _ = app.set_messaging_timeout(MESSAGING_TIMEOUT);
+        let menu_bar = AXAttribute::new(&CFString::from_static_string("AXMenuBar"));
+        let bar = app.attribute(&menu_bar).ok().and_then(|v| v.downcast::<AXUIElement>())?;
+        Some(self.remember(bar))
     }
 
     fn element(&self, node: &NodeId) -> Result<&AXUIElement, BackendError> {
@@ -525,14 +555,7 @@ impl Backend for AxBackend {
         };
         let kids: Vec<AXUIElement> = kids.iter().map(|k| k.clone()).collect();
         let mut out: Vec<NodeId> = kids.into_iter().map(|k| self.remember(k)).collect();
-        if let Some(pid) = self.window_apps.get(node).copied() {
-            let app = AXUIElement::application(pid);
-            let _ = app.set_messaging_timeout(MESSAGING_TIMEOUT);
-            let menu_bar = AXAttribute::new(&CFString::from_static_string("AXMenuBar"));
-            if let Some(bar) = app.attribute(&menu_bar).ok().and_then(|v| v.downcast::<AXUIElement>()) {
-                out.push(self.remember(bar));
-            }
-        }
+        out.extend(self.menu_bar_for(node));
         Ok(out)
     }
 
@@ -540,70 +563,64 @@ impl Backend for AxBackend {
         let e = self.element(node)?;
         // One round trip to the app for everything below, instead of one per attribute.
         let attrs = Attrs(copy_attributes(e, &self.info_attrs)?);
-        let ax_role = attrs.string(ROLE).ok_or(BackendError::Gone)?;
-        let subrole = attrs.string(SUBROLE);
-        let role = map_role(&ax_role, subrole.as_deref());
+        info_from(e, &attrs, || row_text(e))
+    }
 
-        let value_string = attrs.string(VALUE);
-        let number = attrs.get(VALUE).and_then(|v| v.downcast::<CFNumber>());
-        let value_number = number.as_ref().and_then(|n| n.to_i64());
-        let value_float = number.as_ref().and_then(|n| n.to_f64());
+    /// One `AXUIElementCopyMultipleAttributeValues` call per element, children included,
+    /// instead of one for `info` and one for `children`. Table and outline rows take their
+    /// names from the cells read with them rather than reading the cells again.
+    fn subtree(&mut self, node: &NodeId, max_depth: Option<usize>) -> Result<Vec<TreeNode>, BackendError> {
+        let mut out: Vec<TreeNode> = Vec::new();
+        // Per element of `out`: its AXRole and, for static texts, its AXValue.
+        let mut raw: Vec<(String, Option<String>)> = Vec::new();
+        let mut unnamed_rows: Vec<usize> = Vec::new();
+        let mut stack = vec![(node.clone(), 0usize)];
+        while let Some((id, depth)) = stack.pop() {
+            // The start must exist; anything under it may vanish while we read.
+            let skip = |e: BackendError| if depth > 0 && e == BackendError::Gone { Ok(()) } else { Err(e) };
+            let e = match self.element(&id) {
+                Ok(e) => e.clone(),
+                Err(e) => {
+                    skip(e)?;
+                    continue;
+                }
+            };
+            let read = copy_attributes(&e, &self.tree_attrs).map(Attrs).and_then(|a| {
+                let info = info_from(&e, &a, || None)?;
+                Ok((a, info))
+            });
+            let (attrs, info) = match read {
+                Ok(r) => r,
+                Err(e) => {
+                    skip(e)?;
+                    continue;
+                }
+            };
+            if matches!(info.role, Role::Row | Role::Treeitem) && info.name.is_empty() {
+                unnamed_rows.push(out.len());
+            }
+            let ax_role = attrs.string(ROLE).unwrap_or_default();
+            let text = (ax_role == "AXStaticText").then(|| attrs.string(VALUE)).flatten();
+            raw.push((ax_role, text));
+            out.push(TreeNode { node: id.clone(), info, depth });
 
-        let title = attrs.string(TITLE).filter(|s| !s.is_empty());
-        let description = attrs.string(DESCRIPTION).filter(|s| !s.is_empty());
-        let name = title
-            .or(description)
-            .or_else(|| if role == Role::Text { value_string.clone() } else { None })
-            // Table and outline rows carry no title; like VoiceOver, name them by their text.
-            .or_else(|| matches!(role, Role::Row | Role::Treeitem).then(|| row_text(e)).flatten())
-            .unwrap_or_default();
-
-        let checked = matches!(role, Role::Checkbox | Role::Radio).then(|| value_number == Some(1));
-        let value = match role {
-            Role::Textbox | Role::Combobox => value_string,
-            Role::Slider | Role::Progressbar => value_float.map(format_number),
-            _ => None,
-        };
-        let visible = match role {
-            Role::Window => !attrs.bool(MINIMIZED).unwrap_or(false),
-            // Every app has a menu bar; only the frontmost app's is on screen.
-            Role::Menubar => element_pid(e).is_none_or(|pid| {
-                AXUIElement::application(pid as pid_t)
-                    .attribute(&AXAttribute::frontmost())
-                    .map(bool::from)
-                    .unwrap_or(true)
-            }),
-            _ => true,
-        };
-        let bounds = match (
-            attrs.ax_value::<Point>(POSITION, kAXValueTypeCGPoint),
-            attrs.ax_value::<Size>(SIZE, kAXValueTypeCGSize),
-        ) {
-            (Some(p), Some(s)) => Some(Rect { x: p.x, y: p.y, width: s.width, height: s.height }),
-            _ => None,
-        };
-
-        Ok(ElementInfo {
-            role,
-            name,
-            value,
-            test_id: attrs.string(IDENTIFIER).filter(|s| !s.is_empty()),
-            native_role: Some(match &subrole {
-                Some(s) => format!("{ax_role}/{s}"),
-                None => ax_role.clone(),
-            }),
-            pid: element_pid(e),
-            states: States {
-                visible,
-                enabled: attrs.bool(ENABLED).unwrap_or(true),
-                focused: attrs.bool(FOCUSED).unwrap_or(false),
-                checked,
-                expanded: attrs.bool(EXPANDED),
-                // Tab buttons have no AXSelected; their AXValue is 1 for the selected tab.
-                selected: attrs.bool(SELECTED).unwrap_or(role == Role::Tab && value_number == Some(1)),
-            },
-            bounds,
-        })
+            if max_depth.is_some_and(|d| depth >= d) {
+                continue;
+            }
+            let mut kids: Vec<NodeId> = attrs.elements(CHILDREN).into_iter().map(|k| self.remember(k)).collect();
+            if let Some(bar) = self.menu_bar_for(&id) {
+                kids.push(bar);
+            }
+            stack.extend(kids.into_iter().rev().map(|k| (k, depth + 1)));
+        }
+        for i in unnamed_rows {
+            let name = match rows_cells_read(&out, i, max_depth) {
+                true => row_text_from(&out, &raw, i),
+                false => self.element(&out[i].node).ok().and_then(row_text),
+            };
+            out[i].info.name = name.unwrap_or_default();
+        }
+        Ok(out)
     }
 
     fn start_recording(&mut self) -> Result<(), BackendError> {
@@ -708,6 +725,101 @@ impl Backend for AxBackend {
             .ok_or_else(|| BackendError::Other("the element's window has no bounds".into()))?;
         crate::capture::capture(window_id(&window), element_pid(&window), frame, bounds)
     }
+}
+
+/// `ElementInfo` from the values of `INFO_ATTRS`. `row_text` names a table or outline row
+/// that has no title.
+fn info_from(
+    e: &AXUIElement,
+    attrs: &Attrs,
+    row_text: impl FnOnce() -> Option<String>,
+) -> Result<ElementInfo, BackendError> {
+    let ax_role = attrs.string(ROLE).ok_or(BackendError::Gone)?;
+    let subrole = attrs.string(SUBROLE);
+    let role = map_role(&ax_role, subrole.as_deref());
+
+    let value_string = attrs.string(VALUE);
+    let number = attrs.get(VALUE).and_then(|v| v.downcast::<CFNumber>());
+    let value_number = number.as_ref().and_then(|n| n.to_i64());
+    let value_float = number.as_ref().and_then(|n| n.to_f64());
+
+    let title = attrs.string(TITLE).filter(|s| !s.is_empty());
+    let description = attrs.string(DESCRIPTION).filter(|s| !s.is_empty());
+    let name = title
+        .or(description)
+        .or_else(|| if role == Role::Text { value_string.clone() } else { None })
+        // Table and outline rows carry no title; like VoiceOver, name them by their text.
+        .or_else(|| matches!(role, Role::Row | Role::Treeitem).then(row_text).flatten())
+        .unwrap_or_default();
+
+    let checked = matches!(role, Role::Checkbox | Role::Radio).then(|| value_number == Some(1));
+    let value = match role {
+        Role::Textbox | Role::Combobox => value_string,
+        Role::Slider | Role::Progressbar => value_float.map(format_number),
+        _ => None,
+    };
+    let visible = match role {
+        Role::Window => !attrs.bool(MINIMIZED).unwrap_or(false),
+        // Every app has a menu bar; only the frontmost app's is on screen.
+        Role::Menubar => element_pid(e).is_none_or(|pid| {
+            AXUIElement::application(pid as pid_t).attribute(&AXAttribute::frontmost()).map(bool::from).unwrap_or(true)
+        }),
+        _ => true,
+    };
+    let bounds = match (
+        attrs.ax_value::<Point>(POSITION, kAXValueTypeCGPoint),
+        attrs.ax_value::<Size>(SIZE, kAXValueTypeCGSize),
+    ) {
+        (Some(p), Some(s)) => Some(Rect { x: p.x, y: p.y, width: s.width, height: s.height }),
+        _ => None,
+    };
+
+    Ok(ElementInfo {
+        role,
+        name,
+        value,
+        test_id: attrs.string(IDENTIFIER).filter(|s| !s.is_empty()),
+        native_role: Some(match &subrole {
+            Some(s) => format!("{ax_role}/{s}"),
+            None => ax_role.clone(),
+        }),
+        pid: element_pid(e),
+        states: States {
+            visible,
+            enabled: attrs.bool(ENABLED).unwrap_or(true),
+            focused: attrs.bool(FOCUSED).unwrap_or(false),
+            checked,
+            expanded: attrs.bool(EXPANDED),
+            // Tab buttons have no AXSelected; their AXValue is 1 for the selected tab.
+            selected: attrs.bool(SELECTED).unwrap_or(role == Role::Tab && value_number == Some(1)),
+        },
+        bounds,
+    })
+}
+
+/// Whether `out` holds the cells of the row at `i` and their texts (two levels below it).
+fn rows_cells_read(out: &[TreeNode], i: usize, max_depth: Option<usize>) -> bool {
+    max_depth.is_none_or(|d| out[i].depth + 2 <= d)
+}
+
+/// `row_text` over elements already read: the first static text in each cell (the cell itself,
+/// or one of its children), joined across cells.
+fn row_text_from(out: &[TreeNode], raw: &[(String, Option<String>)], i: usize) -> Option<String> {
+    let depth = out[i].depth;
+    let end = (i + 1..out.len()).find(|&j| out[j].depth <= depth).unwrap_or(out.len());
+    let is_text = |j: usize| raw[j].0 == "AXStaticText";
+    let text = |j: usize| raw[j].1.clone().filter(|v| !v.is_empty());
+    let mut parts = Vec::new();
+    for cell in (i + 1..end).filter(|&j| out[j].depth == depth + 1) {
+        let found = if is_text(cell) {
+            text(cell)
+        } else {
+            let cell_end = (cell + 1..end).find(|&j| out[j].depth <= depth + 1).unwrap_or(end);
+            (cell + 1..cell_end).filter(|&j| out[j].depth == depth + 2 && is_text(j)).find_map(text)
+        };
+        parts.extend(found);
+    }
+    (!parts.is_empty()).then(|| parts.join(" "))
 }
 
 fn window_id(e: &AXUIElement) -> Option<u32> {
