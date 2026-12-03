@@ -153,6 +153,11 @@ UIA ScrollItem, AXScrollToVisible or AT-SPI `Component.ScrollTo`. An element the
 cannot scroll fails as before. Items a virtualized list has not created yet are not in the
 tree at all, so they are still not found.
 
+Known issue: in a GTK 4 list view scrolled far down (row 750 of 1500 in the zenity dogfood,
+after about 780 wheel notches), a click on a row may select nothing, by `SelectChild` or by
+the pointer. It happens only on the CI runners (Ubuntu 24.04, GTK 4.14, Xvfb with openbox),
+not on the same versions locally. The click reports `suspected_noop`.
+
 On Windows an editable UIA Document (Value pattern, not read-only), such as the RichEdit
 editor of the new Notepad, has role `textbox`. A read-only one, such as a browser page, stays a
 `pane`.
