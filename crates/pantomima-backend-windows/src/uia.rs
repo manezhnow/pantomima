@@ -13,7 +13,7 @@ use uiautomation::types::{ControlType, ExpandCollapseState, Point, TreeScope, UI
 use uiautomation::variants::Value;
 use uiautomation::{UIAutomation, UIElement};
 use windows::core::Interface;
-use windows::Win32::Foundation::HWND;
+use windows::Win32::Foundation::{HWND, LPARAM};
 use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED};
 use windows::Win32::UI::Accessibility::{CUIAutomation, CUIAutomation8, IUIAutomation, IUIAutomation2};
 use windows::Win32::UI::HiDpi::{SetProcessDpiAwarenessContext, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2};
@@ -23,8 +23,8 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
     MOUSEEVENTF_RIGHTUP, MOUSEEVENTF_VIRTUALDESK, MOUSEEVENTF_WHEEL, MOUSEINPUT, MOUSE_EVENT_FLAGS,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    GetAncestor, GetForegroundWindow, GetSystemMetrics, GA_ROOT, SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN,
-    SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN,
+    EnumWindows, GetAncestor, GetForegroundWindow, GetSystemMetrics, IsWindowVisible, GA_ROOT, GA_ROOTOWNER,
+    SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN,
 };
 
 use crate::roles::map_control_type;
@@ -41,6 +41,7 @@ const CHECKBOX: i32 = 50002;
 const COMBOBOX: i32 = 50003;
 const MENU_ITEM: i32 = 50011;
 const SLIDER: i32 = 50015;
+const WINDOW: i32 = 50032;
 
 /// How long to wait for a selection, value or expand state to change after an action.
 const SETTLE_TIMEOUT: Duration = Duration::from_millis(1000);
@@ -78,6 +79,7 @@ const PROPERTIES: &[UIProperty] = &[
     UIProperty::SelectionItemIsSelected,
     UIProperty::IsRangeValuePatternAvailable,
     UIProperty::RangeValueValue,
+    UIProperty::NativeWindowHandle,
 ];
 
 struct Cached {
@@ -534,6 +536,54 @@ impl UiaBackend {
         Ok(out)
     }
 
+    /// The cached window handle of a node, if it has one.
+    fn hwnd_of(&self, node: &NodeId) -> Option<isize> {
+        let e = self.element(node).ok()?;
+        e.get_cached_native_window_handle().ok().map(|h| HWND::from(h).0 as isize).filter(|h| *h != 0)
+    }
+
+    /// Visible owned top-level windows that are not in `roots`, topmost first, with the
+    /// handle of the top-level window that (in the end) owns each.
+    fn owned_windows(&mut self, roots: &[NodeId]) -> Vec<(isize, NodeId)> {
+        let mut handles: Vec<HWND> = Vec::new();
+        unsafe extern "system" fn collect(hwnd: HWND, lparam: LPARAM) -> windows::core::BOOL {
+            let handles = unsafe { &mut *(lparam.0 as *mut Vec<HWND>) };
+            handles.push(hwnd);
+            true.into()
+        }
+        // EnumWindows lists top-level windows in z-order, topmost first.
+        unsafe {
+            let _ = EnumWindows(Some(collect), LPARAM(&mut handles as *mut Vec<HWND> as isize));
+        }
+        let mut out = Vec::new();
+        let now = Instant::now();
+        for hwnd in handles {
+            if !unsafe { IsWindowVisible(hwnd) }.as_bool() {
+                continue;
+            }
+            let owner = unsafe { GetAncestor(hwnd, GA_ROOTOWNER) };
+            if owner.is_invalid() || owner == hwnd {
+                continue;
+            }
+            let Ok(element) = self.automation.element_from_handle_build_cache(hwnd.into(), &self.element_request)
+            else {
+                continue;
+            };
+            // Tooltips, menus and other popups are owned too; only dialogs and tool windows count.
+            if cached_i32(&element, UIProperty::ControlType) != Some(WINDOW) {
+                continue;
+            }
+            let Some(id) = runtime_id(&element) else { continue };
+            let node = NodeId(id.clone());
+            if roots.contains(&node) || out.iter().any(|(_, n)| *n == node) {
+                continue;
+            }
+            self.elements.insert(id, Cached { element, fetched: now });
+            out.push((owner.0 as isize, node));
+        }
+        out
+    }
+
     fn walk_children(&self, parent: &UIElement) -> Vec<UIElement> {
         let mut out = Vec::new();
         self.walk_until(parent, |c| {
@@ -564,9 +614,21 @@ impl Backend for UiaBackend {
         crate::NAME
     }
 
+    /// The desktop's children, plus owned windows (dialogs such as Font, Save As or "Save
+    /// changes?"), each just before the window that owns it.
+    ///
+    /// UI Automation puts an owned window under its owner, not under the desktop, so without this
+    /// `window="Save As"` would never match. The dialog stays a child of its owner too, so
+    /// selectors that go through the owner keep working.
     fn roots(&mut self) -> Result<Vec<NodeId>, BackendError> {
         let root = self.automation.get_root_element().map_err(err)?;
-        self.children_of(&root, "root")
+        let mut roots = self.children_of(&root, "root")?;
+        let owned = self.owned_windows(&roots);
+        for (owner, node) in owned.into_iter().rev() {
+            let at = roots.iter().position(|r| self.hwnd_of(r) == Some(owner)).unwrap_or(roots.len());
+            roots.insert(at, node);
+        }
+        Ok(roots)
     }
 
     fn children(&mut self, node: &NodeId) -> Result<Vec<NodeId>, BackendError> {

@@ -168,7 +168,9 @@ role=window[pid=4242]                 elements owned by one process
 
 `ref=`, `window=` and `app=` must come first in a selector. `window=` and `app=` only
 check top-level elements, so they are much cheaper than `role=window[name=...]`, which
-searches every subtree.
+searches every subtree. Modal and owned dialogs count as top-level everywhere: on Windows,
+where UI Automation puts an owned dialog (Font, Save As, "Save changes?") under its owner
+window, it is listed both there and among the top-level windows, just before its owner.
 
 Roles are a normalized, ARIA-based vocabulary shared by every platform. See `Role` in
 `crates/pantomima-protocol/src/lib.rs`.

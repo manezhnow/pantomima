@@ -352,11 +352,20 @@ fn confirms_a_modal_dialog() {
     open_tab(&mut s, "Orders", "testid=deleteOrder");
     // ShowDialog blocks the click handler, not the UIA call: WPF's Invoke returns at once.
     s.act(&within("testid=deleteOrder"), &Action::Click, T).unwrap();
-    // An owned window is a child of its owner in the UIA tree, not a top-level window.
+    // UIA puts an owned window under its owner; it is found there and as a top-level window.
     let dialog = within(r#"role=window[name="Confirm delete"]"#);
     if let Err(e) = s.wait_for(&dialog, WaitState::Visible, T) {
         panic!("no dialog: {e:?}\n{}", dump(&mut s));
     }
+    let top = r#"window="Confirm delete""#;
+    s.wait_for(top, WaitState::Visible, T).unwrap();
+    let windows: Vec<String> = s.windows().unwrap().into_iter().map(|w| w.name).collect();
+    let (d, o) =
+        (windows.iter().position(|n| n == "Confirm delete"), windows.iter().position(|n| n == "Pantomima Test App"));
+    assert!(d.is_some() && d < o, "the dialog comes just before its owner: {windows:?}");
+    assert_eq!(s.count(&format!("{top} >> testid=keep")).unwrap(), 1);
+    let pid = s.info(top, T).unwrap().pid.unwrap();
+    assert_eq!(s.count(&format!("app={pid} >> testid=keep")).unwrap(), 1);
     s.act(&format!("{dialog} >> testid=confirmDelete"), &Action::Click, T).unwrap();
     s.wait_for(&dialog, WaitState::Detached, T).unwrap();
     status_is(&mut s, "Deleted order 1");
