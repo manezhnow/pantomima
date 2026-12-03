@@ -5,6 +5,7 @@
 #
 #   scripts/dogfood/utm-windows/run.sh [out-dir] [git-ref]
 #
+# PRE_SHUTDOWN='<powershell>' runs a command in the VM after dogfood, before shutdown (e.g. list files).
 # KEY_DIR holds id_ed25519 for the VM's `pantomima` account (default ~/VMs/pantomima-win).
 # Run only one of the base VM and a clone at a time: they share QMP/VNC ports.
 set -euo pipefail
@@ -30,6 +31,7 @@ t built
 "$here/win-run.sh" "$IP" 'cd /d C:\pantomima && set PANTOMIMA_DRIVER=C:\pantomima\target\release\pantomima-driver.exe && node scripts\dogfood\windows.mjs' || true
 t "dogfood done"
 mkdir -p "$OUT"; ssh_vm 'tar -C C:\pantomima -cf - dogfood-results' | tar -C "$OUT" -xf -; t "results in $OUT"
+if [ -n "${PRE_SHUTDOWN:-}" ]; then ssh_vm "$PRE_SHUTDOWN" || true; fi
 ssh_vm 'Stop-Computer -Force' || true
 for _ in $(seq 1 60); do [ "$($U status "$RUN")" = stopped ] && break; sleep 3; done
 $U stop "$RUN" --kill 2>/dev/null || true
