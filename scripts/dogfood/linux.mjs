@@ -256,8 +256,20 @@ await run.scenario('zenity-big-list', async () => {
   });
   await run.step('median click on a visible row (5 clicks)', () => median(5, () => win.getByText('item 750', { exact: true }).first().click()));
   // The text sits in a cell in a row; the row carries the selection.
-  await run.step('row 750 is selected', () => win.getByRole('row', { name: 'item 750', exact: true }).first().isSelected(), {
-    expect: (v) => (v ? undefined : 'not selected'),
+  await run.step('row 750 is selected', async () => {
+    const row = win.getByRole('row', { name: 'item 750', exact: true }).first();
+    if (await row.isSelected()) return true;
+    // Where the pointer went against where AT-SPI and X11 put the row and the window.
+    const b = (i) => JSON.stringify(i.bounds);
+    const x = (cmd, args) => spawnSync(cmd, args, { encoding: 'utf8' }).stdout?.trim() ?? `no ${cmd}`;
+    const tree = x('xwininfo', ['-root', '-tree']).split('\n').filter((l) => /Big list/.test(l)).join(' | ');
+    const selected = [];
+    const rows = win.getByRole('row');
+    for (let i = 0; i < (await rows.count()); i++) {
+      const info = await rows.nth(i).info();
+      if (info.states.selected) selected.push(info.name);
+    }
+    throw new Error(`not selected; row ${b(await row.info())}, window ${b(await win.info())}, X11: ${tree}; selected rows: ${selected.join(', ') || 'none'}`);
   });
   await run.step('press OK', () => win.getByRole('button', { name: 'OK', exact: true }).click());
   await run.step('the dialog closes', () => win.waitFor({ state: 'detached', timeout: 5000 }).then(() => 'closed'));

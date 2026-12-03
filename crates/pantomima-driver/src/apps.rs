@@ -27,12 +27,9 @@ impl Apps {
         timeout: Duration,
     ) -> Result<Launched, EngineError> {
         let wait = p.wait_for_window.unwrap_or(true);
-        // Processes that already show a window, to tell a hand-off's new process apart.
-        let before: HashSet<u32> = if wait {
-            session.windows().unwrap_or_default().into_iter().filter_map(|w| w.pid).collect()
-        } else {
-            HashSet::new()
-        };
+        // The windows already shown, to tell a hand-off's new window apart.
+        let before: HashSet<String> =
+            if wait { session.windows().unwrap_or_default().iter().map(window_key).collect() } else { HashSet::new() };
         let mut cmd = Command::new(program(&p.path));
         cmd.args(&p.args).envs(&p.env).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
         if let Some(cwd) = &p.cwd {
@@ -127,12 +124,21 @@ impl Drop for Apps {
     }
 }
 
+/// A window by its process, title and place: what tells a new window from one that was
+/// already shown.
+fn window_key(w: &ElementInfo) -> String {
+    let b = w.bounds.as_ref().map(|b| (b.x as i64, b.y as i64, b.width as i64, b.height as i64));
+    format!("{:?} {:?} {:?}", w.pid, w.name, b)
+}
+
 /// Wait for a visible window of `child`. If `child` exits successfully first, it may have
-/// handed off to another process: wait for a window of a process that had none before.
+/// handed off to another process, new or already running (the Store Notepad and Calculator
+/// on Windows): wait for a window that was not shown before the launch, preferring one of
+/// a process that showed none.
 fn wait_for_window(
     session: &mut Session,
     child: &mut Child,
-    before: &HashSet<u32>,
+    before: &HashSet<String>,
     timeout: Duration,
 ) -> Result<ElementInfo, EngineError> {
     let pid = child.id();
@@ -147,11 +153,19 @@ fn wait_for_window(
         }
         // A backend hiccup while the app starts up is not fatal; keep polling.
         if let Ok(windows) = session.windows() {
-            let ours = |w: &ElementInfo| match exited {
-                None => w.pid == Some(pid),
-                Some(_) => w.pid.is_some_and(|p| p != pid && !before.contains(&p)),
+            let visible = windows.into_iter().filter(|w| w.states.visible);
+            let found = match exited {
+                None => visible.into_iter().find(|w| w.pid == Some(pid)),
+                Some(_) => {
+                    let new: Vec<ElementInfo> = visible
+                        .filter(|w| w.pid.is_some_and(|p| p != pid) && !before.contains(&window_key(w)))
+                        .collect();
+                    let old_pids: HashSet<&str> = before.iter().filter_map(|k| k.split(' ').next()).collect();
+                    let fresh = |w: &ElementInfo| !old_pids.contains(format!("{:?}", w.pid).as_str());
+                    new.iter().find(|w| fresh(w)).or(new.first()).cloned()
+                }
             };
-            if let Some(w) = windows.into_iter().find(|w| w.states.visible && ours(w)) {
+            if let Some(w) = found {
                 return Ok(w);
             }
         }

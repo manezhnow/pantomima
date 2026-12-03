@@ -1,7 +1,8 @@
 // Dogfood on Windows (UI Automation): Notepad, Registry Editor, Character Map and the
 // 7-Zip File Manager on a folder with thousands of files. All of them ship with the
 // GitHub-hosted windows-latest image.
-import { existsSync, mkdtempSync, readFileSync, readdirSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Run, inspectStats, median, pantomima, sleep, snapshotStats } from './harness.mjs';
@@ -16,7 +17,19 @@ await run.scenario('cli', async () => {
 
 const desktop = await pantomima.connect();
 
+// The Store Notepad (Windows 11) is one process for all its windows and reopens the tabs
+// and windows of its last session: stop it and forget the session, so each scenario gets
+// one fresh window and none is left over to cover the next app.
+function closeNotepad() {
+  spawnSync('taskkill', ['/IM', 'notepad.exe', '/F'], { stdio: 'ignore' });
+  const state = join(process.env.LOCALAPPDATA ?? '', 'Packages', 'Microsoft.WindowsNotepad_8wekyb3d8bbwe', 'LocalState');
+  for (const dir of ['TabState', 'WindowState']) {
+    try { rmSync(join(state, dir), { recursive: true, force: true }); } catch {}
+  }
+}
+
 await run.scenario('notepad', async () => {
+  closeNotepad();
   const file = join(work, 'note.txt');
   const app = await run.step('launch', () => desktop.launch('notepad.exe'));
   if (!app) return;
@@ -89,6 +102,7 @@ await run.scenario('notepad', async () => {
 });
 
 await run.scenario('codegen-cli', async () => {
+  closeNotepad();
   // `pantomima codegen` in a terminal while someone uses Notepad; a second driver
   // plays the person with pointer clicks and text edits the recorder can see.
   const app = await run.step('launch notepad', () => desktop.launch('notepad.exe'));
@@ -111,6 +125,7 @@ await run.scenario('codegen-cli', async () => {
 });
 
 await run.scenario('regedit', async () => {
+  closeNotepad();
   const app = await run.step('launch', () => desktop.launch('regedit.exe', { args: ['/m'] }));
   if (!app) return;
   const win = app.window();
