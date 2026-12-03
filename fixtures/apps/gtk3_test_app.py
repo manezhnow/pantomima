@@ -107,6 +107,26 @@ for label in ("Copy", "Paste"):
 edit_item.set_submenu(edit_menu)
 menubar.append(edit_item)
 
+
+# A menu command that opens a modal dialog with Gtk.Dialog.run(), which blocks inside the
+# menu item's activate handler, like File > Save As... in most GTK 3 apps.
+def confirm(_item):
+    dialog = Gtk.Dialog(title="Confirm reset", transient_for=window, modal=True)
+    dialog.add_button("Keep", Gtk.ResponseType.CANCEL)
+    dialog.add_button("Reset", Gtk.ResponseType.OK)
+    response = dialog.run()
+    dialog.destroy()
+    status.set_text("Reset" if response == Gtk.ResponseType.OK else "Kept")
+
+
+file_item = Gtk.MenuItem(label="File")
+file_menu = Gtk.Menu()
+reset_item = Gtk.MenuItem(label="Reset...")
+reset_item.connect("activate", confirm)
+file_menu.append(reset_item)
+file_item.set_submenu(file_menu)
+menubar.append(file_item)
+
 fruits = Gtk.ListBox()
 fruits.get_accessible().set_name("Fruits")
 for label in ("Apple", "Banana", "Cherry"):
