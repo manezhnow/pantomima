@@ -96,13 +96,34 @@ fn subtree_reads_match_the_node_by_node_default() {
         .find(|r| b.info(r).is_ok_and(|i| i.name == "Pantomima Test App"))
         .expect("the test app's window is a root");
     for depth in [None, Some(1), Some(3)] {
-        let native = b.subtree(&window, depth).unwrap();
-        let default = pantomima_core::read_subtree(&mut *b, &window, depth).unwrap();
-        assert_eq!(native, default, "depth {depth:?}");
-        if depth.is_none() {
-            assert!(native.iter().any(|t| t.info.role == pantomima_protocol::Role::Row && !t.info.name.is_empty()));
-        }
+        // The live window can change between two reads (the title bar's buttons add a group on
+        // hover), so compare back-to-back reads a few times and require one match.
+        let mut last = String::new();
+        let matched = (0..5).any(|_| {
+            let native = b.subtree(&window, depth).unwrap();
+            let default = pantomima_core::read_subtree(&mut *b, &window, depth).unwrap();
+            if native == default {
+                return true;
+            }
+            last = first_difference(&native, &default);
+            std::thread::sleep(Duration::from_millis(300));
+            false
+        });
+        assert!(matched, "depth {depth:?}: {last}");
     }
+    let tree = b.subtree(&window, None).unwrap();
+    assert!(tree.iter().any(|t| t.info.role == pantomima_protocol::Role::Row && !t.info.name.is_empty()));
+}
+
+fn first_difference(native: &[pantomima_core::TreeNode], default: &[pantomima_core::TreeNode]) -> String {
+    let at = native.iter().zip(default).position(|(n, d)| n != d).unwrap_or(native.len().min(default.len()));
+    format!(
+        "{} vs {} elements; first difference at {at}:\n native {:?}\ndefault {:?}",
+        native.len(),
+        default.len(),
+        native.get(at),
+        default.get(at)
+    )
 }
 
 #[test]
