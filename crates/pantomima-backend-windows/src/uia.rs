@@ -32,6 +32,9 @@ use crate::roles::map_control_type;
 /// An app that stops answering must not hang the driver (UIA's default is 20 s).
 const CONNECTION_TIMEOUT: Duration = Duration::from_secs(2);
 const TRANSACTION_TIMEOUT: Duration = Duration::from_secs(5);
+/// A subtree read is one call for the whole window; a big list (1500 WPF items) takes the app
+/// about 3 s on a CI runner, close to `TRANSACTION_TIMEOUT`.
+const SUBTREE_TIMEOUT: Duration = Duration::from_secs(20);
 
 /// Cached properties younger than this are reused, unless an action ran since.
 /// Every selector query re-walks the tree, so this only matters for refs.
@@ -166,6 +169,19 @@ pub(crate) fn create_automation() -> Result<UIAutomation, BackendError> {
         }
         Ok(UIAutomation::from(automation))
     }
+}
+
+/// Run `f` with a longer UIA transaction timeout, then put the usual one back.
+fn with_transaction_timeout<R>(automation: &UIAutomation, timeout: Duration, f: impl FnOnce() -> R) -> R {
+    let a2 = AsRef::<IUIAutomation>::as_ref(automation).cast::<IUIAutomation2>().ok();
+    if let Some(a2) = &a2 {
+        let _ = unsafe { a2.SetTransactionTimeout(timeout.as_millis() as u32) };
+    }
+    let result = f();
+    if let Some(a2) = &a2 {
+        let _ = unsafe { a2.SetTransactionTimeout(TRANSACTION_TIMEOUT.as_millis() as u32) };
+    }
+    result
 }
 
 pub(crate) fn cache_request(automation: &UIAutomation, scope: TreeScope) -> Result<UICacheRequest, BackendError> {
@@ -624,7 +640,10 @@ impl UiaBackend {
         if cached_string(parent, UIProperty::FrameworkId).as_deref() == Some("WinForm") {
             return false;
         }
-        let Ok(updated) = parent.build_updated_cache(&self.subtree_request) else {
+        let updated = with_transaction_timeout(&self.automation, SUBTREE_TIMEOUT, || {
+            parent.build_updated_cache(&self.subtree_request)
+        });
+        let Ok(updated) = updated else {
             return false;
         };
         let now = Instant::now();
