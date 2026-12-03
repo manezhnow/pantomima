@@ -24,7 +24,7 @@ permissions:
 
 concurrency:
   group: dotnet-macos-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   DOTNET_NOLOGO: "1"
@@ -34,6 +34,7 @@ jobs:
   macos:
     name: dotnet macos (mock tests, AppKit app in C# over Accessibility)
     runs-on: macos-latest
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
 
