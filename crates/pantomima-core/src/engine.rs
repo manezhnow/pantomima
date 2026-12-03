@@ -118,18 +118,10 @@ impl Session {
         self.backend.name()
     }
 
-    /// Top-level windows. Top-level menu bars (macOS puts each app's menu bar there) are
-    /// left out: they are reachable with `app=`, but they are not windows.
+    /// Top-level windows.
     pub fn windows(&mut self) -> Result<Vec<ElementInfo>, EngineError> {
         let roots = self.backend.roots()?;
-        let mut out = Vec::with_capacity(roots.len());
-        for n in &roots {
-            let info = self.backend.info(n)?;
-            if info.role != pantomima_protocol::Role::Menubar {
-                out.push(info);
-            }
-        }
-        Ok(out)
+        roots.iter().map(|n| self.backend.info(n).map_err(Into::into)).collect()
     }
 
     /// All elements the selector matches right now, in tree order.
