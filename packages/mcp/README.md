@@ -17,7 +17,8 @@ $ pantomima-mcp --backend mock --fixture fixtures/notepad.json   # try it withou
 | `desktop_windows` | Top-level windows and dialogs with their pids |
 | `desktop_launch` | Start an app, wait for its window, return its pid |
 | `desktop_close_app` | Stop an app started with `desktop_launch` |
-| `desktop_click` / `desktop_fill` / `desktop_press` | Act on a `target` |
+| `desktop_click` / `desktop_fill` / `desktop_press` | Act on a `target`; `desktop_click` takes `button` and `clickCount` |
+| `desktop_hover` / `desktop_scroll` / `desktop_drag` | Pointer gestures: hover, wheel notches, drag onto a `dropTarget` |
 | `desktop_wait_for` | Wait for a target to be visible, hidden, attached or detached |
 | `desktop_inspect` | Role, name, value, states, bounds and pid of one element |
 | `desktop_screenshot` | A PNG image of one element, or with `window: true` of its whole window |

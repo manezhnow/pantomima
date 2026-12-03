@@ -3,7 +3,7 @@ use std::time::{Duration, Instant};
 
 use pantomima_protocol::{ActionResult, ElementInfo, ErrorData, ErrorKind, Rect, Snapshot};
 
-use crate::backend::{Action, Backend, BackendError, CaptureKind, Image, NodeId};
+use crate::backend::{Action, Backend, BackendError, CaptureKind, Image, NodeId, Pointer};
 use crate::selector::{Part, Selector, SelectorError};
 
 pub const DEFAULT_TIMEOUT: Duration = Duration::from_millis(5000);
@@ -215,7 +215,23 @@ impl Session {
     /// Several matches fail at once (strict mode). No match, or a match that is
     /// hidden or disabled, is retried until the timeout.
     pub fn act(&mut self, selector: &str, action: &Action, timeout: Duration) -> Result<ActionResult, EngineError> {
-        let (node, _) = self.wait_ready(selector, timeout, |info| {
+        let node = self.actionable(selector, Instant::now() + timeout, timeout)?;
+        Ok(self.backend.perform(&node, action)?)
+    }
+
+    /// Drag the element `selector` matches onto the element `target` matches, with the
+    /// pointer. Both must be single, visible and enabled matches, and both share one
+    /// `timeout`.
+    pub fn drag(&mut self, selector: &str, target: &str, timeout: Duration) -> Result<ActionResult, EngineError> {
+        let deadline = Instant::now() + timeout;
+        let source = self.actionable(selector, deadline, timeout)?;
+        let to = self.actionable(target, deadline, timeout)?;
+        Ok(self.backend.perform(&source, &Action::Pointer(Pointer::DragTo(to)))?)
+    }
+
+    /// The single visible, enabled element `selector` matches, waiting until `deadline`.
+    fn actionable(&mut self, selector: &str, deadline: Instant, timeout: Duration) -> Result<NodeId, EngineError> {
+        let (node, _) = self.wait_ready(selector, deadline, timeout, |info| {
             if !info.states.visible {
                 Some("not visible")
             } else if !info.states.enabled {
@@ -224,14 +240,14 @@ impl Session {
                 None
             }
         })?;
-        Ok(self.backend.perform(&node, action)?)
+        Ok(node)
     }
 
     /// A PNG of the single matching element, or of the top-level window or dialog it is
     /// (`CaptureKind::Window`). Waits like actions do for one visible match with bounds;
     /// disabled elements are fine.
     pub fn screenshot(&mut self, selector: &str, kind: CaptureKind, timeout: Duration) -> Result<Capture, EngineError> {
-        let (node, _) = self.wait_ready(selector, timeout, |info| match info.bounds {
+        let (node, _) = self.wait_ready(selector, Instant::now() + timeout, timeout, |info| match info.bounds {
             _ if !info.states.visible => Some("not visible"),
             Some(b) if b.width >= 1.0 && b.height >= 1.0 => None,
             Some(_) => Some("empty (zero width or height)"),
@@ -252,15 +268,15 @@ impl Session {
     /// Wait until exactly one element matches and `not_ready` has no objection to it.
     ///
     /// `not_ready` says why an element cannot be used yet ("disabled"). Several matches
-    /// fail at once (strict mode); no match, or one that is not ready, is retried until the
-    /// timeout.
+    /// fail at once (strict mode); no match, or one that is not ready, is retried until
+    /// `deadline`. `timeout` is only for the error message.
     fn wait_ready(
         &mut self,
         selector: &str,
+        deadline: Instant,
         timeout: Duration,
         not_ready: impl Fn(&ElementInfo) -> Option<&'static str>,
     ) -> Result<(NodeId, ElementInfo), EngineError> {
-        let deadline = Instant::now() + timeout;
         loop {
             let nodes = self.query(selector)?;
             if nodes.len() > 1 {
@@ -268,10 +284,14 @@ impl Session {
             }
             let mut last = None;
             if let Some(node) = nodes.first() {
-                let info = self.backend.info(node)?;
-                match not_ready(&info) {
-                    None => return Ok((node.clone(), info)),
-                    Some(why) => last = Some((info, why)),
+                // An element that went away since the query is retried like no match.
+                match self.backend.info(node) {
+                    Ok(info) => match not_ready(&info) {
+                        None => return Ok((node.clone(), info)),
+                        Some(why) => last = Some((info, why)),
+                    },
+                    Err(BackendError::Gone) => {}
+                    Err(e) => return Err(e.into()),
                 }
             }
             if Instant::now() >= deadline {

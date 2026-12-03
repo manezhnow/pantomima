@@ -11,7 +11,8 @@ use std::sync::OnceLock;
 use std::time::Duration;
 
 use pantomima_core::{
-    Action, Capture, CaptureKind, InspectOptions, RecordOptions, Session, SnapshotOptions, WaitState,
+    Action, Capture, CaptureKind, InspectOptions, MouseButton, Pointer, RecordOptions, Session, SnapshotOptions,
+    WaitState,
 };
 use pantomima_protocol::{ActionRoute, Effect, ErrorKind, RecordedKind};
 
@@ -284,6 +285,69 @@ fn presses_keys() {
     // Enter fires the field's action, which the app reports in its status label.
     s.act(&editor, &Action::Press("Enter".into()), T).unwrap();
     s.wait_for(&within(r#"text="Entered: xY""#), WaitState::Visible, T).unwrap();
+}
+
+fn status_becomes(s: &mut Session, text: &str) {
+    if let Err(e) = s.wait_for(&within(&format!("text={text:?}")), WaitState::Visible, T) {
+        let snap = s.snapshot(&SnapshotOptions { scope: Some(WINDOW.into()), depth: None });
+        let tree = snap.map(|s| s.text).unwrap_or_default();
+        panic!("status never became {text:?}: {e:?}\n{tree}");
+    }
+}
+
+#[test]
+fn hovers_right_clicks_and_double_clicks() {
+    if !enabled() {
+        return;
+    }
+    let (_app, mut s) = start();
+    let pad = within(r#"text="Pointer pad""#);
+    // Point somewhere else first: the pointer may still be over the pad from an earlier test.
+    s.act(&within(r#"role=button[name="Save"]"#), &Action::Pointer(Pointer::Hover), T).unwrap();
+    status_becomes(&mut s, "Not hovered");
+    let r = s.act(&pad, &Action::Pointer(Pointer::Hover), T).unwrap();
+    assert_eq!((r.route, r.effect), (ActionRoute::ForegroundInput, Effect::Unverifiable));
+    status_becomes(&mut s, "Hovered");
+    s.act(&pad, &Action::Pointer(Pointer::Click { button: MouseButton::Right, count: 1 }), T).unwrap();
+    status_becomes(&mut s, "Right clicked");
+    s.act(&pad, &Action::Pointer(Pointer::Click { button: MouseButton::Left, count: 2 }), T).unwrap();
+    status_becomes(&mut s, "Double clicked");
+}
+
+#[test]
+fn scrolls_the_wheel() {
+    if !enabled() {
+        return;
+    }
+    let (_app, mut s) = start();
+    let pad = within(r#"text="Pointer pad""#);
+    s.act(&pad, &Action::Pointer(Pointer::Scroll { dx: 0, dy: 3 }), T).unwrap();
+    status_becomes(&mut s, "Scrolled 3");
+    s.act(&pad, &Action::Pointer(Pointer::Scroll { dx: 0, dy: -1 }), T).unwrap();
+    status_becomes(&mut s, "Scrolled 2");
+}
+
+#[test]
+fn drags_onto_a_target() {
+    if !enabled() {
+        return;
+    }
+    let (_app, mut s) = start();
+    let r = s.drag(&within(r#"text="Drag source""#), &within(r#"text="Drop target""#), T).unwrap();
+    assert_eq!((r.route, r.effect), (ActionRoute::ForegroundInput, Effect::Unverifiable));
+    status_becomes(&mut s, "Dropped on target");
+}
+
+#[test]
+fn refuses_pointer_gestures_on_a_covered_element() {
+    if !enabled() {
+        return;
+    }
+    let (_app, mut s) = start();
+    let e = s.act(&within(r#"text="Hidden tile""#), &Action::Pointer(Pointer::Hover), T).unwrap_err();
+    assert_eq!(e.kind, ErrorKind::NotActionable, "{e:?}");
+    let e = s.drag(&within(r#"text="Drag source""#), &within(r#"text="Hidden tile""#), T).unwrap_err();
+    assert_eq!(e.kind, ErrorKind::NotActionable, "a covered drop target: {e:?}");
 }
 
 /// Width, height and the number of distinct colours of a PNG.

@@ -5,7 +5,7 @@
 
 use std::time::{Duration, Instant};
 
-use pantomima_core::{Action, Backend, BackendError, CaptureKind, Image, NodeId, UserEvent, UserEventKind};
+use pantomima_core::{Action, Backend, BackendError, CaptureKind, Image, NodeId, Pointer, UserEvent, UserEventKind};
 use pantomima_protocol::{ActionResult, ActionRoute, Effect, ElementInfo, Rect, Role, States};
 use serde::Deserialize;
 
@@ -239,7 +239,9 @@ impl Backend for MockBackend {
                 // One change per character, like a person typing.
                 Action::Fill(_) => &[UserEventKind::ValueChanged, UserEventKind::ValueChanged],
                 Action::Select => &[UserEventKind::Selected],
-                Action::Press(_) | Action::SelectOption(_) | Action::Expand | Action::Collapse => &[],
+                Action::Press(_) | Action::SelectOption(_) | Action::Expand | Action::Collapse | Action::Pointer(_) => {
+                    &[]
+                }
             };
             events.extend(kinds.iter().map(|&kind| UserEvent { node: node.clone(), kind }));
         }
@@ -275,6 +277,15 @@ impl Backend for MockBackend {
                 other => Err(BackendError::Unsupported(format!("cannot fill a {}", other.as_str()))),
             },
             Action::Press(_) => Ok(ActionResult { route: ActionRoute::BackgroundInput, effect: Effect::Unverifiable }),
+            // No screen to point at: gestures are only logged.
+            Action::Pointer(pointer) => {
+                if let Pointer::DragTo(to) = pointer {
+                    let to = self.idx(to)?;
+                    let entry = format!("drag {} onto {}", self.nodes[i].name, self.nodes[to].name);
+                    self.log.push(entry);
+                }
+                Ok(ActionResult { route: ActionRoute::ForegroundInput, effect: Effect::Unverifiable })
+            }
             Action::Select => {
                 self.select(i);
                 Ok(ActionResult { route: ActionRoute::Semantic, effect: Effect::Confirmed })

@@ -4,7 +4,8 @@ Add-Type -AssemblyName System.Windows.Forms
 
 $form = New-Object System.Windows.Forms.Form
 $form.Text = "Pantomima Test App"
-$form.Width = 480
+# Wide enough for the TopDown panel to wrap its controls into a second column.
+$form.Width = 800
 $form.Height = 640
 
 $panel = New-Object System.Windows.Forms.FlowLayoutPanel
@@ -65,6 +66,65 @@ $covered.Controls.Add($hiddenTile)
 $covered.Controls.Add($cover)
 $cover.BringToFront()
 
+# Reports pointer gestures on its own label, so a pointer left over the pad by an
+# earlier test cannot change the status: hover, right and double click, and the wheel.
+$gestures = New-Object System.Windows.Forms.Label
+$gestures.Text = "Not hovered"
+$gestures.AutoSize = $true
+
+function New-Tile([string]$name) {
+    $t = New-Object System.Windows.Forms.Panel
+    $t.AccessibleName = $name
+    $t.BackColor = [System.Drawing.Color]::LightSteelBlue
+    $t.Width = 120
+    $t.Height = 30
+    return $t
+}
+
+$pad = New-Tile "Pointer pad"
+$pad.Add_MouseEnter({ $gestures.Text = "Hovered" })
+$pad.Add_MouseLeave({ $gestures.Text = "Not hovered" })
+$pad.Add_MouseClick({ param($s, $e) if ($e.Button -eq "Right") { $gestures.Text = "Right clicked" } })
+$pad.Add_MouseDoubleClick({ param($s, $e) if ($e.Button -eq "Left") { $gestures.Text = "Double clicked" } })
+
+# Wheel messages go to the focused window or to the one under the pointer, depending on
+# a system setting, and then bubble up to parents. A message filter sees each one once.
+Add-Type -ReferencedAssemblies System.Windows.Forms, System.Drawing -TypeDefinition @"
+using System.Windows.Forms;
+public class WheelCounter : IMessageFilter {
+    public Control Target;
+    public int Lines;
+    public System.Action Changed;
+    public bool PreFilterMessage(ref Message m) {
+        if (m.Msg != 0x020A) return false; // WM_MOUSEWHEEL
+        long l = m.LParam.ToInt64();
+        var point = new System.Drawing.Point((short)(l & 0xFFFF), (short)((l >> 16) & 0xFFFF));
+        if (!Target.RectangleToScreen(Target.ClientRectangle).Contains(point)) return false;
+        Lines -= (short)((m.WParam.ToInt64() >> 16) & 0xFFFF) / 120; // positive delta is up
+        Changed();
+        return false;
+    }
+}
+"@
+$wheel = New-Object WheelCounter
+$wheel.Target = $pad
+$wheel.Changed = [System.Action]{ $gestures.Text = "Scrolled " + $wheel.Lines }
+[System.Windows.Forms.Application]::AddMessageFilter($wheel)
+
+# Drag the source onto the target: the source captures the mouse while the button is
+# down, so it sees the release and checks where it happened.
+$dragSource = New-Tile "Drag source"
+$dropTarget = New-Tile "Drop target"
+$dragSource.Add_MouseUp({
+    $rect = $dropTarget.RectangleToScreen($dropTarget.ClientRectangle)
+    if ($rect.Contains([System.Windows.Forms.Cursor]::Position)) { $gestures.Text = "Dropped on target" }
+})
+$dragRow = New-Object System.Windows.Forms.FlowLayoutPanel
+$dragRow.AutoSize = $true
+$dragSource.Margin = New-Object System.Windows.Forms.Padding(0, 0, 40, 0)
+$dragRow.Controls.Add($dragSource)
+$dragRow.Controls.Add($dropTarget)
+
 
 # Richer widgets, after the status label: a menu, a list, a combobox, tabs and a slider.
 # Each reports what happened in the status label.
@@ -117,7 +177,10 @@ $volume.Value = 20
 $volume.Width = 300
 $volume.Add_ValueChanged({ $status.Text = "Volume: " + $volume.Value })
 
-foreach ($c in @($editor, $save, $cancel, $publish, $wrap, $tile, $covered, $status, $fruits, $size, $tabs, $volume)) {
+foreach ($c in @(
+    $editor, $save, $cancel, $publish, $wrap, $tile, $covered, $pad, $dragRow, $gestures, $status,
+    $fruits, $size, $tabs, $volume
+)) {
     $panel.Controls.Add($c)
 }
 $form.Controls.Add($panel)
