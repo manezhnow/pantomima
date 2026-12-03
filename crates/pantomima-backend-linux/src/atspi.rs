@@ -65,6 +65,9 @@ const EXPAND_ACTIONS: &[&str] = &["expand or contract", "expand or collapse", "t
 /// AT-SPI call until the dialog closes. A showing one is clicked with the pointer instead.
 const MENU_ITEMS: &[&str] = &["menu item", "check menu item", "radio menu item"];
 
+/// How long a pointer move gets before the click that follows it.
+const POINTER_SETTLE: Duration = Duration::from_millis(50);
+
 /// Roles that GTK 4 leaves without a name, showing a label inside instead.
 const NAMED_BY_CONTENT: &[Role] = &[Role::Listitem, Role::Treeitem, Role::Menuitem, Role::Tab, Role::Row, Role::Cell];
 
@@ -1097,6 +1100,11 @@ impl AtspiBackend {
         match gesture {
             Pointer::Click { button, count } => {
                 let name = format!("b{}c", x11_button(*button));
+                // Move first and let the app see it: GTK 4 picks the widget under the
+                // pointer from motion, so a press that arrives with the move can go to the
+                // widget the pointer was over before (a row that has since scrolled away).
+                self.mouse_event(x, y, "abs")?;
+                std::thread::sleep(POINTER_SETTLE);
                 for _ in 0..*count {
                     self.mouse_event(x, y, &name)?;
                 }
