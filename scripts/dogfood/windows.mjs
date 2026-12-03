@@ -175,7 +175,7 @@ foreach ($h in [W]::All()) {
       $script:n = 0
       function Dump($x, $d) {
         if ($script:n -ge 60) { return }; $script:n++
-        "  $view $('  ' * $d)$($x.Current.ControlType.ProgrammaticName) '$($x.Current.Name)' class=$($x.Current.ClassName) hwnd=$($x.Current.NativeWindowHandle)"
+        "  $view $('  ' * $d)$($x.Current.ControlType.ProgrammaticName) '$($x.Current.Name)' class=$($x.Current.ClassName) hwnd=$($x.Current.NativeWindowHandle) fw=$($x.Current.FrameworkId) offscreen=$($x.Current.IsOffscreen) rect=$($x.Current.BoundingRectangle)"
         $k = $walker.GetFirstChild($x)
         while ($k -ne $null) { Dump $k ($d + 1); $k = $walker.GetNextSibling($k) }
       }
