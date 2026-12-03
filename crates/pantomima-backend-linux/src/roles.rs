@@ -5,37 +5,41 @@ pub fn map_role(atspi: &str) -> Role {
     match atspi {
         "application" => Role::Application,
         "frame" | "window" | "internal frame" => Role::Window,
-        "dialog" | "alert" | "file chooser" | "color chooser" | "font chooser" => Role::Dialog,
+        "dialog" | "alert" | "alert dialog" | "file chooser" | "color chooser" | "font chooser" => Role::Dialog,
         "push button" | "toggle button" | "button" => Role::Button,
-        "check box" | "switch" => Role::Checkbox,
-        "radio button" => Role::Radio,
-        "text" | "entry" | "password text" | "editbar" | "spin button" | "terminal" => Role::Textbox,
+        "check box" | "checkbox" | "switch" => Role::Checkbox,
+        "radio button" | "radio" => Role::Radio,
+        "text" | "text box" | "search box" | "entry" | "password text" | "editbar" | "spin button" | "terminal" => Role::Textbox,
         "combo box" => Role::Combobox,
-        "list" | "list box" => Role::List,
-        "list item" => Role::Listitem,
+        "list" | "list box" | "listbox" => Role::List,
+        "list item" | "option" => Role::Listitem,
         "menu" | "popup menu" => Role::Menu,
         "menu bar" => Role::Menubar,
-        "menu item" | "check menu item" | "radio menu item" | "tearoff menu item" => Role::Menuitem,
-        "page tab" => Role::Tab,
-        "page tab list" => Role::Tablist,
-        "tree" | "tree table" => Role::Tree,
+        "menu item" | "menu item checkbox" | "menu item radio" | "check menu item" | "radio menu item"
+        | "tearoff menu item" => Role::Menuitem,
+        "page tab" | "tab" => Role::Tab,
+        "page tab list" | "tab list" => Role::Tablist,
+        "tree" | "tree table" | "tree grid" => Role::Tree,
         "tree item" => Role::Treeitem,
-        "table" => Role::Table,
-        "table row" => Role::Row,
-        "table cell" | "table column header" | "table row header" | "column header" | "row header" => Role::Cell,
+        "table" | "grid" => Role::Table,
+        "table row" | "row" => Role::Row,
+        "table cell" | "cell" | "grid cell" | "table column header" | "table row header" | "column header" | "row header" => Role::Cell,
         "slider" | "dial" => Role::Slider,
-        "progress bar" | "level bar" => Role::Progressbar,
-        "scroll bar" => Role::Scrollbar,
-        "status bar" => Role::Statusbar,
-        "tool bar" => Role::Toolbar,
+        "progress bar" | "level bar" | "meter" => Role::Progressbar,
+        "scroll bar" | "scrollbar" => Role::Scrollbar,
+        "status bar" | "status" => Role::Statusbar,
+        "tool bar" | "toolbar" => Role::Toolbar,
         "label" | "static" | "paragraph" | "heading" | "caption" | "accelerator label" => Role::Text,
-        "image" | "icon" | "desktop icon" | "animation" => Role::Image,
+        "image" | "img" | "icon" | "desktop icon" | "animation" => Role::Image,
         "link" => Role::Link,
-        "panel" | "filler" | "section" | "grouping" | "form" | "landmark" | "block quote" | "header" | "footer" => {
+        "panel" | "filler" | "section" | "grouping" | "form" | "landmark" | "block quote" | "header" | "footer"
+        // GTK 4 names its roles after ARIA.
+        | "generic" | "group" | "radio group" | "row group" | "tab panel" | "region" | "article" | "main"
+        | "navigation" | "banner" | "search" | "note" => {
             Role::Group
         }
         "scroll pane" | "viewport" | "split pane" | "layered pane" | "root pane" | "glass pane" | "option pane"
-        | "document frame" | "document web" | "canvas" | "drawing area" => Role::Pane,
+        | "document frame" | "document web" | "document" | "canvas" | "drawing area" => Role::Pane,
         _ => Role::Unknown,
     }
 }
@@ -61,5 +65,15 @@ mod tests {
         assert_eq!(map_role("page tab"), Role::Tab);
         assert_eq!(map_role("slider"), Role::Slider);
         assert_eq!(map_role("something new"), Role::Unknown);
+    }
+
+    #[test]
+    fn maps_gtk4_roles() {
+        assert_eq!(map_role("generic"), Role::Group);
+        assert_eq!(map_role("text box"), Role::Textbox);
+        assert_eq!(map_role("tab panel"), Role::Group);
+        assert_eq!(map_role("checkbox"), Role::Checkbox);
+        assert_eq!(map_role("img"), Role::Image);
+        assert_eq!(map_role("tree grid"), Role::Tree);
     }
 }

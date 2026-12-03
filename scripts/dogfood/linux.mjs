@@ -53,7 +53,7 @@ await run.scenario('gnome-calculator', async () => {
   });
   await run.step('switch to Advanced mode through the mode menu', async () => {
     await win.getByRole('button', { name: 'Basic', exact: true }).first().click();
-    const advanced = desktop.getByText('Advanced', { exact: true }).first();
+    const advanced = desktop.getByRole('menuitem', { name: 'Advanced', exact: true }).first();
     await advanced.click();
     await win.getByRole('button', { name: 'sin', exact: true }).waitFor({ timeout: 3000 });
     return 'sin button appeared';
@@ -123,12 +123,20 @@ await run.scenario('mousepad', async () => {
     return windows.map((w) => `${w.role} "${w.name}"`).join(', ');
   }, { warnIf: (v) => (v.includes('menu') ? undefined : 'windows() does not list the open menu') });
   await run.step('the Save As item is found from the desktop', () => desktop.getByRole('menuitem', { name: 'Save As' }).first().info().then((i) => i.name));
-  await run.step('close the menu with Escape on the open item', () =>
-    desktop.getByRole('menuitem', { name: 'Save As' }).first().press('Escape', { timeout: 2000 }),
-  );
+  const saveAs = desktop.getByRole('menuitem', { name: 'Save As' }).first();
+  await run.step('close the menu with Escape on the open item', async () => {
+    await saveAs.press('Escape', { timeout: 2000 });
+    await saveAs.waitFor({ state: 'hidden', timeout: 2000 });
+    return 'menu closed';
+  });
   await run.step('close the menu by clicking File again', async () => {
-    await win.getByRole('menuitem', { name: 'File', exact: true }).click();
-    await desktop.getByRole('menuitem', { name: 'Save As' }).first().waitFor({ state: 'hidden', timeout: 2000 });
+    const file = win.getByRole('menuitem', { name: 'File', exact: true });
+    if (!(await saveAs.isVisible())) {
+      await file.click();
+      await saveAs.waitFor({ timeout: 2000 });
+    }
+    await file.click();
+    await saveAs.waitFor({ state: 'hidden', timeout: 2000 });
     return 'menu closed';
   });
   await run.step('File > Save As... with semantic clicks', async () => {
@@ -237,13 +245,16 @@ await run.scenario('zenity-forms', async () => {
   await snapshotStats(run, desktop, win, 'zenity-forms.tree.yaml');
   await inspectStats(run, desktop, win, 'zenity-forms.inspect.txt', { verify: 10 });
   await run.step('fill Name (as a textbox)', () => win.getByRole('textbox').first().fill('Roman', { timeout: 2000 }));
-  await run.step('fill Name (found by its label)', () => win.locator('role=unknown[name="Name"]').fill('Roman'));
-  await run.step('fill Password (found by its label)', () => win.locator('role=unknown[name="Password"]').fill('secret'));
+  await run.step('fill Name (found by its label)', () => win.locator('role=textbox[name="Name"]').fill('Roman'));
+  await run.step('fill Password (found by its label)', () => win.locator('role=textbox[name="Password"]').fill('secret'));
   await run.step('choose Pro with selectOption', () => win.getByRole('combobox').first().selectOption('Pro'));
   await run.step('choose Pro by opening the combo', async () => {
+    // A GTK 3 combobox pops up a menu; a GTK 4 drop-down, a list.
     await win.getByRole('combobox').first().click();
-    await desktop.getByRole('menuitem', { name: 'Pro', exact: true }).first().click();
-    return win.getByRole('combobox').first().name();
+    const gtk3 = desktop.getByRole('menuitem', { name: 'Team', exact: true });
+    const gtk4 = win.getByRole('listitem', { name: 'Team', exact: true });
+    await (await gtk3.count() ? gtk3 : gtk4).first().click();
+    return win.getByRole('combobox').first().inputValue();
   });
   await run.step('press OK', () => win.getByRole('button', { name: 'OK', exact: true }).click());
   await run.step('the dialog closes', () => win.waitFor({ state: 'detached', timeout: 5000 }).then(() => 'closed'));
