@@ -118,6 +118,11 @@ export interface Launched {
   pid: number;
   /** The app's first visible window, unless launched with `waitForWindow: false`. */
   window?: ElementInfo;
+  /**
+   * The launcher handed off to another process: `pid` is that process, which the driver did
+   * not start, so `app.close` cannot stop it.
+   */
+  handedOff?: boolean;
 }
 
 export interface Closed {

@@ -56,7 +56,7 @@ impl Apps {
                         let _ = child.wait();
                     }
                     let pid = w.pid.unwrap_or(pid);
-                    return Ok(Launched { pid, window: Some(w) });
+                    return Ok(Launched { pid, window: Some(w), handed_off: true });
                 }
                 Ok(w) => Some(w),
                 Err(e) => {
@@ -71,7 +71,7 @@ impl Apps {
         if !p.detach {
             self.owned.insert(pid, child);
         }
-        Ok(Launched { pid, window })
+        Ok(Launched { pid, window, handed_off: false })
     }
 
     pub fn close(&mut self, pid: u32) -> Result<Closed, EngineError> {

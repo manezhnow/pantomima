@@ -196,6 +196,10 @@ pub struct Launched {
     /// The first visible window of the process, unless launched with `waitForWindow: false`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub window: Option<ElementInfo>,
+    /// The launcher handed off to another process (`calc.exe` starting the Store Calculator):
+    /// `pid` is that process, which the driver did not start, so `app.close` cannot stop it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub handed_off: bool,
 }
 
 /// What `app.close` returns.

@@ -67,7 +67,7 @@ that exits successfully before showing a window may have handed off to another p
 the Notepad that is already running): the driver then waits for a top-level window that was
 not shown before the launch (by process, title and place), preferring one of a process that
 showed none, and returns that window's process `pid`. It is not the driver's, so `app.close`
-cannot stop it, and the result does not say so yet. Any other app that opens a window during
+cannot stop it; the result then has `handedOff: true`. Any other app that opens a window during
 the wait, such as an updater, could be taken for it. A launcher that stays up
 while another process opens the window (the Store Notepad's first start) is handled the same
 way after 3 s, but only for a new process whose window title contains the program's name
