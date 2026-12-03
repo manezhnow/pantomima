@@ -166,6 +166,8 @@ public enum ErrorKind
 }
 
 /// <summary>A launched app, as <c>app.launch</c> returns it.</summary>
+/// <param name="Pid">The app's process.</param>
+/// <param name="Window">The app's first visible window, unless launched with <c>waitForWindow: false</c>.</param>
 /// <param name="HandedOff">The launcher handed off to another process: <c>Pid</c> is that
 /// process, which the driver did not start, so <c>app.close</c> cannot stop it.</param>
 public sealed record Launched(int Pid, ElementInfo? Window, bool HandedOff = false);
