@@ -56,9 +56,14 @@ enabled. More than one match fails at once with `strict_mode_violation`.
 `app.launch` starts the program and, unless `waitForWindow` is `false`, waits up to
 `timeoutMs` (default 30000) for a visible top-level element owned by the new process.
 Launched apps belong to the driver: `app.close` stops one, and the driver stops the rest when
-it shuts down. `detach: true` leaves the app running and out of the driver's hands. An app
-that hands off to an instance that is already running exits before showing a window; the
-error says so, and `windows.list` finds the existing window. A macOS app bundle path
+it shuts down. `detach: true` leaves the app running and out of the driver's hands. A launcher
+that exits successfully before showing a window may have handed off to another process
+(`calc.exe` on Windows starts the Store Calculator): the driver then waits for a window of a
+process that showed none before the launch, and returns that process's `pid`. It is not the
+driver's, so `app.close` cannot stop it, and the result does not say so yet. Any other app
+that opens its first window during the wait, such as an updater, would be taken for it. An app that hands off to an instance that was already
+running shows no such window, and the launch fails once `timeoutMs` runs out; `windows.list`
+finds the existing window. A macOS app bundle path
 (`/System/Applications/TextEdit.app`) runs the executable inside it, named by its Info.plist
 `CFBundleExecutable`, so the driver owns the process.
 
@@ -73,6 +78,9 @@ error says so, and `windows.list` finds the existing window. A macOS app bundle 
 is `invalid_params`; a key the platform can't send yet (macOS: `Insert`, `ContextMenu`,
 `F13` and up; Windows: `ContextMenu`) is `unsupported`. The element gets keyboard focus first, unless it
 already has it. On Linux, keys go through the AT-SPI registry, which needs X11 with XTest.
+On macOS, keys are posted to the app's process (`background_input`), except in a sheet
+such as a save panel: a sandboxed app's panel is drawn by another process, so the app is
+raised and the keys go to the HID stream (`foreground_input`).
 
 `locator.fill` on a slider takes a number as its text (`"75"`) and sets the slider's value.
 A slider's `ElementInfo.value` is that number as a string, and a combobox's value is its
@@ -116,7 +124,16 @@ off-screen (on Linux: outside its window), or a hit test finds another element o
 
 On Windows a click on a list, tree or grid item that can be selected selects it (and focuses
 it), like a single click, instead of invoking it: Invoke on those is a double click, which
-opens the file in 7-Zip or Explorer.
+opens the file in 7-Zip or Explorer. On Linux a click on a table row whose parent has the
+AT-SPI Selection interface selects it the same way: a row on screen is clicked with the
+pointer (`foreground_input`), one off screen is selected through Selection.
+
+On Linux, `locator.select` uses the parent's AT-SPI Selection. A GTK 4 list view selects by
+the row's place in its whole model, so a row scrolled into view would select another one:
+when the row is not selected afterwards, that is undone and the row is clicked with the
+pointer (`foreground_input`).
+
+A click on the title of an open GTK 3 menu closes it (with Escape), as a real click does.
 
 Before any action (and a screenshot), an element that is scrolled out of view is scrolled
 into view once: when it is not visible, or when its pointer target is off-screen. This uses
@@ -154,8 +171,9 @@ On Linux, keys (`locator.press`) first make the element's window the active one 
 elsewhere: a dialog the app opened is not always made active by the window manager. Keys on a
 menu or menu item go to the open menu, which holds the keyboard.
 
-A key also waits until 300 ms after the last click: a GTK button emits `clicked` 250 ms after
-its AT-SPI click, so a key sent right away landed first.
+A key also waits until 300 ms after the last click or fill: a GTK button emits `clicked` 250 ms
+after its AT-SPI click, so a key sent right away landed first, and Enter right after filling
+the file chooser's name did not save.
 
 On Linux a showing menu item (`menu item`, `check menu item`, `radio menu item`) is clicked
 with the pointer (`foreground_input`), not with its AT-SPI action: GTK 3 runs the command

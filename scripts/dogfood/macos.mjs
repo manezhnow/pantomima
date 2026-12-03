@@ -1,6 +1,7 @@
 // Dogfood on macOS (Accessibility): TextEdit, Calculator and Activity Monitor, which
 // ship with every Mac, so also with the GitHub-hosted macos-latest image.
-import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Run, inspectStats, median, pantomima, sleep, snapshotStats } from './harness.mjs';
@@ -101,15 +102,43 @@ await run.scenario('textedit', async () => {
   await run.step('the save sheet has a name field', () => sheet.waitFor({ timeout: 5000 }).then(() => `field ${nameIndex}`));
   await run.step('type the name', () => sheet.fill('note'));
   await run.step('go to the folder with Mod+Shift+G', async () => {
+    const boxes = desktop.locator(`app=${app.pid} >> role=textbox`);
+    const before = await boxes.count();
     await sheet.press('Mod+Shift+G');
-    const go = desktop.locator(`app=${app.pid} >> role=textbox`).last();
+    // The Go to folder field is new; the save sheet's search field is not it.
+    let go;
+    for (let i = 0; i < 20 && !go; i++) {
+      await sleep(250);
+      const n = await boxes.count();
+      for (let j = n - 1; j >= 0 && n > before; j--) {
+        const info = await boxes.nth(j).info();
+        if (info.testId !== '_SC_SEARCH_FIELD' && j !== nameIndex) { go = boxes.nth(j); break; }
+      }
+    }
+    if (!go) throw new Error(`no Go to folder field: ${before} text fields before Mod+Shift+G, ${await boxes.count()} after`);
     await go.fill(work);
     await go.press('Enter');
     return 'typed folder';
   });
+  await run.step('the save sheet after Go to folder', async () => {
+    const snap = await desktop.snapshot({ scope: desktop.locator(`app=${app.pid}`).first() });
+    run.save('textedit-save-sheet.tree.yaml', snap.text);
+    return snap.text.split('\n').filter((l) => /textbox|button "Save"|sheet|dialog/.test(l)).slice(0, 12).join(' | ');
+  });
   await run.step('press Enter to save', () => sheet.press('Enter'));
+  await run.step('click Save if Enter did not save', async () => {
+    for (let i = 0; i < 8 && !existsSync(file); i++) await sleep(250);
+    if (existsSync(file)) return 'saved by Enter';
+    const save = desktop.locator(`app=${app.pid} >> role=button[name="Save"]`).first();
+    await save.click({ timeout: 2000 });
+    return 'clicked Save';
+  }, { warnIf: (v) => (v === 'clicked Save' ? 'Enter in the save sheet did not save' : undefined) });
   await run.step('the file is on disk', async () => {
     for (let i = 0; i < 20 && !existsSync(file); i++) await sleep(250);
+    if (!existsSync(file)) {
+      const look = (d) => { try { return readdirSync(d).filter((f) => /^note|^Untitled/.test(f)).join(', ') || 'none'; } catch (e) { return e.code; } };
+      throw new Error(`no ${file}; in the folder: ${look(work)}; in Documents: ${look(join(homedir(), 'Documents'))}; on the Desktop: ${look(join(homedir(), 'Desktop'))}`);
+    }
     return readFileSync(file, 'utf8');
   }, { expect: (v) => (v?.startsWith('Hello from Pantomima') ? undefined : `got ${JSON.stringify(v)}`) });
   await run.step('the recorder saw our actions', async () => {
@@ -169,15 +198,49 @@ await run.scenario('activity-monitor', async () => {
     run.save('activity-monitor.tree.yaml', snap.text);
     return `${snap.text.split('\n').length} lines`;
   });
-  await run.step('count rows', () => win.getByRole('row').count());
-  await run.step('search for Finder', async () => {
-    const search = win.getByRole('textbox').first();
-    await search.fill('Finder');
-    await search.press('Enter');
-    return 'typed';
+  // The process table is an outline: its rows are tree items.
+  await run.step('count rows', async () => `${await win.getByRole('row').count()} rows, ${await win.getByRole('treeitem').count()} tree items`);
+  await run.step('what the app exposes', async () => {
+    const out = [];
+    for (const role of ['window', 'toolbar', 'textbox', 'button', 'group']) {
+      out.push(`${role}: ${await desktop.locator(`app=${app.pid} >> role=${role}`).count()}`);
+    }
+    const i = await desktop.inspect({ scope: win });
+    const counts = {};
+    for (const e of i.elements) counts[`${e.info.role}<${e.info.nativeRole}>`] = (counts[`${e.info.role}<${e.info.nativeRole}>`] ?? 0) + 1;
+    run.save('activity-monitor.roles.json', JSON.stringify(counts, null, 2));
+    const rows = Object.entries(counts).filter(([k]) => /row|cell|text|search|field|toolbar/i.test(k));
+    run.note(`roles: ${rows.map(([k, n]) => `${k} ${n}`).join(', ')}`);
+    out.push(`${i.elements.length} elements`);
+    return out.join('; ');
   });
-  await run.step('the Finder row shows up', () => win.getByText('Finder', { exact: true }).first().waitFor({ timeout: 5000 }).then(() => 'found'));
-  await run.step('click the Finder row', () => win.getByText('Finder', { exact: true }).first().click());
+  // Search for Activity Monitor itself: it is always running, unlike Finder on a CI runner.
+  const target = 'Activity Monitor';
+  await run.step('search for Activity Monitor', async () => {
+    // The toolbar may show search as a button until it is clicked.
+    if ((await win.getByRole('textbox').count()) === 0) {
+      const button = win.getByRole('button', { name: 'Search', exact: false }).first();
+      if (await button.count()) await button.click();
+    }
+    const search = win.getByRole('textbox').first();
+    await search.fill(target);
+    await search.press('Enter');
+    await sleep(1000);
+    return `field holds ${JSON.stringify(await search.inputValue())}, ${await win.getByRole('treeitem').count()} tree items`;
+  });
+  const row = win.getByText(target, { exact: true }).first();
+  await run.step('the Activity Monitor row shows up', async () => {
+    try {
+      await row.waitFor({ timeout: 5000 });
+      return 'found';
+    } catch (e) {
+      const items = win.getByRole('treeitem');
+      const names = [];
+      for (let i = 0; i < Math.min(8, await items.count()); i++) names.push((await items.nth(i).info()).name);
+      throw new Error(`${e.message}; first rows: ${names.join(' | ')}`);
+    }
+  });
+  await run.step('click the Activity Monitor row', () => row.click());
   await run.step('switch to the Memory tab', () => win.getByRole('radio', { name: 'Memory' }).first().click()
     .catch(() => win.getByRole('button', { name: 'Memory' }).first().click()));
   await run.step('window screenshot', async () => run.save('activity-monitor.png', await win.windowScreenshot()));

@@ -92,6 +92,13 @@ await run.scenario('mousepad', async () => {
   await run.step('press Enter to save', () => dialog.getByRole('textbox').first().press('Enter'));
   await run.step('the file is on disk', async () => {
     for (let i = 0; i < 20 && !existsSync(file); i++) await sleep(250);
+    if (!existsSync(file)) {
+      // Which window had the keyboard when Enter went out.
+      const xprop = (args) => spawnSync('xprop', args, { encoding: 'utf8' }).stdout?.trim() ?? 'no xprop';
+      const active = xprop(['-root', '_NET_ACTIVE_WINDOW']);
+      const id = active.match(/0x[0-9a-f]+/)?.[0];
+      throw new Error(`${file} was not saved; ${active}${id ? `, ${xprop(['-id', id, '_NET_WM_NAME'])}` : ''}`);
+    }
     return readFileSync(file, 'utf8');
   }, { expect: (v) => (v?.startsWith('Hello from Pantomima') ? undefined : `got ${JSON.stringify(v)}`) });
   await run.step('title shows the file name', () => app.window().name(), {
@@ -112,9 +119,19 @@ await run.scenario('mousepad', async () => {
   });
   await run.step('right-click the editor opens a context menu', async () => {
     await editor.click({ button: 'right' });
-    await desktop.getByRole('menuitem', { name: 'Paste', exact: false }).first().waitFor({ timeout: 3000 });
-    await editor.press('Escape');
-    return 'menu seen';
+    // The Edit menu's own Paste item is in the tree too, hidden: look for a visible one.
+    const items = desktop.getByRole('menuitem', { name: 'Paste', exact: false });
+    for (let i = 0; i < 30; i++) {
+      for (let j = 0; j < (await items.count()); j++) {
+        if (await items.nth(j).isVisible()) {
+          // The open menu holds the keyboard: send Escape from inside it.
+          await items.nth(j).press('Escape');
+          return 'menu seen';
+        }
+      }
+      await sleep(100);
+    }
+    throw new Error(`no visible Paste item among ${await items.count()}`);
   });
   // Menus last: an open GTK 3 menu holds the keyboard, which the steps above need.
   await run.step('open the File menu', () => win.getByRole('menuitem', { name: 'File', exact: true }).click());
@@ -212,11 +229,23 @@ await run.scenario('zenity-big-list', async () => {
   await snapshotStats(run, desktop, win, 'zenity-list.tree.yaml');
   await run.step('count visible rows', () => win.getByText('item', { exact: false }).count());
   await run.step('click item 3 (on screen)', () => win.getByText('item 3', { exact: true }).first().click());
-  await run.step('click item 750 (off screen) without scrolling', () => win.getByText('item 750', { exact: true }).first().click({ timeout: 2000 }));
+  // A GTK 4 list view creates rows only around what is shown, so row 750 is not in the
+  // tree until it is scrolled to (docs/protocol.md). GTK 3 tree views have every row.
+  await run.step('click item 750 (off screen) without scrolling', async () => {
+    try {
+      const r = await win.getByText('item 750', { exact: true }).first().click({ timeout: 2000 });
+      return `${r.route}, ${r.effect}`;
+    } catch (e) {
+      if (/no element matches/.test(e.message)) return 'not in the tree: the list is virtualized';
+      throw e;
+    }
+  }, { warnIf: (v) => (v?.startsWith('not in the tree') ? 'virtualized rows cannot be found before they are scrolled to' : undefined) });
   await run.step('scroll until item 750 shows, then click it', async () => {
     const list = win.getByRole('list').first();
     const t0 = performance.now();
-    for (let notches = 0; notches < 400; notches += 10) {
+    // 0.7 to 1 row per notch in GTK 4, three in GTK 3: steps of 10 never skip past the
+    // 13 to 16 rows on screen.
+    for (let notches = 0; notches < 1500; notches += 10) {
       if ((await win.getByText('item 750', { exact: true }).count()) > 0) {
         const r = await win.getByText('item 750', { exact: true }).first().click();
         return `after ${notches} notches and ${Math.round(performance.now() - t0)} ms: ${r.route}, ${r.effect}`;
@@ -226,7 +255,8 @@ await run.scenario('zenity-big-list', async () => {
     throw new Error('item 750 never showed up');
   });
   await run.step('median click on a visible row (5 clicks)', () => median(5, () => win.getByText('item 750', { exact: true }).first().click()));
-  await run.step('row 750 is selected', () => win.getByText('item 750', { exact: true }).first().isSelected(), {
+  // The text sits in a cell in a row; the row carries the selection.
+  await run.step('row 750 is selected', () => win.getByRole('row', { name: 'item 750', exact: true }).first().isSelected(), {
     expect: (v) => (v ? undefined : 'not selected'),
   });
   await run.step('press OK', () => win.getByRole('button', { name: 'OK', exact: true }).click());

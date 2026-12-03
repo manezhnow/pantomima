@@ -214,8 +214,19 @@ await run.scenario('7-zip-system32', async () => {
 
 await run.scenario('calc', async () => {
   // Windows Server has no Store Calculator; record what happens.
-  const app = await run.step('launch calc.exe', () => desktop.launch('calc.exe', { timeout: 10000 }));
-  if (app) await app.close().catch(() => {});
+  // calc.exe hands off to the Store app: the driver follows it to the new process.
+  const app = await run.step('launch calc.exe', async () => {
+    try {
+      return await desktop.launch('calc.exe', { timeout: 10000 });
+    } catch (e) {
+      if (/exited \(exit code: 0\)/.test(e.message)) return 'no Calculator window: no Store Calculator here';
+      throw e;
+    }
+  }, { warnIf: (v) => (typeof v === 'string' ? v : undefined) });
+  if (app && typeof app !== 'string') {
+    await run.step('the Calculator window', () => desktop.locator(`app=${app.pid}`).first().info().then((i) => i.name));
+    await run.step('close Calculator', () => desktop.locator(`app=${app.pid}`).first().press('Alt+F4'));
+  }
 });
 
 await desktop.close();

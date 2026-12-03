@@ -75,7 +75,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends xvfb dbus dbus-x11 at-spi2-core libatk-bridge2.0-0 \
-            openbox gnome-calculator mousepad zenity
+            openbox gnome-calculator mousepad zenity x11-utils
 
       - name: Install Rust
         run: rustup toolchain install stable --profile minimal && rustup default stable

@@ -74,7 +74,8 @@ const POPUP_OWNERS: &[&str] = &["combo box", "menu"];
 
 /// A GTK button's AT-SPI click shows the button pressed and emits `clicked` 250 ms later
 /// (`ACTIVATE_TIMEOUT` in GTK 3 and 4), so a key sent right after a click lands before the
-/// click does. Keys wait this long after an action.
+/// click does. GTK's file chooser also checks a typed name from its main loop, and Enter
+/// right after a fill did not save. Keys wait this long after a click or a fill.
 const INPUT_AFTER_ACTION: Duration = Duration::from_millis(300);
 
 /// How long to wait for a selection, value or popup to change after an action.
@@ -522,9 +523,24 @@ impl AtspiBackend {
             ));
         }
         let index: i32 = self.call(node, ACCESSIBLE, "GetIndexInParent", &())?;
+        let was_selected: bool = self.call(&parent, SELECTION, "IsChildSelected", &(index,)).unwrap_or(true);
         self.select_child(&parent, index)?;
+        if self.settles(|b| b.is_selected(node)) {
+            return Ok(ActionResult { route: ActionRoute::Semantic, effect: Effect::Confirmed });
+        }
+        // A GTK 4 list view selects by the place in its whole model, not among the rows it
+        // has created, so a row scrolled into view selects another one. Undo that and click
+        // the row with the pointer, as a user would.
+        if !was_selected {
+            let _: Result<bool, _> = self.call(&parent, SELECTION, "DeselectChild", &(index,));
+        }
+        let info = self.fresh_info(node)?;
+        if !info.states.visible {
+            return Ok(ActionResult { route: ActionRoute::Semantic, effect: Effect::SuspectedNoop });
+        }
+        let route = self.pointer_click(node)?.route;
         let effect = if self.settles(|b| b.is_selected(node)) { Effect::Confirmed } else { Effect::SuspectedNoop };
-        Ok(ActionResult { route: ActionRoute::Semantic, effect })
+        Ok(ActionResult { route, effect })
     }
 
     /// Select the child (or grandchild, for a combobox's menu) named `option`.
@@ -1303,6 +1319,25 @@ impl Backend for AtspiBackend {
                 if let Some(result) = self.click_in_dropdown(node) {
                     return result;
                 }
+                // A click on a table row selects it, as a single click does. The row's own
+                // action (GTK 4 column view) leaves the selection as it was, and Selection
+                // can pick another row (see `select`), so a row on screen gets a real click.
+                if matches!(self.role_name(node)?.as_str(), "row" | "table row")
+                    && self.parent_node(node).is_ok_and(|p| self.interfaces(&p).iter().any(|i| i == SELECTION))
+                {
+                    if self.is_selected(node) || !self.fresh_info(node)?.states.visible {
+                        return self.select(node);
+                    }
+                    let route = self.pointer_click(node)?.route;
+                    let effect =
+                        if self.settles(|b| b.is_selected(node)) { Effect::Confirmed } else { Effect::SuspectedNoop };
+                    return Ok(ActionResult { route, effect });
+                }
+                // A GTK 3 menu's "click" only opens it, but a click on an open menu's title
+                // closes it.
+                if self.role_name(node)? == "menu" && self.expanded(node)? == Some(true) {
+                    return self.expand(node, false);
+                }
                 let Some(index) = self.click_action(node)? else {
                     return self.pointer_click(node);
                 };
@@ -1321,6 +1356,7 @@ impl Backend for AtspiBackend {
                     return Err(BackendError::Unsupported("this element is not editable text".into()));
                 }
                 let _: bool = self.call(node, EDITABLE_TEXT, "SetTextContents", &(text.as_str(),))?;
+                self.last_do_action = Instant::now();
                 let effect = match self.text(node) {
                     Some(now) if &now == text => Effect::Confirmed,
                     Some(_) => Effect::SuspectedNoop,
