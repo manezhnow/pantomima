@@ -288,12 +288,13 @@ Roles are a normalized, ARIA-based vocabulary shared by every platform. See `Rol
 `crates/pantomima-protocol/src/lib.rs`.
 
 Grids and lists that virtualize (a WPF `DataGrid`, a virtualizing `ListBox`) build only the
-rows on screen; the others are not in the tree. A part with an exact name
-(`role=row[name="…"]`, `text="…"`) inside a `table`, `list` or `tree` also asks that container
-for its items by name (UI Automation `ItemContainerPattern`, Windows only for now), so a row
-scrolled out of view is found, counted for strictness, and scrolled into view by an action.
-Matches found this way come after the ones in the tree, and at most 20 are returned per
-container. A `name~=` part, or a part with no name, still sees only the rows on screen.
+rows on screen; the others are not in the tree. A `row`, `listitem` or `treeitem` part
+with an exact name (`role=row[name="…"]`) inside a `table`, `list` or `tree` also asks that
+container for its items by name (UI Automation `ItemContainerPattern`, Windows only for now),
+so a row scrolled out of view is found, counted for strictness, and scrolled into view by an
+action. A query itself never scrolls. Matches found this way come after the ones in the tree,
+and at most 20 are returned per container. `text=`, `name~=`, or a part with no name still
+sees only the rows on screen.
 On Windows a UI Automation `DataItem` (a grid row, a row of a details list) has the role
 `row`, as table rows have on macOS and Linux.
 

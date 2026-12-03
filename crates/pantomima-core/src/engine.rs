@@ -589,7 +589,7 @@ impl Session {
             Err(BackendError::Gone) => return Ok(()),
             Err(e) => return Err(e.into()),
         };
-        let name = part.exact_name().map(str::to_owned);
+        let name = part.item_name().map(str::to_owned);
         let mut containers = Vec::new();
         for (i, t) in tree.into_iter().enumerate() {
             if name.is_some() && matches!(t.info.role, Role::Table | Role::List | Role::Tree) {
@@ -762,8 +762,9 @@ mod virtualized_tests {
         assert_eq!(s.count(r#"role=row[name="far"]"#).unwrap(), 1);
         // Found in the tree and by the container: counted once.
         assert_eq!(s.count(r#"role=row[name="near"]"#).unwrap(), 1);
-        // Only an exact name asks the container.
+        // Only an item role with an exact name asks the container.
         assert_eq!(s.count(r#"role=row[name~="far"]"#).unwrap(), 0);
+        assert_eq!(s.count(r#"text="far""#).unwrap(), 0);
         assert_eq!(s.count("role=row").unwrap(), 1);
     }
 }

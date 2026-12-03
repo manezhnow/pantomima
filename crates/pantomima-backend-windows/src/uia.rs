@@ -1144,9 +1144,10 @@ impl Backend for UiaBackend {
     /// ScrollItemPattern.ScrollIntoView, which list, tree and grid items (also Win32 ones) have.
     /// UIA ItemContainer: `FindItemByProperty(Name)` from the start of the container, then from
     /// each match on, so every item with that name is found, whether the virtualizing panel has
-    /// built it or not. An item that is not built yet is a placeholder with few properties;
-    /// `VirtualizedItem.Realize` builds it (and scrolls it into view) only when its properties
-    /// cannot be read otherwise.
+    /// built it or not. Nothing is realized here, so a query never scrolls: an item the panel has
+    /// not built is a placeholder whose few readable properties (name, control type) answer
+    /// `info`, under a node id of its own when it has no runtime id yet. `scroll_into_view`
+    /// realizes it when an action needs it.
     fn find_items(&mut self, container: &NodeId, name: &str) -> Result<Option<Vec<NodeId>>, BackendError> {
         let element = self.element(container)?.clone();
         let Ok(pattern) = element.get_pattern::<UIItemContainerPattern>() else {
@@ -1156,23 +1157,14 @@ impl Backend for UiaBackend {
         let value = uiautomation::variants::Variant::from(name);
         let mut out = Vec::new();
         let mut prev: Option<IUIAutomationElement> = None;
-        while out.len() < FIND_ITEMS_LIMIT {
+        let mut index = 0;
+        while index < FIND_ITEMS_LIMIT {
             let found = unsafe { raw.FindItemByProperty(prev.as_ref(), UIA_NamePropertyId, value.as_ref()) };
             let Ok(item) = found else { break };
             prev = Some(item.clone());
-            let item = UIElement::from(item);
-            let cached = match item.build_updated_cache(&self.element_request) {
-                Ok(c) if runtime_id(&c).is_some() => c,
-                _ => {
-                    let _ = item.get_pattern::<UIVirtualizedItemPattern>().and_then(|v| v.realize());
-                    self.last_action = Instant::now();
-                    match item.build_updated_cache(&self.element_request) {
-                        Ok(c) => c,
-                        Err(_) => continue,
-                    }
-                }
-            };
-            let Some(id) = runtime_id(&cached) else { continue };
+            index += 1;
+            let Ok(cached) = UIElement::from(item).build_updated_cache(&self.element_request) else { continue };
+            let id = runtime_id(&cached).unwrap_or_else(|| format!("virtual:{}:{name}:{index}", container.0));
             self.elements.insert(id.clone(), Cached { element: cached, fetched: Instant::now() });
             out.push(NodeId(id));
         }
@@ -1182,9 +1174,18 @@ impl Backend for UiaBackend {
     fn scroll_into_view(&mut self, node: &NodeId) -> Result<(), BackendError> {
         let e = self.element(node)?.clone();
         self.last_action = Instant::now();
-        // A placeholder of a virtualizing panel has to be built before it can scroll.
+        // A placeholder of a virtualizing panel has to be built before it can scroll. Realize
+        // scrolls it into view itself; read it again, since its properties change.
         if let Ok(v) = e.get_pattern::<UIVirtualizedItemPattern>() {
-            let _ = v.realize();
+            if v.realize().is_ok() {
+                if let Ok(c) = e.build_updated_cache(&self.element_request) {
+                    self.elements.insert(node.0.clone(), Cached { element: c.clone(), fetched: Instant::now() });
+                    if let Ok(p) = c.get_pattern::<UIScrollItemPattern>() {
+                        return p.scroll_into_view().map_err(err);
+                    }
+                    return Ok(());
+                }
+            }
         }
         let p = e.get_pattern::<UIScrollItemPattern>().map_err(|_| {
             BackendError::Unsupported(

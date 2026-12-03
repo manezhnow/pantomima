@@ -284,9 +284,7 @@ fn e5_wpf_orders_grid() {
     }
     let (ms, n) = best(|| s.count(&format!("{win} >> testid=orders >> role=row")).map_err(|e| e.message));
     line("wpf-orders", "engine count role=row", ms, &format!("{n:?}"));
-    let (ms, n) = best(|| s.count(&format!("{win} >> testid=orders >> role=listitem")).map_err(|e| e.message));
-    line("wpf-orders", "engine count role=listitem (rows are DataItem)", ms, &format!("{n:?}"));
     let t = Instant::now();
-    let r = s.count(&format!(r#"{win} >> testid=orders >> role=listitem[name="{far}"]"#)).map_err(|e| e.message);
-    line("wpf-orders", "engine count far row by name", t.elapsed().as_millis(), &format!("{r:?}"));
+    let r = s.count(&format!(r#"{win} >> testid=orders >> role=row[name="{far}"]"#)).map_err(|e| e.message);
+    line("wpf-orders", "engine count far row by name, after the walk", t.elapsed().as_millis(), &format!("{r:?}"));
 }

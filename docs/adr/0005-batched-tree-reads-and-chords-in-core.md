@@ -42,6 +42,13 @@ itself, three times, with tests that drift.
   scrolled into view. Windows does this for classic Win32 list rows, whose cells cost a
   cross-process message per property (a 7-Zip folder of 4665 files took about 80 s per query).
   `children` and `subtree` agree on it, so the conformance rule above still holds.
+- A second read path: a part with an item role (`row`, `listitem`, `treeitem`) and an exact
+  name also asks each `table`, `list` or `tree` the query reads for its items by that name
+  (`Backend::find_items`), so a virtualizing grid's rows out of view are found. The engine
+  decides when to ask; the backend only maps the lookup to the native one (UIA
+  `ItemContainerPattern` on Windows) and returns `None` by default. It never changes the UI:
+  an item that is not built is reported as it is and realized only when an action scrolls it
+  into view.
 - Follow-up work: override `subtree` in the Windows (cache request), macOS and Linux backends,
   each with an e2e check against `fixtures/apps`; move chord parsing into core with the
   backends' existing tests.

@@ -56,14 +56,17 @@ pub enum Part {
 }
 
 impl Part {
-    /// The exact name this part asks for, if any: `role=row[name="X"]` or `text="X"`.
-    pub fn exact_name(&self) -> Option<&str> {
+    /// The exact name of an item this part asks for, if any: `role=row[name="X"]`, or a
+    /// `listitem` or `treeitem` by exact name. Only such a part asks a virtualizing container
+    /// for items scrolled out of view; `text=` and other roles see only the tree.
+    pub fn item_name(&self) -> Option<&str> {
         match self {
-            Part::Role { attrs, .. } => attrs.iter().find_map(|a| match a {
-                Attr::Name(TextMatch::Exact(n)) => Some(n.as_str()),
-                _ => None,
-            }),
-            Part::Text(TextMatch::Exact(n)) => Some(n.as_str()),
+            Part::Role { role: Role::Row | Role::Listitem | Role::Treeitem, attrs } => {
+                attrs.iter().find_map(|a| match a {
+                    Attr::Name(TextMatch::Exact(n)) => Some(n.as_str()),
+                    _ => None,
+                })
+            }
             _ => None,
         }
     }
