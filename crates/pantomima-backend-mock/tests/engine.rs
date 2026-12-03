@@ -398,3 +398,31 @@ fn records_actions_as_clicks_and_fills_with_selectors() {
     s.stop_recording();
     assert!(s.recorded_actions().is_err());
 }
+
+#[test]
+fn scrolls_items_into_view_before_acting() {
+    let json = r#"{"windows": [
+        {"role": "window", "name": "Files", "children": [{"role": "list", "children": [
+            {"role": "listitem", "name": "a.txt"},
+            {"role": "listitem", "name": "notepad.exe", "scrolledOut": true},
+            {"role": "listitem", "name": "zz.txt", "scrolledOut": true},
+            {"role": "listitem", "name": "hidden.txt", "visible": false}
+        ]}]}
+    ]}"#;
+    let mut s = Session::new(Box::new(MockBackend::from_json(json).unwrap()));
+    let item = r#"role=listitem[name="notepad.exe"]"#;
+    assert!(!s.info(item, T).unwrap().states.visible);
+    s.act(item, &Action::Select, SHORT).unwrap();
+    assert!(s.info(item, T).unwrap().states.visible, "scrolled into view");
+    assert!(s.info(item, T).unwrap().states.selected);
+
+    // A pointer gesture refused as off-screen is scrolled into view and tried again.
+    let click =
+        Action::Pointer(pantomima_core::Pointer::Click { button: pantomima_protocol::MouseButton::Left, count: 1 });
+    s.act(r#"role=listitem[name="zz.txt"]"#, &click, SHORT).unwrap();
+
+    // Hidden is not the same as scrolled out: scrolling does not help, and the action waits and fails.
+    let e = s.act(r#"role=listitem[name="hidden.txt"]"#, &Action::Select, SHORT).unwrap_err();
+    assert_eq!(e.kind, ErrorKind::NotActionable, "{e:?}");
+    assert!(e.message.contains("not visible"), "{}", e.message);
+}

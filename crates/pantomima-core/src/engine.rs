@@ -47,7 +47,9 @@ impl From<BackendError> for EngineError {
                 EngineError::new(ErrorKind::NotActionable, format!("no option named `{option}`"))
                     .hint(format!("the options are: {}", options.join(", ")))
             }
-            BackendError::NotActionable(m) => EngineError::new(ErrorKind::NotActionable, m),
+            BackendError::NotActionable(m) | BackendError::OffScreen(m) => {
+                EngineError::new(ErrorKind::NotActionable, m)
+            }
             other => EngineError::new(ErrorKind::Backend, other.to_string()),
         }
     }
@@ -216,7 +218,19 @@ impl Session {
     /// hidden or disabled, is retried until the timeout.
     pub fn act(&mut self, selector: &str, action: &Action, timeout: Duration) -> Result<ActionResult, EngineError> {
         let node = self.actionable(selector, Instant::now() + timeout, timeout)?;
-        Ok(self.backend.perform(&node, action)?)
+        Ok(self.perform_in_view(&node, action)?)
+    }
+
+    /// Perform `action`; when the backend refuses because the element is off-screen, scroll it
+    /// into view and try once more.
+    fn perform_in_view(&mut self, node: &NodeId, action: &Action) -> Result<ActionResult, BackendError> {
+        match self.backend.perform(node, action) {
+            Err(BackendError::OffScreen(m)) => match self.backend.scroll_into_view(node) {
+                Ok(()) => self.backend.perform(node, action),
+                Err(_) => Err(BackendError::OffScreen(m)),
+            },
+            other => other,
+        }
     }
 
     /// Drag the element `selector` matches onto the element `target` matches, with the
@@ -226,12 +240,12 @@ impl Session {
         let deadline = Instant::now() + timeout;
         let source = self.actionable(selector, deadline, timeout)?;
         let to = self.actionable(target, deadline, timeout)?;
-        Ok(self.backend.perform(&source, &Action::Pointer(Pointer::DragTo(to)))?)
+        Ok(self.perform_in_view(&source, &Action::Pointer(Pointer::DragTo(to)))?)
     }
 
     /// The single visible, enabled element `selector` matches, waiting until `deadline`.
     fn actionable(&mut self, selector: &str, deadline: Instant, timeout: Duration) -> Result<NodeId, EngineError> {
-        let (node, _) = self.wait_ready(selector, deadline, timeout, |info| {
+        let (node, _) = self.wait_ready(selector, deadline, timeout, true, |info| {
             if !info.states.visible {
                 Some("not visible")
             } else if !info.states.enabled {
@@ -247,12 +261,13 @@ impl Session {
     /// (`CaptureKind::Window`). Waits like actions do for one visible match with bounds;
     /// disabled elements are fine.
     pub fn screenshot(&mut self, selector: &str, kind: CaptureKind, timeout: Duration) -> Result<Capture, EngineError> {
-        let (node, _) = self.wait_ready(selector, Instant::now() + timeout, timeout, |info| match info.bounds {
-            _ if !info.states.visible => Some("not visible"),
-            Some(b) if b.width >= 1.0 && b.height >= 1.0 => None,
-            Some(_) => Some("empty (zero width or height)"),
-            None => Some("without bounds"),
-        })?;
+        let (node, _) =
+            self.wait_ready(selector, Instant::now() + timeout, timeout, true, |info| match info.bounds {
+                _ if !info.states.visible => Some("not visible"),
+                Some(b) if b.width >= 1.0 && b.height >= 1.0 => None,
+                Some(_) => Some("empty (zero width or height)"),
+                None => Some("without bounds"),
+            })?;
         if kind == CaptureKind::Window && !self.backend.roots()?.contains(&node) {
             return Err(EngineError::new(
                 ErrorKind::InvalidParams,
@@ -269,14 +284,17 @@ impl Session {
     ///
     /// `not_ready` says why an element cannot be used yet ("disabled"). Several matches
     /// fail at once (strict mode); no match, or one that is not ready, is retried until
-    /// `deadline`. `timeout` is only for the error message.
+    /// `deadline`. `timeout` is only for the error message. With `scroll`, an element that
+    /// is not visible is scrolled into view once (it may only be scrolled out of its list).
     fn wait_ready(
         &mut self,
         selector: &str,
         deadline: Instant,
         timeout: Duration,
+        scroll: bool,
         not_ready: impl Fn(&ElementInfo) -> Option<&'static str>,
     ) -> Result<(NodeId, ElementInfo), EngineError> {
+        let mut scrolled: Option<NodeId> = None;
         loop {
             let nodes = self.query(selector)?;
             if nodes.len() > 1 {
@@ -288,6 +306,13 @@ impl Session {
                 match self.backend.info(node) {
                     Ok(info) => match not_ready(&info) {
                         None => return Ok((node.clone(), info)),
+                        Some(_) if scroll && !info.states.visible && scrolled.as_ref() != Some(node) => {
+                            scrolled = Some(node.clone());
+                            if self.backend.scroll_into_view(node).is_ok() {
+                                continue;
+                            }
+                            last = Some((info, "not visible"));
+                        }
                         Some(why) => last = Some((info, why)),
                     },
                     Err(BackendError::Gone) => {}

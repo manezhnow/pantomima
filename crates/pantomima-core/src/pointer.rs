@@ -25,7 +25,7 @@ pub fn click_point(bounds: Option<&Rect>, screens: &[Rect]) -> Result<(f64, f64)
     }
     let (x, y) = (b.x + b.width / 2.0, b.y + b.height / 2.0);
     if !screens.is_empty() && !screens.iter().any(|s| contains(s, x, y)) {
-        return Err(BackendError::NotActionable(format!(
+        return Err(BackendError::OffScreen(format!(
             "the element's centre ({x}, {y}) is off-screen; scroll it into view or move its window"
         )));
     }
@@ -107,10 +107,13 @@ mod tests {
     #[test]
     fn refuses_missing_empty_and_off_screen_bounds() {
         let screen = [rect(0.0, 0.0, 1920.0, 1080.0)];
-        for bounds in [None, Some(rect(10.0, 10.0, 0.0, 30.0)), Some(rect(3000.0, 10.0, 50.0, 30.0))] {
+        for bounds in [None, Some(rect(10.0, 10.0, 0.0, 30.0))] {
             let e = click_point(bounds.as_ref(), &screen).unwrap_err();
             assert!(matches!(e, BackendError::NotActionable(_)), "{bounds:?}: {e:?}");
         }
+        // Off-screen is its own error, so the engine can scroll the element into view.
+        let e = click_point(Some(&rect(3000.0, 10.0, 50.0, 30.0)), &screen).unwrap_err();
+        assert!(matches!(e, BackendError::OffScreen(_)), "{e:?}");
     }
 
     #[test]

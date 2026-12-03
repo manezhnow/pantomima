@@ -827,6 +827,17 @@ impl Backend for AtspiBackend {
     }
 
     /// Elements and windows alike are their screen extents, cut out of the root window.
+    /// Component.ScrollTo(ANYWHERE). GTK 3 and 4 scroll their scrolled windows and tree views.
+    fn scroll_into_view(&mut self, node: &NodeId) -> Result<(), BackendError> {
+        const SCROLL_ANYWHERE: u32 = 6;
+        let scrolled: bool = self.call(node, COMPONENT, "ScrollTo", &(SCROLL_ANYWHERE,))?;
+        if scrolled {
+            Ok(())
+        } else {
+            Err(BackendError::Unsupported("the app does not scroll this element into view".into()))
+        }
+    }
+
     fn capture(&mut self, node: &NodeId, _kind: CaptureKind) -> Result<Image, BackendError> {
         let (x, y, width, height): (i32, i32, i32, i32) = self.call(node, COMPONENT, "GetExtents", &(0u32,))?;
         if self.screen.is_none() {
