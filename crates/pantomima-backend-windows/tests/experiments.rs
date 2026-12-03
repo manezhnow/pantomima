@@ -199,6 +199,24 @@ fn e5_wpf_orders_grid() {
         }
         Err(e) => line("wpf-orders", "ItemContainer", 0, &format!("no ItemContainerPattern: {e}")),
     }
+    let far = "Order { Id = 4000, Customer = Kowalski, Amount = 22, State = Open }";
+    if let Ok(p) = grid.get_pattern::<UIItemContainerPattern>() {
+        // Start after row 1: the crate has no way to pass a null start element.
+        let start = grid.find_first(TreeScope::Children, &rows).unwrap();
+        let t = Instant::now();
+        let found = p.find_item_by_property(start, UIProperty::Name, Variant::from(far));
+        let found_ms = t.elapsed().as_millis();
+        let realized = found.as_ref().map_err(|e| e.to_string()).and_then(|e| {
+            e.get_pattern::<UIVirtualizedItemPattern>().and_then(|v| v.realize()).map_err(|e| e.to_string())
+        });
+        line("wpf-orders", "ItemContainer.FindItemByProperty(Name) + Realize", t.elapsed().as_millis(),
+             &format!("find {found_ms} ms, found {:?}, realize {realized:?}", found.map(|e| e.get_name())));
+    }
     let (ms, n) = best(|| s.count(&format!("{win} >> testid=orders >> role=row")).map_err(|e| e.message));
-    line("wpf-orders", "engine count rows", ms, &format!("{n:?}"));
+    line("wpf-orders", "engine count role=row", ms, &format!("{n:?}"));
+    let (ms, n) = best(|| s.count(&format!("{win} >> testid=orders >> role=listitem")).map_err(|e| e.message));
+    line("wpf-orders", "engine count role=listitem (rows are DataItem)", ms, &format!("{n:?}"));
+    let t = Instant::now();
+    let r = s.count(&format!(r#"{win} >> testid=orders >> role=listitem[name="{far}"]"#)).map_err(|e| e.message);
+    line("wpf-orders", "engine count far row by name", t.elapsed().as_millis(), &format!("{r:?}"));
 }
