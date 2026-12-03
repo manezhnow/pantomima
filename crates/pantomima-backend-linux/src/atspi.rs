@@ -73,7 +73,8 @@ const POPUP_OWNERS: &[&str] = &["combo box", "menu"];
 
 /// A GTK button's AT-SPI click shows the button pressed and emits `clicked` 250 ms later
 /// (`ACTIVATE_TIMEOUT` in GTK 3 and 4), so a key sent right after a click lands before the
-/// click does. Keys wait this long after an action.
+/// click does. GTK's file chooser also checks a typed name from its main loop, and Enter
+/// right after a fill did not save. Keys wait this long after a click or a fill.
 const INPUT_AFTER_ACTION: Duration = Duration::from_millis(300);
 
 /// How long to wait for a selection, value or popup to change after an action.
@@ -1241,6 +1242,7 @@ impl Backend for AtspiBackend {
                     return Err(BackendError::Unsupported("this element is not editable text".into()));
                 }
                 let _: bool = self.call(node, EDITABLE_TEXT, "SetTextContents", &(text.as_str(),))?;
+                self.last_do_action = Instant::now();
                 let effect = match self.text(node) {
                     Some(now) if &now == text => Effect::Confirmed,
                     Some(_) => Effect::SuspectedNoop,

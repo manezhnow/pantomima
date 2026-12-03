@@ -114,6 +114,13 @@ await run.scenario('textedit', async () => {
     return snap.text.split('\n').filter((l) => /textbox|button "Save"|sheet|dialog/.test(l)).slice(0, 12).join(' | ');
   });
   await run.step('press Enter to save', () => sheet.press('Enter'));
+  await run.step('click Save if Enter did not save', async () => {
+    for (let i = 0; i < 8 && !existsSync(file); i++) await sleep(250);
+    if (existsSync(file)) return 'saved by Enter';
+    const save = desktop.locator(`app=${app.pid} >> role=button[name="Save"]`).first();
+    await save.click({ timeout: 2000 });
+    return 'clicked Save';
+  }, { warnIf: (v) => (v === 'clicked Save' ? 'Enter in the save sheet did not save' : undefined) });
   await run.step('the file is on disk', async () => {
     for (let i = 0; i < 20 && !existsSync(file); i++) await sleep(250);
     if (!existsSync(file)) {
@@ -187,10 +194,20 @@ await run.scenario('activity-monitor', async () => {
       out.push(`${role}: ${await desktop.locator(`app=${app.pid} >> role=${role}`).count()}`);
     }
     const i = await desktop.inspect({ scope: win });
-    out.push(`native roles: ${[...new Set(i.elements.map((e) => e.info.nativeRole))].join(', ')}`);
+    const counts = {};
+    for (const e of i.elements) counts[`${e.info.role}<${e.info.nativeRole}>`] = (counts[`${e.info.role}<${e.info.nativeRole}>`] ?? 0) + 1;
+    run.save('activity-monitor.roles.json', JSON.stringify(counts, null, 2));
+    const rows = Object.entries(counts).filter(([k]) => /row|cell|text|search|field|toolbar/i.test(k));
+    run.note(`roles: ${rows.map(([k, n]) => `${k} ${n}`).join(', ')}`);
+    out.push(`${i.elements.length} elements`);
     return out.join('; ');
   });
   await run.step('search for Finder', async () => {
+    // The toolbar may show search as a button until it is clicked.
+    if ((await win.getByRole('textbox').count()) === 0) {
+      const button = win.getByRole('button', { name: 'Search', exact: false }).first();
+      if (await button.count()) await button.click();
+    }
     const search = win.getByRole('textbox').first();
     await search.fill('Finder');
     await search.press('Enter');

@@ -154,8 +154,9 @@ On Linux, keys (`locator.press`) first make the element's window the active one 
 elsewhere: a dialog the app opened is not always made active by the window manager. Keys on a
 menu or menu item go to the open menu, which holds the keyboard.
 
-A key also waits until 300 ms after the last click: a GTK button emits `clicked` 250 ms after
-its AT-SPI click, so a key sent right away landed first.
+A key also waits until 300 ms after the last click or fill: a GTK button emits `clicked` 250 ms
+after its AT-SPI click, so a key sent right away landed first, and Enter right after filling
+the file chooser's name did not save.
 
 On Linux a showing menu item (`menu item`, `check menu item`, `radio menu item`) is clicked
 with the pointer (`foreground_input`), not with its AT-SPI action: GTK 3 runs the command
