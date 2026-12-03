@@ -187,6 +187,10 @@ check top-level elements, so they are much cheaper than `role=window[name=...]`,
 searches every subtree. Modal and owned dialogs count as top-level everywhere: on Windows,
 where UI Automation puts an owned dialog (Font, Save As, "Save changes?") under its owner
 window, it is listed both there and among the top-level windows, just before its owner.
+On macOS each app's menu bar is the last child of each of the app's windows, because it
+belongs to the application and not to a window: use
+`app=4242 >> role=menuitem[name="Make Plain Text"]`. It is visible only while its app is
+frontmost.
 
 Roles are a normalized, ARIA-based vocabulary shared by every platform. See `Role` in
 `crates/pantomima-protocol/src/lib.rs`.

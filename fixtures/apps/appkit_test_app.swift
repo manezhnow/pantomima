@@ -198,6 +198,22 @@ final class Delegate: NSObject, NSApplicationDelegate, NSTableViewDataSource, NS
         stack.alignment = .leading
         stack.edgeInsets = NSEdgeInsets(top: 16, left: 16, bottom: 16, right: 16)
         window.contentView = stack
+        // A main menu, like every Mac app: an app menu and a Format menu. The menu bar belongs to
+        // the application element in the accessibility tree, not to the window.
+        let mainMenu = NSMenu()
+        let appItem = NSMenuItem()
+        appItem.submenu = NSMenu(title: "Pantomima Test App")
+        appItem.submenu?.addItem(NSMenuItem(title: "Quit", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
+        mainMenu.addItem(appItem)
+        let formatItem = NSMenuItem(title: "Format", action: nil, keyEquivalent: "")
+        let format = NSMenu(title: "Format")
+        let plain = NSMenuItem(title: "Make Plain Text", action: #selector(menuItem(_:)), keyEquivalent: "")
+        plain.target = self
+        format.addItem(plain)
+        formatItem.submenu = format
+        mainMenu.addItem(formatItem)
+        NSApp.mainMenu = mainMenu
+
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
     }
