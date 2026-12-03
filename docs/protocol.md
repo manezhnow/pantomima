@@ -184,7 +184,10 @@ role=window[pid=4242]                 elements owned by one process
 
 `ref=`, `window=` and `app=` must come first in a selector. `window=` and `app=` only
 check top-level elements, so they are much cheaper than `role=window[name=...]`, which
-searches every subtree. On macOS each app's menu bar is the last child of each of the app's windows, because it
+searches every subtree. Modal and owned dialogs count as top-level everywhere: on Windows,
+where UI Automation puts an owned dialog (Font, Save As, "Save changes?") under its owner
+window, it is listed both there and among the top-level windows, just before its owner.
+On macOS each app's menu bar is the last child of each of the app's windows, because it
 belongs to the application and not to a window: use
 `app=4242 >> role=menuitem[name="Make Plain Text"]`. It is visible only while its app is
 frontmost.
