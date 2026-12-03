@@ -85,6 +85,9 @@ jobs:
 
       - name: Drive the AppKit test app from C#
         run: |
-          export PANTOMIMA_E2E_APP=$(find "$PWD/fixtures/apps/macos-dotnet/bin/Release" -path "*.app/Contents/MacOS/PantomimaMacTestApp" | head -1)
+          # The build makes an app per architecture; take the runner's own, since find lists
+          # them in no set order and the other one runs under Rosetta, if at all.
+          arch=$(uname -m | sed 's/x86_64/x64/')
+          export PANTOMIMA_E2E_APP=$(find "$PWD/fixtures/apps/macos-dotnet/bin/Release" -path "*osx-$arch/*.app/Contents/MacOS/PantomimaMacTestApp" | head -1)
           echo "App: $PANTOMIMA_E2E_APP"
           dotnet test clients/dotnet/tests/Pantomima.E2E.Tests
