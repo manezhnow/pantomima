@@ -61,9 +61,16 @@ impl Session {
 
     /// The focused window's tree (or the scope's), with refs and selectors.
     pub fn inspect(&mut self, options: &InspectOptions) -> Result<Inspection, EngineError> {
+        self.clear_reads();
+        let inspection = self.inspect_reads(options);
+        self.clear_reads();
+        inspection
+    }
+
+    fn inspect_reads(&mut self, options: &InspectOptions) -> Result<Inspection, EngineError> {
         let target = match &options.scope {
             Some(sel) => {
-                let nodes = self.query(sel)?;
+                let nodes = self.query_keeping_reads(sel)?;
                 if nodes.len() > 1 {
                     return Err(self.strict_violation(sel, &nodes));
                 }
@@ -135,7 +142,7 @@ impl Session {
     /// `node` and every element under it, hidden ones included: queries match those too.
     /// Empty when `node` is gone.
     pub(crate) fn collect(&mut self, node: &NodeId, max_depth: Option<usize>) -> Result<Vec<Item>, EngineError> {
-        let tree = match self.backend.subtree(node, None) {
+        let tree = match self.subtree(node, None) {
             Ok(t) => t,
             Err(BackendError::Gone) => return Ok(Vec::new()),
             Err(e) => return Err(e.into()),

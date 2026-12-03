@@ -3,7 +3,7 @@ use std::time::{Duration, Instant};
 
 use pantomima_protocol::{ActionResult, ElementInfo, ErrorData, ErrorKind, Rect, Snapshot};
 
-use crate::backend::{Action, Backend, BackendError, CaptureKind, Image, NodeId, Pointer};
+use crate::backend::{Action, Backend, BackendError, CaptureKind, Image, NodeId, Pointer, TreeNode};
 use crate::selector::{Part, Selector, SelectorError};
 
 pub const DEFAULT_TIMEOUT: Duration = Duration::from_millis(5000);
@@ -100,6 +100,46 @@ pub struct Session {
     pub(crate) last_inspected: Option<NodeId>,
     /// Set while recording user actions.
     pub(crate) recording: Option<crate::record::Recording>,
+    /// Subtrees read since the current query began. A selector's later parts, and the snapshot or
+    /// inspection a query scopes, look inside them instead of reading the same elements again.
+    reads: Reads,
+}
+
+/// Whole subtrees read during one query, and where each element sits in them.
+#[derive(Default)]
+struct Reads {
+    trees: Vec<Vec<TreeNode>>,
+    at: HashMap<NodeId, (usize, usize)>,
+}
+
+impl Reads {
+    fn clear(&mut self) {
+        self.trees.clear();
+        self.at.clear();
+    }
+
+    /// `node`'s subtree from a tree read earlier, with depths from `node`, if one holds it.
+    fn get(&self, node: &NodeId, max_depth: Option<usize>) -> Option<Vec<TreeNode>> {
+        let &(t, i) = self.at.get(node)?;
+        let tree = &self.trees[t];
+        let base = tree[i].depth;
+        let end = tree[i + 1..].iter().position(|n| n.depth <= base).map_or(tree.len(), |p| i + 1 + p);
+        Some(
+            tree[i..end]
+                .iter()
+                .filter(|n| max_depth.is_none_or(|d| n.depth - base <= d))
+                .map(|n| TreeNode { node: n.node.clone(), info: n.info.clone(), depth: n.depth - base })
+                .collect(),
+        )
+    }
+
+    fn add(&mut self, tree: Vec<TreeNode>) {
+        let t = self.trees.len();
+        for (i, n) in tree.iter().enumerate() {
+            self.at.entry(n.node.clone()).or_insert((t, i));
+        }
+        self.trees.push(tree);
+    }
 }
 
 impl Session {
@@ -111,6 +151,7 @@ impl Session {
             refs: HashMap::new(),
             last_inspected: None,
             recording: None,
+            reads: Reads::default(),
         }
     }
 
@@ -131,6 +172,15 @@ impl Session {
 
     /// All elements the selector matches right now, in tree order.
     pub fn query(&mut self, selector: &str) -> Result<Vec<NodeId>, EngineError> {
+        let nodes = self.query_keeping_reads(selector);
+        self.reads.clear();
+        nodes
+    }
+
+    /// [`Session::query`], keeping the subtrees it read for the caller to look inside; the caller
+    /// clears them with [`Session::clear_reads`] when it is done.
+    pub(crate) fn query_keeping_reads(&mut self, selector: &str) -> Result<Vec<NodeId>, EngineError> {
+        self.reads.clear();
         let selector = Selector::parse(selector)?;
         let mut current: Option<Vec<NodeId>> = None;
         for part in &selector.parts {
@@ -348,10 +398,17 @@ impl Session {
 
     /// A YAML outline of the visible tree with refs agents can act on.
     pub fn snapshot(&mut self, options: &SnapshotOptions) -> Result<Snapshot, EngineError> {
+        let snapshot = self.snapshot_reads(options);
+        self.reads.clear();
+        snapshot
+    }
+
+    fn snapshot_reads(&mut self, options: &SnapshotOptions) -> Result<Snapshot, EngineError> {
+        self.reads.clear();
         let roots = match &options.scope {
             None => self.backend.roots()?,
             Some(sel) => {
-                let nodes = self.query(sel)?;
+                let nodes = self.query_keeping_reads(sel)?;
                 if nodes.len() > 1 {
                     return Err(self.strict_violation(sel, &nodes));
                 }
@@ -390,7 +447,7 @@ impl Session {
         refs: &mut HashMap<String, NodeId>,
         out: &mut String,
     ) -> Result<(), EngineError> {
-        let tree = self.backend.subtree(root, max_depth)?;
+        let tree = self.subtree(root, max_depth)?;
         // Depth of the hidden element whose subtree is being skipped.
         let mut hidden: Option<usize> = None;
         for (i, t) in tree.iter().enumerate() {
@@ -478,7 +535,7 @@ impl Session {
         out: &mut Vec<NodeId>,
         seen: &mut std::collections::HashSet<NodeId>,
     ) -> Result<(), EngineError> {
-        let tree = match self.backend.subtree(node, None) {
+        let tree = match self.subtree(node, None) {
             Ok(t) => t,
             Err(BackendError::Gone) => return Ok(()),
             Err(e) => return Err(e.into()),
@@ -489,6 +546,25 @@ impl Session {
             }
         }
         Ok(())
+    }
+
+    /// `node`'s subtree: from a tree this query already read when one holds it, else from the
+    /// backend. A whole read is kept for the rest of the query.
+    pub(crate) fn subtree(&mut self, node: &NodeId, max_depth: Option<usize>) -> Result<Vec<TreeNode>, BackendError> {
+        if let Some(tree) = self.reads.get(node, max_depth) {
+            return Ok(tree);
+        }
+        let tree = self.backend.subtree(node, max_depth)?;
+        // Only whole reads are kept: a depth-limited one cannot answer for deeper parts.
+        if max_depth.is_none() {
+            self.reads.add(tree.clone());
+        }
+        Ok(tree)
+    }
+
+    /// Forget the subtrees kept by [`Session::query_keeping_reads`].
+    pub(crate) fn clear_reads(&mut self) {
+        self.reads.clear();
     }
 
     pub(crate) fn strict_violation(&mut self, selector: &str, nodes: &[NodeId]) -> EngineError {
