@@ -116,6 +116,8 @@ pub struct UiaBackend {
     subtree_request: UICacheRequest,
     /// Children read by the latest subtree reads, by parent node id.
     subtrees: HashMap<String, CachedChildren>,
+    /// Nodes whose subtree read failed (timed out), walked a parent at a time from then on.
+    no_subtree: std::collections::HashSet<String>,
     /// Caches PROPERTIES for one element.
     element_request: UICacheRequest,
     /// Elements seen so far, by runtime id, with their cached properties.
@@ -299,6 +301,7 @@ impl UiaBackend {
             children_request,
             subtree_request,
             subtrees: HashMap::new(),
+            no_subtree: Default::default(),
             element_request,
             elements: HashMap::new(),
             last_action: Instant::now(),
@@ -635,15 +638,23 @@ impl UiaBackend {
     ///
     /// Returns false when the subtree cannot be read that way: WinForms apps, whose items come
     /// through the MSAA proxy and are missing from cache requests (and whose open comboboxes
-    /// overflow the proxy's stack when asked for children), or a read that fails or is too big.
+    /// overflow the proxy's stack when asked for children); classic Win32 controls, whose UIA
+    /// proxies run in our process and answer item by item, so one subtree call over a 7-Zip list
+    /// of 4665 files took longer than reading it a parent at a time (a snapshot went from 2 s to
+    /// 68 s); or a read that fails or is too big.
     fn read_subtree(&mut self, parent: &UIElement, parent_id: &str) -> bool {
-        if cached_string(parent, UIProperty::FrameworkId).as_deref() == Some("WinForm") {
+        if matches!(cached_string(parent, UIProperty::FrameworkId).as_deref(), Some("WinForm" | "Win32")) {
+            return false;
+        }
+        if self.no_subtree.contains(parent_id) {
             return false;
         }
         let updated = with_transaction_timeout(&self.automation, SUBTREE_TIMEOUT, || {
             parent.build_updated_cache(&self.subtree_request)
         });
         let Ok(updated) = updated else {
+            // Don't pay for a failed read again on the next query.
+            self.no_subtree.insert(parent_id.to_string());
             return false;
         };
         let now = Instant::now();
