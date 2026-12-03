@@ -16,7 +16,15 @@ U=utmctl
 ssh_vm() { ssh -i "$KEY_DIR/id_ed25519" -o IdentitiesOnly=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR "pantomima@$IP" "$@"; }
 t() { echo "[$(( $(date +%s) - T0 ))s] $*"; }
 T0=$(date +%s)
-$U status "$RUN" >/dev/null 2>&1 && { $U stop "$RUN" --kill 2>/dev/null || true; $U delete "$RUN"; }
+# One run at a time on this Mac (clones share QMP/VNC ports), whoever starts it. Never delete a
+# clone another run is using: wait for the lock instead.
+LOCK=${LOCK:-/tmp/pantomima-win.lock}
+until mkdir "$LOCK" 2>/dev/null; do echo "waiting for $LOCK (another run)"; sleep 10; done
+trap 'rmdir "$LOCK" 2>/dev/null || true' EXIT
+if $U status "$RUN" >/dev/null 2>&1; then
+  echo "$RUN exists but no run holds $LOCK: a leftover from a crashed run; delete it with utmctl delete $RUN" >&2
+  exit 1
+fi
 $U clone "$BASE" --name "$RUN"; t cloned
 $U start "$RUN"
 IP=
