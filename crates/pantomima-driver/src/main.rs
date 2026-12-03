@@ -37,6 +37,14 @@ fn main() {
             std::process::exit(2);
         }
     };
+    let (backend, mut trace) = match Trace::from_env() {
+        Some(mut t) => {
+            let (traced, handle) = pantomima_core::trace::Traced::new(backend);
+            t.handle = handle;
+            (Box::new(traced) as Box<dyn Backend>, Some(t))
+        }
+        None => (backend, None),
+    };
     let mut driver = Driver::new(Session::new(backend));
 
     let stdin = std::io::stdin();
@@ -46,7 +54,11 @@ fn main() {
         if line.trim().is_empty() {
             continue;
         }
+        let started = std::time::Instant::now();
         let (response, stop) = handle_line(&mut driver, &line);
+        if let Some(t) = trace.as_mut() {
+            t.write(&line, response.as_ref(), started.elapsed());
+        }
         if let Some(response) = response {
             let text = serde_json::to_string(&response).expect("response serializes");
             if writeln!(stdout, "{text}").and_then(|_| stdout.flush()).is_err() {
@@ -59,6 +71,53 @@ fn main() {
     }
     driver.session.stop_recording();
     driver.apps.close_all();
+}
+
+/// `PANTOMIMA_TRACE=<file>` (or `stderr`): one JSON line per request with its time and the
+/// time spent in each backend method, so a slow step splits into tree reads, actions and the
+/// rest (engine polling, fixed waits).
+struct Trace {
+    out: Box<dyn Write>,
+    handle: pantomima_core::trace::TraceHandle,
+}
+
+impl Trace {
+    fn from_env() -> Option<Self> {
+        let target = std::env::var("PANTOMIMA_TRACE").ok().filter(|v| !v.is_empty())?;
+        let out: Box<dyn Write> = if target == "stderr" {
+            Box::new(std::io::stderr())
+        } else {
+            match std::fs::OpenOptions::new().create(true).append(true).open(&target) {
+                Ok(f) => Box::new(f),
+                Err(e) => {
+                    eprintln!("pantomima-driver: cannot open PANTOMIMA_TRACE file {target}: {e}");
+                    return None;
+                }
+            }
+        };
+        Some(Trace { out, handle: Default::default() })
+    }
+
+    fn write(&mut self, line: &str, response: Option<&Response>, elapsed: Duration) {
+        let req: Value = serde_json::from_str(line).unwrap_or(Value::Null);
+        let ms = |d: Duration| (d.as_secs_f64() * 10_000.0).round() / 10.0;
+        let stats = self.handle.take();
+        let in_backend: Duration = stats.values().map(|s| s.time).sum();
+        let backend: serde_json::Map<String, Value> = stats
+            .iter()
+            .map(|(name, s)| (name.to_string(), json!({"calls": s.calls, "ms": ms(s.time), "nodes": s.nodes})))
+            .collect();
+        let entry = json!({
+            "method": req["method"],
+            "selector": req["params"]["selector"],
+            "ok": response.is_some_and(|r| r.error.is_none()),
+            "ms": ms(elapsed),
+            "backendMs": ms(in_backend),
+            "otherMs": ms(elapsed.saturating_sub(in_backend)),
+            "backend": backend,
+        });
+        let _ = writeln!(self.out, "{entry}").and_then(|_| self.out.flush());
+    }
 }
 
 /// Everything one driver process owns.

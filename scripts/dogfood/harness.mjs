@@ -6,7 +6,7 @@
 // how it feels, not to gate merges, so the process exits 0 unless the harness itself
 // crashes (pass --strict to fail on any failed step).
 import { spawn } from 'node:child_process';
-import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
+import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -39,10 +39,63 @@ export class Run {
     /** Called after a failed step to save what the app looked like. */
     this.onFailure = undefined;
     this.started = Date.now();
+    // Every driver this run starts writes a line per request: time in the driver and in each
+    // backend method. Each step gets the lines written while it ran (see `traceSince`).
+    this.trace = process.env.PANTOMIMA_TRACE || join(this.dir, 'trace.jsonl');
+    if (!process.env.PANTOMIMA_TRACE) {
+      writeFileSync(this.trace, '');
+      process.env.PANTOMIMA_TRACE = this.trace;
+    }
+  }
+
+  traceSize() {
+    try {
+      return statSync(this.trace).size;
+    } catch {
+      return 0;
+    }
+  }
+
+  /** Sum of the driver's trace lines since byte `from`: requests, time in the driver, per backend method. */
+  traceSince(from) {
+    if (!existsSync(this.trace)) return undefined;
+    const size = this.traceSize();
+    if (size <= from) return undefined;
+    const buf = Buffer.alloc(size - from);
+    const fd = openSync(this.trace, 'r');
+    try {
+      readSync(fd, buf, 0, buf.length, from);
+    } finally {
+      closeSync(fd);
+    }
+    const sum = { requests: 0, driverMs: 0, otherMs: 0, backend: {} };
+    for (const line of buf.toString('utf8').split('\n')) {
+      let t;
+      try {
+        t = JSON.parse(line);
+      } catch {
+        continue;
+      }
+      sum.requests++;
+      sum.driverMs += t.ms;
+      sum.otherMs += t.otherMs;
+      for (const [name, b] of Object.entries(t.backend ?? {})) {
+        const s = (sum.backend[name] ??= { calls: 0, ms: 0, nodes: 0 });
+        s.calls += b.calls;
+        s.ms += b.ms;
+        s.nodes += b.nodes;
+      }
+    }
+    const r = (n) => Math.round(n);
+    sum.driverMs = r(sum.driverMs);
+    sum.otherMs = r(sum.otherMs);
+    for (const b of Object.values(sum.backend)) b.ms = r(b.ms);
+    return sum;
   }
 
   /** Run one step. Returns its value, or undefined when it failed. */
   async step(name, fn, { expect, warnIf } = {}) {
+    const traced = this.traceSize();
     const t0 = performance.now();
     let entry;
     let value;
@@ -66,6 +119,8 @@ export class Run {
       }
       value = undefined;
     }
+    const trace = this.traceSince(traced);
+    if (trace) entry.trace = trace;
     this.results.push(entry);
     const mark = entry.ok ? (entry.warning ? 'WARN' : 'ok  ') : 'FAIL';
     console.log(`${mark} [${this.app}] ${name} (${entry.ms} ms)${entry.ok ? ` ${entry.detail}` : `\n     ${entry.error}`}`);
@@ -162,6 +217,18 @@ export class Run {
           ).slice(0, 300)} |`,
       ),
     ];
+    const slow = this.results.filter((r) => r.trace && r.ms >= 300);
+    if (slow.length) {
+      lines.push('', '### Where the time went (steps of 300 ms or more)', '',
+        'Client is the step time outside the driver (the test, Node, the pipe); other is driver time outside the backend (engine polling and waits).', '',
+        '| App | Step | ms | requests | client | other | backend (calls, ms, nodes) |', '| --- | --- | ---: | ---: | ---: | ---: | --- |');
+      for (const r of slow) {
+        const t = r.trace;
+        const backend = Object.entries(t.backend).sort((a, b) => b[1].ms - a[1].ms)
+          .map(([n, b]) => `${n} ${b.calls}× ${b.ms} ms${b.nodes ? ` ${b.nodes} nodes` : ''}`).join(', ');
+        lines.push(`| ${esc(r.app)} | ${esc(r.name)} | ${r.ms} | ${t.requests} | ${Math.max(0, r.ms - t.driverMs)} | ${t.otherMs} | ${esc(backend)} |`);
+      }
+    }
     if (this.notes.length) lines.push('', '### Notes', '', ...this.notes.map((n) => `- **${n.app}**: ${n.text}`));
     const md = `${lines.join('\n')}\n`;
     this.save('report.md', md);

@@ -78,7 +78,8 @@ def non_test(text):
 def adr_0005_problems():
     core = ROOT / "crates/pantomima-core/src"
     for path in sorted(core.rglob("*.rs")):
-        if path.name == "backend.rs":
+        # backend.rs defines the default subtree read; trace.rs only forwards calls to its backend.
+        if path.name in ("backend.rs", "trace.rs"):
             continue
         text = non_test(path.read_text(encoding="utf-8"))
         for m in re.finditer(r"\.children\(", text):

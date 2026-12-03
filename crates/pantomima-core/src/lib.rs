@@ -11,6 +11,7 @@ pub mod keys;
 pub mod pointer;
 pub mod record;
 pub mod selector;
+pub mod trace;
 
 pub use backend::{
     read_subtree, Action, Backend, BackendError, CaptureKind, Image, NodeId, Pointer, TreeNode, UserEvent,
