@@ -83,20 +83,6 @@ await run.scenario('mousepad', async () => {
   await run.step('read the text back', () => editor.inputValue(), {
     expect: (v) => (v?.includes('Hello from Pantomima') ? undefined : `got ${JSON.stringify(v)}`),
   });
-  await run.step('open the File menu', () => win.getByRole('menuitem', { name: 'File', exact: true }).click());
-  await run.step('the open menu is a top-level window', async () => {
-    const windows = await desktop.windows();
-    return windows.map((w) => `${w.role} "${w.name}"`).join(', ');
-  }, { warnIf: (v) => (v.includes('menu') ? undefined : 'windows() does not list the open menu') });
-  await run.step('the Save As item is found from the desktop', () => desktop.getByRole('menuitem', { name: 'Save As' }).first().info().then((i) => i.name));
-  await run.step('close the menu with Escape on the open item', () =>
-    desktop.getByRole('menuitem', { name: 'Save As' }).first().press('Escape', { timeout: 2000 }),
-  );
-  await run.step('close the menu by clicking File again', async () => {
-    await win.getByRole('menuitem', { name: 'File', exact: true }).click();
-    await desktop.getByRole('menuitem', { name: 'Save As' }).first().waitFor({ state: 'hidden', timeout: 2000 });
-    return 'menu closed';
-  });
   // Keyboard first: a semantic click on a menu item that opens a modal dialog is tried last,
   // since it can leave the app unreachable.
   await run.step('press Mod+Shift+S for Save As', () => editor.press('Mod+Shift+S'));
@@ -111,12 +97,6 @@ await run.scenario('mousepad', async () => {
   await run.step('title shows the file name', () => app.window().name(), {
     expect: (t) => (t?.includes('note.txt') ? undefined : `title is ${JSON.stringify(t)}`),
   });
-  await run.step('right-click the editor opens a context menu', async () => {
-    await editor.click({ button: 'right' });
-    await desktop.getByRole('menuitem', { name: 'Paste', exact: false }).first().waitFor({ timeout: 3000 });
-    await editor.press('Escape');
-    return 'menu seen';
-  });
   await run.step('select all with Mod+A then type over it with fill', async () => {
     await editor.press('Mod+A');
     await editor.fill('replaced');
@@ -129,6 +109,27 @@ await run.scenario('mousepad', async () => {
     await desktop.stopRecording();
     run.save('mousepad.recorded.json', JSON.stringify(actions, null, 2));
     return `${actions.length} actions: ${actions.map((a) => `${a.action} ${a.selector}`).join('; ')}`;
+  });
+  await run.step('right-click the editor opens a context menu', async () => {
+    await editor.click({ button: 'right' });
+    await desktop.getByRole('menuitem', { name: 'Paste', exact: false }).first().waitFor({ timeout: 3000 });
+    await editor.press('Escape');
+    return 'menu seen';
+  });
+  // Menus last: an open GTK 3 menu holds the keyboard, which the steps above need.
+  await run.step('open the File menu', () => win.getByRole('menuitem', { name: 'File', exact: true }).click());
+  await run.step('the open menu is a top-level window', async () => {
+    const windows = await desktop.windows();
+    return windows.map((w) => `${w.role} "${w.name}"`).join(', ');
+  }, { warnIf: (v) => (v.includes('menu') ? undefined : 'windows() does not list the open menu') });
+  await run.step('the Save As item is found from the desktop', () => desktop.getByRole('menuitem', { name: 'Save As' }).first().info().then((i) => i.name));
+  await run.step('close the menu with Escape on the open item', () =>
+    desktop.getByRole('menuitem', { name: 'Save As' }).first().press('Escape', { timeout: 2000 }),
+  );
+  await run.step('close the menu by clicking File again', async () => {
+    await win.getByRole('menuitem', { name: 'File', exact: true }).click();
+    await desktop.getByRole('menuitem', { name: 'Save As' }).first().waitFor({ state: 'hidden', timeout: 2000 });
+    return 'menu closed';
   });
   await run.step('File > Save As... with semantic clicks', async () => {
     await win.getByRole('menuitem', { name: 'File', exact: true }).click();

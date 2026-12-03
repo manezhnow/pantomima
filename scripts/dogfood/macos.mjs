@@ -58,8 +58,17 @@ await run.scenario('textedit', async () => {
     await editor.press('Enter');
     return editor.inputValue();
   });
-  await run.step('open the Format menu in the menu bar', () =>
-    desktop.locator(`app=${app.pid} >> role=menubar >> role=menuitem[name="Format"]`).first().click(),
+  await run.step('open the Format menu from the app scope', () =>
+    desktop.locator(`app=${app.pid} >> role=menubar >> role=menuitem[name="Format"]`).first().click({ timeout: 2000 }),
+  );
+  await run.step('menu bars on the desktop', async () => {
+    const n = await desktop.getByRole('menubar').count();
+    const pids = [];
+    for (let i = 0; i < n; i++) pids.push((await desktop.getByRole('menubar').nth(i).info()).pid);
+    return `${n} menubars, pids ${pids.join(', ')}`;
+  });
+  await run.step('open the Format menu with role=menubar[pid=...]', () =>
+    desktop.locator(`role=menubar[pid=${app.pid}] >> role=menuitem[name="Format"]`).first().click(),
   );
   await run.step('click Make Plain Text', () => desktop.getByRole('menuitem', { name: 'Make Plain Text' }).first().click());
   await run.step('the Make Plain Text confirmation (if any) is accepted', async () => {
@@ -74,8 +83,20 @@ await run.scenario('textedit', async () => {
   await run.step('close the context menu with Escape', () => editor.press('Escape'));
   await run.step('press Mod+S to save', () => editor.press('Mod+S'));
   const file = join(work, 'note.txt');
-  const sheet = desktop.locator(`app=${app.pid} >> role=textbox[name~="Save As"]`).first();
-  await run.step('the save sheet has a name field', () => sheet.waitFor({ timeout: 5000 }).then(() => 'open'));
+  await sleep(1500);
+  const fields = await run.step('text fields after Mod+S', async () => {
+    const all = desktop.locator(`app=${app.pid} >> role=textbox`);
+    const n = await all.count();
+    const out = [];
+    for (let i = 0; i < n; i++) {
+      const info = await all.nth(i).info();
+      out.push({ i, name: info.name, value: (info.value ?? '').slice(0, 30), native: info.nativeRole, testId: info.testId });
+    }
+    return out;
+  });
+  const nameIndex = fields?.find((f) => f.value === 'Untitled' || /save as/i.test(f.name))?.i;
+  const sheet = desktop.locator(`app=${app.pid} >> role=textbox`).nth(nameIndex ?? 99);
+  await run.step('the save sheet has a name field', () => sheet.waitFor({ timeout: 5000 }).then(() => `field ${nameIndex}`));
   await run.step('type the name', () => sheet.fill('note'));
   await run.step('go to the folder with Mod+Shift+G', async () => {
     await sheet.press('Mod+Shift+G');
@@ -138,6 +159,11 @@ await run.scenario('activity-monitor', async () => {
   await sleep(2000);
   await run.step('snapshot the window (process table)', async () => {
     const snap = await desktop.snapshot({ scope: win });
+    run.save('activity-monitor.tree.yaml', snap.text);
+    return `${snap.text.split('\n').length} lines`;
+  });
+  await run.step('snapshot again, with depth 6', async () => {
+    const snap = await desktop.snapshot({ scope: win, depth: 6 });
     run.save('activity-monitor.tree.yaml', snap.text);
     return `${snap.text.split('\n').length} lines`;
   });

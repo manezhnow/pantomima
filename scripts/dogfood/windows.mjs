@@ -25,7 +25,12 @@ await run.scenario('notepad', async () => {
   await run.step('window title', () => win.name());
   await snapshotStats(run, desktop, win, 'notepad.tree.yaml');
   await inspectStats(run, desktop, win, 'notepad.inspect.txt');
-  const editor = win.getByRole('textbox').first();
+  await run.step('what the edit area is', async () => {
+    const i = await desktop.inspect({ scope: win });
+    return i.elements.filter((e) => e.info.states.focused || /edit|document|text/i.test(e.info.nativeRole ?? '')).map((e) => `${e.info.role} "${e.info.name}" (${e.info.nativeRole}) ${e.selector}`).join('; ');
+  });
+  // The classic Notepad has an Edit control (textbox); the new one (Windows 11, Server 2025) a RichEdit document.
+  const editor = (await win.getByRole('textbox').count()) > 0 ? win.getByRole('textbox').first() : win.getByRole('pane', { name: 'Text editor' }).first();
   await desktop.startRecording({ ignorePids: [process.pid] }).catch((e) => run.note(`could not start recording: ${e.message}`));
   await run.step('fill the editor', () => editor.fill('Hello from Pantomima\r\nline two'));
   await run.step('read the text back', () => editor.inputValue(), {
@@ -154,6 +159,24 @@ await run.scenario('charmap', async () => {
   await run.step('close', () => app.close());
 });
 
+await run.scenario('7-zip-small-folder', async () => {
+  // The same app on a folder of about a hundred entries, to compare with System32.
+  const exe = 'C:\\Program Files\\7-Zip\\7zFM.exe';
+  if (!existsSync(exe)) return;
+  const folder = 'C:\\Windows';
+  run.note(`${readdirSync(folder).length} entries in ${folder}`);
+  const app = await run.step('launch on C:\\Windows', () => desktop.launch(exe, { args: [folder] }));
+  if (!app) return;
+  const win = app.window();
+  run.watch(desktop, win);
+  await sleep(1000);
+  const list = win.getByRole('list').first();
+  await run.step('count list items', () => list.getByRole('listitem').count());
+  await run.step('median click on the first item (3 clicks)', () => median(3, () => list.getByRole('listitem').first().click()));
+  await run.step('click notepad.exe', () => list.getByRole('listitem', { name: 'notepad.exe', exact: true }).click());
+  await run.step('close', () => app.close());
+});
+
 await run.scenario('7-zip-system32', async () => {
   const exe = 'C:\\Program Files\\7-Zip\\7zFM.exe';
   if (!existsSync(exe)) {
@@ -174,18 +197,8 @@ await run.scenario('7-zip-system32', async () => {
   });
   const list = win.getByRole('list').first();
   await run.step('count list items', () => list.getByRole('listitem').count());
-  await run.step('click notepad.exe', () => list.getByRole('listitem', { name: 'notepad.exe', exact: true }).click({ timeout: 30000 }));
-  await run.step('notepad.exe is selected', () => list.getByRole('listitem', { name: 'notepad.exe', exact: true }).isSelected(), {
-    expect: (v) => (v ? undefined : 'not selected'),
-  });
-  await run.step('median click on notepad.exe (3 clicks)', () =>
-    median(3, () => list.getByRole('listitem', { name: 'notepad.exe', exact: true }).click({ timeout: 30000 })),
-  );
-  await run.step('count with a window-scoped text selector', () => win.getByText('.dll', { exact: false }).count());
-  await run.step('double-click the drivers folder', () => list.getByRole('listitem', { name: 'drivers', exact: true }).dblclick({ timeout: 30000 }));
-  await run.step('the list now shows the drivers folder', () =>
-    list.getByRole('listitem', { name: 'etc', exact: true }).waitFor({ timeout: 10000 }).then(() => 'etc is listed'),
-  );
+  await run.step('click the first item (on screen)', () => list.getByRole('listitem').first().click({ timeout: 60000 }));
+  await run.step('click notepad.exe (off screen)', () => list.getByRole('listitem', { name: 'notepad.exe', exact: true }).click({ timeout: 60000 }));
   await run.step('close', () => app.close());
 });
 

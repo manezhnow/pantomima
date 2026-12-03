@@ -92,6 +92,7 @@ export class Run {
   async scenario(app, fn) {
     this.app = app;
     this.onFailure = undefined;
+    this.printed = 0;
     console.log(`\n=== ${app} ===`);
     try {
       await fn();
@@ -111,6 +112,16 @@ export class Run {
       // Popups, menus and dialogs are often top-level windows of their own.
       const all = await desktop.snapshot({ depth: 12 }).catch((e) => ({ text: `snapshot failed: ${e.message}` }));
       this.save(`${tag}.desktop.yaml`, all.text);
+      // Artifacts are not always reachable, so CI logs carry the trees too.
+      this.printed = (this.printed ?? 0) + 1;
+      if (process.env.CI && this.printed <= 3) {
+        console.log(`::group::${tag}: tree of the scope`);
+        console.log(snap.text.split('\n').slice(0, 120).join('\n'));
+        console.log('::endgroup::');
+        console.log(`::group::${tag}: desktop`);
+        console.log(all.text.split('\n').slice(0, 200).join('\n'));
+        console.log('::endgroup::');
+      }
     };
   }
 
