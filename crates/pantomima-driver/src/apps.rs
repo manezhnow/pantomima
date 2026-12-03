@@ -4,7 +4,7 @@
 //! Playwright: they are killed when the driver shuts down, unless launched
 //! with `detach: true`.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
@@ -26,6 +26,13 @@ impl Apps {
         p: LaunchParams,
         timeout: Duration,
     ) -> Result<Launched, EngineError> {
+        let wait = p.wait_for_window.unwrap_or(true);
+        // Processes that already show a window, to tell a hand-off's new process apart.
+        let before: HashSet<u32> = if wait {
+            session.windows().unwrap_or_default().into_iter().filter_map(|w| w.pid).collect()
+        } else {
+            HashSet::new()
+        };
         let mut cmd = Command::new(program(&p.path));
         cmd.args(&p.args).envs(&p.env).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
         if let Some(cwd) = &p.cwd {
@@ -37,8 +44,15 @@ impl Apps {
         })?;
         let pid = child.id();
 
-        let window = if p.wait_for_window.unwrap_or(true) {
-            match wait_for_window(session, &mut child, timeout) {
+        let window = if wait {
+            match wait_for_window(session, &mut child, &before, timeout) {
+                // The launcher handed off to another process (calc.exe on Windows starts the
+                // Store Calculator): that one is not ours to close.
+                Ok(w) if w.pid.is_some_and(|other| other != pid) => {
+                    let _ = child.wait();
+                    let pid = w.pid.unwrap_or(pid);
+                    return Ok(Launched { pid, window: Some(w) });
+                }
                 Ok(w) => Some(w),
                 Err(e) => {
                     let _ = child.kill();
@@ -113,24 +127,38 @@ impl Drop for Apps {
     }
 }
 
-fn wait_for_window(session: &mut Session, child: &mut Child, timeout: Duration) -> Result<ElementInfo, EngineError> {
+/// Wait for a visible window of `child`. If `child` exits successfully first, it may have
+/// handed off to another process: wait for a window of a process that had none before.
+fn wait_for_window(
+    session: &mut Session,
+    child: &mut Child,
+    before: &HashSet<u32>,
+    timeout: Duration,
+) -> Result<ElementInfo, EngineError> {
     let pid = child.id();
     let deadline = Instant::now() + timeout;
+    let mut exited = None;
     loop {
-        if let Some(status) = child.try_wait().ok().flatten() {
-            return Err(EngineError::new(
-                ErrorKind::Backend,
-                format!("the app exited ({status}) before it showed a window"),
-            )
-            .hint("some apps hand off to an already running instance; find its window with windows.list instead"));
+        if exited.is_none() {
+            exited = child.try_wait().ok().flatten();
+            if exited.is_some_and(|s| !s.success()) {
+                return Err(exited_early(exited.expect("checked")));
+            }
         }
         // A backend hiccup while the app starts up is not fatal; keep polling.
         if let Ok(windows) = session.windows() {
-            if let Some(w) = windows.into_iter().find(|w| w.pid == Some(pid) && w.states.visible) {
+            let ours = |w: &ElementInfo| match exited {
+                None => w.pid == Some(pid),
+                Some(_) => w.pid.is_some_and(|p| p != pid && !before.contains(&p)),
+            };
+            if let Some(w) = windows.into_iter().find(|w| w.states.visible && ours(w)) {
                 return Ok(w);
             }
         }
         if Instant::now() >= deadline {
+            if let Some(status) = exited {
+                return Err(exited_early(status));
+            }
             return Err(EngineError::new(
                 ErrorKind::Timeout,
                 format!("timed out after {}ms waiting for a window of process {pid}", timeout.as_millis()),
@@ -139,6 +167,11 @@ fn wait_for_window(session: &mut Session, child: &mut Child, timeout: Duration) 
         }
         std::thread::sleep(POLL);
     }
+}
+
+fn exited_early(status: std::process::ExitStatus) -> EngineError {
+    EngineError::new(ErrorKind::Backend, format!("the app exited ({status}) before it showed a window"))
+        .hint("some apps hand off to an already running instance; find its window with windows.list instead")
 }
 
 #[cfg(test)]

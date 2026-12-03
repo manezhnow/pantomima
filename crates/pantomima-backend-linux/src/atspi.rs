@@ -523,9 +523,24 @@ impl AtspiBackend {
             ));
         }
         let index: i32 = self.call(node, ACCESSIBLE, "GetIndexInParent", &())?;
+        let was_selected: bool = self.call(&parent, SELECTION, "IsChildSelected", &(index,)).unwrap_or(true);
         self.select_child(&parent, index)?;
+        if self.settles(|b| b.is_selected(node)) {
+            return Ok(ActionResult { route: ActionRoute::Semantic, effect: Effect::Confirmed });
+        }
+        // A GTK 4 list view selects by the place in its whole model, not among the rows it
+        // has created, so a row scrolled into view selects another one. Undo that and click
+        // the row with the pointer, as a user would.
+        if !was_selected {
+            let _: Result<bool, _> = self.call(&parent, SELECTION, "DeselectChild", &(index,));
+        }
+        let info = self.fresh_info(node)?;
+        if !info.states.visible {
+            return Ok(ActionResult { route: ActionRoute::Semantic, effect: Effect::SuspectedNoop });
+        }
+        let route = self.pointer_click(node)?.route;
         let effect = if self.settles(|b| b.is_selected(node)) { Effect::Confirmed } else { Effect::SuspectedNoop };
-        Ok(ActionResult { route: ActionRoute::Semantic, effect })
+        Ok(ActionResult { route, effect })
     }
 
     /// Select the child (or grandchild, for a combobox's menu) named `option`.
@@ -1303,6 +1318,18 @@ impl Backend for AtspiBackend {
                 }
                 if let Some(result) = self.click_in_dropdown(node) {
                     return result;
+                }
+                // A click on a table row selects it, as a single click does. The row's own
+                // action (GTK 4 column view) leaves the selection as it was.
+                if matches!(self.role_name(node)?.as_str(), "row" | "table row")
+                    && self.parent_node(node).is_ok_and(|p| self.interfaces(&p).iter().any(|i| i == SELECTION))
+                {
+                    return self.select(node);
+                }
+                // A GTK 3 menu's "click" only opens it, but a click on an open menu's title
+                // closes it.
+                if self.role_name(node)? == "menu" && self.expanded(node)? == Some(true) {
+                    return self.expand(node, false);
                 }
                 let Some(index) = self.click_action(node)? else {
                     return self.pointer_click(node);
