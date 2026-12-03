@@ -14,14 +14,6 @@ await run.scenario('cli', async () => {
   await run.step('pantomima windows', () => run.cli(['windows']));
 });
 
-// Temporary: log how the Windows backend reads containers (regedit's tree loses its items).
-const uiaLog = join(work, 'uia.log');
-process.env.PANTOMIMA_DEBUG_UIA = uiaLog;
-const dumpUiaLog = (label) => {
-  const text = existsSync(uiaLog) ? readFileSync(uiaLog, 'utf8') : '';
-  const lines = text.trim().split('\n');
-  console.log(`--- uia log (${label}), last 40 of ${lines.length} lines ---\n${lines.slice(-80).join('\n')}`);
-};
 const desktop = await pantomima.connect();
 
 await run.scenario('notepad', async () => {
@@ -128,7 +120,6 @@ await run.scenario('regedit', async () => {
   await run.step('expand HKEY_LOCAL_MACHINE', () => tree.getByRole('treeitem', { name: 'HKEY_LOCAL_MACHINE', exact: true }).expand());
   await run.step('expand SOFTWARE', () => tree.getByRole('treeitem', { name: 'SOFTWARE', exact: true }).first().expand());
   await run.step('count tree items', () => tree.getByRole('treeitem').count());
-  dumpUiaLog('count');
   await run.step('snapshot the expanded tree', async () => {
     const t0 = performance.now();
     const snap = await desktop.snapshot({ scope: tree });
@@ -142,19 +133,10 @@ await run.scenario('regedit', async () => {
     median(3, () => tree.getByRole('treeitem', { name: 'Microsoft', exact: true }).first().click()),
   );
   await run.step('the address bar shows the key', () => win.getByRole('textbox').first().inputValue().catch(() => win.getByRole('statusbar').first().name()));
-  const treeItems = async () => {
-    const i = await desktop.inspect({ scope: tree });
-    const items = i.elements.filter((e) => e.info.role === 'treeitem');
-    run.note(`tree items: ${items.map((e) => `${'  '.repeat(e.depth)}${e.info.name}${e.info.states.visible ? '' : ' (hidden)'}`).join(' | ')}`);
-    return `${i.elements.length} elements, ${items.length} tree items`;
-  };
-  await run.step('tree items before the scroll', treeItems);
-  dumpUiaLog('before the scroll');
   await run.step('scroll the tree', () => tree.scroll({ deltaY: 10 }));
-  await run.step('tree items after the scroll', treeItems);
-  dumpUiaLog('after the scroll');
+  // Spelled Wow6432Node on some images and WOW6432Node on others.
   await run.step('select an off-screen key (WOW6432Node)', () =>
-    tree.getByRole('treeitem', { name: 'WOW6432Node', exact: true }).first().click(),
+    tree.getByRole('treeitem', { name: 'wow6432node' }).first().click(),
   );
   await run.step('window screenshot', async () => run.save('regedit.png', await app.screenshot()));
   await run.step('close', () => app.close());

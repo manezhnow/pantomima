@@ -362,16 +362,6 @@ fn is_offscreen_win32_row(e: &UIElement) -> bool {
     is_win32_item(e) && cached_bool(e, UIProperty::IsOffscreen).unwrap_or(false)
 }
 
-/// Temporary: append a line to the file `PANTOMIMA_DEBUG_UIA` names.
-fn debug_log(line: String) {
-    use std::io::Write;
-    if let Some(path) = std::env::var_os("PANTOMIMA_DEBUG_UIA") {
-        if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
-            let _ = writeln!(f, "{line}");
-        }
-    }
-}
-
 fn runtime_id(e: &UIElement) -> Option<String> {
     match cached(e, UIProperty::RuntimeId)? {
         Value::ArrayI4(ids) if !ids.is_empty() => Some(ids.iter().map(|n| n.to_string()).collect::<Vec<_>>().join(".")),
@@ -659,26 +649,8 @@ impl UiaBackend {
         let updated = parent.build_updated_cache(&self.children_request).map_err(err)?;
         // A null array (no children) comes back as an error.
         let mut children = updated.get_cached_children().unwrap_or_default();
-        let debug = std::env::var_os("PANTOMIMA_DEBUG_UIA").is_some()
-            && cached_i32(parent, UIProperty::ControlType).is_some_and(|t| CONTAINERS.contains(&t));
-        let types = |c: &[UIElement]| -> Vec<Option<i32>> {
-            c.iter().map(|e| cached_i32(e, UIProperty::ControlType)).collect()
-        };
-        if debug {
-            debug_log(format!(
-                "uia: children of {:?} {:?} framework {:?}: cache {:?}, misses {}",
-                cached_i32(parent, UIProperty::ControlType),
-                cached_string(parent, UIProperty::Name),
-                cached_string(parent, UIProperty::FrameworkId),
-                types(&children),
-                self.misses_proxied_items(parent, &children)
-            ));
-        }
         if (children.is_empty() && !is_win32_item(parent)) || self.misses_proxied_items(parent, &children) {
             children = self.walk_children(parent);
-            if debug {
-                debug_log(format!("uia:   walked {:?}", types(&children)));
-            }
         }
         let now = Instant::now();
         let mut out = Vec::with_capacity(children.len());
@@ -893,42 +865,20 @@ impl Backend for UiaBackend {
         let mut out = Vec::new();
         let mut stack = vec![(node.clone(), root, 0usize)];
         while let Some((id, element, depth)) = stack.pop() {
-            let item = cached_i32(&element, UIProperty::ControlType) == Some(50024);
             let info = match info_of(&element) {
                 Ok(i) => i,
-                Err(BackendError::Gone) if depth > 0 => {
-                    if item {
-                        debug_log(format!("uia: subtree: item {} gone at depth {depth}", id.0));
-                    }
-                    continue;
-                }
+                Err(BackendError::Gone) if depth > 0 => continue,
                 Err(e) => return Err(e),
             };
-            if item {
-                debug_log(format!("uia: subtree: item {} {:?} {:?} depth {depth}", id.0, info.name, info.role));
-            }
             out.push(TreeNode { node: id.clone(), info, depth });
             if max_depth.is_some_and(|d| depth >= d) {
                 continue;
             }
             let kids = match self.children(&id) {
                 Ok(k) => k,
-                Err(BackendError::Gone) => {
-                    if item {
-                        debug_log(format!("uia: subtree: children of {} gone", id.0));
-                    }
-                    continue;
-                }
+                Err(BackendError::Gone) => continue,
                 Err(e) => return Err(e),
             };
-            if item {
-                debug_log(format!(
-                    "uia: subtree: {} has {} children: {:?}",
-                    id.0,
-                    kids.len(),
-                    kids.iter().map(|k| &k.0).collect::<Vec<_>>()
-                ));
-            }
             let kids: Vec<_> =
                 kids.into_iter().filter_map(|k| self.element(&k).ok().cloned().map(|e| (k, e, depth + 1))).collect();
             stack.extend(kids.into_iter().rev());
