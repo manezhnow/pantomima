@@ -58,12 +58,13 @@ enabled. More than one match fails at once with `strict_mode_violation`.
 Launched apps belong to the driver: `app.close` stops one, and the driver stops the rest when
 it shuts down. `detach: true` leaves the app running and out of the driver's hands. A launcher
 that exits successfully before showing a window may have handed off to another process
-(`calc.exe` on Windows starts the Store Calculator): the driver then waits for a window of a
-process that showed none before the launch, and returns that process's `pid`. It is not the
-driver's, so `app.close` cannot stop it, and the result does not say so yet. Any other app
-that opens its first window during the wait, such as an updater, would be taken for it. An app that hands off to an instance that was already
-running shows no such window, and the launch fails once `timeoutMs` runs out; `windows.list`
-finds the existing window. A macOS app bundle path
+(`calc.exe` on Windows starts the Store Calculator; the Store Notepad passes a new window to
+the Notepad that is already running): the driver then waits for a top-level window that was
+not shown before the launch (by process, title and place), preferring one of a process that
+showed none, and returns that window's process `pid`. It is not the driver's, so `app.close`
+cannot stop it, and the result does not say so yet. Any other app that opens a window during
+the wait, such as an updater, could be taken for it. A hand-off that opens no new window (a
+tab in an existing one) fails once `timeoutMs` runs out; `windows.list` finds the window. A macOS app bundle path
 (`/System/Applications/TextEdit.app`) runs the executable inside it, named by its Info.plist
 `CFBundleExecutable`, so the driver owns the process.
 
