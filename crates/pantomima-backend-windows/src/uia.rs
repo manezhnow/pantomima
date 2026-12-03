@@ -2,7 +2,8 @@ use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
 use pantomima_core::{
-    Action, Backend, BackendError, CaptureKind, Chord, Image, Key, MouseButton, NamedKey, NodeId, Pointer, UserEvent,
+    Action, Backend, BackendError, CaptureKind, Chord, Image, Key, MouseButton, NamedKey, NodeId, Pointer, TreeNode,
+    UserEvent,
 };
 use pantomima_protocol::{ActionResult, ActionRoute, Effect, ElementInfo, Rect, States};
 use uiautomation::core::UICacheRequest;
@@ -278,6 +279,65 @@ fn confirmed_if(ok: bool) -> Effect {
     } else {
         Effect::SuspectedNoop
     }
+}
+
+/// `ElementInfo` from an element's cached `PROPERTIES`.
+fn info_of(e: &UIElement) -> Result<ElementInfo, BackendError> {
+    let control_type = cached_i32(e, UIProperty::ControlType).ok_or(BackendError::Gone)?;
+    let role = map_control_type(control_type);
+    let has = |p| cached_bool(e, p).unwrap_or(false);
+    let value = if has(UIProperty::IsRangeValuePatternAvailable) && role != pantomima_protocol::Role::Textbox {
+        cached_f64(e, UIProperty::RangeValueValue).map(format_number)
+    } else {
+        has(UIProperty::IsValuePatternAvailable).then(|| cached_string(e, UIProperty::ValueValue)).flatten()
+    };
+    // ToggleState: 0 off, 1 on, 2 indeterminate.
+    let checked = has(UIProperty::IsTogglePatternAvailable)
+        .then(|| cached_i32(e, UIProperty::ToggleToggleState).map(|s| s == 1))
+        .flatten();
+    // ExpandCollapseState: 0 collapsed, 1 expanded, 2 partially expanded, 3 leaf.
+    let expanded = has(UIProperty::IsExpandCollapsePatternAvailable)
+        .then(|| cached_i32(e, UIProperty::ExpandCollapseExpandCollapseState))
+        .flatten()
+        .and_then(|s| match s {
+            3 => None,
+            0 => Some(false),
+            _ => Some(true),
+        });
+    let selected = has(UIProperty::IsSelectionItemPatternAvailable) && has(UIProperty::SelectionItemIsSelected);
+    let bounds = e.get_cached_bounding_rectangle().ok().map(|r| Rect {
+        x: r.get_left() as f64,
+        y: r.get_top() as f64,
+        width: (r.get_right() - r.get_left()) as f64,
+        height: (r.get_bottom() - r.get_top()) as f64,
+    });
+    Ok(ElementInfo {
+        role,
+        name: cached_string(e, UIProperty::Name).unwrap_or_default(),
+        value,
+        test_id: cached_string(e, UIProperty::AutomationId).filter(|s| !s.is_empty()),
+        native_role: cached_string(e, UIProperty::LocalizedControlType)
+            .filter(|s| !s.is_empty())
+            .or_else(|| Some(format!("control type {control_type}"))),
+        pid: cached_i32(e, UIProperty::ProcessId).and_then(|p| u32::try_from(p).ok()).filter(|p| *p != 0),
+        states: States {
+            visible: !cached_bool(e, UIProperty::IsOffscreen).unwrap_or(false),
+            enabled: cached_bool(e, UIProperty::IsEnabled).unwrap_or(true),
+            focused: has(UIProperty::HasKeyboardFocus),
+            checked,
+            expanded,
+            selected,
+        },
+        bounds,
+    })
+}
+
+/// A list or data item of a classic Win32 control (SysListView32), whose UIA proxy answers
+/// cache requests for children: when one returns none, walking the children again one at a
+/// time finds none either, and costs a call per item of a big list.
+fn is_win32_item(e: &UIElement) -> bool {
+    matches!(cached_i32(e, UIProperty::ControlType), Some(50007 | 50029))
+        && cached_string(e, UIProperty::FrameworkId).as_deref() == Some("Win32")
 }
 
 fn runtime_id(e: &UIElement) -> Option<String> {
@@ -558,18 +618,16 @@ impl UiaBackend {
     /// the MSAA proxy) return no children to a cache request; for those, walk the control
     /// view one sibling at a time. `parent_id` names children that have no runtime id.
     fn children_of(&mut self, parent: &UIElement, parent_id: &str) -> Result<Vec<NodeId>, BackendError> {
-        // A combobox without ExpandCollapse is a WinForms one, through the MSAA proxy: asking
-        // for its children while its drop-down is open overflows the proxy's stack, and while
-        // closed it has none worth reporting (its items are unreachable, its button is internal).
-        if cached_i32(parent, UIProperty::ControlType) == Some(COMBOBOX)
-            && !cached_bool(parent, UIProperty::IsExpandCollapsePatternAvailable).unwrap_or(false)
-        {
+        // A WinForms combobox (no ExpandCollapse, through the MSAA proxy): asking for its
+        // children while its drop-down is open overflows the proxy's stack, and while closed it
+        // has none worth reporting (its items are unreachable, its button is internal).
+        if self.is_proxied_combobox(parent) {
             return Ok(Vec::new());
         }
         let updated = parent.build_updated_cache(&self.children_request).map_err(err)?;
         // A null array (no children) comes back as an error.
         let mut children = updated.get_cached_children().unwrap_or_default();
-        if children.is_empty() {
+        if (children.is_empty() && !is_win32_item(parent)) || self.misses_proxied_items(parent, &children) {
             children = self.walk_children(parent);
         }
         let now = Instant::now();
@@ -691,9 +749,22 @@ impl UiaBackend {
         true
     }
 
+    /// A WinForms combobox. Win32 ones without ExpandCollapse (the always-open CBS_SIMPLE lists
+    /// in the Font dialog) answer for their children like any other control.
     fn is_proxied_combobox(&self, e: &UIElement) -> bool {
         cached_i32(e, UIProperty::ControlType) == Some(COMBOBOX)
             && !cached_bool(e, UIProperty::IsExpandCollapsePatternAvailable).unwrap_or(false)
+            && cached_string(e, UIProperty::FrameworkId).as_deref() == Some("WinForm")
+    }
+
+    /// A classic Win32 list, tree or similar container whose cache request returned children but
+    /// no items: the items come only through the MSAA proxy, which cache requests miss (regedit's
+    /// tree after a scroll gives its two scroll bars and nothing else), so walk them instead.
+    fn misses_proxied_items(&self, parent: &UIElement, children: &[UIElement]) -> bool {
+        !children.is_empty()
+            && cached_string(parent, UIProperty::FrameworkId).as_deref() == Some("Win32")
+            && cached_i32(parent, UIProperty::ControlType).is_some_and(|t| CONTAINERS.contains(&t))
+            && !children.iter().any(|c| cached_i32(c, UIProperty::ControlType).is_some_and(|t| ITEMS.contains(&t)))
     }
 
     fn walk_children(&self, parent: &UIElement) -> Vec<UIElement> {
@@ -757,54 +828,37 @@ impl Backend for UiaBackend {
     }
 
     fn info(&mut self, node: &NodeId) -> Result<ElementInfo, BackendError> {
-        let e = self.fresh(node)?;
-        let control_type = cached_i32(&e, UIProperty::ControlType).ok_or(BackendError::Gone)?;
-        let role = map_control_type(control_type);
-        let has = |p| cached_bool(&e, p).unwrap_or(false);
-        let value = if has(UIProperty::IsRangeValuePatternAvailable) && role != pantomima_protocol::Role::Textbox {
-            cached_f64(&e, UIProperty::RangeValueValue).map(format_number)
-        } else {
-            has(UIProperty::IsValuePatternAvailable).then(|| cached_string(&e, UIProperty::ValueValue)).flatten()
-        };
-        // ToggleState: 0 off, 1 on, 2 indeterminate.
-        let checked = has(UIProperty::IsTogglePatternAvailable)
-            .then(|| cached_i32(&e, UIProperty::ToggleToggleState).map(|s| s == 1))
-            .flatten();
-        // ExpandCollapseState: 0 collapsed, 1 expanded, 2 partially expanded, 3 leaf.
-        let expanded = has(UIProperty::IsExpandCollapsePatternAvailable)
-            .then(|| cached_i32(&e, UIProperty::ExpandCollapseExpandCollapseState))
-            .flatten()
-            .and_then(|s| match s {
-                3 => None,
-                0 => Some(false),
-                _ => Some(true),
-            });
-        let selected = has(UIProperty::IsSelectionItemPatternAvailable) && has(UIProperty::SelectionItemIsSelected);
-        let bounds = e.get_cached_bounding_rectangle().ok().map(|r| Rect {
-            x: r.get_left() as f64,
-            y: r.get_top() as f64,
-            width: (r.get_right() - r.get_left()) as f64,
-            height: (r.get_bottom() - r.get_top()) as f64,
-        });
-        Ok(ElementInfo {
-            role,
-            name: cached_string(&e, UIProperty::Name).unwrap_or_default(),
-            value,
-            test_id: cached_string(&e, UIProperty::AutomationId).filter(|s| !s.is_empty()),
-            native_role: cached_string(&e, UIProperty::LocalizedControlType)
-                .filter(|s| !s.is_empty())
-                .or_else(|| Some(format!("control type {control_type}"))),
-            pid: cached_i32(&e, UIProperty::ProcessId).and_then(|p| u32::try_from(p).ok()).filter(|p| *p != 0),
-            states: States {
-                visible: !cached_bool(&e, UIProperty::IsOffscreen).unwrap_or(false),
-                enabled: cached_bool(&e, UIProperty::IsEnabled).unwrap_or(true),
-                focused: has(UIProperty::HasKeyboardFocus),
-                checked,
-                expanded,
-                selected,
-            },
-            bounds,
-        })
+        info_of(&self.fresh(node)?)
+    }
+
+    /// Children come with their properties from one call per parent (or one call for the whole
+    /// subtree where that works, see `read_subtree`), so their info is read from those cached
+    /// elements instead of being fetched again one element at a time once `CACHE_TTL` passes,
+    /// as the node-by-node default does on a big list.
+    fn subtree(&mut self, node: &NodeId, max_depth: Option<usize>) -> Result<Vec<TreeNode>, BackendError> {
+        let root = self.fresh(node)?;
+        let mut out = Vec::new();
+        let mut stack = vec![(node.clone(), root, 0usize)];
+        while let Some((id, element, depth)) = stack.pop() {
+            let info = match info_of(&element) {
+                Ok(i) => i,
+                Err(BackendError::Gone) if depth > 0 => continue,
+                Err(e) => return Err(e),
+            };
+            out.push(TreeNode { node: id.clone(), info, depth });
+            if max_depth.is_some_and(|d| depth >= d) {
+                continue;
+            }
+            let kids = match self.children(&id) {
+                Ok(k) => k,
+                Err(BackendError::Gone) => continue,
+                Err(e) => return Err(e),
+            };
+            let kids: Vec<_> =
+                kids.into_iter().filter_map(|k| self.element(&k).ok().cloned().map(|e| (k, e, depth + 1))).collect();
+            stack.extend(kids.into_iter().rev());
+        }
+        Ok(out)
     }
 
     fn start_recording(&mut self) -> Result<(), BackendError> {

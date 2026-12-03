@@ -104,6 +104,28 @@ fn open_tab(s: &mut Session, tab: &str, content: &str) {
 }
 
 #[test]
+fn subtree_reads_match_the_node_by_node_default() {
+    if !enabled() {
+        return;
+    }
+    let (_app, _s) = start();
+    let mut b = pantomima_backend_windows::connect().unwrap();
+    let roots = b.roots().unwrap();
+    let window = roots
+        .into_iter()
+        .find(|r| b.info(r).is_ok_and(|i| i.name == "Pantomima Test App"))
+        .expect("the test app's window is a root");
+    for depth in [None, Some(2)] {
+        let native = b.subtree(&window, depth).unwrap();
+        let default = pantomima_core::read_subtree(&mut *b, &window, depth).unwrap();
+        assert_eq!(native.len(), default.len(), "depth {depth:?}");
+        for (n, d) in native.iter().zip(&default) {
+            assert_eq!(n, d, "depth {depth:?}");
+        }
+    }
+}
+
+#[test]
 fn reads_the_tree() {
     if !enabled() {
         return;
