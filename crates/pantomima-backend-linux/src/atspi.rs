@@ -1,6 +1,8 @@
 use std::time::{Duration, Instant};
 
-use pantomima_core::{Action, Backend, BackendError, CaptureKind, Image, MouseButton, NodeId, Pointer, UserEvent};
+use pantomima_core::{
+    Action, Backend, BackendError, CaptureKind, Chord, Image, Key, MouseButton, NamedKey, NodeId, Pointer, UserEvent,
+};
 use pantomima_protocol::{ActionResult, ActionRoute, Effect, ElementInfo, Rect, Role, States};
 use zbus::blocking::Connection;
 use zbus::zvariant::{OwnedObjectPath, OwnedValue};
@@ -485,7 +487,8 @@ impl AtspiBackend {
             }
             _ if popup => {
                 // An open menu holds the keyboard grab: Escape closes it.
-                let (mods, keysym) = crate::keys::parse_chord("Escape").map_err(BackendError::Other)?;
+                let escape = Chord { modifiers: Default::default(), key: Key::Named(NamedKey::Escape) };
+                let (mods, keysym) = crate::keys::x11_key(&escape);
                 self.generate_key(keysym, mods)?;
                 route = ActionRoute::ForegroundInput;
             }
@@ -912,7 +915,7 @@ impl Backend for AtspiBackend {
                 Ok(ActionResult { route: ActionRoute::Semantic, effect })
             }
             Action::Press(chord) => {
-                let (mods, keysym) = crate::keys::parse_chord(chord).map_err(BackendError::Unsupported)?;
+                let (mods, keysym) = crate::keys::x11_key(chord);
                 // Keys go to the focused widget, so focus the element first.
                 // Only when needed: grabbing focus again can select the whole field
                 // (GTK entries do), and the next key would replace the text.

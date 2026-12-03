@@ -7,6 +7,7 @@
 pub mod backend;
 pub mod engine;
 pub mod inspect;
+pub mod keys;
 pub mod pointer;
 pub mod record;
 pub mod selector;
@@ -17,6 +18,7 @@ pub use backend::{
 };
 pub use engine::{Capture, EngineError, Session, SnapshotOptions, WaitState, DEFAULT_TIMEOUT};
 pub use inspect::InspectOptions;
+pub use keys::{Chord, Key, ModKey, Modifiers, NamedKey};
 pub use pantomima_protocol::MouseButton;
 pub use record::RecordOptions;
 pub use selector::{Selector, SelectorError};

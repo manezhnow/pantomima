@@ -1,4 +1,6 @@
-//! Key chords such as `Mod+S` to macOS virtual key codes and event flags.
+//! Key chords to macOS virtual key codes and event flags. Core parses the chord (ADR 0005).
+
+use pantomima_core::{Chord, Key as ChordKey, NamedKey};
 
 pub const SHIFT: u64 = 0x0002_0000;
 pub const CONTROL: u64 = 0x0004_0000;
@@ -14,72 +16,51 @@ pub struct Key {
     pub text: Option<String>,
 }
 
-/// `"Mod+Shift+S"` -> Command | Shift with kVK_ANSI_S. `Mod` is Command on macOS.
-pub fn parse_chord(chord: &str) -> Result<Key, String> {
-    let parts: Vec<&str> = chord.split('+').map(str::trim).collect();
-    let (key, modifiers) = match parts.split_last() {
-        Some((k, m)) if !k.is_empty() => (*k, m),
-        _ if chord.ends_with('+') => ("+", &parts[..parts.len().saturating_sub(2)]),
-        _ => return Err(format!("empty key in `{chord}`")),
+/// The key code, flags and text for `chord`. Errors for keys this backend can't send yet.
+pub fn mac_key(chord: &Chord) -> Result<Key, String> {
+    let m = chord.modifiers;
+    let mut flags = [(m.shift, SHIFT), (m.control, CONTROL), (m.alt, OPTION), (m.meta, COMMAND)]
+        .iter()
+        .filter(|(on, _)| *on)
+        .fold(0, |flags, (_, bit)| flags | bit);
+    let c = match chord.key {
+        ChordKey::Named(n) => {
+            let code = named(n).ok_or_else(|| format!("the macOS backend cannot press {n:?} yet"))?;
+            return Ok(Key { code, flags, text: None });
+        }
+        ChordKey::Char(c) => c,
     };
-    let mut flags = 0;
-    for m in modifiers {
-        flags |= match m.to_ascii_lowercase().as_str() {
-            "mod" | "meta" | "cmd" | "command" => COMMAND,
-            "control" | "ctrl" => CONTROL,
-            "shift" => SHIFT,
-            "alt" | "option" => OPTION,
-            other => return Err(format!("unknown modifier `{other}` in `{chord}`")),
-        };
-    }
-    if let Some(code) = named(key) {
-        return Ok(Key { code, flags, text: None });
-    }
-    let mut chars = key.chars();
-    let (Some(c), None) = (chars.next(), chars.next()) else {
-        return Err(format!("unknown key `{key}` in `{chord}`"));
-    };
-    // In a chord, `S` means the S key; on its own, `A` types a capital A.
-    let lower = c.to_ascii_lowercase();
-    if c.is_ascii_uppercase() && flags == 0 {
+    // On its own, `A` types a capital A.
+    if c.is_ascii_uppercase() {
         flags |= SHIFT;
     }
-    match ansi(lower) {
+    match ansi(c.to_ascii_lowercase()) {
         Some(code) => Ok(Key { code, flags, text: None }),
         // Not on a US keyboard: send the character itself with a neutral key code.
         None => Ok(Key { code: 0, flags, text: Some(c.to_string()) }),
     }
 }
 
-fn named(key: &str) -> Option<u16> {
-    Some(match key.to_ascii_lowercase().as_str() {
-        "enter" | "return" => 36,
-        "tab" => 48,
-        "space" => 49,
-        "backspace" => 51,
-        "escape" | "esc" => 53,
-        "delete" | "del" => 117,
-        "home" => 115,
-        "end" => 119,
-        "pageup" => 116,
-        "pagedown" => 121,
-        "arrowleft" | "left" => 123,
-        "arrowright" | "right" => 124,
-        "arrowdown" | "down" => 125,
-        "arrowup" | "up" => 126,
-        "f1" => 122,
-        "f2" => 120,
-        "f3" => 99,
-        "f4" => 118,
-        "f5" => 96,
-        "f6" => 97,
-        "f7" => 98,
-        "f8" => 100,
-        "f9" => 101,
-        "f10" => 109,
-        "f11" => 103,
-        "f12" => 111,
-        _ => return None,
+fn named(key: NamedKey) -> Option<u16> {
+    Some(match key {
+        NamedKey::Enter => 36,
+        NamedKey::Tab => 48,
+        NamedKey::Space => 49,
+        NamedKey::Backspace => 51,
+        NamedKey::Escape => 53,
+        NamedKey::Delete => 117,
+        NamedKey::Home => 115,
+        NamedKey::End => 119,
+        NamedKey::PageUp => 116,
+        NamedKey::PageDown => 121,
+        NamedKey::ArrowLeft => 123,
+        NamedKey::ArrowRight => 124,
+        NamedKey::ArrowDown => 125,
+        NamedKey::ArrowUp => 126,
+        NamedKey::F(n) => {
+            *[122, 120, 99, 118, 96, 97, 98, 100, 101, 109, 103, 111].get(usize::from(n).checked_sub(1)?)?
+        }
+        NamedKey::Insert | NamedKey::ContextMenu => return None,
     })
 }
 
@@ -140,16 +121,23 @@ fn ansi(c: char) -> Option<u16> {
 
 #[cfg(test)]
 mod tests {
+    use pantomima_core::ModKey;
+
     use super::*;
 
+    fn key(s: &str) -> Result<Key, String> {
+        mac_key(&Chord::parse(s, ModKey::Meta).unwrap())
+    }
+
     #[test]
-    fn parses_chords() {
-        assert_eq!(parse_chord("Enter"), Ok(Key { code: 36, flags: 0, text: None }));
-        assert_eq!(parse_chord("Mod+S"), Ok(Key { code: 1, flags: COMMAND, text: None }));
-        assert_eq!(parse_chord("A"), Ok(Key { code: 0, flags: SHIFT, text: None }));
-        assert_eq!(parse_chord("ctrl+shift+Tab"), Ok(Key { code: 48, flags: CONTROL | SHIFT, text: None }));
-        assert_eq!(parse_chord("ж"), Ok(Key { code: 0, flags: 0, text: Some("ж".into()) }));
-        assert!(parse_chord("Hyper+x").is_err());
-        assert!(parse_chord("Nope").is_err());
+    fn maps_chords() {
+        assert_eq!(key("Enter"), Ok(Key { code: 36, flags: 0, text: None }));
+        assert_eq!(key("Mod+S"), Ok(Key { code: 1, flags: COMMAND, text: None }));
+        assert_eq!(key("A"), Ok(Key { code: 0, flags: SHIFT, text: None }));
+        assert_eq!(key("ctrl+shift+Tab"), Ok(Key { code: 48, flags: CONTROL | SHIFT, text: None }));
+        assert_eq!(key("F12"), Ok(Key { code: 111, flags: 0, text: None }));
+        assert_eq!(key("ж"), Ok(Key { code: 0, flags: 0, text: Some("ж".into()) }));
+        assert!(key("F13").is_err());
+        assert!(key("Insert").is_err());
     }
 }

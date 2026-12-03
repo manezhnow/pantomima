@@ -1,84 +1,68 @@
-//! Key chords such as `Mod+S` to X11 modifier masks and keysyms.
+//! Key chords to X11 modifier masks and keysyms. Core parses the chord (ADR 0005).
+
+use pantomima_core::{Chord, Key, NamedKey};
 
 const SHIFT: u32 = 1 << 0;
 const CONTROL: u32 = 1 << 2;
 const ALT: u32 = 1 << 3; // Mod1
 const SUPER: u32 = 1 << 6; // Mod4
 
-/// `"Mod+Shift+S"` -> (Control | Shift, XK_s). `Mod` is Control on Linux.
-pub fn parse_chord(chord: &str) -> Result<(u32, u32), String> {
-    let parts: Vec<&str> = chord.split('+').map(str::trim).collect();
-    let (key, modifiers) = match parts.split_last() {
-        Some((k, m)) if !k.is_empty() => (*k, m),
-        // "Mod++" or a lone "+": the key itself is a plus sign.
-        _ if chord.ends_with('+') => ("+", &parts[..parts.len().saturating_sub(2)]),
-        _ => return Err(format!("empty key in `{chord}`")),
-    };
-    let mut mask = 0;
-    for m in modifiers {
-        mask |= match m.to_ascii_lowercase().as_str() {
-            "mod" | "control" | "ctrl" => CONTROL,
-            "shift" => SHIFT,
-            "alt" | "option" => ALT,
-            "meta" | "super" | "win" | "cmd" | "command" => SUPER,
-            other => return Err(format!("unknown modifier `{other}` in `{chord}`")),
-        };
-    }
-    // In a chord, `S` means the S key: `Mod+S` must not turn into Ctrl+Shift+S.
-    let key = if mask != 0 && key.len() == 1 { key.to_ascii_lowercase() } else { key.to_string() };
-    Ok((mask, keysym(&key).ok_or_else(|| format!("unknown key `{key}` in `{chord}`"))?))
+/// The modifier mask and keysym for `chord`.
+pub fn x11_key(chord: &Chord) -> (u32, u32) {
+    let m = chord.modifiers;
+    let mask = [(m.shift, SHIFT), (m.control, CONTROL), (m.alt, ALT), (m.meta, SUPER)]
+        .iter()
+        .filter(|(on, _)| *on)
+        .fold(0, |mask, (_, bit)| mask | bit);
+    (mask, keysym(chord.key))
 }
 
-fn keysym(key: &str) -> Option<u32> {
-    let mut chars = key.chars();
-    if let (Some(c), None) = (chars.next(), chars.next()) {
+fn keysym(key: Key) -> u32 {
+    match key {
         // Latin-1 keysyms equal their code points; others use the Unicode range.
-        return Some(if (' '..='~').contains(&c) || ('\u{a0}'..='\u{ff}').contains(&c) {
-            c as u32
-        } else {
-            0x0100_0000 + c as u32
-        });
+        Key::Char(c) if (' '..='~').contains(&c) || ('\u{a0}'..='\u{ff}').contains(&c) => c as u32,
+        Key::Char(c) => 0x0100_0000 + c as u32,
+        Key::Named(n) => match n {
+            NamedKey::Enter => 0xff0d,
+            NamedKey::Tab => 0xff09,
+            NamedKey::Escape => 0xff1b,
+            NamedKey::Backspace => 0xff08,
+            NamedKey::Delete => 0xffff,
+            NamedKey::Insert => 0xff63,
+            NamedKey::Space => 0x20,
+            NamedKey::Home => 0xff50,
+            NamedKey::End => 0xff57,
+            NamedKey::PageUp => 0xff55,
+            NamedKey::PageDown => 0xff56,
+            NamedKey::ArrowLeft => 0xff51,
+            NamedKey::ArrowUp => 0xff52,
+            NamedKey::ArrowRight => 0xff53,
+            NamedKey::ArrowDown => 0xff54,
+            NamedKey::ContextMenu => 0xff67,
+            NamedKey::F(n) => 0xffbe + u32::from(n) - 1,
+        },
     }
-    let named = match key.to_ascii_lowercase().as_str() {
-        "enter" | "return" => 0xff0d,
-        "tab" => 0xff09,
-        "escape" | "esc" => 0xff1b,
-        "backspace" => 0xff08,
-        "delete" | "del" => 0xffff,
-        "insert" => 0xff63,
-        "space" => 0x20,
-        "home" => 0xff50,
-        "end" => 0xff57,
-        "pageup" => 0xff55,
-        "pagedown" => 0xff56,
-        "arrowleft" | "left" => 0xff51,
-        "arrowup" | "up" => 0xff52,
-        "arrowright" | "right" => 0xff53,
-        "arrowdown" | "down" => 0xff54,
-        "contextmenu" | "menu" => 0xff67,
-        f if f.starts_with('f') => {
-            let n: u32 = f[1..].parse().ok()?;
-            return (1..=24).contains(&n).then(|| 0xffbe + n - 1);
-        }
-        _ => return None,
-    };
-    Some(named)
 }
 
 #[cfg(test)]
 mod tests {
+    use pantomima_core::ModKey;
+
     use super::*;
 
+    fn key(s: &str) -> (u32, u32) {
+        x11_key(&Chord::parse(s, ModKey::Control).unwrap())
+    }
+
     #[test]
-    fn parses_chords() {
-        assert_eq!(parse_chord("Enter"), Ok((0, 0xff0d)));
-        assert_eq!(parse_chord("Mod+S"), Ok((CONTROL, 's' as u32)));
-        assert_eq!(parse_chord("A"), Ok((0, 'A' as u32)));
-        assert_eq!(parse_chord("ctrl+shift+Tab"), Ok((CONTROL | SHIFT, 0xff09)));
-        assert_eq!(parse_chord("Alt+F4"), Ok((ALT, 0xffc1)));
-        assert_eq!(parse_chord("Mod++"), Ok((CONTROL, '+' as u32)));
-        assert_eq!(parse_chord("ж"), Ok((0, 0x0100_0000 + 'ж' as u32)));
-        assert!(parse_chord("Hyper+x").is_err());
-        assert!(parse_chord("Nope").is_err());
+    fn maps_chords() {
+        assert_eq!(key("Enter"), (0, 0xff0d));
+        assert_eq!(key("Mod+S"), (CONTROL, 's' as u32));
+        assert_eq!(key("A"), (0, 'A' as u32));
+        assert_eq!(key("ctrl+shift+Tab"), (CONTROL | SHIFT, 0xff09));
+        assert_eq!(key("Alt+F4"), (ALT, 0xffc1));
+        assert_eq!(key("Super+F24"), (SUPER, 0xffd5));
+        assert_eq!(key("Mod++"), (CONTROL, '+' as u32));
+        assert_eq!(key("ж"), (0, 0x0100_0000 + 'ж' as u32));
     }
 }

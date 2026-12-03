@@ -179,7 +179,8 @@ fn dispatch(driver: &mut Driver, method: &str, params: Value) -> Result<Value, R
         }
         "locator.press" => {
             let p: PressParams = parse(params)?;
-            act(session, &p.selector, p.timeout_ms, Action::Press(p.key))
+            let chord = session.chord(&p.key).map_err(|e| invalid(&e))?;
+            act(session, &p.selector, p.timeout_ms, Action::Press(chord))
         }
         "locator.selectOption" => {
             let p: SelectOptionParams = parse(params)?;
@@ -362,6 +363,17 @@ mod tests {
         bad(&call(&mut s, &request("locator.scroll", json!({"selector": save}))));
         bad(&call(&mut s, &request("locator.scroll", json!({"selector": save, "deltaX": 1000}))));
         bad(&call(&mut s, &request("locator.dragTo", json!({"selector": save}))));
+    }
+
+    #[test]
+    fn press_refuses_unknown_keys_before_waiting() {
+        let mut s = session();
+        let press = |key: &str| request("locator.press", json!({"selector": "testid=editor", "key": key}));
+        assert_eq!(call(&mut s, &press("Mod+S"))["result"]["route"], "background_input");
+        for key in ["Hyper+x", "Nope", "Mod+"] {
+            let r = call(&mut s, &press(key));
+            assert_eq!(r["error"]["data"]["kind"], "invalid_params", "{key}: {r}");
+        }
     }
 
     #[test]
