@@ -3,6 +3,8 @@
 
 Rust: which workspace crates each crate may depend on (from `cargo metadata`).
 TypeScript: the CLI, MCP server and assertions use the public `pantomima` API only.
+ADR 0005: the engine reads trees only through `Backend::subtree`, a backend that overrides it
+tests the override against `read_subtree`, and backends never parse key chord strings.
 
 Run from the repository root: `python3 scripts/check-architecture.py`.
 """
@@ -68,14 +70,40 @@ def ts_problems():
                     yield f"{path.relative_to(ROOT)}:{line} {why}; use the public `pantomima` API"
 
 
+def non_test(text):
+    """The source before its `#[cfg(test)]` module, which by convention comes last."""
+    return text.split("#[cfg(test)]", 1)[0]
+
+
+def adr_0005_problems():
+    core = ROOT / "crates/pantomima-core/src"
+    for path in sorted(core.rglob("*.rs")):
+        if path.name == "backend.rs":
+            continue
+        text = non_test(path.read_text(encoding="utf-8"))
+        for m in re.finditer(r"\.children\(", text):
+            line = text.count("\n", 0, m.start()) + 1
+            yield f"{path.relative_to(ROOT)}:{line} walks the tree with `children`; read it with `Backend::subtree` (ADR 0005)"
+    for crate in sorted((ROOT / "crates").glob("pantomima-backend-*")):
+        sources = {p: non_test(p.read_text(encoding="utf-8")) for p in sorted((crate / "src").rglob("*.rs"))}
+        for path, text in sources.items():
+            for m in re.finditer(r"Chord::parse|\.split\('\+'\)", text):
+                line = text.count("\n", 0, m.start()) + 1
+                yield f"{path.relative_to(ROOT)}:{line} parses a key chord; core parses chords, backends map `Chord` to native keys (ADR 0005)"
+        if any(re.search(r"fn subtree\s*\(", t) for t in sources.values()):
+            tests = [p.read_text(encoding="utf-8") for p in (crate / "tests").rglob("*.rs")] if (crate / "tests").is_dir() else []
+            if not any("read_subtree" in t for t in tests):
+                yield f"{crate.name} overrides `subtree` without a test against `read_subtree` in tests/ (ADR 0005)"
+
+
 def main():
-    problems = list(rust_problems()) + list(ts_problems())
+    problems = list(rust_problems()) + list(ts_problems()) + list(adr_0005_problems())
     for p in problems:
         print(f"architecture: {p}", file=sys.stderr)
     if problems:
-        print("See ARCHITECTURE.md (Modules and their jobs).", file=sys.stderr)
+        print("See ARCHITECTURE.md (Modules and their jobs) and docs/adr.", file=sys.stderr)
         return 1
-    print("architecture: module boundaries OK")
+    print("architecture: module boundaries and ADR 0005 rules OK")
     return 0
 
 
