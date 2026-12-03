@@ -5,7 +5,14 @@
 //! `docs/protocol.md` describes every method; this crate is the source of truth
 //! for the shapes.
 
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+
+mod methods;
+mod schema;
+
+pub use methods::*;
+pub use schema::{method_names, schema, SCHEMA_PATH};
 
 /// Bumped on any breaking change to methods or shapes.
 pub const PROTOCOL_VERSION: u32 = 1;
@@ -15,7 +22,7 @@ pub const PROTOCOL_VERSION: u32 = 1;
 /// Backends map native roles (UIA control types, AX roles, AT-SPI roles,
 /// Android and iOS classes later) onto this list. Names follow ARIA where an
 /// ARIA role exists.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "lowercase")]
 pub enum Role {
     Application,
@@ -93,7 +100,7 @@ impl Role {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct Rect {
     pub x: f64,
     pub y: f64,
@@ -101,7 +108,7 @@ pub struct Rect {
     pub height: f64,
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct States {
     pub visible: bool,
@@ -117,7 +124,7 @@ pub struct States {
 }
 
 /// What a client learns about one element.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct ElementInfo {
     pub role: Role,
@@ -139,7 +146,7 @@ pub struct ElementInfo {
 }
 
 /// How an action reached the app, from least to most intrusive.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum ActionRoute {
     /// An accessibility pattern or action (UIA Invoke, AXPress, AT-SPI Action).
@@ -153,7 +160,7 @@ pub enum ActionRoute {
 }
 
 /// A pointer button, for `locator.click`.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "lowercase")]
 pub enum MouseButton {
     #[default]
@@ -163,7 +170,7 @@ pub enum MouseButton {
 }
 
 /// Whether the driver could confirm the action had an effect.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum Effect {
     /// Read back from the accessibility tree.
@@ -174,14 +181,14 @@ pub enum Effect {
     SuspectedNoop,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct ActionResult {
     pub route: ActionRoute,
     pub effect: Effect,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Snapshot {
     /// Refs in `text` look like `s3e12`; they only resolve while `s3` is the
@@ -191,7 +198,7 @@ pub struct Snapshot {
 }
 
 /// A PNG of an element or a window, from `element.screenshot` or `window.screenshot`.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Screenshot {
     /// Always `image/png` for now.
@@ -209,7 +216,7 @@ pub struct Screenshot {
 }
 
 /// One element of an [`Inspection`].
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct InspectedElement {
     /// A ref like `s3e12`, valid while this inspection is the latest snapshot.
@@ -224,7 +231,7 @@ pub struct InspectedElement {
 }
 
 /// The tree of one window, with refs and suggested selectors (`inspect`).
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Inspection {
     /// Inspections are snapshots: their refs replace the previous snapshot's.
@@ -239,7 +246,7 @@ pub struct Inspection {
 }
 
 /// What a recorded action does, in the client's terms.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum RecordedKind {
     Click,
@@ -247,7 +254,7 @@ pub enum RecordedKind {
 }
 
 /// One thing a person did while recording (`recorder.poll`).
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct RecordedAction {
     pub action: RecordedKind,
@@ -259,7 +266,7 @@ pub struct RecordedAction {
     pub info: ElementInfo,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Hello {
     pub protocol_version: u32,
@@ -269,7 +276,7 @@ pub struct Hello {
 }
 
 /// Machine-readable error kinds, sent in `error.data.kind`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum ErrorKind {
     InvalidSelector,
@@ -283,7 +290,7 @@ pub enum ErrorKind {
     MethodNotFound,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct ErrorData {
     pub kind: ErrorKind,
@@ -295,7 +302,7 @@ pub struct ErrorData {
     pub hint: Option<String>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 pub struct Request {
     pub jsonrpc: String,
     pub id: serde_json::Value,
@@ -304,7 +311,7 @@ pub struct Request {
     pub params: serde_json::Value,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 pub struct RpcError {
     pub code: i64,
     pub message: String,
@@ -312,7 +319,7 @@ pub struct RpcError {
     pub data: Option<ErrorData>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 pub struct Response {
     pub jsonrpc: String,
     pub id: serde_json::Value,

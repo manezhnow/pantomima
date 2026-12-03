@@ -6,7 +6,7 @@ replace them. [ARCHITECTURE.md](../../ARCHITECTURE.md) is the summary; these say
 | # | Decision | Status |
 | --- | --- | --- |
 | [0001](0001-protocol-is-the-contract.md) | The JSON-RPC protocol is the only contract between clients and the driver | Accepted |
-| [0002](0002-protocol-schema-and-codegen.md) | Generate a JSON Schema from the Rust protocol types and check every client against it | Accepted, not built yet |
+| [0002](0002-protocol-schema-and-codegen.md) | Generate a JSON Schema from the Rust protocol types and check every client against it | Accepted, built |
 | [0003](0003-engine-owns-behaviour.md) | The engine owns behaviour; backends only read their tree and perform one action | Accepted |
 | [0004](0004-thin-clients-with-parity.md) | Clients are thin, behave the same, and keep feature parity visible | Accepted |
 

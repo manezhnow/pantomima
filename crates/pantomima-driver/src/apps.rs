@@ -4,52 +4,14 @@
 //! Playwright: they are killed when the driver shuts down, unless launched
 //! with `detach: true`.
 
-use std::collections::{BTreeMap, HashMap};
-use std::path::PathBuf;
+use std::collections::HashMap;
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
 use pantomima_core::{EngineError, Session};
-use pantomima_protocol::{ElementInfo, ErrorKind};
-use serde::{Deserialize, Serialize};
+use pantomima_protocol::{Closed, ElementInfo, ErrorKind, LaunchParams, Launched};
 
 const POLL: Duration = Duration::from_millis(100);
-
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct LaunchParams {
-    /// Executable path or a name looked up on `PATH`.
-    pub path: String,
-    #[serde(default)]
-    pub args: Vec<String>,
-    #[serde(default)]
-    pub cwd: Option<PathBuf>,
-    /// Extra environment variables, added to the driver's own.
-    #[serde(default)]
-    pub env: BTreeMap<String, String>,
-    /// Wait for a visible top-level window owned by the new process (default true).
-    #[serde(default)]
-    pub wait_for_window: Option<bool>,
-    /// Leave the app running when the driver exits.
-    #[serde(default)]
-    pub detach: bool,
-}
-
-#[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Launched {
-    pub pid: u32,
-    /// The first visible window of the process, if we waited for one.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub window: Option<ElementInfo>,
-}
-
-#[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Closed {
-    /// `None` when the platform reports no code, e.g. killed by a signal.
-    pub exit_code: Option<i32>,
-}
 
 #[derive(Default)]
 pub struct Apps {
