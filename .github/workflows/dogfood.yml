@@ -1,0 +1,84 @@
+name: Dogfood
+
+# Drives real third-party apps that ship with (or install fast on) the GitHub-hosted
+# runner VMs: Notepad, Registry Editor, Character Map and 7-Zip on Windows; TextEdit,
+# Calculator and Activity Monitor on macOS; GNOME Calculator, Mousepad and zenity on
+# Linux. It reports what works, what fails and how long each step takes in the job
+# summary and the dogfood-<os> artifact. It never fails on a failed step: it is for
+# learning, not gating (run scripts/dogfood/<os>.mjs --strict to gate).
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "scripts/dogfood/**"
+      - ".github/workflows/dogfood.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dogfood-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  dogfood:
+    name: dogfood on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Linux desktop and apps
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xvfb dbus dbus-x11 at-spi2-core libatk-bridge2.0-0 \
+            openbox gnome-calculator mousepad zenity
+
+      - name: Install Rust
+        run: rustup toolchain install stable --profile minimal && rustup default stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      # A release driver, as users will get from npm.
+      - name: Build driver
+        run: cargo build --release -p pantomima-driver
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Build packages
+        run: pnpm install --frozen-lockfile && pnpm build
+
+      - name: Dogfood on Windows
+        if: runner.os == 'Windows'
+        env:
+          PANTOMIMA_DRIVER: ${{ github.workspace }}\target\release\pantomima-driver.exe
+        run: node scripts/dogfood/windows.mjs
+
+      - name: Dogfood on macOS
+        if: runner.os == 'macOS'
+        env:
+          PANTOMIMA_DRIVER: ${{ github.workspace }}/target/release/pantomima-driver
+        run: node scripts/dogfood/macos.mjs
+
+      - name: Dogfood on Linux
+        if: runner.os == 'Linux'
+        env:
+          PANTOMIMA_DRIVER: ${{ github.workspace }}/target/release/pantomima-driver
+        run: scripts/with-linux-desktop.sh node scripts/dogfood/linux.mjs
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dogfood-${{ runner.os }}
+          path: dogfood-results/
+          if-no-files-found: warn

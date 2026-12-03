@@ -1,0 +1,212 @@
+// Dogfood on Windows (UI Automation): Notepad, Registry Editor, Character Map and the
+// 7-Zip File Manager on a folder with thousands of files. All of them ship with the
+// GitHub-hosted windows-latest image.
+import { existsSync, mkdtempSync, readFileSync, readdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { Run, inspectStats, median, pantomima, sleep, snapshotStats } from './harness.mjs';
+
+const run = new Run('windows');
+const work = mkdtempSync(join(tmpdir(), 'pantomima-dogfood-'));
+
+await run.scenario('cli', async () => {
+  await run.step('pantomima doctor', () => run.cli(['doctor']));
+  await run.step('pantomima windows', () => run.cli(['windows']));
+});
+
+const desktop = await pantomima.connect();
+
+await run.scenario('notepad', async () => {
+  const file = join(work, 'note.txt');
+  const app = await run.step('launch', () => desktop.launch('notepad.exe'));
+  if (!app) return;
+  const win = app.window();
+  run.watch(desktop, win);
+  await run.step('window title', () => win.name());
+  await snapshotStats(run, desktop, win, 'notepad.tree.yaml');
+  await inspectStats(run, desktop, win, 'notepad.inspect.txt');
+  await run.step('what the edit area is', async () => {
+    const i = await desktop.inspect({ scope: win });
+    return i.elements.filter((e) => e.info.states.focused || /edit|document|text/i.test(e.info.nativeRole ?? '')).map((e) => `${e.info.role} "${e.info.name}" (${e.info.nativeRole}) ${e.selector}`).join('; ');
+  });
+  // The classic Notepad has an Edit control (textbox); the new one (Windows 11, Server 2025) a RichEdit document.
+  const editor = (await win.getByRole('textbox').count()) > 0 ? win.getByRole('textbox').first() : win.getByRole('pane', { name: 'Text editor' }).first();
+  await desktop.startRecording({ ignorePids: [process.pid] }).catch((e) => run.note(`could not start recording: ${e.message}`));
+  await run.step('fill the editor', () => editor.fill('Hello from Pantomima\r\nline two'));
+  await run.step('read the text back', () => editor.inputValue(), {
+    expect: (v) => (v?.includes('Hello from Pantomima') ? undefined : `got ${JSON.stringify(v)}`),
+  });
+  await run.step('type more with keys (End, then Enter)', async () => {
+    await editor.press('Mod+End');
+    await editor.press('Enter');
+    return editor.inputValue();
+  });
+  await run.step('open the Format menu', () => win.getByRole('menuitem', { name: 'Format', exact: true }).click());
+  await run.step('click Font...', () => desktop.getByRole('menuitem', { name: 'Font' }).first().click());
+  const font = desktop.locator('window="Font"');
+  await run.step('the Font dialog opens', () => font.waitFor({ timeout: 5000 }).then(() => 'open'));
+  await snapshotStats(run, desktop, font, 'notepad-font.tree.yaml');
+  await run.step('pick the Bold style', () => font.getByRole('listitem', { name: 'Bold', exact: true }).first().click());
+  await run.step('choose size 16', () => font.getByRole('listitem', { name: '16', exact: true }).first().click());
+  await run.step('the sample updates (dialog screenshot)', async () => run.save('notepad-font.png', await font.windowScreenshot()));
+  await run.step('cancel the Font dialog', () => font.getByRole('button', { name: 'Cancel', exact: true }).click());
+  await run.step('the Font dialog closes', () => font.waitFor({ state: 'detached', timeout: 5000 }).then(() => 'closed'));
+  await run.step('right-click the editor', () => editor.click({ button: 'right' }));
+  await run.step('the context menu shows Select All', () =>
+    desktop.getByRole('menuitem', { name: 'Select All' }).first().waitFor({ timeout: 3000 }).then(() => 'seen'),
+  );
+  await run.step('click Select All in the context menu', () => desktop.getByRole('menuitem', { name: 'Select All' }).first().click());
+  await run.step('press Mod+S for Save As', () => editor.press('Mod+S'));
+  const save = desktop.locator('window="Save As"');
+  await run.step('the Save As dialog opens', () => save.waitFor({ timeout: 5000 }).then(() => 'open'));
+  await snapshotStats(run, desktop, save, 'notepad-saveas.tree.yaml');
+  // The file name box is an editable combobox; its edit has AutomationId 1001.
+  await run.step('fill the file name', () => save.getByTestId('1001').fill(file));
+  await run.step('click Save', () => save.getByRole('button', { name: 'Save', exact: true }).click());
+  await run.step('the file is on disk', async () => {
+    for (let i = 0; i < 20 && !existsSync(file); i++) await sleep(250);
+    return readFileSync(file, 'utf8');
+  }, { expect: (v) => (v?.startsWith('Hello from Pantomima') ? undefined : `got ${JSON.stringify(v)}`) });
+  await run.step('the title shows the file name', () => win.name(), {
+    expect: (t) => (t?.includes('note') ? undefined : `title is ${JSON.stringify(t)}`),
+  });
+  await run.step('change the text, then close the window', async () => {
+    await editor.fill('changed');
+    return win.getByRole('button', { name: 'Close', exact: true }).first().click();
+  });
+  const prompt = desktop.locator('window="Notepad"');
+  await run.step('the unsaved-changes prompt appears', () => prompt.waitFor({ timeout: 5000 }).then(() => 'shown'));
+  await run.step("click Don't Save", () => prompt.getByRole('button', { name: "Don't Save" }).first().click());
+  await run.step('Notepad exits', () => win.waitFor({ state: 'detached', timeout: 5000 }).then(() => 'gone'));
+  await run.step('the recorder saw our actions', async () => {
+    const actions = await desktop.recordedActions();
+    await desktop.stopRecording();
+    run.save('notepad.recorded.json', JSON.stringify(actions, null, 2));
+    return `${actions.length} actions: ${actions.map((a) => `${a.action} ${a.selector}`).join('; ')}`;
+  });
+  await app.close().catch(() => {});
+});
+
+await run.scenario('codegen-cli', async () => {
+  // `pantomima codegen` in a terminal while someone uses Notepad; a second driver
+  // plays the person with pointer clicks and text edits the recorder can see.
+  const app = await run.step('launch notepad', () => desktop.launch('notepad.exe'));
+  if (!app) return;
+  const win = app.window();
+  const out = join(run.dir, 'codegen.recorded.test.ts');
+  const recording = run.cli(['codegen', '--no-session', '--duration', '12000', '-o', out], { timeout: 40000 });
+  await sleep(3000);
+  await run.step('pointer-click the editor', () => win.getByRole('textbox').first().click({ button: 'left', clickCount: 1 }));
+  await run.step('fill the editor', () => win.getByRole('textbox').first().fill('recorded text'));
+  await run.step('pointer-click the Edit menu', () => win.getByRole('menuitem', { name: 'Edit', exact: true }).hover().then(() =>
+    win.getByRole('menuitem', { name: 'Edit', exact: true }).click({ clickCount: 1 }),
+  ));
+  await run.step('codegen wrote a test', async () => {
+    const msg = await recording;
+    const code = readFileSync(out, 'utf8');
+    return `${msg} · ${code.split('\n').filter((l) => l.includes('await')).length} await lines`;
+  });
+  await app.close().catch(() => {});
+});
+
+await run.scenario('regedit', async () => {
+  const app = await run.step('launch', () => desktop.launch('regedit.exe', { args: ['/m'] }));
+  if (!app) return;
+  const win = app.window();
+  run.watch(desktop, win);
+  await snapshotStats(run, desktop, win, 'regedit.tree.yaml');
+  const tree = win.getByRole('tree').first();
+  await run.step('expand HKEY_LOCAL_MACHINE', () => tree.getByRole('treeitem', { name: 'HKEY_LOCAL_MACHINE', exact: true }).expand());
+  await run.step('expand SOFTWARE', () => tree.getByRole('treeitem', { name: 'SOFTWARE', exact: true }).first().expand());
+  await run.step('count tree items', () => tree.getByRole('treeitem').count());
+  await run.step('snapshot the expanded tree', async () => {
+    const t0 = performance.now();
+    const snap = await desktop.snapshot({ scope: tree });
+    run.save('regedit-expanded.tree.yaml', snap.text);
+    return `${snap.text.split('\n').length} lines in ${Math.round(performance.now() - t0)} ms`;
+  });
+  await run.step('select Microsoft under SOFTWARE', () =>
+    tree.getByRole('treeitem', { name: 'SOFTWARE', exact: true }).first().getByRole('treeitem', { name: 'Microsoft', exact: true }).first().click(),
+  );
+  await run.step('median click on Microsoft (3 clicks)', () =>
+    median(3, () => tree.getByRole('treeitem', { name: 'Microsoft', exact: true }).first().click()),
+  );
+  await run.step('the address bar shows the key', () => win.getByRole('textbox').first().inputValue().catch(() => win.getByRole('statusbar').first().name()));
+  await run.step('scroll the tree', () => tree.scroll({ deltaY: 10 }));
+  await run.step('select an off-screen key (WOW6432Node)', () =>
+    tree.getByRole('treeitem', { name: 'WOW6432Node', exact: true }).first().click(),
+  );
+  await run.step('window screenshot', async () => run.save('regedit.png', await app.screenshot()));
+  await run.step('close', () => app.close());
+});
+
+await run.scenario('charmap', async () => {
+  const app = await run.step('launch', () => desktop.launch('charmap.exe'));
+  if (!app) return;
+  const win = app.window();
+  run.watch(desktop, win);
+  await snapshotStats(run, desktop, win, 'charmap.tree.yaml');
+  await inspectStats(run, desktop, win, 'charmap.inspect.txt');
+  const advanced = win.getByRole('checkbox', { name: 'Advanced view' });
+  await run.step('tick Advanced view', () => advanced.click());
+  await run.step('Advanced view is checked', () => advanced.isChecked(), { expect: (v) => (v ? undefined : 'not checked') });
+  await run.step('choose the Arial font', () => win.getByRole('combobox').first().selectOption('Arial'));
+  await run.step('the font combobox shows Arial', () => win.getByRole('combobox').first().inputValue().catch(() => win.getByRole('combobox').first().name()));
+  await run.step('click Select (picks the current character)', () => win.getByRole('button', { name: 'Select', exact: true }).click());
+  await run.step('the copy box has a character', () => win.getByRole('textbox').first().inputValue());
+  await run.step('fill Characters to copy', () => win.getByRole('textbox').first().fill('Pantomima'));
+  await run.step('window screenshot', async () => run.save('charmap.png', await app.screenshot()));
+  await run.step('close', () => app.close());
+});
+
+await run.scenario('7-zip-small-folder', async () => {
+  // The same app on a folder of about a hundred entries, to compare with System32.
+  const exe = 'C:\\Program Files\\7-Zip\\7zFM.exe';
+  if (!existsSync(exe)) return;
+  const folder = 'C:\\Windows';
+  run.note(`${readdirSync(folder).length} entries in ${folder}`);
+  const app = await run.step('launch on C:\\Windows', () => desktop.launch(exe, { args: [folder] }));
+  if (!app) return;
+  const win = app.window();
+  run.watch(desktop, win);
+  await sleep(1000);
+  const list = win.getByRole('list').first();
+  await run.step('count list items', () => list.getByRole('listitem').count());
+  await run.step('median click on the first item (3 clicks)', () => median(3, () => list.getByRole('listitem').first().click()));
+  await run.step('click notepad.exe', () => list.getByRole('listitem', { name: 'notepad.exe', exact: true }).click());
+  await run.step('close', () => app.close());
+});
+
+await run.scenario('7-zip-system32', async () => {
+  const exe = 'C:\\Program Files\\7-Zip\\7zFM.exe';
+  if (!existsSync(exe)) {
+    run.note('7-Zip is not installed on this image');
+    return;
+  }
+  const folder = 'C:\\Windows\\System32';
+  run.note(`${readdirSync(folder).length} entries in ${folder}`);
+  const app = await run.step('launch on System32', () => desktop.launch(exe, { args: [folder] }));
+  if (!app) return;
+  const win = app.window();
+  run.watch(desktop, win);
+  await sleep(1500);
+  await run.step('snapshot the window (big list)', async () => {
+    const snap = await desktop.snapshot({ scope: win });
+    run.save('7zip.tree.yaml', snap.text);
+    return `${snap.text.split('\n').length} lines`;
+  });
+  const list = win.getByRole('list').first();
+  await run.step('count list items', () => list.getByRole('listitem').count());
+  await run.step('click the first item (on screen)', () => list.getByRole('listitem').first().click({ timeout: 60000 }));
+  await run.step('click notepad.exe (off screen)', () => list.getByRole('listitem', { name: 'notepad.exe', exact: true }).click({ timeout: 60000 }));
+  await run.step('close', () => app.close());
+});
+
+await run.scenario('calc', async () => {
+  // Windows Server has no Store Calculator; record what happens.
+  const app = await run.step('launch calc.exe', () => desktop.launch('calc.exe', { timeout: 10000 }));
+  if (app) await app.close().catch(() => {});
+});
+
+await desktop.close();
+run.finish();
