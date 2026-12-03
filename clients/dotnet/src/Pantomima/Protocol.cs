@@ -169,8 +169,8 @@ public enum ErrorKind
 /// <param name="Pid">The app's process.</param>
 /// <param name="Window">The app's first visible window, unless launched with <c>waitForWindow: false</c>.</param>
 /// <param name="HandedOff">The launcher handed off to another process: <c>Pid</c> is that
-/// process, which the driver did not start, so <c>app.close</c> cannot stop it.</param>
-public sealed record Launched(int Pid, ElementInfo? Window, bool HandedOff = false);
+/// process, which the driver did not start, so <c>app.close</c> cannot stop it. <c>null</c> when it did not.</param>
+public sealed record Launched(int Pid, ElementInfo? Window, bool? HandedOff = null);
 
 /// <summary>A stopped app, as <c>app.close</c> returns it.</summary>
 /// <param name="ExitCode"><c>null</c> when the app was killed by a signal.</param>
