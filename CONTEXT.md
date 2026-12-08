@@ -1,29 +1,40 @@
 # Pantomima
 
 Pantomima lets tests, scripts and agents find and operate the elements of real desktop apps
-on Windows, macOS and Linux, through each platform's accessibility tree, with the same
+on Windows and macOS, only through each operating system's accessibility tree, with the same
 behaviour on every platform and from every language.
+
+This glossary uses the language of version E (ADR 0006, target architecture of Pantomima E).
+Where version D's code says something else, the term lists D's word under _Avoid_.
 
 ## Parts of the system
 
 **Driver**:
-The process a client talks to; it serves one backend and keeps the state that lives between calls.
+The process clients talk to; it puts the engine, one platform adapter and the transports together.
 _Avoid_: server, agent, daemon
 
 **Engine**:
-The platform-neutral behaviour of the driver: matching selectors, waiting, strictness, snapshots, effect checks.
-_Avoid_: core (as a concept), runtime
+The part of the driver that decides: matching selectors, strictness, auto-waiting, effect checks, assertions, snapshots.
+_Avoid_: core (as a concept), runtime, session (D's name for the engine's state)
 
-**Backend**:
-The adapter to one platform's accessibility API (`windows-uia`, `macos-ax`, `linux-atspi`) or to a fixture tree (`mock`).
-_Avoid_: platform driver, provider, adapter
+**Platform**:
+The operating system's accessibility API and input, as the engine sees it through one interface.
+_Avoid_: OS layer
+
+**Platform adapter**:
+The code that implements the platform interface for one OS (Windows UI Automation, macOS Accessibility) or for the scene (mock).
+_Avoid_: backend (D's word), provider, platform driver
+
+**Capability**:
+An optional ability of a platform adapter (pointer, keyboard, scroll, items, capture, events) that it declares up front, so a missing one is `unsupported` before any waiting.
+_Avoid_: feature, support flag
 
 **Protocol**:
-The JSON-RPC contract between clients and the driver; the only thing every part shares.
-_Avoid_: API (ambiguous with the client API), wire format
+The JSON-RPC contract between clients and the driver, plus the selector language and the snapshot text format.
+_Avoid_: API (ambiguous with a client's API), wire format
 
 **Client**:
-A library in one language (TypeScript, .NET, later Python) that speaks the protocol to a driver.
+A library in one language (.NET, TypeScript, later Python) that speaks the protocol to a driver.
 _Avoid_: SDK, binding, wrapper
 
 **Surface**:
@@ -31,14 +42,17 @@ A user-facing tool built on the TypeScript client: the CLI, the MCP server, the 
 _Avoid_: frontend, client (a surface is not a client)
 
 **Session**:
-A driver kept running between commands and shared by many short-lived clients over a per-user socket, so refs and owned apps outlive each client.
-_Avoid_: server, daemon
+A driver kept running and reachable over a local socket, so many short-lived clients (CLI commands, an MCP server) share it and its owned apps.
+_Avoid_: server, daemon, relay
+
+**Connection**:
+One client's link to a driver; refs belong to a connection.
 
 ## The desktop's tree
 
 **Element**:
 One thing in an app's accessibility tree that a person could see or act on: a window, button, row, menu item.
-_Avoid_: node, control, widget, UI object
+_Avoid_: node, control, widget, UI object, element info
 
 **Window**:
 A top-level element: a window or dialog, including owned dialogs and the popups menus are drawn in.
@@ -59,6 +73,10 @@ An app launched with `detach` that the driver leaves running and never closes.
 A launcher that exits or stays idle while another process shows the window, which the driver then treats as the launched app.
 _Avoid_: redirect, relaunch
 
+**Busy app**:
+An app that does not answer accessibility calls for now; the engine retries it instead of treating its elements as gone.
+_Avoid_: hung, frozen, gone (which means the element no longer exists)
+
 **Role**:
 The kind of an element, from one ARIA-based vocabulary shared by every platform.
 _Avoid_: type, control type, class
@@ -75,7 +93,7 @@ _Avoid_: label, text, caption
 An element's current text or setting: a text box's text, a slider's number, a combobox's selected option.
 
 **Test id**:
-An identifier the app's developer gave an element for automation (AutomationId, AXIdentifier, accessible-id).
+An identifier the app's developer gave an element for automation (AutomationId, AXIdentifier).
 _Avoid_: automation id, identifier, id
 
 **States**:
@@ -90,7 +108,7 @@ A grid, list or tree that only puts the items on screen into the tree.
 
 **Unrealized item**:
 An item of a virtualizing container that exists in the app but is not in the tree until it is scrolled into view.
-_Avoid_: virtual item, unbuilt item, not created
+_Avoid_: virtual item, not built, not created yet
 
 ## Finding elements
 
@@ -122,15 +140,23 @@ A match is actionable when it is visible and enabled (and, for pointer input, ha
 _Avoid_: interactable, ready
 
 **Auto-waiting**:
-An action or read waits up to its timeout for exactly one actionable match before it fails.
-_Avoid_: retry, polling (which is what assertions do)
+An action or read waits, within its deadline, for exactly one actionable match before it fails.
+_Avoid_: retry, polling
+
+**Deadline**:
+The moment a call must finish by, from its timeout; every wait inside the call stays within it.
+_Avoid_: per-step timeout, settle time
+
+**Scope**:
+The element a snapshot or inspection is limited to.
+_Avoid_: root, context (and not the name of a client base class)
 
 **Snapshot**:
 An outline of the visible tree in which each element has a ref.
 _Avoid_: dump, tree dump
 
 **Ref**:
-A short name for an element from the latest snapshot (`s3e12`); it becomes stale when a newer snapshot is taken.
+A short name for an element from the latest snapshot on a connection (`s3e12`); it becomes stale when that connection takes a newer snapshot.
 _Avoid_: handle, element id, node id
 
 **Inspection**:
@@ -151,7 +177,7 @@ An action only a pointer can make: a right, middle, double or triple click, hove
 _Avoid_: mouse action
 
 **Chord**:
-A key with optional modifiers, written like `Mod+Shift+S`; `Mod` is Ctrl, or Cmd on macOS.
+A key with optional modifiers, written like `Mod+Shift+S`; `Mod` is Ctrl on Windows and Cmd on macOS.
 _Avoid_: shortcut, hotkey, key combo
 
 **Route**:
@@ -159,7 +185,7 @@ How an action reached the app, from least to most intrusive: semantic, backgroun
 _Avoid_: method, strategy, path, mode
 
 **Semantic route**:
-An action done through an accessibility action or pattern (Invoke, AXPress, AT-SPI action), without synthesized input.
+An action done through an accessibility action or pattern (Invoke, AXPress), without synthesized input.
 
 **Background input**:
 Synthesized input delivered to the app without taking focus or moving the cursor.
@@ -167,15 +193,19 @@ Synthesized input delivered to the app without taking focus or moving the cursor
 **Foreground input**:
 Synthesized input a person would notice: it takes focus or moves the cursor.
 
+**Proof**:
+What the tree should show if an action worked, as the platform adapter states it when it delivers the action.
+_Avoid_: expectation (that is an assertion's), check
+
 **Effect**:
-Whether the tree shows an action worked: confirmed, unverifiable, or suspected no-op.
+The engine's verdict on an action after reading the tree back: confirmed, unverifiable, or suspected no-op.
 _Avoid_: result, outcome, verification
 
 **Read-back**:
-Reading the element again after an action to decide its effect.
+Reading the element again after an action to decide its effect against the proof.
 
 **Refusal**:
-A backend failing an action with a reason and a hint instead of guessing, such as declining to click an element that is covered.
+A failed action with a reason and a hint instead of a guess, such as declining to click an element that is covered.
 
 ## Recording
 
@@ -192,16 +222,32 @@ Turning recorded actions into a test script.
 ## Checking
 
 **Assertion**:
-A client-side check that polls the driver until an element is in the expected state or the timeout runs out.
-_Avoid_: expectation, check, wait (waiting before actions is auto-waiting)
+A check that the engine waits on, within the deadline, until an element is in the expected state (`locator.expect`).
+_Avoid_: client-side polling, check, wait (waiting before actions is auto-waiting)
 
-**Fixture tree**:
-A JSON description of a desktop's tree that the mock backend serves.
-_Avoid_: mock data
+**Scene**:
+The one UI layout, with the same roles and test ids, that every test app and the mock present, so one test runs on each of them.
+_Avoid_: sample UI, demo window
 
 **Test app**:
-A small app in one UI toolkit, kept in the repo, that end-to-end tests drive.
+The scene built in one UI toolkit (WPF, AppKit), kept in the repo, that end-to-end tests drive.
 _Avoid_: sample app, fixture app
+
+**Fixture tree**:
+A JSON description of a desktop's tree, such as the scene, that the mock platform adapter serves.
+_Avoid_: mock data, fixture (that word belongs to the test runner)
+
+**Fixture**:
+Something the test runner sets up for a test body and tears down after it, such as `desktop` or `app`.
+_Avoid_: setup, context
+
+**Contract suite**:
+The tests every platform adapter, the mock included, must pass on the scene.
+_Avoid_: e2e suite, conformance tests
+
+**Platform fact**:
+A recorded, tested fact about how one platform behaves, with an id the test that checks it names.
+_Avoid_: quirk, deviation, workaround
 
 **Dogfood run**:
 Driving real third-party apps in a throwaway VM to find where Pantomima fails.
@@ -213,28 +259,31 @@ _Avoid_: spike, prototype
 
 ## Relationships
 
-- A **Driver** serves exactly one **Backend**; a **Session** keeps one **Driver** for many **Clients**.
+- A **Driver** holds one **Engine** and one **Platform adapter**; a **Session** is a **Driver** that many **Connections** share.
+- A **Platform adapter** declares its **Capabilities** and passes the **Contract suite** for each one it declares.
 - A **Selector** is made of **Parts**; a **Locator** holds one **Selector**.
 - An **Action** needs exactly one **Actionable** **Match**; more than one is a strictness failure that lists **Candidates**.
-- Every **Action** reports one **Route** and one **Effect**.
-- A **Ref** belongs to one **Snapshot** and is valid only while that snapshot is the latest one in its **Driver**.
+- The **Platform adapter** delivers an **Action** by one **Route** and states its **Proof**; the **Engine** alone waits and decides the **Effect**.
+- A **Ref** belongs to one **Snapshot** on one **Connection**, and is valid only while that snapshot is the connection's latest.
 - An **Inspection** is a **Snapshot**: taking one makes the previous snapshot's refs stale.
 - An **App** owns one or more **Windows**; each **Window** is the top of a tree of **Elements**.
+- Every **Test app** and the mock present the same **Scene**.
 
 ## Example dialogue
 
 > **Dev:** "The agent clicked ref `s3e12` and got `stale_ref`."
-> **Domain expert:** "Something took a newer **Snapshot** in the same **Driver**, maybe an **Inspection**. Refs only live until the next one. Put a **Selector** in the test and keep refs for an agent's next step."
+> **Domain expert:** "Something on the same **Connection** took a newer **Snapshot**, maybe an **Inspection**. Refs only live until the next one. Put a **Selector** in the test and keep refs for an agent's next step."
 > **Dev:** "The click came back `suspected_noop` with route `foreground_input`."
-> **Domain expert:** "The element had no **Semantic route**, so the pointer clicked it, and the **Read-back** saw no change. Look at the **Effect** before trusting a click."
+> **Domain expert:** "The element had no **Semantic route**, so the engine clicked it with the pointer, and the **Read-back** never saw the **Proof**. Look at the **Effect** before trusting a click."
 
 ## Flagged ambiguities
 
-- **Session** meant two things: the relay that keeps a driver running for many clients (`pantomima session start`, `session.*` methods), and the engine's `Session` type, which is one driver's state. OPEN.
-- **Fixture** meant three things: the mock backend's JSON tree (`fixtures/*.json`, `--fixture`), the apps in `fixtures/apps`, and what `@pantomima/test` passes to a test body (`desktop`, `app`). Resolved as **Fixture tree** and **Test app**; the runner's meaning is OPEN.
-- **Scope** means both the element a snapshot or inspection is limited to (`scope` param) and the TypeScript base class of `Desktop`, `App` and `Locator`. OPEN.
-- **Element** vs **node**: the domain word is **Element**; "node" (`NodeId`, `TreeNode`) is only a backend's handle to one.
-- **Window** vs **root** vs **top-level element**: all mean **Window** (`Backend::roots`, `windows.list`, `window=`).
-- **Unrealized item**: the docs said "realized", "not built" and "not created yet" for the same thing.
-- **Action** also named what a person did (`RecordedAction`, the backends' `UserEvent`); that is a **Recorded action**.
-- The protocol's `locator.*` methods take a **Selector**, and so does `element.screenshot`; the method nouns don't say consistently what they act on. Renaming is a breaking protocol change. OPEN.
+- **Session** meant both the relay behind `pantomima session start` and D's engine type `Session` (one driver's state). Resolved: **Session** is only the shared driver; the engine's state is the **Engine**.
+- **Fixture** meant the mock's JSON tree, the apps in `fixtures/apps`, and what the test runner passes to a test body. Resolved: **Fixture tree**, **Test app**, and **Fixture** for the runner only.
+- **Scope** meant both the `scope` parameter and D's TypeScript base class of `Desktop`, `App` and `Locator`. Resolved: **Scope** is only the parameter.
+- **Unrealized item**: D's docs said "realized", "not built" and "not created yet" for the same thing. Resolved: **Unrealized item**.
+- **Backend** (D) is a **Platform adapter** (E).
+- **Element** vs **node**: the domain word is **Element**; a node id is only a platform adapter's handle to one. D's `ElementInfo` is E's **Element**.
+- **Window** vs **root** vs **top-level element**: all mean **Window**.
+- **Action** also named what a person did (`RecordedAction`, D's `UserEvent`); that is a **Recorded action**.
+- D's protocol named methods that take a selector both `locator.*` and `element.screenshot`. Resolved for E: every such method is `locator.*`, including `locator.screenshot`.
