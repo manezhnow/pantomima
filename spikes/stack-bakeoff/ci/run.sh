@@ -11,7 +11,7 @@ case "$(uname -s)" in
   *) echo "unsupported OS"; exit 2;;
 esac
 log() { echo "[$(date -u +%H:%M:%S)] $*" | tee -a "$OUT/run.log"; }
-timed() { local name=$1; shift; local s=$(date +%s); "$@" >>"$OUT/build.log" 2>&1; local rc=$?; local e=$(( $(date +%s) - s )); echo "{\"step\":\"$name\",\"seconds\":$e,\"rc\":$rc}" >>"$OUT/build-times.jsonl"; log "$name: ${e}s rc=$rc"; return $rc; }
+timed() { local name=$1; shift; local s=$(date +%s); "$@" >>"$OUT/build.log" 2>&1; local rc=$?; local e=$(( $(date +%s) - s )); echo "{\"step\":\"$name\",\"seconds\":$e,\"rc\":$rc}" >>"$OUT/build-times.jsonl"; log "$name: ${e}s rc=$rc"; if [ $rc -ne 0 ]; then echo "---- last build.log lines for $name"; tail -40 "$OUT/build.log"; fi; return $rc; }
 
 log "OS=$OS RID=$RID $(uname -a)"
 { rustc -V; cargo -V; dotnet --version; } >>"$OUT/run.log" 2>&1
@@ -55,9 +55,12 @@ for i in $(seq 1 "$ROUNDS"); do
   for s in rust dotnet; do
     D=$R; [ $s = dotnet ] && D=$N
     log "bench $s round $i"
-    timeout 1500 dotnet run --project bench/Bakeoff.Bench -c Release --no-build -- fixture --driver "$D" --app "$APP" --other "$APP" \
+    dotnet run --project bench/Bakeoff.Bench -c Release --no-build -- fixture --driver "$D" --app "$APP" --other "$APP" \
       --reps "$REPS" --out "$OUT/bench-$OS-$s-$i.json" >"$OUT/bench-$OS-$s-$i.log" 2>&1
     log "bench $s round $i rc=$?"
   done
 done
+for f in "$OUT"/bench-*.log; do echo "==== $f"; tail -30 "$f"; done
+for f in "$OUT"/bench-*.json; do echo "==== JSON $f"; cat "$f"; echo; done
+for s in rust dotnet; do echo "==== conformance $s"; grep -B2 -A12 "Failed " "$OUT/conformance-$OS-$s.txt" | head -150; done
 log done
