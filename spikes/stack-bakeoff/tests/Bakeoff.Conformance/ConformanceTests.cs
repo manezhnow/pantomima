@@ -32,7 +32,7 @@ public sealed class ConformanceTests
     [TearDown]
     public async Task TearDown()
     {
-        try { await _app.CloseAsync(); } catch (DriverException) { /* a test may have closed it */ }
+        try { await _app.CloseAsync(); } catch (Exception e) when (e is DriverException or ObjectDisposedException or InvalidOperationException) { /* a test may have closed it or its driver */ }
         await _driver.DisposeAsync();
     }
 

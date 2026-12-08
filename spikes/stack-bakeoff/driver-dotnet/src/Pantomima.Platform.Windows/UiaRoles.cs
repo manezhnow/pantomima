@@ -1,0 +1,42 @@
+using Pantomima.Model;
+
+namespace Pantomima.Platform.Windows;
+
+/// UIA ControlType ids (UIA_*ControlTypeId, 50000-50040) to the normalized roles. The one mapping
+/// table of this adapter; anything not listed is `other`.
+internal static class UiaRoles
+{
+    private static readonly Dictionary<int, Role> ByControlType = new()
+    {
+        [50000] = Role.Button,      // Button
+        [50031] = Role.Button,      // SplitButton
+        [50002] = Role.Checkbox,    // CheckBox
+        [50003] = Role.Combobox,    // ComboBox
+        [50004] = Role.Textbox,     // Edit
+        [50006] = Role.Image,       // Image
+        [50007] = Role.Listitem,    // ListItem
+        [50008] = Role.List,        // List
+        [50009] = Role.Menu,        // Menu
+        [50010] = Role.Menubar,     // MenuBar
+        [50011] = Role.Menuitem,    // MenuItem
+        [50014] = Role.Scrollbar,   // ScrollBar
+        [50015] = Role.Slider,      // Slider
+        [50018] = Role.Tab,         // Tab (the tab control)
+        [50019] = Role.Tabitem,     // TabItem
+        [50020] = Role.Text,        // Text
+        [50021] = Role.Group,       // ToolBar
+        [50026] = Role.Group,       // Group
+        [50028] = Role.Table,       // DataGrid
+        [50036] = Role.Table,       // Table
+        [50029] = Role.Row,         // DataItem: a row of a DataGrid or a details list
+        [50032] = Role.Window,      // Window
+        [50033] = Role.Group,       // Pane
+        [50034] = Role.Group,       // Header
+        [50035] = Role.Cell,        // HeaderItem
+        [50017] = Role.Group,       // StatusBar
+    };
+
+    public const int Text = 50020;
+
+    public static Role Map(int controlType) => ByControlType.TryGetValue(controlType, out var r) ? r : Role.Other;
+}

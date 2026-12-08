@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Ring "platform-windows": the UI Automation adapter. Uses the UIA COM API through
+       Interop.UIAutomationClient (the tlbimp interop assembly that FlaUI.UIA3 is built on; see
+       NOTES.md for why not FlaUI's wrapper), and LibraryImport for user32/gdi32. Builds on Linux with
+       EnableWindowsTargeting. Depends on model and ports. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <EnableTrimAnalyzer>true</EnableTrimAnalyzer>
+    <EnableAotAnalyzer>true</EnableAotAnalyzer>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Interop.UIAutomationClient" Version="10.19041.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Pantomima.Model/Pantomima.Model.csproj" />
+    <ProjectReference Include="../Pantomima.Ports/Pantomima.Ports.csproj" />
+  </ItemGroup>
+</Project>

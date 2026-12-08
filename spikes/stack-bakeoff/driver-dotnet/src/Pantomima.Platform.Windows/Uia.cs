@@ -1,0 +1,100 @@
+using System.Runtime.InteropServices;
+using Interop.UIAutomationClient;
+using Pantomima.Ports;
+
+namespace Pantomima.Platform.Windows;
+
+/// UIA property and pattern ids (UIAutomationClient.h), and HRESULTs.
+internal static class Ids
+{
+    public const int BoundingRectangle = 30001;
+    public const int ControlType = 30003;
+    public const int Name = 30005;
+    public const int HasKeyboardFocus = 30008;
+    public const int IsEnabled = 30010;
+    public const int AutomationId = 30011;
+    public const int IsOffscreen = 30022;
+    public const int IsExpandCollapsePatternAvailable = 30028;
+    public const int IsInvokePatternAvailable = 30031;
+    public const int IsSelectionItemPatternAvailable = 30036;
+    public const int IsTogglePatternAvailable = 30041;
+    public const int IsValuePatternAvailable = 30043;
+    public const int ValueValue = 30045;
+    public const int ValueIsReadOnly = 30046;
+    public const int ExpandCollapseState = 30070;
+    public const int SelectionItemIsSelected = 30079;
+    public const int ToggleState = 30086;
+
+    public const int InvokePattern = 10000;
+    public const int ValuePattern = 10002;
+    public const int ExpandCollapsePattern = 10005;
+    public const int SelectionItemPattern = 10010;
+    public const int TogglePattern = 10015;
+
+    public const int UIA_E_ELEMENTNOTENABLED = unchecked((int)0x80040200);
+    public const int UIA_E_ELEMENTNOTAVAILABLE = unchecked((int)0x80040201);
+    public const int UIA_E_NOCLICKABLEPOINT = unchecked((int)0x80040202);
+    public const int UIA_E_NOTSUPPORTED = unchecked((int)0x80040204);
+    public const int UIA_E_TIMEOUT = unchecked((int)0x80131505);
+    public const int UIA_E_INVALIDOPERATION = unchecked((int)0x80131509);
+    public const int E_UNEXPECTED = unchecked((int)0x8000FFFF);
+    public const int RPC_E_DISCONNECTED = unchecked((int)0x80010108);
+    public const int RPC_S_SERVER_UNAVAILABLE = unchecked((int)0x800706BA);
+    public const int CO_E_OBJNOTCONNECTED = unchecked((int)0x800401FD);
+}
+
+/// Runs UIA calls and turns their failures into the port's: a busy app (UIA_E_TIMEOUT) is Busy and
+/// retried by the engine; a vanished element or process is Gone.
+internal static class Uia
+{
+    public static T Call<T>(string what, Func<T> f)
+    {
+        try
+        {
+            return f();
+        }
+        catch (TimeoutException e)
+        {
+            throw Busy(what, e);
+        }
+        catch (InvalidOperationException e)
+        {
+            // UIA_E_INVALIDOPERATION surfaces as InvalidOperationException.
+            throw new PlatformException(PlatformFailure.NotActionable, $"{what}: {e.Message}", null, e);
+        }
+        catch (COMException e)
+        {
+            throw Translate(what, e);
+        }
+    }
+
+    public static void Call(string what, Action f) => Call(what, () =>
+    {
+        f();
+        return 0;
+    });
+
+    private static PlatformException Busy(string what, Exception e) =>
+        new(PlatformFailure.Busy, $"{what}: UI Automation timed out; the app's UI thread did not answer in time", null, e);
+
+    public static PlatformException Translate(string what, COMException e) => e.HResult switch
+    {
+        Ids.UIA_E_TIMEOUT => Busy(what, e),
+        Ids.UIA_E_ELEMENTNOTAVAILABLE or Ids.E_UNEXPECTED or Ids.RPC_E_DISCONNECTED or Ids.RPC_S_SERVER_UNAVAILABLE or Ids.CO_E_OBJNOTCONNECTED =>
+            new PlatformException(PlatformFailure.Gone, $"{what}: the element is gone (0x{e.HResult:X8})", null, e),
+        Ids.UIA_E_ELEMENTNOTENABLED => new PlatformException(PlatformFailure.NotActionable, $"{what}: the element is not enabled", null, e),
+        Ids.UIA_E_INVALIDOPERATION => new PlatformException(PlatformFailure.NotActionable, $"{what}: invalid operation (0x{e.HResult:X8})", null, e),
+        Ids.UIA_E_NOTSUPPORTED => new PlatformException(PlatformFailure.NoRoute, $"{what}: not supported (0x{e.HResult:X8})", null, e),
+        _ => new PlatformException(PlatformFailure.Other, $"{what}: UI Automation error 0x{e.HResult:X8}: {e.Message}", null, e),
+    };
+}
+
+/// A UIA element. Its RCW is released by the GC once the engine drops the handle.
+internal sealed class UiaNodeId(int pid, IUIAutomationElement element, int controlType) : NodeId
+{
+    public int Pid { get; } = pid;
+    public IUIAutomationElement Element { get; } = element;
+    public int ControlType { get; } = controlType;
+
+    public override string Describe() => $"controlType {ControlType}@{Pid}";
+}

@@ -1,0 +1,24 @@
+[package]
+name = "spike-platform-macos"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+spike-model.workspace = true
+spike-ports.workspace = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
+png = "0.18"
+libc = "0.2"
+objc2 = "0.6"
+block2 = "0.6"
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSString", "NSError", "NSArray", "NSEnumerator", "NSBundle"] }
+objc2-core-foundation = { version = "0.3", default-features = false, features = ["std", "CFBase", "CFString", "CFArray", "CFNumber", "CFDictionary", "CFCGTypes"] }
+objc2-application-services = { version = "0.3", default-features = false, features = ["std", "HIServices", "AXUIElement", "AXValue", "AXError", "AXValueConstants", "libc"] }
+objc2-core-graphics = { version = "0.3", default-features = false, features = ["std", "CGImage", "CGContext", "CGBitmapContext", "CGColorSpace", "CGDirectDisplay", "CGEvent", "CGEventTypes", "CGRemoteOperation"] }
+objc2-screen-capture-kit = { version = "0.3", default-features = false, features = ["std", "SCShareableContent", "SCScreenshotManager", "SCStream", "block2", "libc", "objc2-core-graphics", "objc2-core-foundation"] }
+
+[lints]
+workspace = true

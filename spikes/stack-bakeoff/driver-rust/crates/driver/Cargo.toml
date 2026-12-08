@@ -1,0 +1,32 @@
+[package]
+name = "pantomima-spike"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Stack R spike driver: composition root"
+
+[[bin]]
+name = "pantomima-spike"
+path = "src/main.rs"
+
+[dependencies]
+spike-ports.workspace = true
+spike-engine.workspace = true
+spike-rpc.workspace = true
+spike-mcp.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+spike-platform-windows.workspace = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
+spike-platform-macos.workspace = true
+
+[target.'cfg(not(any(windows, target_os = "macos")))'.dependencies]
+spike-platform-fake.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true

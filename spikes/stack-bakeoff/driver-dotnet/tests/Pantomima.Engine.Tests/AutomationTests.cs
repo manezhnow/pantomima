@@ -1,0 +1,314 @@
+using Pantomima.Model;
+using Pantomima.Ports;
+
+namespace Pantomima.Engine.Tests;
+
+/// The shell: wait loops and deadlines, with a fake platform and a fake clock.
+public sealed class AutomationTests
+{
+    private FakeClock _clock = null!;
+    private FakePlatform _platform = null!;
+    private Automation _engine = null!;
+    private string _app = "";
+    private FakeElement _save = null!, _cancel = null!, _publish = null!, _wrap = null!, _editor = null!, _status = null!;
+
+    [SetUp]
+    public void SetUp()
+    {
+        _clock = new FakeClock();
+        _platform = new FakePlatform(_clock);
+        _status = new FakeElement(Role.Text, "Ready", "status");
+        _editor = new FakeElement(Role.Textbox, "Text editor", "editor") { Value = "" };
+        _save = new FakeElement(Role.Button, "Save", "save")
+        {
+            OnClick = _ => { _status.Name = "Saved: " + _editor.Value; return new Delivered(Route.Invoke, null); },
+        };
+        _cancel = new FakeElement(Role.Button, "Cancel", "cancel") { Enabled = false, OnClick = _ => new Delivered(Route.Invoke, null) };
+        _publish = new FakeElement(Role.Button, "Publish", "publish") { Enabled = false, OnClick = _ => new Delivered(Route.Invoke, null) };
+        _wrap = new FakeElement(Role.Checkbox, "Word wrap", "wrap") { Checked = false };
+        _wrap.OnClick = e =>
+        {
+            var before = e.Checked ?? false;
+            e.Checked = !before;
+            return new Delivered(Route.Toggle, new Proof(new FakeId(e), ProofField.Checked, Decisions.Bool(!before)));
+        };
+        _platform.Window = new FakeElement(Role.Window, "Pantomima Test App").Add(_editor, _save, _cancel, _publish, _wrap, _status);
+        _engine = new Automation(_platform, _clock);
+        _app = _engine.Launch("fixture", [], null).AppId;
+    }
+
+    private TimeSpan Elapsed(Action a)
+    {
+        var t0 = _clock.Now;
+        a();
+        return _clock.Now - t0;
+    }
+
+    private static DriverException Fails(Action a) => Assert.Throws<DriverException>(() => a())!;
+
+    [Test]
+    public void Click_on_one_enabled_match_acts_at_once()
+    {
+        var r = _engine.Click(_app, new Selector(TestId: "save"), 5000);
+        Assert.That(r, Is.EqualTo(new ActionResult(Route.Invoke, Effect.Unverified)));
+        Assert.That(_clock.Sleeps, Is.Zero);
+    }
+
+    [Test]
+    public void Click_strict_with_two_matches_fails_at_once_with_candidates()
+    {
+        var e = Fails(() => _engine.Click(_app, new Selector(Role: Role.Button), 5000));
+        Assert.That(e.Kind, Is.EqualTo(ErrorKind.Strict));
+        Assert.That(e.Candidates!.Select(c => c.Name), Is.EqualTo(new[] { "Save", "Cancel", "Publish" }));
+        Assert.That(_clock.Sleeps, Is.Zero, "no waiting on a strict violation");
+    }
+
+    [Test]
+    public void Click_waits_for_zero_matches_until_the_deadline()
+    {
+        TimeSpan took = default;
+        var e = Fails(() => took = Elapsed(() => _engine.Click(_app, new Selector(TestId: "nope"), 1000)));
+        Assert.That(e.Kind, Is.EqualTo(ErrorKind.Timeout));
+        Assert.That(e.Last!.Matches, Is.Zero);
+        Assert.That(e.Last.Reason, Does.Contain("no element"));
+    }
+
+    [Test]
+    public void Click_on_a_disabled_button_times_out_at_the_deadline_with_the_last_observation()
+    {
+        var t0 = _clock.Now;
+        var e = Fails(() => _engine.Click(_app, new Selector(TestId: "cancel"), 1000));
+        var took = _clock.Now - t0;
+        Assert.That(e.Kind, Is.EqualTo(ErrorKind.Timeout));
+        Assert.That(took.TotalMilliseconds, Is.InRange(1000, 1000 + 50), "ends at the deadline, after one last read");
+        Assert.That(e.Last!.Reason, Does.Contain("disabled"));
+        Assert.That(e.Last.Sample.Single().TestId, Is.EqualTo("cancel"));
+    }
+
+    [Test]
+    public void Click_waits_for_a_button_that_turns_on_within_the_deadline()
+    {
+        var enableAt = _clock.Now + TimeSpan.FromMilliseconds(800);
+        _platform.BeforeRead = now => { if (now >= enableAt) _publish.Enabled = true; };
+        var t0 = _clock.Now;
+        var r = _engine.Click(_app, new Selector(TestId: "publish"), 5000);
+        Assert.That(r.Route, Is.EqualTo(Route.Invoke));
+        Assert.That((_clock.Now - t0).TotalMilliseconds, Is.InRange(800, 800 + 50 + 10), "acts within one poll of the change");
+    }
+
+    [Test]
+    public void Polls_every_50_ms_with_a_fresh_read_each_time()
+    {
+        Fails(() => _engine.Click(_app, new Selector(TestId: "cancel"), 500));
+        // 500 ms / (50 ms sleep + 5 ms read) ≈ 9-10 polls, each a separate read.
+        Assert.That(_platform.Reads, Has.Count.InRange(9, 12));
+    }
+
+    [Test]
+    public void Toggle_proof_confirmed()
+    {
+        var r = _engine.Click(_app, new Selector(TestId: "wrap"), 5000);
+        Assert.That(r, Is.EqualTo(new ActionResult(Route.Toggle, Effect.Confirmed)));
+        Assert.That(_wrap.Checked, Is.True);
+    }
+
+    [Test]
+    public void Proof_confirmed_late_within_the_effect_window()
+    {
+        // The app applies the toggle 300 ms after the call.
+        _wrap.OnClick = e =>
+        {
+            var at = _clock.Now + TimeSpan.FromMilliseconds(300);
+            _platform.BeforeRead = now => { if (now >= at) e.Checked = true; };
+            return new Delivered(Route.Toggle, new Proof(new FakeId(e), ProofField.Checked, "true"));
+        };
+        Assert.That(_engine.Click(_app, new Selector(TestId: "wrap"), 5000).Effect, Is.EqualTo(Effect.Confirmed));
+    }
+
+    [Test]
+    public void Proof_not_confirmed_is_unverified_after_the_effect_window()
+    {
+        _wrap.OnClick = e => new Delivered(Route.Toggle, new Proof(new FakeId(e), ProofField.Checked, "true")); // never flips
+        var t0 = _clock.Now;
+        var r = _engine.Click(_app, new Selector(TestId: "wrap"), 5000);
+        Assert.That(r.Effect, Is.EqualTo(Effect.Unverified));
+        Assert.That((_clock.Now - t0).TotalMilliseconds, Is.InRange(1000, 1100), "effect window is 1 s");
+    }
+
+    [Test]
+    public void Effect_window_is_cut_to_the_remaining_deadline()
+    {
+        _wrap.OnClick = e => new Delivered(Route.Toggle, new Proof(new FakeId(e), ProofField.Checked, "true"));
+        var t0 = _clock.Now;
+        _engine.Click(_app, new Selector(TestId: "wrap"), 300);
+        Assert.That((_clock.Now - t0).TotalMilliseconds, Is.LessThan(300 + 50));
+    }
+
+    [Test]
+    public void Fill_sets_the_value_and_confirms()
+    {
+        var r = _engine.Fill(_app, new Selector(TestId: "editor"), "hello", 5000);
+        Assert.That(r, Is.EqualTo(new ActionResult(Route.Value, Effect.Confirmed)));
+        _engine.Click(_app, new Selector(TestId: "save"), 5000);
+        _engine.Expect(_app, new Selector(TestId: "status"), Condition.Text, "Saved: hello", 1000);
+    }
+
+    [Test]
+    public void No_semantic_route_fails_at_once()
+    {
+        _save.OnClick = null;
+        var e = Fails(() => _engine.Click(_app, new Selector(TestId: "save"), 5000));
+        Assert.That(e.Kind, Is.EqualTo(ErrorKind.NoSemanticRoute));
+        Assert.That(_clock.Sleeps, Is.Zero);
+    }
+
+    [Test]
+    public void Busy_app_is_retried_until_it_answers()
+    {
+        _platform.BusyReads = 3;
+        Assert.That(_engine.Click(_app, new Selector(TestId: "save"), 5000).Route, Is.EqualTo(Route.Invoke));
+    }
+
+    [Test]
+    public void Busy_app_until_the_deadline_is_a_timeout_not_not_found()
+    {
+        _platform.BusyReads = int.MaxValue;
+        var e = Fails(() => _engine.Click(_app, new Selector(TestId: "save"), 400));
+        Assert.That(e.Kind, Is.EqualTo(ErrorKind.Timeout));
+        Assert.That(e.Last!.Reason, Does.Contain("busy"));
+    }
+
+    [Test]
+    public void OS_call_budgets_shrink_with_the_deadline()
+    {
+        Fails(() => _engine.Click(_app, new Selector(TestId: "cancel"), 1000));
+        Assert.That(_platform.Budgets[0].TotalMilliseconds, Is.InRange(990, 1000));
+        Assert.That(_platform.Budgets[^1], Is.EqualTo(EngineOptions.Default.MinCallBudget), "never below the floor");
+    }
+
+    [Test]
+    public void Count_reads_only_what_the_selector_needs()
+    {
+        Assert.That(_engine.Count(_app, new Selector(Role: Role.Button)).Count, Is.EqualTo(3));
+        Assert.That(_platform.Reads[^1].Fields, Is.EqualTo(ReadField.None));
+        _engine.Count(_app, new Selector(Role: Role.Button, Text: "Sa"));
+        Assert.That(_platform.Reads[^1].Fields, Is.EqualTo(ReadField.Name | ReadField.Value));
+    }
+
+    [Test]
+    public void Expect_hidden_passes_at_once_and_visible_times_out()
+    {
+        Assert.That(Elapsed(() => _engine.Expect(_app, new Selector(TestId: "nothing"), Condition.Hidden, null, 2000)), Is.LessThan(TimeSpan.FromMilliseconds(50)));
+        var e = Fails(() => _engine.Expect(_app, new Selector(TestId: "nothing"), Condition.Visible, null, 500));
+        Assert.That(e.Kind, Is.EqualTo(ErrorKind.Timeout));
+        _engine.Expect(_app, new Selector(TestId: "save"), Condition.Count, "1", 500);
+    }
+
+    [Test]
+    public void Expect_strict_fails_at_once()
+    {
+        var e = Fails(() => _engine.Expect(_app, new Selector(Role: Role.Button), Condition.Visible, null, 5000));
+        Assert.That(e.Kind, Is.EqualTo(ErrorKind.Strict));
+        Assert.That(_clock.Sleeps, Is.Zero);
+    }
+
+    [Test]
+    public void Snapshot_reads_only_asked_props_and_numbers_refs()
+    {
+        var s = _engine.Snapshot(_app, props: Prop.None);
+        Assert.That(_platform.Reads[^1].Fields, Is.EqualTo(ReadField.None));
+        Assert.That(s.Tree.Role, Is.EqualTo(Role.Application));
+        Assert.That(s.Tree.Name, Is.EqualTo("FakeApp"));
+        Assert.That(s.NodeCount, Is.EqualTo(8));
+        var window = s.Tree.Children.Single();
+        Assert.That(window.Name, Is.Null);
+        Assert.That(window.Children.Select(c => c.Ref), Is.EqualTo(new[] { "e3", "e4", "e5", "e6", "e7", "e8" }));
+    }
+
+    [Test]
+    public void Snapshot_depth_and_max_nodes()
+    {
+        Assert.That(_engine.Snapshot(_app, depth: 1).NodeCount, Is.EqualTo(2));
+        var cut = _engine.Snapshot(_app, maxNodes: 4);
+        Assert.That(cut.NodeCount, Is.EqualTo(4));
+        Assert.That(cut.Truncated, Is.True);
+    }
+
+    [Test]
+    public void Refs_resolve_to_the_latest_snapshot_and_older_ones_are_stale()
+    {
+        var first = _engine.Snapshot(_app);
+        var wrapRef = first.Tree.Children[0].Children.Single(c => c.TestId == "wrap").Ref;
+        Assert.That(_engine.ClickRef(_app, wrapRef).Effect, Is.EqualTo(Effect.Confirmed));
+        var second = _engine.Snapshot(_app);
+        Assert.That(Fails(() => _engine.ClickRef(_app, wrapRef)).Kind, Is.EqualTo(ErrorKind.StaleRef));
+        var newRef = second.Tree.Children[0].Children.Single(c => c.TestId == "editor").Ref;
+        Assert.That(_engine.FillRef(_app, newRef, "via ref").Effect, Is.EqualTo(Effect.Confirmed));
+        Assert.That(Fails(() => _engine.ClickRef(_app, "e9999")).Kind, Is.EqualTo(ErrorKind.NotFound));
+    }
+
+    [Test]
+    public void A_ref_whose_element_vanished_is_stale()
+    {
+        var s = _engine.Snapshot(_app);
+        var saveRef = s.Tree.Children[0].Children.Single(c => c.TestId == "save").Ref;
+        _save.Gone = true;
+        Assert.That(Fails(() => _engine.ClickRef(_app, saveRef)).Kind, Is.EqualTo(ErrorKind.StaleRef));
+    }
+
+    [Test]
+    public void Launch_waits_for_a_window()
+    {
+        var engine = new Automation(_platform, _clock);
+        _platform.HasAnyWindow = false;
+        var at = _clock.Now + TimeSpan.FromMilliseconds(600);
+        _platform.BeforeRead = now => { if (now >= at) _platform.HasAnyWindow = true; };
+        var t0 = _clock.Now;
+        engine.Launch("x", [], 5000);
+        Assert.That((_clock.Now - t0).TotalMilliseconds, Is.InRange(600, 660));
+    }
+
+    [Test]
+    public void Launch_without_a_window_times_out_and_kills_the_process()
+    {
+        var engine = new Automation(_platform, _clock);
+        _platform.HasAnyWindow = false;
+        var e = Fails(() => engine.Launch("x", [], 300));
+        Assert.That(e.Kind, Is.EqualTo(ErrorKind.Timeout));
+        Assert.That(_platform.Kills, Is.EqualTo(1));
+    }
+
+    [Test]
+    public void Launch_of_a_missing_file_is_app_not_found() =>
+        Assert.That(Fails(() => new Automation(_platform, _clock).Launch("missing", [], 300)).Kind, Is.EqualTo(ErrorKind.AppNotFound));
+
+    [Test]
+    public void Close_is_graceful_then_kills_after_the_timeout()
+    {
+        _platform.ClosesOnRequest = false;
+        var t0 = _clock.Now;
+        _engine.Close(_app, 1000);
+        Assert.That(_platform.Kills, Is.EqualTo(1));
+        Assert.That((_clock.Now - t0).TotalMilliseconds, Is.InRange(1000, 1500));
+        Assert.That(Fails(() => _engine.Count(_app, new Selector(Role: Role.Button))).Kind, Is.EqualTo(ErrorKind.AppNotFound));
+    }
+
+    [Test]
+    public void Attached_apps_are_not_owned()
+    {
+        var attached = _engine.Attach(FakePlatform.Pid).AppId;
+        Assert.That(Fails(() => _engine.Close(attached, 1000)).Kind, Is.EqualTo(ErrorKind.NotOwned));
+        Assert.That(Fails(() => _engine.Attach(7)).Kind, Is.EqualTo(ErrorKind.AppNotFound));
+    }
+
+    [Test]
+    public void Shutdown_closes_launched_apps()
+    {
+        _engine.Shutdown();
+        Assert.That(_platform.Running, Is.False);
+    }
+
+    [Test]
+    public void Empty_selector_is_invalid_params() =>
+        Assert.Throws<InvalidParamsException>(() => _engine.Count(_app, new Selector()));
+}

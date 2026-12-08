@@ -1,0 +1,34 @@
+# Stack R of the bake-off: its own workspace, outside the repository's root workspace.
+[workspace]
+resolver = "2"
+members = ["crates/*", "check-arch"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+rust-version = "1.85"
+publish = false
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+spike-model = { path = "crates/model" }
+spike-ports = { path = "crates/ports" }
+spike-engine = { path = "crates/engine" }
+spike-platform-fake = { path = "crates/platform-fake" }
+spike-platform-windows = { path = "crates/platform-windows" }
+spike-platform-macos = { path = "crates/platform-macos" }
+spike-rpc = { path = "crates/rpc" }
+spike-mcp = { path = "crates/mcp" }
+
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+
+[workspace.lints.clippy]
+dbg_macro = "deny"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true
