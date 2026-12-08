@@ -54,14 +54,18 @@ async Task Fixture()
     ops["toggle_wrap"] = await Time(50, () => app.GetByTestId("wrap").ClickAsync());
     ops["expect_visible"] = await Time(50, () => app.GetByTestId("save").ToBeVisibleAsync());
     ops["count_buttons"] = await Time(50, () => app.GetByRole("button").CountAsync());
-    var listRole = platform == "windows" ? "listitem" : "row";
-    if (platform == "windows") await app.Locator(new Selector(Role: "tabitem", Name: "Catalog")).ClickAsync();
-    await app.Locator(new Selector(Role: listRole, Name: "Part 1500")).ToBeVisibleAsync(15000);
-    ops["count_catalog_1500"] = await Time(15, () => app.Locator(new Selector(Role: listRole, Text: "Part ")).CountAsync());
-    ops["expect_last_row"] = await Time(15, () => app.Locator(new Selector(Role: listRole, Name: "Part 1500")).ToBeVisibleAsync());
-    ops["snapshot_full_with_catalog"] = await Time(10, () => app.SnapshotAsync());
-    ops["screenshot"] = await Time(10, () => app.ScreenshotAsync());
-    if (platform == "windows") await app.Locator(new Selector(Role: "tabitem", Name: "General")).ClickAsync();
+    try
+    {
+        var rows = platform == "windows" ? new Selector(Role: "listitem", Text: "Part ") : new Selector(Role: "row");
+        if (platform == "windows") await app.Locator(new Selector(Role: "tabitem", Name: "Catalog")).ClickAsync();
+        await app.Locator(rows).ToHaveCountAsync(1500, 30000);
+        ops["count_catalog_1500"] = await Time(15, () => app.Locator(rows).CountAsync());
+        ops["expect_count_1500"] = await Time(15, () => app.Locator(rows).ToHaveCountAsync(1500));
+        ops["snapshot_full_with_catalog"] = await Time(10, () => app.SnapshotAsync());
+        ops["screenshot"] = await Time(10, () => app.ScreenshotAsync());
+    }
+    catch (Exception e) { ops["catalog_error"] = e.Message; }
+    if (platform == "windows") await app.Locator(new Selector(Role: "tabitem", Name: "General")).ClickAsync(15000);
     result["latencyMs"] = ops;
 
     // Reliability: the scenario repeated; every failure kept with its error kind.

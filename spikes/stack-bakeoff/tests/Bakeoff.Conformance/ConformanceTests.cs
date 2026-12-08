@@ -133,15 +133,17 @@ public sealed class ConformanceTests
     [Test]
     public async Task Count_reads_a_long_list()
     {
-        string role;
+        // Windows: the WPF Catalog tab (a non-virtualized ListBox). macOS: the Catalog window's NSTableView rows.
+        // Most rows are offscreen, so wait on the count, not on the last row being visible.
+        Selector rows;
         if (_platform == "windows")
         {
             await _app.Locator(new Selector(Role: "tabitem", Name: "Catalog")).ClickAsync();
-            role = "listitem";
+            rows = new Selector(Role: "listitem", Text: "Part ");
         }
-        else role = "row";
-        await _app.Locator(new Selector(Role: role, Name: "Part 1500")).ToBeVisibleAsync(10000).ContinueWith(_ => { });
-        Assert.That(await _app.Locator(new Selector(Role: role, Text: "Part ")).CountAsync(), Is.EqualTo(1500));
+        else rows = new Selector(Role: "row");
+        await _app.Locator(rows).ToHaveCountAsync(1500, 15000);
+        Assert.That(await _app.Locator(rows).CountAsync(), Is.EqualTo(1500));
     }
 
     [Test]

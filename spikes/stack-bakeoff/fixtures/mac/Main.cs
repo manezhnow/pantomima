@@ -24,7 +24,6 @@ namespace PantomimaMacTestApp
                 Title = "Catalog",
             };
             var table = new NSTableView { Identifier = "catalog", HeaderView = null };
-            table.AccessibilityLabel = "Catalog";
             table.AddColumn(new NSTableColumn("part") { Width = 260 });
             table.DataSource = new CatalogSource();
             table.Delegate = new CatalogDelegate();
