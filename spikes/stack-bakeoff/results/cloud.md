@@ -11,7 +11,7 @@ from the runbook runs.
 | Agent tool calls / tokens (harness) | 130 / 72.9k | 104 / 61.8k |
 | Build/test iterations (self-reported) | ~35 | ~40 builds + 25 test runs |
 | Code (rs/cs + manifests) | 6,385 lines | 5,419 lines |
-| Own tests | 68 | 145 (engine 45, smoke 10, arch 41, platform 29... ) |
+| Own tests | 68 | 125 (engine 45, smoke 10, arch 41, platform 29) |
 | Arch rules checked / deliberate breaks caught | 5 rules / 16 of 16 | 11 rules / 11 of 11 |
 | UIA interop chosen | `windows` crate, CacheRequest | own COM interop (not FlaUI: per-property cross-process cost) |
 | AX interop | objc2 + AX bulk attribute reads, ScreenCaptureKit | LibraryImport P/Invoke, CGWindowListCreateImage + `screencapture` fallback |
