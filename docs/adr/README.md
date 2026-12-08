@@ -10,6 +10,8 @@ replace them. [ARCHITECTURE.md](../../ARCHITECTURE.md) is the summary; these say
 | [0003](0003-engine-owns-behaviour.md) | The engine owns behaviour; backends only read their tree and perform one action | Accepted, partly superseded by 0005 |
 | [0004](0004-thin-clients-with-parity.md) | Clients are thin, behave the same, and keep feature parity visible | Accepted |
 | [0005](0005-batched-tree-reads-and-chords-in-core.md) | Backends read whole subtrees in one call; key chords are parsed in core | Accepted; engine and mock read subtrees, chords parsed in core |
+| [0007](0007-no-element-handles.md) | No element handles: locators find their element on every call; refs live until the next snapshot | Proposed |
+| [0008](0008-one-role-vocabulary.md) | One ARIA-based role vocabulary for every platform; native roles only for debugging | Proposed |
 
 ## Writing one
 
