@@ -1,0 +1,852 @@
+diff -ruN -x bin -x obj -x out /home/user/pantomima/spikes/stack-bakeoff/driver-dotnet/NOTES.md n-feature/driver-dotnet/NOTES.md
+--- /home/user/pantomima/spikes/stack-bakeoff/driver-dotnet/NOTES.md	2026-12-08 19:41:46.694476245 +0000
++++ n-feature/driver-dotnet/NOTES.md	2026-12-08 19:55:40.718455744 +0000
+@@ -42,9 +42,9 @@
+ | Check | Result |
+ | --- | --- |
+ | `dotnet build` (warnings as errors, all analyzers) | clean, Debug and Release |
+-| Engine unit tests | 45/45 |
++| Engine unit tests | 54/54 (9 of them for `locator.select`) |
+ | Platform unit tests (role tables, PNG) | 29/29 |
+-| Driver smoke tests (real exe, fake platform: JSON-RPC + MCP via the official MCP client) | 10/10. Also 10/10 against the published trim+R2R single file and against a **NativeAOT** linux-x64 build (`PANTOMIMA_SPIKE_EXE=<binary> dotnet test tests/Pantomima.Driver.Tests`) |
++| Driver smoke tests (real exe, fake platform: JSON-RPC + MCP via the official MCP client) | 12/12 (two added with `locator.select`; the AOT/R2R runs below were 10/10 before it). Also 10/10 against the published trim+R2R single file and against a **NativeAOT** linux-x64 build (`PANTOMIMA_SPIKE_EXE=<binary> dotnet test tests/Pantomima.Driver.Tests`) |
+ | check-arch (`dotnet test tests/Pantomima.ArchTests`) | 41/41 green; every rule broken on purpose fails it (below) |
+ | Harness conformance suite against the fake platform (`BAKEOFF_DRIVER` = a wrapper that sets `PANTOMIMA_SPIKE_PLATFORM=fake`) | 14/15. The 15th is a harness bug, described below |
+ | Harness bench against the fake platform | runs to the end: 100/100 reliability, 10/10 relaunch, 0 focus steals. Latencies there are protocol + engine overhead only (≈0.12 ms per locator call, 18 ms for a 1500-node snapshot). Cold start 61 ms p50 |
+@@ -153,6 +153,35 @@
+     blocks on the `screencapture` process with `WaitForExit(budget)`. That is the capture itself,
+     not a wait for an effect, and the check does not count it as a sleep.
+ 
++## Addition: `locator.select` (not in SPEC §3)
++
++`locator.select { appId, selector, option, timeoutMs? } -> { route: "select", effect }` and the MCP
++tool `select { appId, ref, option }`. It goes through the same engine loop as click (exactly one
++enabled, on-screen match; strict at once), then `IPlatform.SelectOption`. (`Select`/`option` are
++reserved words in VB, so the analyzers, CA1716, refuse them as interface member and parameter names.)
++- An unknown option is the adapter's `NoSuchOption` failure, which becomes error kind
++  `no_such_option` with `data.options` (the names it saw). It fails at once, without waiting.
++  Names are compared exactly (ordinal). In MCP, the text ends with `(options: a, b, c)`.
++- Proofs: a combobox's value equals the option; for a list, the chosen item reads selected. On
++  Windows, a combobox without a Value pattern falls back to the item's IsSelected.
++- Windows: ComboBox: Expand if collapsed, then one `FindAllBuildCache` (descendant ListItem,
++  DataItem or TreeItem, names cached), `SelectionItem.Select`, then Collapse (always, also on
++  failure). List/Tree/DataGrid/Table: the same without expand/collapse. A virtualized list that does
++  not realize the item is searched through `ItemContainer.FindItemByProperty(Name)` and `Realize`.
++  If a container shows no items at all (a drop-down that has not filled yet), the call is Busy and
++  the engine retries. Then `options` lists only the realized items of a virtualized list.
++- macOS: AXPopUpButton: if no AXMenu with items is open, AXPress (with a 250 ms messaging timeout,
++  because AppKit runs the menu tracking loop inside the press) and read again once; no items yet is
++  Busy. Pick with AXPress on the AXMenuItem; for an unknown option the menu gets AXCancel first.
++  AXComboBox: AXValue is set; the name is checked against its list only when the list is exposed
++  (an open combobox). A closed NSComboBox does not expose its items, so there an unknown option is
++  just written as the value: **not detected**. AXList/AXTable/AXOutline: rows (or items, else named
++  children) whose name (row: first text) equals the option, then AXSelected = true.
++- Fake platform: the Widgets tab has the `size` combobox (Small/Medium/Large, value "Small") and
++  the `fruits` list (Apple/Banana/Cherry). I could not see the real WPF fixture: the tab and the
++  fruit names are my guess.
++- All of the Windows and macOS code above compiles but has never run.
++
+ ## Why `Interop.UIAutomationClient` directly, not FlaUI's wrapper
+ 
+ The adapter depends on `Interop.UIAutomationClient` 10.19041.0, the interop assembly that FlaUI.UIA3
+diff -ruN -x bin -x obj -x out /home/user/pantomima/spikes/stack-bakeoff/driver-dotnet/src/Pantomima.Engine/Automation.cs n-feature/driver-dotnet/src/Pantomima.Engine/Automation.cs
+--- /home/user/pantomima/spikes/stack-bakeoff/driver-dotnet/src/Pantomima.Engine/Automation.cs	2026-12-08 19:02:03.751280463 +0000
++++ n-feature/driver-dotnet/src/Pantomima.Engine/Automation.cs	2026-12-08 19:53:57.062906668 +0000
+@@ -135,6 +135,18 @@
+         return Act(appId, selector, timeoutMs, (node, budget) => _platform.Fill(node, value, budget));
+     }
+ 
++    public ActionResult SelectOption(string appId, Selector selector, string optionName, int? timeoutMs)
++    {
++        ArgumentNullException.ThrowIfNull(optionName);
++        return Act(appId, selector, timeoutMs, (node, budget) => _platform.SelectOption(node, optionName, budget));
++    }
++
++    public ActionResult SelectOptionRef(string appId, string reference, string optionName)
++    {
++        ArgumentNullException.ThrowIfNull(optionName);
++        return ActOnRef(appId, reference, (node, budget) => _platform.SelectOption(node, optionName, budget));
++    }
++
+     public ActionResult ClickRef(string appId, string reference) =>
+         ActOnRef(appId, reference, (node, budget) => _platform.Click(node, budget));
+ 
+@@ -352,6 +364,7 @@
+             PlatformFailure.Unsupported => ErrorKind.Unsupported,
+             PlatformFailure.Gone => ErrorKind.StaleRef,
+             PlatformFailure.Busy => ErrorKind.Timeout,
++            PlatformFailure.NoSuchOption => ErrorKind.NoSuchOption,
+             _ => ErrorKind.Platform,
+         };
+         var message = e.Message;
+@@ -360,7 +373,7 @@
+             kind = ErrorKind.AppNotFound;
+             message = $"{app.Id} (pid {app.Pid}) is no longer running: {e.Message}";
+         }
+-        return new DriverException(kind, message, e.Hint);
++        return new DriverException(kind, message, e.Hint) { Options = e.Options };
+     }
+ 
+     private T Call<T>(Func<T> f)
+diff -ruN -x bin -x obj -x out /home/user/pantomima/spikes/stack-bakeoff/driver-dotnet/src/Pantomima.Engine/IAutomation.cs n-feature/driver-dotnet/src/Pantomima.Engine/IAutomation.cs
+--- /home/user/pantomima/spikes/stack-bakeoff/driver-dotnet/src/Pantomima.Engine/IAutomation.cs	2026-12-08 19:01:01.289051167 +0000
++++ n-feature/driver-dotnet/src/Pantomima.Engine/IAutomation.cs	2026-12-08 19:53:57.068487607 +0000
+@@ -23,6 +23,9 @@
+ 
+     ActionResult Fill(string appId, Selector selector, string value, int? timeoutMs);
+ 
++    /// Pick the option named exactly `optionName` in a combobox or list: same waiting and strictness as Click.
++    ActionResult SelectOption(string appId, Selector selector, string optionName, int? timeoutMs);
++
+     ExpectResult Expect(string appId, Selector selector, Condition condition, string? expected, int? timeoutMs);
+ 
+     /// Click the element behind a ref of the app's latest snapshot (MCP).
+@@ -31,6 +34,9 @@
+     /// Fill the element behind a ref of the app's latest snapshot (MCP).
+     ActionResult FillRef(string appId, string reference, string value);
+ 
++    /// Select an option of the combobox or list behind a ref of the app's latest snapshot (MCP).
++    ActionResult SelectOptionRef(string appId, string reference, string optionName);
++
+     ScreenshotResult Screenshot(string appId);
+ 
+     ForegroundResult Foreground();
+diff -ruN -x bin -x obj -x out /home/user/pantomima/spikes/stack-bakeoff/driver-dotnet/src/Pantomima.Mcp/McpTools.cs n-feature/driver-dotnet/src/Pantomima.Mcp/McpTools.cs
+--- /home/user/pantomima/spikes/stack-bakeoff/driver-dotnet/src/Pantomima.Mcp/McpTools.cs	2026-12-08 19:05:14.855336637 +0000
++++ n-feature/driver-dotnet/src/Pantomima.Mcp/McpTools.cs	2026-12-08 19:53:50.625319740 +0000
+@@ -6,7 +6,7 @@
+ 
+ namespace Pantomima.Mcp;
+ 
+-/// The five tools of SPEC section 6, as plain handlers with hand-written JSON schemas: no
++/// The tools of SPEC section 6 (plus `select`), as plain handlers with hand-written JSON schemas: no
+ /// reflection-built schemas, so the MCP ring stays trim- and AOT-safe. They call the engine
+ /// directly, never the RPC layer.
+ internal sealed class McpTools(IAutomation automation)
+@@ -23,6 +23,8 @@
+             """{"type":"object","properties":{"appId":{"type":"string"},"ref":{"type":"string"}},"required":["appId","ref"]}"""),
+         Tool("fill", "Set the value of the element behind a ref from the latest snapshot.",
+             """{"type":"object","properties":{"appId":{"type":"string"},"ref":{"type":"string"},"value":{"type":"string"}},"required":["appId","ref","value"]}"""),
++        Tool("select", "Pick the option with this exact name in the combobox or list behind a ref from the latest snapshot (no mouse, no focus change).",
++            """{"type":"object","properties":{"appId":{"type":"string"},"ref":{"type":"string"},"option":{"type":"string","description":"the exact name of the item to select"}},"required":["appId","ref","option"]}"""),
+         Tool("screenshot", "A PNG of the app's frontmost window, taken without bringing it forward.",
+             """{"type":"object","properties":{"appId":{"type":"string"}},"required":["appId"]}"""),
+     ];
+@@ -46,13 +48,16 @@
+                     "snapshot" => Text(SnapshotText.Format(automation.Snapshot(Str(args, "appId")).Tree)),
+                     "click" => Text(Describe(automation.ClickRef(Str(args, "appId"), Str(args, "ref")))),
+                     "fill" => Text(Describe(automation.FillRef(Str(args, "appId"), Str(args, "ref"), Str(args, "value")))),
++                    "select" => Text(Describe(automation.SelectOptionRef(Str(args, "appId"), Str(args, "ref"), Str(args, "option")))),
+                     "screenshot" => Screenshot(Str(args, "appId")),
+                     _ => Failure($"unknown tool: {name}"),
+                 };
+             }
+             catch (DriverException e)
+             {
+-                return Failure(e.Hint is null ? $"{Wire(e.Kind)}: {e.Message}" : $"{Wire(e.Kind)}: {e.Message} (hint: {e.Hint})");
++                var text = e.Hint is null ? $"{Wire(e.Kind)}: {e.Message}" : $"{Wire(e.Kind)}: {e.Message} (hint: {e.Hint})";
++                if (e.Options is { } options) text += $" (options: {string.Join(", ", options)})";
++                return Failure(text);
+             }
+             catch (InvalidParamsException e)
+             {
+diff -ruN -x bin -x obj -x out /home/user/pantomima/spikes/stack-bakeoff/driver-dotnet/src/Pantomima.Model/Errors.cs n-feature/driver-dotnet/src/Pantomima.Model/Errors.cs
+--- /home/user/pantomima/spikes/stack-bakeoff/driver-dotnet/src/Pantomima.Model/Errors.cs	2026-12-08 18:59:08.624814426 +0000
++++ n-feature/driver-dotnet/src/Pantomima.Model/Errors.cs	2026-12-08 19:50:52.829825348 +0000
+@@ -16,6 +16,9 @@
+     StaleRef,
+     Unsupported,
+     Platform,
++
++    /// `locator.select`: the combobox or list has no option with that exact name.
++    NoSuchOption,
+ }
+ 
+ /// A match as reported in `candidates` and in a timeout's last observation.
+@@ -40,6 +43,9 @@
+     public string? Hint { get; init; }
+     public IReadOnlyList<Candidate>? Candidates { get; init; }
+     public Observation? Last { get; init; }
++
++    /// For `no_such_option`: the names of the options the element offers.
++    public IReadOnlyList<string>? Options { get; init; }
+ }
+ 
+ /// A domain error: becomes JSON-RPC -32000 with `data`, or an MCP tool error text.
+@@ -61,8 +67,9 @@
+     public string? Hint { get; }
+     public IReadOnlyList<Candidate>? Candidates { get; init; }
+     public Observation? Last { get; init; }
++    public IReadOnlyList<string>? Options { get; init; }
+ 
+-    public ErrorData ToData() => new(Kind, Message) { Hint = Hint, Candidates = Candidates, Last = Last };
++    public ErrorData ToData() => new(Kind, Message) { Hint = Hint, Candidates = Candidates, Last = Last, Options = Options };
+ }
+ 
+ /// Bad params: JSON-RPC -32602.
+diff -ruN -x bin -x obj -x out /home/user/pantomima/spikes/stack-bakeoff/driver-dotnet/src/Pantomima.Platform.Fake/FakeFixtureApp.cs n-feature/driver-dotnet/src/Pantomima.Platform.Fake/FakeFixtureApp.cs
+--- /home/user/pantomima/spikes/stack-bakeoff/driver-dotnet/src/Pantomima.Platform.Fake/FakeFixtureApp.cs	2026-12-08 19:37:06.125649034 +0000
++++ n-feature/driver-dotnet/src/Pantomima.Platform.Fake/FakeFixtureApp.cs	2026-12-08 19:51:22.069805392 +0000
+@@ -6,12 +6,14 @@
+ namespace Pantomima.Platform.Fake;
+ 
+ /// The state of one simulated copy of the WPF fixture (fixtures/wpf): the General tab with the
+-/// editor, Save/Cancel/Publish, the Word wrap checkbox and the status line, and the Catalog tab with
+-/// 1500 items. Publish turns on 800 ms after start, as in the real fixture.
++/// editor, Save/Cancel/Publish, the Word wrap checkbox and the status line, the Widgets tab with the
++/// `size` combobox and the `fruits` list, and the Catalog tab with 1500 items. Publish turns on 800 ms after start, as in the real fixture.
+ internal sealed class FakeFixtureApp(int pid)
+ {
+     public const int CatalogCount = 1500;
+     private static readonly string[] Tabs = ["General", "Widgets", "Orders", "Catalog"];
++    public static readonly string[] Sizes = ["Small", "Medium", "Large"];
++    public static readonly string[] Fruits = ["Apple", "Banana", "Cherry"];
+     private readonly Stopwatch _age = Stopwatch.StartNew();
+ 
+     public int Pid { get; } = pid;
+@@ -19,6 +21,8 @@
+     public string Status { get; set; } = "Ready";
+     public bool WordWrap { get; set; }
+     public string SelectedTab { get; set; } = "General";
++    public string Size { get; set; } = "Small";
++    public string? Fruit { get; set; }
+     public bool CanPublish => _age.ElapsedMilliseconds >= 800;
+     public bool HasWindow => _age.ElapsedMilliseconds >= 100;
+ 
+@@ -54,6 +58,16 @@
+             page.Children.Add(new El("wrap", Role.Checkbox, "Word wrap", "wrap") { Checked = WordWrap });
+             page.Children.Add(new El("colorTile", Role.Other, "Color tile", "colorTile"));
+         }
++        else if (SelectedTab == "Widgets")
++        {
++            // A WPF ComboBox: its value is the selected item's text; its items are list items.
++            var size = new El("size", Role.Combobox, "Size", "size") { Value = Size };
++            foreach (var s in Sizes) size.Children.Add(new El("size/" + s, Role.Listitem, s, "") { Selected = s == Size });
++            page.Children.Add(size);
++            var fruits = new El("fruits", Role.List, "Fruits", "fruits");
++            foreach (var f in Fruits) fruits.Children.Add(new El("fruits/" + f, Role.Listitem, f, "") { Selected = f == Fruit });
++            page.Children.Add(fruits);
++        }
+         else if (SelectedTab == "Catalog")
+         {
+             var list = new El("catalog", Role.List, "Catalog", "catalog");
+diff -ruN -x bin -x obj -x out /home/user/pantomima/spikes/stack-bakeoff/driver-dotnet/src/Pantomima.Platform.Fake/FakePlatform.cs n-feature/driver-dotnet/src/Pantomima.Platform.Fake/FakePlatform.cs
+--- /home/user/pantomima/spikes/stack-bakeoff/driver-dotnet/src/Pantomima.Platform.Fake/FakePlatform.cs	2026-12-08 19:34:08.834056965 +0000
++++ n-feature/driver-dotnet/src/Pantomima.Platform.Fake/FakePlatform.cs	2026-12-08 19:54:24.657566713 +0000
+@@ -26,7 +26,7 @@
+ 
+     public IReadOnlyList<string> Capabilities { get; } =
+     [
+-        "hello", "app.launch", "app.attach", "app.close", "snapshot", "locator.count", "locator.click", "locator.fill",
++        "hello", "app.launch", "app.attach", "app.close", "snapshot", "locator.count", "locator.click", "locator.fill", "locator.select",
+         "locator.expect", "window.screenshot", "system.foreground", "driver.stats",
+     ];
+ 
+@@ -138,6 +138,26 @@
+         return new Delivered(Route.Value, new Proof(node, ProofField.Value, value));
+     }
+ 
++    public Delivered SelectOption(NodeId node, string optionName, TimeSpan budget)
++    {
++        var (app, el) = Resolve(node);
++        if (!el.Enabled) throw new PlatformException(PlatformFailure.NotActionable, $"{el.Name} is disabled");
++        if (el.Role is not (Role.Combobox or Role.List))
++            throw new PlatformException(PlatformFailure.NoRoute, $"{el.Role.WireName()} \"{el.Name}\" is not a combobox or list");
++        var item = el.Children.FirstOrDefault(c => string.Equals(c.Name, optionName, StringComparison.Ordinal))
++            ?? throw new PlatformException(PlatformFailure.NoSuchOption, $"{el.Role.WireName()} \"{el.Name}\" has no option \"{optionName}\"")
++            {
++                Options = el.Children.Select(c => c.Name).OfType<string>().ToList(),
++            };
++        if (el.Key == "size")
++        {
++            app.Size = optionName;
++            return new Delivered(Route.Select, new Proof(node, ProofField.Value, optionName));
++        }
++        app.Fruit = optionName;
++        return new Delivered(Route.Select, new Proof(new FakeNodeId(app.Pid, item.Key), ProofField.Selected, "true"));
++    }
++
+     public Png Screenshot(int pid, TimeSpan budget)
+     {
+         App(pid);
+diff -ruN -x bin -x obj -x out /home/user/pantomima/spikes/stack-bakeoff/driver-dotnet/src/Pantomima.Platform.MacOS/AxTreeReader.cs n-feature/driver-dotnet/src/Pantomima.Platform.MacOS/AxTreeReader.cs
+--- /home/user/pantomima/spikes/stack-bakeoff/driver-dotnet/src/Pantomima.Platform.MacOS/AxTreeReader.cs	2026-12-08 19:37:06.126047943 +0000
++++ n-feature/driver-dotnet/src/Pantomima.Platform.MacOS/AxTreeReader.cs	2026-12-08 19:52:43.786156630 +0000
+@@ -82,6 +82,14 @@
+             ?? throw new PlatformException(PlatformFailure.Gone, "the element is gone");
+     }
+ 
++    /// Reads one element and its subtree down to `spec.MaxDepth`.
++    public RawNode ReadSubtree(AxNodeId id, ReadSpec spec, TimeSpan budget)
++    {
++        var walk = new Walk(this, id.Pid, spec, Stopwatch.StartNew(), budget);
++        return walk.Read(id.Element.DangerousGetHandle(), 0, keep: id)
++            ?? throw new PlatformException(PlatformFailure.Gone, "the element is gone");
++    }
++
+     private sealed class Walk(AxTreeReader owner, int pid, ReadSpec spec, Stopwatch clock, TimeSpan budget)
+     {
+         private int _count;
+diff -ruN -x bin -x obj -x out /home/user/pantomima/spikes/stack-bakeoff/driver-dotnet/src/Pantomima.Platform.MacOS/MacPlatform.cs n-feature/driver-dotnet/src/Pantomima.Platform.MacOS/MacPlatform.cs
+--- /home/user/pantomima/spikes/stack-bakeoff/driver-dotnet/src/Pantomima.Platform.MacOS/MacPlatform.cs	2026-12-08 19:34:08.834245931 +0000
++++ n-feature/driver-dotnet/src/Pantomima.Platform.MacOS/MacPlatform.cs	2026-12-08 19:54:24.663801547 +0000
+@@ -20,7 +20,7 @@
+ 
+     public IReadOnlyList<string> Capabilities { get; } =
+     [
+-        "hello", "app.launch", "app.attach", "app.close", "snapshot", "locator.count", "locator.click", "locator.fill",
++        "hello", "app.launch", "app.attach", "app.close", "snapshot", "locator.count", "locator.click", "locator.fill", "locator.select",
+         "locator.expect", "window.screenshot", "system.foreground", "driver.stats",
+     ];
+ 
+@@ -214,6 +214,106 @@
+         return new Delivered(Route.Value, new Proof(node, ProofField.Value, value));
+     }
+ 
++    /// How long the press that opens a pop-up menu may block: AppKit runs the menu's tracking loop
++    /// inside the press, so the call only returns at the messaging timeout. The menu is open by then.
++    private static readonly TimeSpan MenuOpenTimeout = TimeSpan.FromMilliseconds(250);
++
++    /// AXPopUpButton: AXPress opens its menu, AXPress on the AXMenuItem named `optionName` picks it.
++    /// AXComboBox: AXValue is set (after checking the name against its list when it shows one).
++    /// AXList/AXTable/AXOutline: AXSelected is set on the row or item whose text is `optionName`.
++    /// No cursor movement, no activation. Never waits: a menu that has not opened yet is Busy.
++    public Delivered SelectOption(NodeId node, string optionName, TimeSpan budget)
++    {
++        SetTimeout(budget);
++        var id = Ax(node);
++        return id.AxRole switch
++        {
++            "AXPopUpButton" => SelectFromMenu(id, optionName, budget),
++            "AXComboBox" => SelectInComboBox(id, optionName, budget),
++            "AXList" or "AXTable" or "AXOutline" => SelectRow(id, optionName, budget),
++            _ => throw new PlatformException(PlatformFailure.NoRoute, $"{id.AxRole} is not an AXPopUpButton, AXComboBox, AXList, AXTable or AXOutline"),
++        };
++    }
++
++    private Delivered SelectFromMenu(AxNodeId id, string option, TimeSpan budget)
++    {
++        var spec = new ReadSpec(ReadField.Name | ReadField.Enabled, MaxDepth: 2); // button > AXMenu > AXMenuItem
++        var items = MenuItems(_reader.ReadSubtree(id, spec, budget));
++        if (items.Count == 0)
++        {
++            SetTimeout(budget < MenuOpenTimeout ? budget : MenuOpenTimeout);
++            Perform(id.Element.DangerousGetHandle(), AX.Press, "AXPress");
++            SetTimeout(budget);
++            items = MenuItems(_reader.ReadSubtree(id, spec, budget));
++            if (items.Count == 0) throw new PlatformException(PlatformFailure.Busy, "the pop-up menu has not opened yet");
++        }
++        var item = items.FirstOrDefault(i => string.Equals(i.Name, option, StringComparison.Ordinal));
++        if (item is null)
++        {
++            // Close the menu we may have opened before reporting.
++            foreach (var menu in Descendants(_reader.ReadSubtree(id, new ReadSpec(ReadField.None, MaxDepth: 1), budget)).Where(n => n.Role == Role.Menu))
++                _ = AX.AXUIElementPerformAction(Ax(menu.Id).Element.DangerousGetHandle(), AX.Cancel);
++            throw new PlatformException(PlatformFailure.NoSuchOption, $"the pop-up button has no item \"{option}\"")
++            {
++                Options = items.Select(i => i.Name!).ToList(),
++            };
++        }
++        if (item.Enabled == false) throw new PlatformException(PlatformFailure.NotActionable, $"the menu item \"{option}\" is disabled");
++        Perform(Ax(item.Id).Element.DangerousGetHandle(), AX.Press, "AXPress");
++        // A pop-up button's AXValue is the title of its selected item.
++        return new Delivered(Route.Select, new Proof(id, ProofField.Value, option));
++    }
++
++    private static List<RawNode> MenuItems(RawNode root) =>
++        Descendants(root).Where(n => n.Role == Role.Menuitem && !string.IsNullOrEmpty(n.Name)).ToList();
++
++    private Delivered SelectInComboBox(AxNodeId id, string option, TimeSpan budget)
++    {
++        var e = id.Element.DangerousGetHandle();
++        // An open combobox shows its list (AXScrollArea > AXList > rows): then the name is checked.
++        var tree = _reader.ReadSubtree(id, new ReadSpec(ReadField.Name, MaxDepth: 4), budget);
++        var names = Descendants(tree).Where(n => n.Role is Role.List or Role.Table).SelectMany(OptionsOf).Select(n => n.Name!).ToList();
++        if (names.Count > 0 && !names.Contains(option, StringComparer.Ordinal))
++            throw new PlatformException(PlatformFailure.NoSuchOption, $"the combobox has no item \"{option}\"") { Options = names };
++        if (!IsSettable(e, AX.Value)) throw new PlatformException(PlatformFailure.NotActionable, "the AXValue of this AXComboBox is not settable");
++        using var text = CF.String(option);
++        AxErrors.Check(AX.AXUIElementSetAttributeValue(e, AX.Value, text.DangerousGetHandle()), "set AXValue");
++        return new Delivered(Route.Select, new Proof(id, ProofField.Value, option));
++    }
++
++    private Delivered SelectRow(AxNodeId id, string option, TimeSpan budget)
++    {
++        // Rows are named by their first text (row > cell > text).
++        var options = OptionsOf(_reader.ReadSubtree(id, new ReadSpec(ReadField.Name, MaxDepth: 3), budget));
++        var row = options.FirstOrDefault(r => string.Equals(r.Name, option, StringComparison.Ordinal))
++            ?? throw new PlatformException(PlatformFailure.NoSuchOption, $"the {id.AxRole} has no row \"{option}\"")
++            {
++                Options = options.Select(r => r.Name!).ToList(),
++            };
++        var e = Ax(row.Id).Element.DangerousGetHandle();
++        if (!IsSettable(e, AX.Selected)) throw new PlatformException(PlatformFailure.NotActionable, $"the AXSelected of row \"{option}\" is not settable");
++        AxErrors.Check(AX.AXUIElementSetAttributeValue(e, AX.Selected, CF.True), "set AXSelected");
++        return new Delivered(Route.Select, new Proof(row.Id, ProofField.Selected, "true"));
++    }
++
++    /// The selectable children of a list or table: its rows or items, or else its named children.
++    private static List<RawNode> OptionsOf(RawNode list)
++    {
++        var rows = list.Children.Where(c => c.Role is Role.Row or Role.Listitem && !string.IsNullOrEmpty(c.Name)).ToList();
++        return rows.Count > 0 ? rows : list.Children.Where(c => !string.IsNullOrEmpty(c.Name) && c.Role is not Role.Scrollbar).ToList();
++    }
++
++    private static IEnumerable<RawNode> Descendants(RawNode root)
++    {
++        var stack = new Stack<RawNode>(root.Children.AsEnumerable().Reverse());
++        while (stack.Count > 0)
++        {
++            var n = stack.Pop();
++            yield return n;
++            for (var i = n.Children.Count - 1; i >= 0; i--) stack.Push(n.Children[i]);
++        }
++    }
++
+     private static void Perform(IntPtr element, IntPtr action, string name)
+     {
+         var code = AX.AXUIElementPerformAction(element, action);
+diff -ruN -x bin -x obj -x out /home/user/pantomima/spikes/stack-bakeoff/driver-dotnet/src/Pantomima.Platform.MacOS/Native/Accessibility.cs n-feature/driver-dotnet/src/Pantomima.Platform.MacOS/Native/Accessibility.cs
+--- /home/user/pantomima/spikes/stack-bakeoff/driver-dotnet/src/Pantomima.Platform.MacOS/Native/Accessibility.cs	2026-12-08 19:08:30.118031511 +0000
++++ n-feature/driver-dotnet/src/Pantomima.Platform.MacOS/Native/Accessibility.cs	2026-12-08 19:52:43.785739343 +0000
+@@ -85,4 +85,5 @@
+     internal static readonly IntPtr Press = CF.Constant("AXPress");
+     internal static readonly IntPtr Pick = CF.Constant("AXPick");
+     internal static readonly IntPtr Raise = CF.Constant("AXRaise");
++    internal static readonly IntPtr Cancel = CF.Constant("AXCancel");
+ }
+diff -ruN -x bin -x obj -x out /home/user/pantomima/spikes/stack-bakeoff/driver-dotnet/src/Pantomima.Platform.Windows/Uia.cs n-feature/driver-dotnet/src/Pantomima.Platform.Windows/Uia.cs
+--- /home/user/pantomima/spikes/stack-bakeoff/driver-dotnet/src/Pantomima.Platform.Windows/Uia.cs	2026-12-08 19:13:57.506757232 +0000
++++ n-feature/driver-dotnet/src/Pantomima.Platform.Windows/Uia.cs	2026-12-08 19:51:43.720771417 +0000
+@@ -30,6 +30,11 @@
+     public const int ExpandCollapsePattern = 10005;
+     public const int SelectionItemPattern = 10010;
+     public const int TogglePattern = 10015;
++    public const int ItemContainerPattern = 10019;
++    public const int VirtualizedItemPattern = 10020;
++
++    public const int IsItemContainerPatternAvailable = 30108;
++    public const int IsVirtualizedItemPatternAvailable = 30109;
+ 
+     public const int UIA_E_ELEMENTNOTENABLED = unchecked((int)0x80040200);
+     public const int UIA_E_ELEMENTNOTAVAILABLE = unchecked((int)0x80040201);
+diff -ruN -x bin -x obj -x out /home/user/pantomima/spikes/stack-bakeoff/driver-dotnet/src/Pantomima.Platform.Windows/UiaRoles.cs n-feature/driver-dotnet/src/Pantomima.Platform.Windows/UiaRoles.cs
+--- /home/user/pantomima/spikes/stack-bakeoff/driver-dotnet/src/Pantomima.Platform.Windows/UiaRoles.cs	2026-12-08 19:12:45.121805684 +0000
++++ n-feature/driver-dotnet/src/Pantomima.Platform.Windows/UiaRoles.cs	2026-12-08 19:52:03.817835909 +0000
+@@ -37,6 +37,14 @@
+     };
+ 
+     public const int Text = 50020;
++    public const int ComboBox = 50003;
++    public const int ListItem = 50007;
++    public const int List = 50008;
++    public const int Tree = 50023;
++    public const int TreeItem = 50024;
++    public const int DataGrid = 50028;
++    public const int DataItem = 50029;
++    public const int Table = 50036;
+ 
+     public static Role Map(int controlType) => ByControlType.TryGetValue(controlType, out var r) ? r : Role.Other;
+ }
+diff -ruN -x bin -x obj -x out /home/user/pantomima/spikes/stack-bakeoff/driver-dotnet/src/Pantomima.Platform.Windows/WindowsPlatform.cs n-feature/driver-dotnet/src/Pantomima.Platform.Windows/WindowsPlatform.cs
+--- /home/user/pantomima/spikes/stack-bakeoff/driver-dotnet/src/Pantomima.Platform.Windows/WindowsPlatform.cs	2026-12-08 19:34:28.408614389 +0000
++++ n-feature/driver-dotnet/src/Pantomima.Platform.Windows/WindowsPlatform.cs	2026-12-08 19:54:39.682829286 +0000
+@@ -21,6 +21,9 @@
+     private readonly ConcurrentDictionary<int, Process> _children = new();
+     private IUIAutomationCacheRequest? _clickProbe;
+     private IUIAutomationCacheRequest? _fillProbe;
++    private IUIAutomationCacheRequest? _selectProbe;
++    private IUIAutomationCacheRequest? _itemNames;
++    private IUIAutomationCondition? _items;
+ 
+     public WindowsPlatform()
+     {
+@@ -43,7 +46,7 @@
+ 
+     public IReadOnlyList<string> Capabilities { get; } =
+     [
+-        "hello", "app.launch", "app.attach", "app.close", "snapshot", "locator.count", "locator.click", "locator.fill",
++        "hello", "app.launch", "app.attach", "app.close", "snapshot", "locator.count", "locator.click", "locator.fill", "locator.select",
+         "locator.expect", "window.screenshot", "system.foreground", "driver.stats",
+     ];
+ 
+@@ -345,6 +348,89 @@
+         return new Delivered(Route.Value, new Proof(node, ProofField.Value, value));
+     }
+ 
++    /// Combobox: expand if collapsed, find the item named `optionName`, SelectionItem.Select it,
++    /// collapse. List (or tree, grid): select the item directly. Patterns only, so no cursor
++    /// movement and no focus change. Never waits: items that are not there yet are Busy.
++    public Delivered SelectOption(NodeId node, string optionName, TimeSpan budget)
++    {
++        SetTimeouts(budget);
++        var id = Node(node);
++        var isComboBox = id.ControlType == UiaRoles.ComboBox;
++        if (!isComboBox && id.ControlType is not (UiaRoles.List or UiaRoles.Tree or UiaRoles.DataGrid or UiaRoles.Table))
++            throw new PlatformException(PlatformFailure.NoRoute, $"control type {id.ControlType} is not a combobox, list, tree or grid");
++        _selectProbe ??= Probe(Ids.IsExpandCollapsePatternAvailable, Ids.ExpandCollapseState, Ids.IsValuePatternAvailable, Ids.IsItemContainerPatternAvailable);
++        var e = Uia.Call("BuildUpdatedCache", () => id.Element.BuildUpdatedCache(_selectProbe));
++
++        IUIAutomationExpandCollapsePattern? expander = null;
++        if (isComboBox && Cached<bool>(e, Ids.IsExpandCollapsePatternAvailable) == true)
++        {
++            expander = Pattern<IUIAutomationExpandCollapsePattern>(e, Ids.ExpandCollapsePattern);
++            // A WPF ComboBox generates its item containers when its drop-down first opens.
++            if (Cached<int>(e, Ids.ExpandCollapseState) == 0) Uia.Call("Expand", expander.Expand);
++        }
++        try
++        {
++            var (item, names) = FindItem(e, optionName);
++            if (item is null && Cached<bool>(e, Ids.IsItemContainerPatternAvailable) == true) item = FindVirtualizedItem(e, optionName);
++            if (item is null)
++            {
++                if (names.Count == 0)
++                    throw new PlatformException(PlatformFailure.Busy, $"control type {id.ControlType} shows no items yet");
++                throw new PlatformException(PlatformFailure.NoSuchOption, $"there is no option \"{optionName}\"") { Options = names };
++            }
++            Uia.Call("Select", () => Pattern<IUIAutomationSelectionItemPattern>(item, Ids.SelectionItemPattern).Select());
++            // The combobox's value is the selected item's text; without a Value pattern, the item's
++            // IsSelected is the proof.
++            var proof = isComboBox && Cached<bool>(e, Ids.IsValuePatternAvailable) == true
++                ? new Proof(node, ProofField.Value, optionName)
++                : new Proof(new UiaNodeId(id.Pid, item, UiaRoles.ListItem), ProofField.Selected, "true");
++            return new Delivered(Route.Select, proof);
++        }
++        finally
++        {
++            if (expander is not null)
++            {
++                try { Uia.Call("Collapse", expander.Collapse); }
++                catch (PlatformException) { /* best effort: the selection already happened, or the error above matters more */ }
++            }
++        }
++    }
++
++    /// The realized items under `container` in one cross-process call: the one named `option`, and
++    /// every item's name.
++    private (IUIAutomationElement? Item, List<string> Names) FindItem(IUIAutomationElement container, string option)
++    {
++        _items ??= _uia.CreateOrCondition(
++            _uia.CreatePropertyCondition(Ids.ControlType, UiaRoles.ListItem),
++            _uia.CreateOrCondition(
++                _uia.CreatePropertyCondition(Ids.ControlType, UiaRoles.DataItem),
++                _uia.CreatePropertyCondition(Ids.ControlType, UiaRoles.TreeItem)));
++        _itemNames ??= Probe(Ids.Name);
++        var found = Uia.Call("FindAllBuildCache", () => container.FindAllBuildCache(TreeScope.TreeScope_Descendants, _items, _itemNames));
++        var names = new List<string>();
++        IUIAutomationElement? match = null;
++        for (var i = 0; i < (found?.Length ?? 0); i++)
++        {
++            var item = found!.GetElement(i);
++            var name = CachedRef<string>(item, Ids.Name) ?? "";
++            names.Add(name);
++            if (match is null && string.Equals(name, option, StringComparison.Ordinal)) match = item;
++        }
++        return (match, names);
++    }
++
++    /// A virtualized list (WPF VirtualizingStackPanel) realizes only the visible items:
++    /// ItemContainer.FindItemByProperty finds the others, VirtualizedItem.Realize makes them real.
++    private static IUIAutomationElement? FindVirtualizedItem(IUIAutomationElement container, string option)
++    {
++        var items = Pattern<IUIAutomationItemContainerPattern>(container, Ids.ItemContainerPattern);
++        var item = Uia.Call("FindItemByProperty", () => items.FindItemByProperty(null!, Ids.Name, option));
++        if (item is null) return null;
++        if (Uia.Call("GetCurrentPattern", () => item.GetCurrentPattern(Ids.VirtualizedItemPattern)) is IUIAutomationVirtualizedItemPattern v)
++            Uia.Call("Realize", v.Realize);
++        return item;
++    }
++
+     private static T Pattern<T>(IUIAutomationElement e, int patternId) where T : class =>
+         Uia.Call("GetCurrentPattern", () => e.GetCurrentPattern(patternId)) as T
+         ?? throw new PlatformException(PlatformFailure.NoRoute, $"pattern {patternId} is not available");
+diff -ruN -x bin -x obj -x out /home/user/pantomima/spikes/stack-bakeoff/driver-dotnet/src/Pantomima.Ports/IPlatform.cs n-feature/driver-dotnet/src/Pantomima.Ports/IPlatform.cs
+--- /home/user/pantomima/spikes/stack-bakeoff/driver-dotnet/src/Pantomima.Ports/IPlatform.cs	2026-12-08 18:59:45.113242311 +0000
++++ n-feature/driver-dotnet/src/Pantomima.Ports/IPlatform.cs	2026-12-08 19:53:57.065456797 +0000
+@@ -43,6 +43,12 @@
+     /// Sets the element's value through its value route.
+     Delivered Fill(NodeId node, string value, TimeSpan budget);
+ 
++    /// Picks the option named exactly `optionName` of a combobox or list (route Select). Opens and closes
++    /// a combobox's popup itself; never moves the cursor or changes focus. An option that does not
++    /// exist is <see cref="PlatformFailure.NoSuchOption"/> with the available names; options that
++    /// are not there yet (a popup that has not filled) are Busy, so the engine retries.
++    Delivered SelectOption(NodeId node, string optionName, TimeSpan budget);
++
+     /// The app's frontmost window, captured without bringing it forward.
+     Png Screenshot(int pid, TimeSpan budget);
+ 
+diff -ruN -x bin -x obj -x out /home/user/pantomima/spikes/stack-bakeoff/driver-dotnet/src/Pantomima.Ports/PlatformException.cs n-feature/driver-dotnet/src/Pantomima.Ports/PlatformException.cs
+--- /home/user/pantomima/spikes/stack-bakeoff/driver-dotnet/src/Pantomima.Ports/PlatformException.cs	2026-12-08 18:59:45.115332467 +0000
++++ n-feature/driver-dotnet/src/Pantomima.Ports/PlatformException.cs	2026-12-08 19:50:52.830354132 +0000
+@@ -20,6 +20,9 @@
+     /// The platform cannot do this at all (missing permission, unsupported OS feature).
+     Unsupported,
+ 
++    /// The combobox or list has no option with the asked name (`PlatformException.Options` lists them).
++    NoSuchOption,
++
+     /// Anything else the OS reported.
+     Other,
+ }
+@@ -41,4 +44,7 @@
+ 
+     public PlatformFailure Failure { get; }
+     public string? Hint { get; }
++
++    /// For <see cref="PlatformFailure.NoSuchOption"/>: the option names the element offers.
++    public IReadOnlyList<string>? Options { get; init; }
+ }
+diff -ruN -x bin -x obj -x out /home/user/pantomima/spikes/stack-bakeoff/driver-dotnet/src/Pantomima.Rpc/Methods.cs n-feature/driver-dotnet/src/Pantomima.Rpc/Methods.cs
+--- /home/user/pantomima/spikes/stack-bakeoff/driver-dotnet/src/Pantomima.Rpc/Methods.cs	2026-12-08 19:04:39.039471192 +0000
++++ n-feature/driver-dotnet/src/Pantomima.Rpc/Methods.cs	2026-12-08 19:53:57.186470858 +0000
+@@ -30,6 +30,7 @@
+         ["locator.count"] = (a, p) => Reply.Of(a.Count(p.String("appId"), p.Selector()), J.CountResult),
+         ["locator.click"] = (a, p) => Reply.Of(a.Click(p.String("appId"), p.Selector(), p.OptionalInt("timeoutMs")), J.ActionResult),
+         ["locator.fill"] = (a, p) => Reply.Of(a.Fill(p.String("appId"), p.Selector(), p.String("value"), p.OptionalInt("timeoutMs")), J.ActionResult),
++        ["locator.select"] = (a, p) => Reply.Of(a.SelectOption(p.String("appId"), p.Selector(), p.String("option"), p.OptionalInt("timeoutMs")), J.ActionResult),
+         ["locator.expect"] = (a, p) => Reply.Of(
+             a.Expect(p.String("appId"), p.Selector(), p.Condition(), p.OptionalString("expected"), p.OptionalInt("timeoutMs")), J.ExpectResult),
+         ["window.screenshot"] = (a, p) => Reply.Of(a.Screenshot(p.String("appId")), J.ScreenshotResult),
+diff -ruN -x bin -x obj -x out /home/user/pantomima/spikes/stack-bakeoff/driver-dotnet/tests/Pantomima.Driver.Tests/McpSmokeTests.cs n-feature/driver-dotnet/tests/Pantomima.Driver.Tests/McpSmokeTests.cs
+--- /home/user/pantomima/spikes/stack-bakeoff/driver-dotnet/tests/Pantomima.Driver.Tests/McpSmokeTests.cs	2026-12-08 19:16:51.127430649 +0000
++++ n-feature/driver-dotnet/tests/Pantomima.Driver.Tests/McpSmokeTests.cs	2026-12-08 19:54:24.685404091 +0000
+@@ -33,11 +33,30 @@
+     }
+ 
+     [Test]
+-    public async Task Lists_the_five_tools()
++    public async Task Lists_the_tools()
+     {
+         await using var c = await ConnectAsync();
+         var tools = await c.ListToolsAsync();
+-        Assert.That(tools.Select(t => t.Name), Is.EquivalentTo(new[] { "launch", "snapshot", "click", "fill", "screenshot" }));
++        Assert.That(tools.Select(t => t.Name), Is.EquivalentTo(new[] { "launch", "snapshot", "click", "fill", "select", "screenshot" }));
++    }
++
++    [Test]
++    public async Task Select_by_ref()
++    {
++        await using var c = await ConnectAsync();
++        var appId = Regex.Match(Text(await CallAsync(c, "launch", new { path = DriverProcess.FakeApp })), @"appId=(\S+)").Groups[1].Value;
++        var snap = Text(await CallAsync(c, "snapshot", new { appId }));
++        Assert.That(Text(await CallAsync(c, "click", new { appId, @ref = RefOf(snap, "widgetsTab") })), Is.EqualTo("route=select effect=confirmed"));
++        snap = Text(await CallAsync(c, "snapshot", new { appId }));
++
++        var size = Text(await CallAsync(c, "select", new { appId, @ref = RefOf(snap, "size"), option = "Medium" }));
++        Assert.That(size, Is.EqualTo("route=select effect=confirmed"));
++        var fruit = Text(await CallAsync(c, "select", new { appId, @ref = RefOf(snap, "fruits"), option = "Cherry" }));
++        Assert.That(fruit, Is.EqualTo("route=select effect=confirmed"));
++
++        var unknown = await CallAsync(c, "select", new { appId, @ref = RefOf(snap, "fruits"), option = "Durian" });
++        Assert.That(unknown.IsError, Is.True);
++        Assert.That(Text(unknown), Does.StartWith("no_such_option:").And.EndWith("(options: Apple, Banana, Cherry)"));
+     }
+ 
+     [Test]
+diff -ruN -x bin -x obj -x out /home/user/pantomima/spikes/stack-bakeoff/driver-dotnet/tests/Pantomima.Driver.Tests/RpcSmokeTests.cs n-feature/driver-dotnet/tests/Pantomima.Driver.Tests/RpcSmokeTests.cs
+--- /home/user/pantomima/spikes/stack-bakeoff/driver-dotnet/tests/Pantomima.Driver.Tests/RpcSmokeTests.cs	2026-12-08 19:17:09.224259622 +0000
++++ n-feature/driver-dotnet/tests/Pantomima.Driver.Tests/RpcSmokeTests.cs	2026-12-08 19:54:24.685002639 +0000
+@@ -100,6 +100,46 @@
+     }
+ 
+     [Test]
++    public async Task Select_picks_options_in_the_combobox_and_the_list()
++    {
++        await using var d = DriverProcess.Start();
++        var hello = await d.ResultAsync("hello");
++        Assert.That(hello["capabilities"]!.AsArray().Select(c => c!.GetValue<string>()), Does.Contain("locator.select"));
++        var appId = (await d.ResultAsync("app.launch", new JsonObject { ["path"] = DriverProcess.FakeApp }))["appId"]!.GetValue<string>();
++        JsonObject P(string testId, string option, int? timeoutMs = null)
++        {
++            var p = new JsonObject { ["appId"] = appId, ["selector"] = Sel(testId), ["option"] = option };
++            if (timeoutMs is { } t) p["timeoutMs"] = t;
++            return p;
++        }
++
++        await d.ResultAsync("locator.click", new JsonObject { ["appId"] = appId, ["selector"] = Sel("widgetsTab") });
++        var size = await d.ResultAsync("locator.select", P("size", "Large"));
++        Assert.That(size.ToJsonString(), Is.EqualTo("""{"route":"select","effect":"confirmed"}"""));
++        await d.ResultAsync("locator.expect", new JsonObject { ["appId"] = appId, ["selector"] = Sel("size"), ["condition"] = "text", ["expected"] = "Large" });
++        var fruit = await d.ResultAsync("locator.select", P("fruits", "Banana"));
++        Assert.That(fruit.ToJsonString(), Is.EqualTo("""{"route":"select","effect":"confirmed"}"""));
++
++        var unknown = await d.CallAsync("locator.select", P("size", "Huge"));
++        Assert.That(unknown["error"]!["code"]!.GetValue<int>(), Is.EqualTo(-32000));
++        Assert.That(unknown["error"]!["data"]!["kind"]!.GetValue<string>(), Is.EqualTo("no_such_option"));
++        Assert.That(unknown["error"]!["data"]!["options"]!.AsArray().Select(o => o!.GetValue<string>()), Is.EqualTo(new[] { "Small", "Medium", "Large" }));
++
++        var strict = await d.CallAsync("locator.select", new JsonObject { ["appId"] = appId, ["selector"] = new JsonObject { ["role"] = "listitem" }, ["option"] = "x" });
++        Assert.That(strict["error"]!["data"]!["kind"]!.GetValue<string>(), Is.EqualTo("strict"));
++
++        var noRoute = await d.CallAsync("locator.select", P("widgetsTab", "x"));
++        Assert.That(noRoute["error"]!["data"]!["kind"]!.GetValue<string>(), Is.EqualTo("no_semantic_route"));
++
++        var missing = await d.CallAsync("locator.select", new JsonObject { ["appId"] = appId, ["selector"] = Sel("size") });
++        Assert.That(missing["error"]!["code"]!.GetValue<int>(), Is.EqualTo(-32602));
++
++        var timeout = await d.CallAsync("locator.select", P("nope", "Large", 300));
++        Assert.That(timeout["error"]!["data"]!["kind"]!.GetValue<string>(), Is.EqualTo("timeout"));
++        await d.ResultAsync("app.close", new JsonObject { ["appId"] = appId });
++    }
++
++    [Test]
+     public async Task Closing_stdin_closes_launched_apps_and_exits_0()
+     {
+         var d = DriverProcess.Start();
+diff -ruN -x bin -x obj -x out /home/user/pantomima/spikes/stack-bakeoff/driver-dotnet/tests/Pantomima.Engine.Tests/Fakes.cs n-feature/driver-dotnet/tests/Pantomima.Engine.Tests/Fakes.cs
+--- /home/user/pantomima/spikes/stack-bakeoff/driver-dotnet/tests/Pantomima.Engine.Tests/Fakes.cs	2026-12-08 19:02:28.725747839 +0000
++++ n-feature/driver-dotnet/tests/Pantomima.Engine.Tests/Fakes.cs	2026-12-08 19:54:24.656611414 +0000
+@@ -142,6 +142,29 @@
+         return new Delivered(Route.Value, new Proof(node, ProofField.Value, value));
+     }
+ 
++    /// Combobox: sets its value (proof: value). List: selects the item (proof: the item is selected).
++    public Delivered SelectOption(NodeId node, string optionName, TimeSpan budget)
++    {
++        var e = ((FakeId)node).Element;
++        if (e.Gone) throw new PlatformException(PlatformFailure.Gone, "gone");
++        if (e.Role is not (Role.Combobox or Role.List)) throw new PlatformException(PlatformFailure.NoRoute, "not a combobox or list");
++        var item = e.Children.FirstOrDefault(c => !c.Gone && c.Name == optionName)
++            ?? throw new PlatformException(PlatformFailure.NoSuchOption, $"no option {optionName}")
++            {
++                Options = e.Children.Where(c => !c.Gone).Select(c => c.Name).OfType<string>().ToList(),
++            };
++        if (SelectTakesEffect) foreach (var c in e.Children) c.Selected = c == item;
++        if (e.Role == Role.Combobox)
++        {
++            if (SelectTakesEffect) e.Value = optionName;
++            return new Delivered(Route.Select, new Proof(node, ProofField.Value, optionName));
++        }
++        return new Delivered(Route.Select, new Proof(new FakeId(item), ProofField.Selected, "true"));
++    }
++
++    /// False: Select is delivered but the app ignores it (the proof never holds).
++    public bool SelectTakesEffect { get; set; } = true;
++
+     public Png Screenshot(int pid, TimeSpan budget) => new(PngEncoder.EncodeRgba(new byte[4 * 2 * 2], 2, 2), 2, 2);
+ 
+     public ForegroundInfo Foreground() => new(Pid, "Main", 10, 20);
+diff -ruN -x bin -x obj -x out /home/user/pantomima/spikes/stack-bakeoff/driver-dotnet/tests/Pantomima.Engine.Tests/SelectTests.cs n-feature/driver-dotnet/tests/Pantomima.Engine.Tests/SelectTests.cs
+--- /home/user/pantomima/spikes/stack-bakeoff/driver-dotnet/tests/Pantomima.Engine.Tests/SelectTests.cs	1970-01-01 00:00:00.000000000 +0000
++++ n-feature/driver-dotnet/tests/Pantomima.Engine.Tests/SelectTests.cs	2026-12-08 19:53:50.642811803 +0000
+@@ -0,0 +1,119 @@
++using Pantomima.Model;
++using Pantomima.Ports;
++
++namespace Pantomima.Engine.Tests;
++
++/// `locator.select`: the same waiting and strictness as click, an option-name check, a proof.
++public sealed class SelectTests
++{
++    private FakeClock _clock = null!;
++    private FakePlatform _platform = null!;
++    private Automation _engine = null!;
++    private string _app = "";
++    private FakeElement _size = null!, _fruits = null!;
++
++    private static FakeElement[] Items(params string[] names) => names.Select(n => new FakeElement(Role.Listitem, n)).ToArray();
++
++    [SetUp]
++    public void SetUp()
++    {
++        _clock = new FakeClock();
++        _platform = new FakePlatform(_clock);
++        _size = new FakeElement(Role.Combobox, "Size", "size") { Value = "Small" }.Add(Items("Small", "Medium", "Large"));
++        _fruits = new FakeElement(Role.List, "Fruits", "fruits").Add(Items("Apple", "Banana", "Cherry"));
++        _platform.Window = new FakeElement(Role.Window, "Pantomima Test App").Add(_size, _fruits);
++        _engine = new Automation(_platform, _clock);
++        _app = _engine.Launch("fixture", [], null).AppId;
++    }
++
++    private static DriverException Fails(Action a) => Assert.Throws<DriverException>(() => a())!;
++
++    [Test]
++    public void Select_in_a_combobox_is_confirmed_by_its_value()
++    {
++        var r = _engine.SelectOption(_app, new Selector(TestId: "size"), "Large", 5000);
++        Assert.That(r, Is.EqualTo(new ActionResult(Route.Select, Effect.Confirmed)));
++        Assert.That(_size.Value, Is.EqualTo("Large"));
++        Assert.That(_clock.Sleeps, Is.Zero);
++    }
++
++    [Test]
++    public void Select_in_a_list_is_confirmed_by_the_selected_item()
++    {
++        var r = _engine.SelectOption(_app, new Selector(TestId: "fruits"), "Banana", 5000);
++        Assert.That(r, Is.EqualTo(new ActionResult(Route.Select, Effect.Confirmed)));
++        Assert.That(_fruits.Children.Single(c => c.Selected).Name, Is.EqualTo("Banana"));
++        Assert.That(_platform.Reads[^1].Has(ReadField.Enabled), Is.True, "the target is read with actionability, as for click");
++    }
++
++    [Test]
++    public void Select_of_an_unknown_option_fails_at_once_with_the_available_options()
++    {
++        var e = Fails(() => _engine.SelectOption(_app, new Selector(TestId: "size"), "Huge", 5000));
++        Assert.That(e.Kind, Is.EqualTo(ErrorKind.NoSuchOption));
++        Assert.That(e.Options, Is.EqualTo(new[] { "Small", "Medium", "Large" }));
++        Assert.That(e.ToData().Options, Is.EqualTo(new[] { "Small", "Medium", "Large" }));
++        Assert.That(_clock.Sleeps, Is.Zero, "an unknown option is not waited for");
++        Assert.That(_size.Value, Is.EqualTo("Small"));
++    }
++
++    [Test]
++    public void Select_option_names_are_exact()
++    {
++        var e = Fails(() => _engine.SelectOption(_app, new Selector(TestId: "size"), "large", 5000));
++        Assert.That(e.Kind, Is.EqualTo(ErrorKind.NoSuchOption));
++    }
++
++    [Test]
++    public void Select_strict_with_two_matches_fails_at_once_with_candidates()
++    {
++        _platform.Window.Add(new FakeElement(Role.Combobox, "Color", "color").Add(Items("Red")));
++        var e = Fails(() => _engine.SelectOption(_app, new Selector(Role: Role.Combobox), "Large", 5000));
++        Assert.That(e.Kind, Is.EqualTo(ErrorKind.Strict));
++        Assert.That(e.Candidates!.Select(c => c.TestId), Is.EqualTo(new[] { "size", "color" }));
++        Assert.That(_clock.Sleeps, Is.Zero, "no waiting on a strict violation");
++        Assert.That(_size.Value, Is.EqualTo("Small"), "nothing was selected");
++    }
++
++    [Test]
++    public void Select_waits_for_a_disabled_combobox_to_become_enabled()
++    {
++        _size.Enabled = false;
++        _platform.BeforeRead = now => { if (now >= TimeSpan.FromSeconds(100.3)) _size.Enabled = true; };
++        var t0 = _clock.Now;
++        var r = _engine.SelectOption(_app, new Selector(TestId: "size"), "Medium", 2000);
++        Assert.That(r.Effect, Is.EqualTo(Effect.Confirmed));
++        Assert.That(_clock.Now - t0, Is.GreaterThanOrEqualTo(TimeSpan.FromMilliseconds(300)).And.LessThan(TimeSpan.FromMilliseconds(2000)));
++    }
++
++    [Test]
++    public void Select_times_out_when_nothing_matches()
++    {
++        var t0 = _clock.Now;
++        var e = Fails(() => _engine.SelectOption(_app, new Selector(TestId: "nope"), "Large", 1000));
++        Assert.That(e.Kind, Is.EqualTo(ErrorKind.Timeout));
++        Assert.That(_clock.Now - t0, Is.GreaterThanOrEqualTo(TimeSpan.FromMilliseconds(1000)).And.LessThan(TimeSpan.FromMilliseconds(1500)));
++    }
++
++    [Test]
++    public void Select_that_does_not_take_effect_is_unverified_after_the_effect_window()
++    {
++        _platform.SelectTakesEffect = false;
++        var t0 = _clock.Now;
++        var r = _engine.SelectOption(_app, new Selector(TestId: "size"), "Large", 5000);
++        Assert.That(r, Is.EqualTo(new ActionResult(Route.Select, Effect.Unverified)));
++        Assert.That(_clock.Now - t0, Is.GreaterThanOrEqualTo(TimeSpan.FromMilliseconds(1000)).And.LessThan(TimeSpan.FromMilliseconds(1200)));
++    }
++
++    [Test]
++    public void Select_by_ref_uses_the_latest_snapshot()
++    {
++        var snap = _engine.Snapshot(_app);
++        var fruitsRef = snap.Tree.Children[0].Children.Single(n => n.TestId == "fruits").Ref;
++        var r = _engine.SelectOptionRef(_app, fruitsRef, "Cherry");
++        Assert.That(r, Is.EqualTo(new ActionResult(Route.Select, Effect.Confirmed)));
++        var e = Fails(() => _engine.SelectOptionRef(_app, fruitsRef, "Durian"));
++        Assert.That(e.Kind, Is.EqualTo(ErrorKind.NoSuchOption));
++        Assert.That(e.Options, Has.Count.EqualTo(3));
++    }
++}

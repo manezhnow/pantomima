@@ -1,0 +1,30 @@
+diff -ruN -x bin -x obj -x out /home/user/pantomima/spikes/stack-bakeoff/driver-dotnet/src/Pantomima.Engine/Decisions.cs n-bug/driver-dotnet/src/Pantomima.Engine/Decisions.cs
+--- /home/user/pantomima/spikes/stack-bakeoff/driver-dotnet/src/Pantomima.Engine/Decisions.cs	2026-12-08 19:01:01.292263492 +0000
++++ n-bug/driver-dotnet/src/Pantomima.Engine/Decisions.cs	2026-12-08 19:49:10.737320075 +0000
+@@ -134,7 +134,7 @@
+             Condition.Enabled => IsEnabled(n)
+                 ? new ExpectDecision.Pass()
+                 : new ExpectDecision.Wait(Observe(matches, "the match is disabled")),
+-            Condition.Text => n.Name == expected || n.Value == expected
++            Condition.Text => string.Equals(n.Name, expected, StringComparison.Ordinal) || string.Equals(n.Value, expected, StringComparison.Ordinal)
+                 ? new ExpectDecision.Pass()
+                 : new ExpectDecision.Wait(Observe(matches, $"text is \"{n.Value ?? n.Name}\", expected \"{expected}\"")),
+             _ => throw new ArgumentOutOfRangeException(nameof(condition)),
+diff -ruN -x bin -x obj -x out /home/user/pantomima/spikes/stack-bakeoff/driver-dotnet/tests/Pantomima.Engine.Tests/DecisionsTests.cs n-bug/driver-dotnet/tests/Pantomima.Engine.Tests/DecisionsTests.cs
+--- /home/user/pantomima/spikes/stack-bakeoff/driver-dotnet/tests/Pantomima.Engine.Tests/DecisionsTests.cs	2026-12-08 19:03:33.380063268 +0000
++++ n-bug/driver-dotnet/tests/Pantomima.Engine.Tests/DecisionsTests.cs	2026-12-08 19:49:01.241166910 +0000
+@@ -124,7 +124,13 @@
+     {
+         Assert.That(Decisions.DecideExpect(Condition.Text, "Saved: x", [N(Role.Text, "Saved: x")]), Is.TypeOf<ExpectDecision.Pass>());
+         Assert.That(Decisions.DecideExpect(Condition.Text, "Saved: x", [N(Role.Text, value: "Saved: x")]), Is.TypeOf<ExpectDecision.Pass>());
+-        Assert.That(Decisions.DecideExpect(Condition.Text, "Saved", [N(Role.Text, "Saved: x")]), Is.TypeOf<ExpectDecision.Wait>(), "equality, not substring");
++    }
++
++    [Test]
++    public void Expect_text_is_exact_not_a_prefix()
++    {
++        Assert.That(Decisions.DecideExpect(Condition.Text, "Saved: a", [N(Role.Text, "Saved: abc")]), Is.TypeOf<ExpectDecision.Wait>());
++        Assert.That(Decisions.DecideExpect(Condition.Text, "Saved: a", [N(Role.Text, value: "Saved: abc")]), Is.TypeOf<ExpectDecision.Wait>());
+     }
+ 
+     [Test]

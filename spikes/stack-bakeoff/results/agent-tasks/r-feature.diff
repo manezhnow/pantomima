@@ -1,0 +1,1059 @@
+diff -ruN -x target -x Cargo.lock /home/user/pantomima/spikes/stack-bakeoff/driver-rust/NOTES.md r-feature/driver-rust/NOTES.md
+--- /home/user/pantomima/spikes/stack-bakeoff/driver-rust/NOTES.md	2026-12-08 19:28:31.405117215 +0000
++++ r-feature/driver-rust/NOTES.md	2026-12-08 19:55:46.771157443 +0000
+@@ -68,6 +68,29 @@
+   (the ref is a concrete element; the engine reports `not_actionable` instead).
+ - `windows` crate pinned to 0.62 (API known to work; newer majors exist).
+ 
++## `locator.select` (added after the spike, not in SPEC §3)
++
++`locator.select { appId, selector, option, timeoutMs? } -> { route: "select", effect }`; MCP tool
++`select { appId, ref, option }`; listed in `hello.capabilities` on every platform.
++
++- Waiting and strictness are `locator.click`'s (same `act_on` loop). Proof: `Proof::Choice(option)`, read
++  through `StateKind::Choice` (UIA: SelectionPattern's first selected item name, else ValuePattern;
++  AX: AXValue, else the text of the first AXSelectedRows/AXSelectedChildren item).
++- Unknown option: `no_such_option` with `data.options` (fails at once, no waiting). MCP text appends
++  `(options: a, b)`.
++- New port error `NotReady`: a dropdown that was just expanded/opened but has no items yet. The adapter
++  does not wait; the engine re-reads and calls `act` again within the deadline (by selector and by ref).
++  At the deadline it is `timeout`, and the dropdown may be left open.
++- Windows: ExpandCollapse (if collapsed) → `FindAllBuildCache` of control-view children with
++  SelectionItemPattern available → `Select()` → `Collapse()` (always, when the element has the pattern,
++  also on the no_such_option path). Virtualized lists only offer realized items (no ItemContainerPattern).
++- macOS: AXPopUpButton/AXMenuButton: reuse an open AXMenu child, else AXPress (CannotComplete accepted),
++  AXPress the AXMenuItem by AXTitle; unknown → AXCancel on the menu. AXComboBox: set AXValue (the item list
++  is not in the AX tree, so an unknown option cannot be detected there). AXList/AXTable/AXOutline:
++  AXRows (else AXChildren), item text = title/description/value or cell texts, set AXSelected.
++- Fake fixture: `size` combobox (Small/Medium/Large, value = current) and `fruits` list (Apple, Banana,
++  Cherry) on the General tab.
++
+ ## Architecture check (SPEC §2)
+ 
+ `cargo run -p check-arch` reads `cargo metadata --no-deps --offline` plus source text (comments stripped).
+diff -ruN -x target -x Cargo.lock /home/user/pantomima/spikes/stack-bakeoff/driver-rust/crates/driver/tests/smoke.rs r-feature/driver-rust/crates/driver/tests/smoke.rs
+--- /home/user/pantomima/spikes/stack-bakeoff/driver-rust/crates/driver/tests/smoke.rs	2026-12-08 19:14:37.224543582 +0000
++++ r-feature/driver-rust/crates/driver/tests/smoke.rs	2026-12-08 19:54:53.045040943 +0000
+@@ -122,6 +122,7 @@
+     let hello = d.ok("hello", json!({}));
+     assert_eq!(hello["stack"], json!("rust"));
+     assert!(hello["capabilities"].as_array().unwrap().contains(&json!("locator.click")));
++    assert!(hello["capabilities"].as_array().unwrap().contains(&json!("locator.select")));
+     assert_eq!(d.finish(), 0);
+ }
+ 
+@@ -207,6 +208,48 @@
+ }
+ 
+ #[test]
++fn select_picks_options_in_a_combobox_and_a_list() {
++    let mut d = Driver::start("rpc");
++    let app = d.ok("app.launch", json!({"path": "/fixtures/PantomimaTestApp"}))["appId"].as_str().unwrap().to_string();
++    let mut p = sel(&app, json!({"testId": "size"}));
++    p["option"] = json!("Large");
++    assert_eq!(d.ok("locator.select", p), json!({"route": "select", "effect": "confirmed"}));
++    let mut expect = sel(&app, json!({"testId": "size"}));
++    expect["condition"] = json!("text");
++    expect["expected"] = json!("Large");
++    d.ok("locator.expect", expect);
++
++    let mut p = sel(&app, json!({"testId": "fruits"}));
++    p["option"] = json!("Banana");
++    assert_eq!(d.ok("locator.select", p), json!({"route": "select", "effect": "confirmed"}));
++
++    let mut p = sel(&app, json!({"testId": "size"}));
++    p["option"] = json!("Huge");
++    let start = Instant::now();
++    let e = d.err("locator.select", p);
++    assert!(start.elapsed() < Duration::from_millis(500), "an unknown option fails at once");
++    assert_eq!(e["code"], json!(-32000));
++    assert_eq!(e["data"]["kind"], json!("no_such_option"));
++    assert_eq!(e["data"]["options"], json!(["Small", "Medium", "Large"]));
++
++    let mut p = sel(&app, json!({"role": "combobox"}));
++    p["option"] = json!("Small");
++    d.ok("locator.select", p.clone());
++    p["selector"] = json!({"role": "list"});
++    p["option"] = json!("Apple");
++    d.ok("locator.select", p.clone());
++    p["selector"] = json!({"testId": "save"});
++    assert_eq!(d.err("locator.select", p.clone())["data"]["kind"], json!("no_semantic_route"));
++    p["selector"] = json!({"role": "listitem"});
++    let start = Instant::now();
++    assert_eq!(d.err("locator.select", p.clone())["data"]["kind"], json!("strict"));
++    assert!(start.elapsed() < Duration::from_millis(500));
++    p.as_object_mut().unwrap().remove("option");
++    assert_eq!(d.err("locator.select", p)["code"], json!(-32602));
++    assert_eq!(d.finish(), 0);
++}
++
++#[test]
+ fn mcp_tools_drive_the_fixture_by_ref() {
+     let mut d = Driver::start("mcp");
+     let init = d.ok(
+@@ -218,7 +261,7 @@
+     let tools = d.ok("tools/list", json!({}));
+     let mut names: Vec<&str> = tools["tools"].as_array().unwrap().iter().map(|t| t["name"].as_str().unwrap()).collect();
+     names.sort();
+-    assert_eq!(names, vec!["click", "fill", "launch", "screenshot", "snapshot"]);
++    assert_eq!(names, vec!["click", "fill", "launch", "screenshot", "select", "snapshot"]);
+ 
+     let call = |d: &mut Driver, name: &str, args: Value| d.ok("tools/call", json!({"name": name, "arguments": args}));
+     let text = |r: &Value| r["content"][0]["text"].as_str().unwrap_or_default().to_string();
+@@ -239,8 +282,15 @@
+     assert_eq!(text(&r), "route=value effect=confirmed");
+     let r = call(&mut d, "click", json!({"appId": app, "ref": save}));
+     assert_eq!(text(&r), "route=invoke effect=unverified");
++    let size = ref_of(&snap, "[testId=size]");
++    let r = call(&mut d, "select", json!({"appId": app, "ref": size, "option": "Medium"}));
++    assert_eq!(text(&r), "route=select effect=confirmed");
++    let r = call(&mut d, "select", json!({"appId": app, "ref": size, "option": "Huge"}));
++    assert_eq!(r["isError"], json!(true));
++    assert_eq!(text(&r), "no_such_option: no option named \"Huge\" (options: Small, Medium, Large)");
+     let snap2 = text(&call(&mut d, "snapshot", json!({"appId": app})));
+     assert!(snap2.contains("\"Saved: by ref\""), "{snap2}");
++    assert!(snap2.contains("[testId=size] [value=Medium]"), "{snap2}");
+ 
+     let stale = call(&mut d, "click", json!({"appId": app, "ref": save}));
+     assert_eq!(stale["isError"], json!(true));
+diff -ruN -x target -x Cargo.lock /home/user/pantomima/spikes/stack-bakeoff/driver-rust/crates/engine/src/decide.rs r-feature/driver-rust/crates/engine/src/decide.rs
+--- /home/user/pantomima/spikes/stack-bakeoff/driver-rust/crates/engine/src/decide.rs	2026-12-08 19:22:12.526923433 +0000
++++ r-feature/driver-rust/crates/engine/src/decide.rs	2026-12-08 19:51:20.534233321 +0000
+@@ -203,7 +203,7 @@
+ pub fn proof_holds(proof: &Proof, seen: &StateValue) -> bool {
+     match (proof, seen) {
+         (Proof::Checked(want) | Proof::Selected(want) | Proof::Expanded(want), StateValue::Bool(got)) => want == got,
+-        (Proof::Value(want), StateValue::Text(got)) => want == got,
++        (Proof::Value(want) | Proof::Choice(want), StateValue::Text(got)) => want == got,
+         _ => false,
+     }
+ }
+@@ -369,5 +369,8 @@
+         assert!(proof_holds(&Proof::Value("a".into()), &StateValue::Text("a".into())));
+         assert!(!proof_holds(&Proof::Value("a".into()), &StateValue::Text("ab".into())));
+         assert!(!proof_holds(&Proof::Selected(true), &StateValue::Missing));
++        assert!(proof_holds(&Proof::Choice("Large".into()), &StateValue::Text("Large".into())));
++        assert!(!proof_holds(&Proof::Choice("Large".into()), &StateValue::Text("Small".into())));
++        assert!(!proof_holds(&Proof::Choice("Large".into()), &StateValue::Missing));
+     }
+ }
+diff -ruN -x target -x Cargo.lock /home/user/pantomima/spikes/stack-bakeoff/driver-rust/crates/engine/src/shell.rs r-feature/driver-rust/crates/engine/src/shell.rs
+--- /home/user/pantomima/spikes/stack-bakeoff/driver-rust/crates/engine/src/shell.rs	2026-12-08 19:25:38.232582874 +0000
++++ r-feature/driver-rust/crates/engine/src/shell.rs	2026-12-08 19:51:26.497615603 +0000
+@@ -6,8 +6,8 @@
+ use spike_model::{
+     ActionResult, AppParams, AttachParams, AttachResult, ClickParams, CloseParams, CountParams, CountResult,
+     DomainError, Effect, Empty, ErrorKind, ExpectParams, ExpectResult, Failure, FillParams, ForegroundResult,
+-    HelloResult, LaunchParams, LaunchResult, Observation, Pid, Prop, Selector, SnapshotParams, SnapshotResult,
+-    StatsResult, DEFAULT_TIMEOUT_MS,
++    HelloResult, LaunchParams, LaunchResult, Observation, Pid, Prop, SelectParams, Selector, SnapshotParams,
++    SnapshotResult, StatsResult, DEFAULT_TIMEOUT_MS,
+ };
+ use spike_ports::{
+     Action, AppTree, Clock, Delivered, Keep, NodeId, Platform, PlatformError, PlatformErrorKind, PropSet, RawNode,
+@@ -60,11 +60,15 @@
+         PlatformErrorKind::Unsupported => ErrorKind::Unsupported,
+         PlatformErrorKind::StaleNode => ErrorKind::StaleRef,
+         PlatformErrorKind::ElementGone => ErrorKind::NotFound,
+-        PlatformErrorKind::Busy => ErrorKind::Timeout,
++        PlatformErrorKind::Busy | PlatformErrorKind::NotReady => ErrorKind::Timeout,
++        PlatformErrorKind::NoSuchOption => ErrorKind::NoSuchOption,
+         PlatformErrorKind::NotPermitted | PlatformErrorKind::Failed => ErrorKind::Platform,
+     };
+     let mut d = DomainError::new(kind, e.message);
+     d.hint = e.hint;
++    if kind == ErrorKind::NoSuchOption {
++        d.options = Some(e.options);
++    }
+     d
+ }
+ 
+@@ -356,6 +360,11 @@
+         self.act_on(&p.app_id, &p.selector, Action::Fill(p.value), p.timeout_ms, "fill")
+     }
+ 
++    /// Pick an option by its exact name in a combobox or list. Waits like `click`.
++    pub fn select(&mut self, p: SelectParams) -> Result<ActionResult, Failure> {
++        self.act_on(&p.app_id, &p.selector, Action::Select(p.option), p.timeout_ms, "select")
++    }
++
+     fn act_on(
+         &mut self,
+         app_id: &str,
+@@ -378,8 +387,11 @@
+             let budget = self.budget(end);
+             match self.platform.act(node, &action, budget) {
+                 Ok(delivered) => return Ok(self.confirm(node, delivered, end)),
+-                // Gone between the read and the action: look again while there is time.
+-                Err(e) if e.kind == PlatformErrorKind::ElementGone && self.pause(end) => {}
++                // Gone between the read and the action, or not ready for it yet (a dropdown that
++                // just opened): look again while there is time.
++                Err(e)
++                    if matches!(e.kind, PlatformErrorKind::ElementGone | PlatformErrorKind::NotReady)
++                        && self.pause(end) => {}
+                 Err(e) => return Err(platform_error(e).into()),
+             }
+         }
+@@ -477,8 +489,24 @@
+     fn act_on_ref(&mut self, app_id: &str, r: &str, action: Action) -> Result<ActionResult, Failure> {
+         let node = self.resolve_ref(app_id, r)?;
+         let end = self.deadline(DEFAULT_TIMEOUT_MS);
+-        // An action is not retried: a busy app may still have received it.
+-        match self.platform.act(node, &action, self.budget(end)) {
++        // An action is not retried: a busy app may still have received it. A platform that says
++        // it is not ready yet did not deliver it, so that one is tried again.
++        loop {
++            match self.platform.act(node, &action, self.budget(end)) {
++                Err(e) if e.kind == PlatformErrorKind::NotReady && self.pause(end) => {}
++                other => return self.delivered_by_ref(r, node, other, end),
++            }
++        }
++    }
++
++    fn delivered_by_ref(
++        &mut self,
++        r: &str,
++        node: NodeId,
++        delivered: Result<Delivered, PlatformError>,
++        end: Duration,
++    ) -> Result<ActionResult, Failure> {
++        match delivered {
+             Ok(d) => Ok(self.confirm(node, d, end)),
+             Err(e) if e.kind == PlatformErrorKind::ElementGone => {
+                 Err(DomainError::new(ErrorKind::StaleRef, format!("{r} no longer exists in the app"))
+@@ -493,6 +521,10 @@
+         self.act_on_ref(app_id, r, Action::Click)
+     }
+ 
++    pub fn select_ref(&mut self, app_id: &str, r: &str, option: &str) -> Result<ActionResult, Failure> {
++        self.act_on_ref(app_id, r, Action::Select(option.to_string()))
++    }
++
+     pub fn fill_ref(&mut self, app_id: &str, r: &str, value: &str) -> Result<ActionResult, Failure> {
+         self.act_on_ref(app_id, r, Action::Fill(value.to_string()))
+     }
+diff -ruN -x target -x Cargo.lock /home/user/pantomima/spikes/stack-bakeoff/driver-rust/crates/engine/tests/shell.rs r-feature/driver-rust/crates/engine/tests/shell.rs
+--- /home/user/pantomima/spikes/stack-bakeoff/driver-rust/crates/engine/tests/shell.rs	2026-12-08 19:25:38.025543894 +0000
++++ r-feature/driver-rust/crates/engine/tests/shell.rs	2026-12-08 19:54:59.347302163 +0000
+@@ -8,7 +8,7 @@
+ use spike_engine::Engine;
+ use spike_model::{
+     ClickParams, CloseParams, Condition, CountParams, Effect, ErrorKind, ExpectParams, Failure, FillParams,
+-    LaunchParams, Prop, Role, Route, Selector, SnapshotParams,
++    LaunchParams, Prop, Role, Route, SelectParams, Selector, SnapshotParams,
+ };
+ use spike_ports::{
+     Action, AppTree, Clock, Delivered, Foreground, Keep, NodeId, PResult, Pid, Platform, PlatformError,
+@@ -379,6 +379,84 @@
+     assert_eq!(clock.now(), MS(50));
+ }
+ 
++fn combobox(index: u32, test_id: &str, enabled: bool) -> RawNode {
++    RawNode { role: Role::Combobox, ..button(index, test_id, enabled) }
++}
++
++fn select(e: &mut Engine, sel: Selector, option: &str, timeout_ms: u64) -> Result<spike_model::ActionResult, Failure> {
++    e.select(SelectParams { app_id: "app-1".into(), selector: sel, option: option.into(), timeout_ms })
++}
++
++/// A platform whose combobox offers Small/Medium/Large and takes `ready_at` to open.
++fn sizes(s: &Script, ready_at: Duration) {
++    let chosen = Rc::new(RefCell::new(String::from("Small")));
++    let c = chosen.clone();
++    let mut w = s.0.borrow_mut();
++    w.act = Box::new(move |_, a, t| {
++        let Action::Select(option) = a else { panic!("{a:?}") };
++        if t < ready_at {
++            return Err(PlatformError::new(PlatformErrorKind::NotReady, "no items yet"));
++        }
++        let options = ["Small", "Medium", "Large"];
++        if !options.contains(&option.as_str()) {
++            return Err(PlatformError::no_such_option(option, options.iter().map(|o| o.to_string()).collect()));
++        }
++        *c.borrow_mut() = option.clone();
++        Ok(Delivered { route: Route::Select, proof: Some(Proof::Choice(option.clone())) })
++    });
++    w.state = Box::new(move |_, k, _| {
++        assert_eq!(k, StateKind::Choice);
++        Ok(StateValue::Text(chosen.borrow().clone()))
++    });
++}
++
++#[test]
++fn select_waits_for_enabled_then_confirms_the_choice() {
++    let (mut e, s, clock) = setup(|t| window(vec![combobox(1, "size", t >= MS(300))]));
++    sizes(&s, Duration::ZERO);
++    let r = select(&mut e, by_test_id("size"), "Large", 5000).unwrap();
++    assert_eq!((r.route, r.effect), (Route::Select, Effect::Confirmed));
++    assert_eq!(clock.now(), MS(300));
++    assert_eq!(s.0.borrow().acts, vec![(id(1), Action::Select("Large".into()))]);
++}
++
++#[test]
++fn select_unknown_option_fails_at_once_with_the_options() {
++    let (mut e, s, clock) = setup(|_| window(vec![combobox(1, "size", true)]));
++    sizes(&s, Duration::ZERO);
++    let r = select(&mut e, by_test_id("size"), "Huge", 5000);
++    let Err(Failure::Domain(d)) = r else { panic!("{r:?}") };
++    assert_eq!(d.kind, ErrorKind::NoSuchOption);
++    assert_eq!(d.options.as_deref(), Some(&["Small".to_string(), "Medium".into(), "Large".into()][..]));
++    assert_eq!(clock.now(), Duration::ZERO);
++    assert!(s.0.borrow().acts.len() == 1, "the action is not repeated");
++}
++
++#[test]
++fn select_strict_fails_at_once() {
++    let (mut e, s, clock) = setup(|_| window(vec![combobox(1, "size", true), combobox(2, "fruits", true)]));
++    sizes(&s, Duration::ZERO);
++    let r = select(&mut e, Selector { role: Some(Role::Combobox), ..Default::default() }, "Large", 5000);
++    assert_eq!(kind(r), ErrorKind::Strict);
++    assert_eq!(clock.now(), Duration::ZERO);
++    assert!(s.0.borrow().acts.is_empty());
++}
++
++#[test]
++fn select_retries_a_dropdown_that_is_not_ready() {
++    let (mut e, s, clock) = setup(|_| window(vec![combobox(1, "size", true)]));
++    sizes(&s, MS(120));
++    let r = select(&mut e, by_test_id("size"), "Medium", 5000).unwrap();
++    assert_eq!((r.route, r.effect), (Route::Select, Effect::Confirmed));
++    assert_eq!(clock.now(), MS(150));
++    assert_eq!(s.0.borrow().acts.len(), 4);
++    // Never ready: a timeout at the deadline, not a hang.
++    let (mut e, s, clock) = setup(|_| window(vec![combobox(1, "size", true)]));
++    sizes(&s, MS(60_000));
++    assert_eq!(kind(select(&mut e, by_test_id("size"), "Medium", 400)), ErrorKind::Timeout);
++    assert_eq!(clock.now(), MS(400));
++}
++
+ fn expect(e: &mut Engine, sel: Selector, condition: Condition, expected: Option<&str>, t: u64) -> Result<u64, Failure> {
+     e.expect(ExpectParams {
+         app_id: "app-1".into(),
+diff -ruN -x target -x Cargo.lock /home/user/pantomima/spikes/stack-bakeoff/driver-rust/crates/mcp/src/lib.rs r-feature/driver-rust/crates/mcp/src/lib.rs
+--- /home/user/pantomima/spikes/stack-bakeoff/driver-rust/crates/mcp/src/lib.rs	2026-12-08 19:22:12.730184631 +0000
++++ r-feature/driver-rust/crates/mcp/src/lib.rs	2026-12-08 19:51:37.714220454 +0000
+@@ -70,14 +70,31 @@
+     pub value: String,
+ }
+ 
++#[derive(Debug, Deserialize, JsonSchema)]
++#[serde(rename_all = "camelCase")]
++pub struct SelectArgs {
++    pub app_id: String,
++    /// A ref such as e12 from the latest snapshot of this app: a combobox or a list.
++    #[serde(rename = "ref")]
++    pub ref_: String,
++    /// The exact name of the option to pick.
++    pub option: String,
++}
++
+ /// A failed call as a tool error the model can read: the error kind, then the message.
+ fn tool_error(f: Failure) -> CallToolResult {
+     let text = match f {
+         Failure::InvalidParams(m) => format!("invalid_params: {m}"),
+-        Failure::Domain(d) => match d.hint {
+-            Some(h) => format!("{}: {} (hint: {h})", d.kind.as_str(), d.message),
+-            None => format!("{}: {}", d.kind.as_str(), d.message),
+-        },
++        Failure::Domain(d) => {
++            let mut text = format!("{}: {}", d.kind.as_str(), d.message);
++            if let Some(options) = &d.options {
++                text.push_str(&format!(" (options: {})", options.join(", ")));
++            }
++            if let Some(h) = &d.hint {
++                text.push_str(&format!(" (hint: {h})"));
++            }
++            text
++        }
+     };
+     CallToolResult::error(vec![ContentBlock::text(text)])
+ }
+@@ -159,6 +176,13 @@
+         Ok(text_result(r, |r| format!("route={} effect={}", r.route.as_str(), r.effect.as_str())))
+     }
+ 
++    #[tool(description = "Pick the option with exactly this name in the combobox or list with this ref \
++                          (no pointer, no focus change).")]
++    async fn select(&self, Parameters(a): Parameters<SelectArgs>) -> Result<CallToolResult, ErrorData> {
++        let r = self.engine.run(move |e| e.select_ref(&a.app_id, &a.ref_, &a.option)).await?;
++        Ok(text_result(r, |r| format!("route={} effect={}", r.route.as_str(), r.effect.as_str())))
++    }
++
+     #[tool(description = "A PNG of the app's frontmost window, taken without bringing it forward.")]
+     async fn screenshot(&self, Parameters(a): Parameters<AppArgs>) -> Result<CallToolResult, ErrorData> {
+         let r = self.engine.run(move |e| e.screenshot(spike_model::AppParams { app_id: a.app_id })).await?;
+@@ -176,7 +200,7 @@
+             .with_server_info(Implementation::new("pantomima-spike", env!("CARGO_PKG_VERSION")))
+             .with_instructions(
+                 "Desktop UI automation. launch an app, snapshot it, then click or fill elements by the refs \
+-                 of the latest snapshot.",
++                 of the latest snapshot; select picks an option of a combobox or list by name.",
+             )
+     }
+ }
+@@ -267,5 +291,10 @@
+         assert_eq!(r.is_error, Some(true));
+         let text = serde_json::to_value(&r.content[0]).unwrap()["text"].as_str().unwrap().to_string();
+         assert_eq!(text, "stale_ref: e3 is old (hint: snapshot)");
++        let mut d = spike_model::DomainError::new(spike_model::ErrorKind::NoSuchOption, "no option named \"Huge\"");
++        d.options = Some(vec!["Small".into(), "Large".into()]);
++        let r = tool_error(Failure::Domain(d));
++        let text = serde_json::to_value(&r.content[0]).unwrap()["text"].as_str().unwrap().to_string();
++        assert_eq!(text, "no_such_option: no option named \"Huge\" (options: Small, Large)");
+     }
+ }
+diff -ruN -x target -x Cargo.lock /home/user/pantomima/spikes/stack-bakeoff/driver-rust/crates/model/src/error.rs r-feature/driver-rust/crates/model/src/error.rs
+--- /home/user/pantomima/spikes/stack-bakeoff/driver-rust/crates/model/src/error.rs	2026-12-08 19:06:59.001709327 +0000
++++ r-feature/driver-rust/crates/model/src/error.rs	2026-12-08 19:53:59.040683975 +0000
+@@ -16,6 +16,8 @@
+     StaleRef,
+     Unsupported,
+     Platform,
++    /// `locator.select`: the combobox or list has no option with that name.
++    NoSuchOption,
+ }
+ 
+ impl ErrorKind {
+@@ -31,6 +33,7 @@
+             ErrorKind::StaleRef => "stale_ref",
+             ErrorKind::Unsupported => "unsupported",
+             ErrorKind::Platform => "platform",
++            ErrorKind::NoSuchOption => "no_such_option",
+         }
+     }
+ }
+@@ -89,11 +92,14 @@
+     pub candidates: Option<Vec<Candidate>>,
+     #[serde(skip_serializing_if = "Option::is_none")]
+     pub last: Option<Box<Observation>>,
++    /// For `no_such_option`: the names of the options the element offers.
++    #[serde(skip_serializing_if = "Option::is_none")]
++    pub options: Option<Vec<String>>,
+ }
+ 
+ impl DomainError {
+     pub fn new(kind: ErrorKind, message: impl Into<String>) -> Self {
+-        DomainError { kind, message: message.into(), hint: None, candidates: None, last: None }
++        DomainError { kind, message: message.into(), hint: None, candidates: None, last: None, options: None }
+     }
+ 
+     pub fn with_hint(mut self, hint: impl Into<String>) -> Self {
+@@ -136,7 +142,13 @@
+ 
+     #[test]
+     fn kinds_serialize_as_spec_names() {
+-        for k in [ErrorKind::NoSemanticRoute, ErrorKind::AppNotFound, ErrorKind::StaleRef, ErrorKind::NotOwned] {
++        for k in [
++            ErrorKind::NoSemanticRoute,
++            ErrorKind::AppNotFound,
++            ErrorKind::StaleRef,
++            ErrorKind::NotOwned,
++            ErrorKind::NoSuchOption,
++        ] {
+             assert_eq!(serde_json::to_value(k).unwrap(), serde_json::json!(k.as_str()));
+         }
+     }
+diff -ruN -x target -x Cargo.lock /home/user/pantomima/spikes/stack-bakeoff/driver-rust/crates/model/src/wire.rs r-feature/driver-rust/crates/model/src/wire.rs
+--- /home/user/pantomima/spikes/stack-bakeoff/driver-rust/crates/model/src/wire.rs	2026-12-08 19:00:08.792491960 +0000
++++ r-feature/driver-rust/crates/model/src/wire.rs	2026-12-08 19:50:59.616876245 +0000
+@@ -113,6 +113,17 @@
+     pub timeout_ms: u64,
+ }
+ 
++#[derive(Debug, Clone, Serialize, Deserialize)]
++#[serde(rename_all = "camelCase", deny_unknown_fields)]
++pub struct SelectParams {
++    pub app_id: String,
++    pub selector: Selector,
++    /// The exact name of the option to pick.
++    pub option: String,
++    #[serde(default = "default_timeout")]
++    pub timeout_ms: u64,
++}
++
+ /// How an action reached the element.
+ #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+ #[serde(rename_all = "lowercase")]
+diff -ruN -x target -x Cargo.lock /home/user/pantomima/spikes/stack-bakeoff/driver-rust/crates/platform-fake/src/lib.rs r-feature/driver-rust/crates/platform-fake/src/lib.rs
+--- /home/user/pantomima/spikes/stack-bakeoff/driver-rust/crates/platform-fake/src/lib.rs	2026-12-08 19:20:20.789930016 +0000
++++ r-feature/driver-rust/crates/platform-fake/src/lib.rs	2026-12-08 19:53:59.044683975 +0000
+@@ -3,7 +3,7 @@
+ //!
+ //! Each launched "process" is one fixture: a main window with an editor, Save, a disabled Cancel,
+ //! Publish (enabled 800 ms after launch), a Word wrap checkbox, a status text, a pointer-only colour
+-//! tile, and a Catalog tab with 1500 list items (only the first 20 on screen). Time comes from the
++//! tile, a `size` combobox (Small/Medium/Large), a `fruits` list, and a Catalog tab with 1500 list items (only the first 20 on screen). Time comes from the
+ //! Clock it is given; it never sleeps.
+ 
+ #![forbid(unsafe_code)]
+@@ -41,11 +41,16 @@
+     Wrap,
+     Tile,
+     Status,
++    Size,
++    Fruits,
++    Fruit(usize),
+     Catalog,
+     Part(usize),
+ }
+ 
+ const TABS: [&str; 2] = ["General", "Catalog"];
++pub const SIZES: [&str; 3] = ["Small", "Medium", "Large"];
++pub const FRUITS: [&str; 3] = ["Apple", "Banana", "Cherry"];
+ 
+ struct Fixture {
+     started: Duration,
+@@ -53,6 +58,8 @@
+     wrap: bool,
+     status: String,
+     tab: usize,
++    size: usize,
++    fruit: Option<usize>,
+ }
+ 
+ pub struct FakePlatform {
+@@ -84,7 +91,7 @@
+ 
+ impl Fixture {
+     fn new(started: Duration) -> Fixture {
+-        Fixture { started, text: String::new(), wrap: false, status: "Ready".into(), tab: 0 }
++        Fixture { started, text: String::new(), wrap: false, status: "Ready".into(), tab: 0, size: 0, fruit: None }
+     }
+ 
+     fn publish_enabled(&self, now: Duration) -> bool {
+@@ -129,6 +136,9 @@
+         El::Wrap => Described { checked: Some(f.wrap), ..d(Role::Checkbox, "Word wrap", Some("wrap"), 7) },
+         El::Tile => d(Role::Other, "Color tile", Some("colorTile"), 8),
+         El::Status => Described { value: Some(f.status.clone()), ..d(Role::Text, &f.status, Some("status"), 9) },
++        El::Size => Described { value: Some(SIZES[f.size].into()), ..d(Role::Combobox, "Size", Some("size"), 10) },
++        El::Fruits => d(Role::List, "Fruits", Some("fruits"), 11),
++        El::Fruit(i) => d(Role::Listitem, FRUITS[i], None, 12 + i),
+         El::Catalog => d(Role::List, "Catalog", Some("catalog"), 3),
+         El::Part(i) => d(Role::Listitem, &format!("Part {:04}", i + 1), None, 4 + i),
+     }
+@@ -159,12 +169,13 @@
+             let mut v: Vec<El> = (0..TABS.len()).map(El::Tab).collect();
+             // Only the selected tab's content is in the tree, as in WPF.
+             if f.tab == 0 {
+-                v.extend([El::Editor, El::Save, El::Cancel, El::Publish, El::Wrap, El::Tile]);
++                v.extend([El::Editor, El::Save, El::Cancel, El::Publish, El::Wrap, El::Tile, El::Size, El::Fruits]);
+             } else {
+                 v.push(El::Catalog);
+             }
+             v
+         }
++        El::Fruits => (0..FRUITS.len()).map(El::Fruit).collect(),
+         El::Catalog => (0..CATALOG_COUNT).map(El::Part).collect(),
+         _ => Vec::new(),
+     }
+@@ -211,6 +222,7 @@
+             "locator.count",
+             "locator.click",
+             "locator.fill",
++            "locator.select",
+             "locator.expect",
+             "window.screenshot",
+             "system.foreground",
+@@ -281,6 +293,11 @@
+             (El::Wrap, StateKind::Checked) => StateValue::Bool(f.wrap),
+             (El::Editor, StateKind::Value) => StateValue::Text(f.text.clone()),
+             (El::Tab(i), StateKind::Selected) => StateValue::Bool(f.tab == i),
++            (El::Fruit(i), StateKind::Selected) => StateValue::Bool(f.fruit == Some(i)),
++            (El::Size, StateKind::Value | StateKind::Choice) => StateValue::Text(SIZES[f.size].into()),
++            (El::Fruits, StateKind::Choice) => {
++                f.fruit.map_or(StateValue::Missing, |i| StateValue::Text(FRUITS[i].into()))
++            }
+             _ => StateValue::Missing,
+         })
+     }
+@@ -310,6 +327,22 @@
+                 f.tab = i;
+                 Ok(Delivered { route: Route::Select, proof: Some(Proof::Selected(true)) })
+             }
++            (Action::Click, El::Fruit(i)) => {
++                f.fruit = Some(i);
++                Ok(Delivered { route: Route::Select, proof: Some(Proof::Selected(true)) })
++            }
++            (Action::Select(option), El::Size | El::Fruits) => {
++                let names: &[&str] = if el == El::Size { &SIZES } else { &FRUITS };
++                let Some(i) = names.iter().position(|n| n == option) else {
++                    return Err(PlatformError::no_such_option(option, names.iter().map(|n| n.to_string()).collect()));
++                };
++                if el == El::Size {
++                    f.size = i;
++                } else {
++                    f.fruit = Some(i);
++                }
++                Ok(Delivered { route: Route::Select, proof: Some(Proof::Choice(option.clone())) })
++            }
+             (Action::Fill(v), El::Editor) => {
+                 f.text = v.clone();
+                 Ok(Delivered { route: Route::Value, proof: Some(Proof::Value(v.clone())) })
+diff -ruN -x target -x Cargo.lock /home/user/pantomima/spikes/stack-bakeoff/driver-rust/crates/platform-macos/src/platform.rs r-feature/driver-rust/crates/platform-macos/src/platform.rs
+--- /home/user/pantomima/spikes/stack-bakeoff/driver-rust/crates/platform-macos/src/platform.rs	2026-12-08 19:22:12.285744695 +0000
++++ r-feature/driver-rust/crates/platform-macos/src/platform.rs	2026-12-08 19:54:25.945135754 +0000
+@@ -4,6 +4,7 @@
+ use std::process::{Child, Command, Stdio};
+ use std::time::Duration;
+ 
++use objc2_application_services::AXError;
+ use objc2_core_foundation::{CFArray, CFRetained, CFString};
+ use objc2_core_graphics::CGEvent;
+ use spike_model::{Bounds, Prop, Role, Route};
+@@ -269,6 +270,105 @@
+         ))
+     }
+ 
++    /// AXPopUpButton: AXPress opens its menu, then AXPress the AXMenuItem titled `option`.
++    /// AXComboBox: set AXValue. AXList/AXTable/AXOutline: set AXSelected on the item whose text is
++    /// `option`. No pointer, no focus change.
++    fn select(e: &Element, option: &str) -> PResult<Delivered> {
++        let chosen = Delivered { route: Route::Select, proof: Some(Proof::Choice(option.to_string())) };
++        let kind = role(e);
++        match kind.as_deref() {
++            Some("AXPopUpButton" | "AXMenuButton") => {
++                let menu = match open_menu(e)? {
++                    Some(menu) => menu,
++                    None => {
++                        let code = ax::perform(e, "AXPress");
++                        // The menu's tracking loop can hold AXPress past the messaging timeout.
++                        if code != AXError::Success && code != AXError::CannotComplete {
++                            return Err(ax::error("AXPress", code));
++                        }
++                        // Not built yet: the engine reads again and calls once more (no second press).
++                        open_menu(e)?.ok_or_else(|| {
++                            PlatformError::new(PlatformErrorKind::NotReady, "the pop-up menu is not open yet")
++                        })?
++                    }
++                };
++                let items: Vec<(String, Element)> = children(&menu)?
++                    .into_iter()
++                    .filter(|i| role(i).as_deref() == Some("AXMenuItem"))
++                    .filter_map(|i| Some((attr_string(&i, "AXTitle").filter(|t| !t.is_empty())?, i)))
++                    .collect();
++                let Some((_, item)) = items.iter().find(|(t, _)| t == option) else {
++                    let _ = ax::perform(&menu, "AXCancel");
++                    return Err(PlatformError::no_such_option(option, items.into_iter().map(|(t, _)| t).collect()));
++                };
++                let code = ax::perform(item, "AXPress");
++                if code != AXError::Success && code != AXError::CannotComplete {
++                    return Err(ax::error("AXPress menu item", code));
++                }
++                Ok(chosen)
++            }
++            Some("AXComboBox") => {
++                // The list of an NSComboBox is not in the AX tree until it pops up, so the option
++                // is set as the value and the proof is that the value reads back.
++                if !ax::settable(e, "AXValue") {
++                    return Err(PlatformError::new(
++                        PlatformErrorKind::NoRoute,
++                        "this combobox's AXValue is not settable",
++                    ));
++                }
++                let code = ax::set(e, "AXValue", &CFString::from_str(option));
++                if code != AXError::Success {
++                    return Err(ax::error("set AXValue", code));
++                }
++                Ok(chosen)
++            }
++            Some("AXList" | "AXTable" | "AXOutline") => {
++                let rows = match ax::copy(e, "AXRows").map_err(|c| ax::error("AXRows", c))? {
++                    Some(v) => ax::elements(&v),
++                    None => children(e)?,
++                };
++                let items: Vec<(String, Element)> =
++                    rows.into_iter().filter_map(|r| Some((item_text(&r)?, r))).collect();
++                let Some((_, item)) = items.iter().find(|(t, _)| t == option) else {
++                    return Err(PlatformError::no_such_option(option, items.into_iter().map(|(t, _)| t).collect()));
++                };
++                if !ax::settable(item, "AXSelected") {
++                    return Err(PlatformError::new(
++                        PlatformErrorKind::NoRoute,
++                        "this item's AXSelected is not settable",
++                    ));
++                }
++                let code = ax::set(item, "AXSelected", objc2_core_foundation::CFBoolean::new(true));
++                if code != AXError::Success {
++                    return Err(ax::error("set AXSelected", code));
++                }
++                Ok(chosen)
++            }
++            other => Err(PlatformError::new(
++                PlatformErrorKind::NoRoute,
++                format!(
++                    "select works on pop-up buttons, comboboxes and lists, not on {}",
++                    other.unwrap_or("this element")
++                ),
++            )),
++        }
++    }
++
++    /// The current choice: AXValue (pop-up buttons, comboboxes), else the text of the first
++    /// selected row or child (lists, tables).
++    fn choice(e: &Element) -> PResult<StateValue> {
++        if let Some(v) = attr_string(e, "AXValue") {
++            return Ok(StateValue::Text(v));
++        }
++        for attribute in ["AXSelectedRows", "AXSelectedChildren"] {
++            let selected = ax::copy(e, attribute).map_err(|c| ax::error(attribute, c))?;
++            if let Some(first) = selected.map(|v| ax::elements(&v)).and_then(|v| v.into_iter().next()) {
++                return Ok(item_text(&first).map_or(StateValue::Missing, StateValue::Text));
++            }
++        }
++        Ok(StateValue::Missing)
++    }
++
+     fn fill(e: &Element, value: &str) -> PResult<Delivered> {
+         if !ax::settable(e, "AXValue") {
+             return Err(PlatformError::new(PlatformErrorKind::NoRoute, "this element's AXValue is not settable"));
+@@ -281,6 +381,44 @@
+     }
+ }
+ 
++fn attr_string(e: &Element, attribute: &str) -> Option<String> {
++    ax::copy(e, attribute).ok().flatten().and_then(|v| ax::string(&v))
++}
++
++fn role(e: &Element) -> Option<String> {
++    attr_string(e, "AXRole")
++}
++
++fn children(e: &Element) -> PResult<Vec<Element>> {
++    Ok(ax::copy(e, "AXChildren").map_err(|c| ax::error("AXChildren", c))?.map(|v| ax::elements(&v)).unwrap_or_default())
++}
++
++/// The menu a pop-up button shows while it is open.
++fn open_menu(e: &Element) -> PResult<Option<Element>> {
++    Ok(children(e)?.into_iter().find(|c| role(c).as_deref() == Some("AXMenu")))
++}
++
++/// The text of a list item or table row: its title, description or string value, else (like a
++/// snapshot's row names) the first static text of each cell, joined with spaces.
++fn item_text(e: &Element) -> Option<String> {
++    for attribute in ["AXTitle", "AXDescription", "AXValue"] {
++        if let Some(t) = attr_string(e, attribute).filter(|t| !t.is_empty()) {
++            return Some(t);
++        }
++    }
++    let static_text =
++        |c: &Element| (role(c).as_deref() == Some("AXStaticText")).then(|| attr_string(c, "AXValue")).flatten();
++    let cells: Vec<Texts> = children(e)
++        .unwrap_or_default()
++        .iter()
++        .map(|cell| Texts {
++            own: static_text(cell),
++            first_child: children(cell).unwrap_or_default().iter().find_map(static_text),
++        })
++        .collect();
++    label::row_label(&cells)
++}
++
+ fn gone(pid: Pid) -> PlatformError {
+     PlatformError::new(PlatformErrorKind::AppGone, format!("process {pid} is not running"))
+ }
+@@ -299,6 +437,7 @@
+             "locator.count",
+             "locator.click",
+             "locator.fill",
++            "locator.select",
+             "locator.expect",
+             "window.screenshot",
+             "system.foreground",
+@@ -383,6 +522,7 @@
+         Self::ready(budget)?;
+         let e = self.element(node)?;
+         let attribute = match kind {
++            StateKind::Choice => return Self::choice(&e),
+             StateKind::Checked | StateKind::Value => "AXValue",
+             StateKind::Selected => "AXSelected",
+             StateKind::Expanded => "AXExpanded",
+@@ -391,7 +531,7 @@
+         let Some(v) = v else { return Ok(StateValue::Missing) };
+         Ok(match kind {
+             StateKind::Checked => ax::integer(&v).map_or(StateValue::Missing, |i| StateValue::Bool(i == 1)),
+-            StateKind::Value => ax::string(&v).map_or(StateValue::Missing, StateValue::Text),
++            StateKind::Value | StateKind::Choice => ax::string(&v).map_or(StateValue::Missing, StateValue::Text),
+             StateKind::Selected | StateKind::Expanded => ax::boolean(&v).map_or(StateValue::Missing, StateValue::Bool),
+         })
+     }
+@@ -402,6 +542,7 @@
+         match action {
+             Action::Click => Self::click(&e),
+             Action::Fill(v) => Self::fill(&e, v),
++            Action::Select(option) => Self::select(&e, option),
+         }
+     }
+ 
+diff -ruN -x target -x Cargo.lock /home/user/pantomima/spikes/stack-bakeoff/driver-rust/crates/platform-windows/src/lib.rs r-feature/driver-rust/crates/platform-windows/src/lib.rs
+--- /home/user/pantomima/spikes/stack-bakeoff/driver-rust/crates/platform-windows/src/lib.rs	2026-12-08 19:14:37.276543585 +0000
++++ r-feature/driver-rust/crates/platform-windows/src/lib.rs	2026-12-08 19:53:59.072683977 +0000
+@@ -31,9 +31,9 @@
+     use windows::Win32::UI::Accessibility::{
+         ExpandCollapseState_Collapsed, ExpandCollapseState_Expanded, ExpandCollapseState_PartiallyExpanded,
+         IUIAutomationElement, IUIAutomationExpandCollapsePattern, IUIAutomationInvokePattern,
+-        IUIAutomationSelectionItemPattern, IUIAutomationTogglePattern, IUIAutomationValuePattern, ToggleState_Off,
+-        ToggleState_On, UIA_ExpandCollapsePatternId, UIA_InvokePatternId, UIA_SelectionItemPatternId,
+-        UIA_TogglePatternId, UIA_ValuePatternId,
++        IUIAutomationSelectionItemPattern, IUIAutomationSelectionPattern, IUIAutomationTogglePattern,
++        IUIAutomationValuePattern, ToggleState_Off, ToggleState_On, UIA_ExpandCollapsePatternId, UIA_InvokePatternId,
++        UIA_SelectionItemPatternId, UIA_SelectionPatternId, UIA_TogglePatternId, UIA_ValuePatternId,
+     };
+     use windows::Win32::UI::HiDpi::{SetProcessDpiAwarenessContext, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2};
+ 
+@@ -121,6 +121,72 @@
+             Err(no_route("click"))
+         }
+ 
++        /// A combobox: expand it if collapsed, select the item named `option`
++        /// (SelectionItemPattern), collapse. A list: select the item directly. No pointer, no focus.
++        fn select(uia: &Uia, e: &IUIAutomationElement, option: &str) -> PResult<Delivered> {
++            let dropdown = Uia::pattern::<IUIAutomationExpandCollapsePattern>(e, UIA_ExpandCollapsePatternId)?;
++            let mut opened = false;
++            if let Some(p) = &dropdown {
++                // SAFETY: COM calls on a live pattern interface.
++                let state = unsafe { p.CurrentExpandCollapseState() }.map_err(|e| error("ExpandCollapseState", &e))?;
++                if state == ExpandCollapseState_Collapsed {
++                    unsafe { p.Expand() }.map_err(|e| error("Expand", &e))?;
++                    opened = true;
++                }
++            }
++            let collapse = || {
++                if let Some(p) = &dropdown {
++                    // SAFETY: a COM call on a live pattern interface. Best effort: the selection
++                    // has landed or failed already.
++                    let _ = unsafe { p.Collapse() };
++                }
++            };
++            let items = uia.items(e)?;
++            let Some((_, item)) = items.iter().find(|(name, _)| name == option) else {
++                if items.is_empty() && opened {
++                    // The dropdown just opened and has not built its items yet: the engine reads
++                    // again and calls once more (the dropdown is then open already).
++                    return Err(PlatformError::new(PlatformErrorKind::NotReady, "the dropdown has no items yet"));
++                }
++                collapse();
++                return Err(PlatformError::no_such_option(option, items.into_iter().map(|(n, _)| n).collect()));
++            };
++            let Some(p) = Uia::pattern::<IUIAutomationSelectionItemPattern>(item, UIA_SelectionItemPatternId)? else {
++                collapse();
++                return Err(no_route("select"));
++            };
++            // SAFETY: a COM call on a live pattern interface.
++            let selected = unsafe { p.Select() }.map_err(|e| error("Select", &e));
++            collapse();
++            selected?;
++            Ok(Delivered { route: Route::Select, proof: Some(Proof::Choice(option.to_string())) })
++        }
++
++        /// The current choice of a combobox or list: the name of its (first) selected item, else
++        /// its value.
++        fn choice(e: &IUIAutomationElement) -> PResult<StateValue> {
++            // SAFETY (all blocks below): COM calls on live interfaces.
++            if let Some(p) = Uia::pattern::<IUIAutomationSelectionPattern>(e, UIA_SelectionPatternId)? {
++                let selection = unsafe { p.GetCurrentSelection() }.map_err(|e| error("GetCurrentSelection", &e))?;
++                let first = unsafe { selection.Length() }
++                    .ok()
++                    .filter(|n| *n > 0)
++                    .and_then(|_| unsafe { selection.GetElement(0) }.ok());
++                return Ok(match first {
++                    Some(item) => StateValue::Text(
++                        unsafe { item.CurrentName() }.map_err(|e| error("selected item Name", &e))?.to_string(),
++                    ),
++                    None => StateValue::Missing,
++                });
++            }
++            match Uia::pattern::<IUIAutomationValuePattern>(e, UIA_ValuePatternId)? {
++                Some(p) => unsafe { p.CurrentValue() }
++                    .map(|v| StateValue::Text(v.to_string()))
++                    .map_err(|e| error("read state", &e)),
++                None => Ok(StateValue::Missing),
++            }
++        }
++
+         fn fill(e: &IUIAutomationElement, value: &str) -> PResult<Delivered> {
+             let Some(p) = Uia::pattern::<IUIAutomationValuePattern>(e, UIA_ValuePatternId)? else {
+                 return Err(no_route("fill"));
+@@ -161,6 +227,7 @@
+                 "locator.count",
+                 "locator.click",
+                 "locator.fill",
++                "locator.select",
+                 "locator.expect",
+                 "window.screenshot",
+                 "system.foreground",
+@@ -245,6 +312,7 @@
+                 }
+                 StateKind::Value => Uia::pattern::<IUIAutomationValuePattern>(&e, UIA_ValuePatternId)?
+                     .map(|p| unsafe { p.CurrentValue() }.map(|v| StateValue::Text(v.to_string()))),
++                StateKind::Choice => return Self::choice(&e),
+             };
+             match value {
+                 None => Ok(StateValue::Missing),
+@@ -254,10 +322,11 @@
+ 
+         fn act(&mut self, node: NodeId, action: &Action, budget: Duration) -> PResult<Delivered> {
+             let e = self.element(node)?;
+-            self.uia(budget)?;
++            let uia = self.uia(budget)?;
+             match action {
+                 Action::Click => Self::click(&e),
+                 Action::Fill(v) => Self::fill(&e, v),
++                Action::Select(option) => Self::select(uia, &e, option),
+             }
+         }
+ 
+diff -ruN -x target -x Cargo.lock /home/user/pantomima/spikes/stack-bakeoff/driver-rust/crates/platform-windows/src/uia.rs r-feature/driver-rust/crates/platform-windows/src/uia.rs
+--- /home/user/pantomima/spikes/stack-bakeoff/driver-rust/crates/platform-windows/src/uia.rs	2026-12-08 19:14:37.280543585 +0000
++++ r-feature/driver-rust/crates/platform-windows/src/uia.rs	2026-12-08 19:53:59.076683977 +0000
+@@ -11,8 +11,9 @@
+     CUIAutomation, CUIAutomation8, IUIAutomation, IUIAutomation2, IUIAutomationCacheRequest, IUIAutomationCondition,
+     IUIAutomationElement, TreeScope_Children, TreeScope_Element, TreeScope_Subtree, UIA_AutomationIdPropertyId,
+     UIA_BoundingRectanglePropertyId, UIA_ControlTypePropertyId, UIA_HasKeyboardFocusPropertyId,
+-    UIA_IsEnabledPropertyId, UIA_IsOffscreenPropertyId, UIA_NamePropertyId, UIA_ProcessIdPropertyId,
+-    UIA_ToggleToggleStatePropertyId, UIA_ValueValuePropertyId, UIA_PATTERN_ID, UIA_PROPERTY_ID,
++    UIA_IsEnabledPropertyId, UIA_IsOffscreenPropertyId, UIA_IsSelectionItemPatternAvailablePropertyId,
++    UIA_NamePropertyId, UIA_ProcessIdPropertyId, UIA_ToggleToggleStatePropertyId, UIA_ValueValuePropertyId,
++    UIA_PATTERN_ID, UIA_PROPERTY_ID,
+ };
+ 
+ use crate::roles::role_of;
+@@ -195,6 +196,28 @@
+         Ok(out)
+     }
+ 
++    /// The selectable items right below `element` (combobox or list items), with their names, in
++    /// one `FindAllBuildCache`.
++    pub fn items(&self, element: &IUIAutomationElement) -> PResult<Vec<(String, IUIAutomationElement)>> {
++        let fail = |e: windows::core::Error| error("find items", &e);
++        // SAFETY: plain COM calls on live interfaces.
++        unsafe {
++            let request = self.automation.CreateCacheRequest().map_err(fail)?;
++            request.AddProperty(UIA_NamePropertyId).map_err(fail)?;
++            let selectable = self
++                .automation
++                .CreatePropertyCondition(UIA_IsSelectionItemPatternAvailablePropertyId, &VARIANT::from(true))
++                .map_err(fail)?;
++            let condition = self.automation.CreateAndCondition(&self.control_view, &selectable).map_err(fail)?;
++            let found = element.FindAllBuildCache(TreeScope_Children, &condition, &request).map_err(fail)?;
++            let n = found.Length().map_err(fail)?;
++            Ok((0..n)
++                .filter_map(|i| found.GetElement(i).ok())
++                .map(|e| (string(e.CachedName()).unwrap_or_default(), e))
++                .collect())
++        }
++    }
++
+     pub fn pattern<T: Interface>(element: &IUIAutomationElement, id: UIA_PATTERN_ID) -> PResult<Option<T>> {
+         // SAFETY: plain COM call on a live interface.
+         match unsafe { element.GetCurrentPatternAs::<T>(id) } {
+diff -ruN -x target -x Cargo.lock /home/user/pantomima/spikes/stack-bakeoff/driver-rust/crates/ports/src/lib.rs r-feature/driver-rust/crates/ports/src/lib.rs
+--- /home/user/pantomima/spikes/stack-bakeoff/driver-rust/crates/ports/src/lib.rs	2026-12-08 19:20:20.704774837 +0000
++++ r-feature/driver-rust/crates/ports/src/lib.rs	2026-12-08 19:51:08.463392037 +0000
+@@ -124,6 +124,8 @@
+ pub enum Action {
+     Click,
+     Fill(String),
++    /// Pick the option with exactly this name in a combobox or list.
++    Select(String),
+ }
+ 
+ /// A piece of element state a proof is about.
+@@ -133,6 +135,8 @@
+     Selected,
+     Expanded,
+     Value,
++    /// The current choice of a combobox or list: its value, or the name of its selected item.
++    Choice,
+ }
+ 
+ /// A fresh reading of one `StateKind`.
+@@ -151,6 +155,8 @@
+     Selected(bool),
+     Expanded(bool),
+     Value(String),
++    /// The combobox's or list's current choice is this option.
++    Choice(String),
+ }
+ 
+ impl Proof {
+@@ -160,6 +166,7 @@
+             Proof::Selected(_) => StateKind::Selected,
+             Proof::Expanded(_) => StateKind::Expanded,
+             Proof::Value(_) => StateKind::Value,
++            Proof::Choice(_) => StateKind::Choice,
+         }
+     }
+ }
+@@ -209,6 +216,11 @@
+     Unsupported,
+     /// The OS does not let this process do it (Accessibility or Screen Recording not granted).
+     NotPermitted,
++    /// The element is not ready for the action yet (a dropdown just opened, its items not built):
++    /// the engine reads again and retries within the deadline.
++    NotReady,
++    /// `Action::Select`: no option has that name; `PlatformError::options` lists those there are.
++    NoSuchOption,
+     Failed,
+ }
+ 
+@@ -217,11 +229,13 @@
+     pub kind: PlatformErrorKind,
+     pub message: String,
+     pub hint: Option<String>,
++    /// For `NoSuchOption`: the names of the options the element offers.
++    pub options: Vec<String>,
+ }
+ 
+ impl PlatformError {
+     pub fn new(kind: PlatformErrorKind, message: impl Into<String>) -> Self {
+-        PlatformError { kind, message: message.into(), hint: None }
++        PlatformError { kind, message: message.into(), hint: None, options: Vec::new() }
+     }
+ 
+     pub fn with_hint(mut self, hint: impl Into<String>) -> Self {
+@@ -229,9 +243,16 @@
+         self
+     }
+ 
++    /// A `NoSuchOption` error that lists the available options.
++    pub fn no_such_option(option: &str, options: Vec<String>) -> Self {
++        let mut e = PlatformError::new(PlatformErrorKind::NoSuchOption, format!("no option named {option:?}"));
++        e.options = options;
++        e
++    }
++
+     /// Worth another try within the deadline.
+     pub fn is_transient(&self) -> bool {
+-        matches!(self.kind, PlatformErrorKind::Busy | PlatformErrorKind::ElementGone)
++        matches!(self.kind, PlatformErrorKind::Busy | PlatformErrorKind::ElementGone | PlatformErrorKind::NotReady)
+     }
+ }
+ 
+diff -ruN -x target -x Cargo.lock /home/user/pantomima/spikes/stack-bakeoff/driver-rust/crates/rpc/src/lib.rs r-feature/driver-rust/crates/rpc/src/lib.rs
+--- /home/user/pantomima/spikes/stack-bakeoff/driver-rust/crates/rpc/src/lib.rs	2026-12-08 19:23:32.632022059 +0000
++++ r-feature/driver-rust/crates/rpc/src/lib.rs	2026-12-08 19:51:37.713292395 +0000
+@@ -20,7 +20,7 @@
+ pub const DOMAIN_ERROR: i64 = -32000;
+ 
+ /// The methods this adapter routes, in SPEC order.
+-pub const METHODS: [&str; 12] = [
++pub const METHODS: [&str; 13] = [
+     "hello",
+     "app.launch",
+     "app.attach",
+@@ -29,6 +29,7 @@
+     "locator.count",
+     "locator.click",
+     "locator.fill",
++    "locator.select",
+     "locator.expect",
+     "window.screenshot",
+     "system.foreground",
+@@ -139,6 +140,7 @@
+         "locator.count" => call(params, |p| engine.count(p)),
+         "locator.click" => call(params, |p| engine.click(p)),
+         "locator.fill" => call(params, |p| engine.fill(p)),
++        "locator.select" => call(params, |p| engine.select(p)),
+         "locator.expect" => call(params, |p| engine.expect(p)),
+         "window.screenshot" => call(params, |p| engine.screenshot(p)),
+         "system.foreground" => call(params, |_: Empty| engine.foreground()),
