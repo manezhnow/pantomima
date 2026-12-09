@@ -163,6 +163,194 @@ public sealed class AutomationTests
     }
 
     [Test]
+    public void No_semantic_route_falls_back_to_a_pointer_click_at_the_centre()
+    {
+        var pointer = _platform.PointerInput = new FakePointer();
+        var r = _engine.Click(_app, new Selector(TestId: "status"), 5000);
+        Assert.That(r, Is.EqualTo(new ActionResult(Route.Pointer, Effect.Unverified)));
+        Assert.That(pointer.Clicks, Is.EqualTo(new[] { (60, 35) }));
+        Assert.That(_platform.Reads[^1].Has(ReadField.Bounds), Is.True);
+    }
+
+    [Test]
+    public void Via_pointer_clicks_even_with_a_semantic_route_and_via_semantic_never_does()
+    {
+        var pointer = _platform.PointerInput = new FakePointer();
+        Assert.That(_engine.Click(_app, new Selector(TestId: "save"), 5000, ClickVia.Pointer).Route, Is.EqualTo(Route.Pointer));
+        Assert.That(_status.Name, Is.EqualTo("Ready"), "the semantic route was not taken");
+        var e = Fails(() => _engine.Click(_app, new Selector(TestId: "status"), 5000, ClickVia.Semantic));
+        Assert.That(e.Kind, Is.EqualTo(ErrorKind.NoSemanticRoute));
+        Assert.That(pointer.Clicks, Has.Count.EqualTo(1));
+    }
+
+    [Test]
+    public void Via_pointer_without_pointer_input_is_unsupported_before_any_read()
+    {
+        var reads = _platform.Reads.Count;
+        var e = Fails(() => _engine.Click(_app, new Selector(TestId: "save"), 5000, ClickVia.Pointer));
+        Assert.That(e.Kind, Is.EqualTo(ErrorKind.Unsupported));
+        Assert.That((_platform.Reads.Count, _clock.Sleeps), Is.EqualTo((reads, 0)));
+    }
+
+    [Test]
+    public void A_covered_target_is_raised_then_refused_at_the_deadline_naming_the_cover()
+    {
+        var pointer = _platform.PointerInput = new FakePointer { OnHit = _ => new Hit(HitKind.Other, "window \"Toast\" (pid 7)") };
+        var e = Fails(() => _engine.Click(_app, new Selector(TestId: "save"), 300, ClickVia.Pointer));
+        Assert.That(e.Kind, Is.EqualTo(ErrorKind.NotActionable));
+        Assert.That(e.Message, Does.Contain("covered by window \"Toast\""));
+        Assert.That(e.Hint, Is.Not.Null);
+        Assert.That(pointer.Clicks, Is.Empty, "never a click into the cover (rule 16)");
+        Assert.That(pointer.Raises, Is.GreaterThan(0));
+    }
+
+    [Test]
+    public void A_cover_that_goes_away_within_the_deadline_is_waited_out()
+    {
+        var covered = 3;
+        var pointer = _platform.PointerInput = new FakePointer { OnHit = _ => covered-- > 0 ? new Hit(HitKind.Other, "toast") : new Hit(HitKind.Inside) };
+        Assert.That(_engine.Click(_app, new Selector(TestId: "save"), 5000, ClickVia.Pointer).Route, Is.EqualTo(Route.Pointer));
+        Assert.That(pointer.Clicks, Has.Count.EqualTo(1));
+    }
+
+    /// A list item whose Select answers yes and changes nothing (fact win.uia.invoke-silent-noop);
+    /// a real click selects it.
+    private FakeElement SilentItem(FakePointer pointer)
+    {
+        var item = new FakeElement(Role.Listitem, "Beta", "pick-beta")
+        {
+            OnClick = e => Delivered.Proven(Route.Select, new Proof(new FakeId(e), ProofField.Selected, "true")),
+        };
+        _platform.Window.Add(item);
+        pointer.OnClick = (_, _) => item.Selected = true;
+        return item;
+    }
+
+    [Test]
+    public void A_select_without_effect_is_repeated_by_the_pointer_and_proven()
+    {
+        var pointer = _platform.PointerInput = new FakePointer();
+        var item = SilentItem(pointer);
+        var r = _engine.Click(_app, new Selector(TestId: "pick-beta"), 5000);
+        Assert.That(r, Is.EqualTo(new ActionResult(Route.Pointer, Effect.Confirmed)));
+        Assert.That((item.Selected, pointer.Clicks.Count), Is.EqualTo((true, 1)));
+    }
+
+    [Test]
+    public void A_select_without_effect_stays_unverified_via_semantic_or_without_pointer_input()
+    {
+        var pointer = new FakePointer();
+        SilentItem(pointer);
+        Assert.That(_engine.Click(_app, new Selector(TestId: "pick-beta"), 5000), Is.EqualTo(new ActionResult(Route.Select, Effect.Unverified)));
+        _platform.PointerInput = pointer;
+        Assert.That(_engine.Click(_app, new Selector(TestId: "pick-beta"), 5000, ClickVia.Semantic), Is.EqualTo(new ActionResult(Route.Select, Effect.Unverified)));
+        Assert.That(pointer.Clicks, Is.Empty);
+    }
+
+    [Test]
+    public void A_toggle_or_invoke_without_effect_is_never_repeated()
+    {
+        var pointer = _platform.PointerInput = new FakePointer();
+        _wrap.OnClick = e => Delivered.Proven(Route.Toggle, new Proof(new FakeId(e), ProofField.Checked, "true"));
+        Assert.That(_engine.Click(_app, new Selector(TestId: "wrap"), 5000), Is.EqualTo(new ActionResult(Route.Toggle, Effect.Unverified)));
+        Assert.That(_engine.Click(_app, new Selector(TestId: "save"), 5000), Is.EqualTo(new ActionResult(Route.Invoke, Effect.Unverified)));
+        Assert.That(pointer.Clicks, Is.Empty);
+    }
+
+    [Test]
+    public void A_covered_repeat_leaves_the_semantic_answer()
+    {
+        var pointer = _platform.PointerInput = new FakePointer { OnHit = _ => new Hit(HitKind.Other, "toast") };
+        SilentItem(pointer);
+        Assert.That(_engine.Click(_app, new Selector(TestId: "pick-beta"), 5000), Is.EqualTo(new ActionResult(Route.Select, Effect.Unverified)));
+        Assert.That(pointer.Clicks, Is.Empty, "never a click into the cover (rule 16)");
+    }
+
+    [Test]
+    public void A_ref_click_takes_the_selector_path_fallback_and_repeat_included()
+    {
+        var pointer = _platform.PointerInput = new FakePointer();
+        var item = SilentItem(pointer);
+        var refs = _engine.Snapshot(_app).Tree.Children[0].Children;
+        Assert.That(_engine.ClickRef(_app, refs.Single(c => c.TestId == "pick-beta").Ref), Is.EqualTo(new ActionResult(Route.Pointer, Effect.Confirmed)));
+        Assert.That(item.Selected, Is.True);
+        Assert.That(_engine.ClickRef(_app, refs.Single(c => c.TestId == "status").Ref), Is.EqualTo(new ActionResult(Route.Pointer, Effect.Unverified)),
+            "no semantic route: the pointer");
+        Assert.That(_engine.ClickRef(_app, refs.Single(c => c.TestId == "save").Ref, ClickVia.Pointer).Route, Is.EqualTo(Route.Pointer));
+        Assert.That(_status.Name, Is.EqualTo("Ready"), "via pointer never takes the semantic route");
+        Assert.That(pointer.Clicks, Has.Count.EqualTo(3));
+    }
+
+    [Test]
+    public void A_ref_click_waits_for_its_element_to_be_enabled()
+    {
+        var refs = _engine.Snapshot(_app).Tree.Children[0].Children;
+        var publish = refs.Single(c => c.TestId == "publish").Ref;
+        var t0 = _clock.Now;
+        _platform.BeforeRead = now => _publish.Enabled = now - t0 >= TimeSpan.FromMilliseconds(300);
+        Assert.That(_engine.ClickRef(_app, publish).Route, Is.EqualTo(Route.Invoke));
+        Assert.That(_clock.Sleeps, Is.GreaterThan(0));
+    }
+
+    /// Fact win.uia.raw-view-only-content: hidden copies of other tabs sit next to the visible element.
+    private static FakeElement HiddenCopy(string name, string testId) =>
+        new(Role.Button, name, testId) { Offscreen = true, Bounds = new Bounds(0, 0, 0, 0), OnClick = _ => throw new InvalidOperationException("clicked a hidden copy") };
+
+    [Test]
+    public void Hidden_copies_do_not_make_a_selector_strict()
+    {
+        _platform.Window.Add(HiddenCopy("Save", "save"), HiddenCopy("Save", "save"));
+        Assert.That(_engine.Click(_app, new Selector(TestId: "save"), 5000).Route, Is.EqualTo(Route.Invoke));
+        Assert.That(_status.Name, Is.EqualTo("Saved: "));
+        _engine.Expect(_app, new Selector(TestId: "save"), Condition.Enabled, null, 1000);
+        _engine.Expect(_app, new Selector(Role: Role.Button, Name: "Save"), Condition.Visible, null, 1000);
+        Assert.That(_engine.Count(_app, new Selector(TestId: "save")).Count, Is.EqualTo(3), "count counts every match");
+    }
+
+    [Test]
+    public void Two_visible_matches_stay_strict_and_only_hidden_ones_are_waited_for()
+    {
+        _platform.Window.Add(new FakeElement(Role.Button, "Save", "save"));
+        Assert.That(Fails(() => _engine.Click(_app, new Selector(TestId: "save"), 5000)).Kind, Is.EqualTo(ErrorKind.Strict));
+        _platform.Window.Add(HiddenCopy("Copy", "copy"), HiddenCopy("Copy", "copy"));
+        var e = Fails(() => _engine.Click(_app, new Selector(TestId: "copy"), 300));
+        Assert.That(e.Kind, Is.EqualTo(ErrorKind.Timeout));
+        Assert.That(e.Last!.Reason, Does.Contain("2 matches, none on screen"));
+    }
+
+    [Test]
+    public void A_target_without_visible_bounds_is_refused_not_guessed()
+    {
+        var pointer = _platform.PointerInput = new FakePointer();
+        _save.Bounds = new Bounds(0, 0, 0, 0);
+        var e = Fails(() => _engine.Click(_app, new Selector(TestId: "save"), 300, ClickVia.Pointer));
+        Assert.That(e.Kind, Is.EqualTo(ErrorKind.NotActionable));
+        Assert.That(e.Message, Does.Contain("no visible bounds"));
+        Assert.That(pointer.Clicks, Is.Empty);
+    }
+
+    [Test]
+    public void Expect_text_probes_the_selected_option_when_name_and_value_are_not_it()
+    {
+        var size = new FakeElement(Role.Combobox, "Size", "size");
+        _platform.Window.Add(size);
+        _platform.OnProbe = (e, q) => e == size && q == ProbeQuery.SelectedItems ? new Observed(["Medium"]) : Observed.None;
+        _engine.Expect(_app, new Selector(TestId: "size"), Condition.Text, "Medium", 1000);
+        Assert.That(_platform.Probes, Is.EqualTo(new[] { ProbeQuery.SelectedItems }));
+    }
+
+    [Test]
+    public void Expect_text_does_not_probe_when_the_name_is_the_text_and_reports_probed_text_on_timeout()
+    {
+        _engine.Expect(_app, new Selector(TestId: "status"), Condition.Text, "Ready", 1000);
+        Assert.That(_platform.Probes, Is.Empty);
+        _platform.OnProbe = (e, q) => q == ProbeQuery.Text ? new Observed(["Ready."]) : Observed.None;
+        var e = Fails(() => _engine.Expect(_app, new Selector(TestId: "status"), Condition.Text, "Done", 200));
+        Assert.That(e.Kind, Is.EqualTo(ErrorKind.Timeout));
+        Assert.That(e.Last!.Reason, Does.Contain("probed: \"Ready.\""));
+    }
+
+    [Test]
     public void Busy_app_is_retried_until_it_answers()
     {
         _platform.BusyReads = 3;
@@ -218,6 +406,55 @@ public sealed class AutomationTests
         Assert.That(table.Children.Single().ContentUnread, Is.True);
         Assert.That(table.Children.Single().Children, Is.Empty);
         Assert.That(table.ContentUnread, Is.Null, "only rows are left unread");
+    }
+
+    private FakeItems Grid(out FakeElement far)
+    {
+        var grid = new FakeElement(Role.Table, "Rows") { ItemContainer = true }.Add(new FakeElement(Role.Row, "Row 00001"), new FakeElement(Role.Row, "Row 00002"));
+        _platform.Window.Add(grid);
+        far = new FakeElement(Role.Row, "Row 04000") { OnClick = e => { e.Selected = true; return Delivered.Proven(Route.Select, new Proof(new FakeId(e), ProofField.Selected, "true")); } };
+        var items = new FakeItems(grid) { Total = 10000 };
+        items.Hidden.Add(far);
+        _platform.Items = items;
+        return items;
+    }
+
+    [Test]
+    public void Click_on_a_virtualized_item_realizes_it_and_acts_without_waiting()
+    {
+        var items = Grid(out var far);
+        var r = _engine.Click(_app, new Selector(Role.Row, "Row 04000"), 5000);
+        Assert.That(r, Is.EqualTo(new ActionResult(Route.Select, Effect.Confirmed)));
+        Assert.That((items.Realizes, far.Selected, _clock.Sleeps), Is.EqualTo((1, true, 0)));
+        Assert.That(_platform.Reads[^1].Has(ReadField.ItemContainer), Is.True);
+    }
+
+    [Test]
+    public void Click_on_an_item_no_container_has_waits_and_does_not_realize()
+    {
+        var items = Grid(out _);
+        var e = Fails(() => _engine.Click(_app, new Selector(Role.Row, "Row 99999"), 200));
+        Assert.That(e.Kind, Is.EqualTo(ErrorKind.Timeout));
+        Assert.That(items.Realizes, Is.Zero);
+        Assert.That(items.Finds, Is.GreaterThan(1), "looked again on every poll");
+    }
+
+    [Test]
+    public void Count_of_rows_is_the_container_count_and_a_named_item_is_found_without_realizing()
+    {
+        var items = Grid(out _);
+        Assert.That(_engine.Count(_app, new Selector(Role.Row)).Count, Is.EqualTo(10000));
+        Assert.That(_engine.Count(_app, new Selector(Role.Row, "Row 04000")).Count, Is.EqualTo(1));
+        Assert.That(_engine.Count(_app, new Selector(Role.Row, "Row 00001")).Count, Is.EqualTo(1));
+        Assert.That(_engine.Count(_app, new Selector(Role.Button)).Count, Is.EqualTo(3), "a container's count only counts its own items");
+        Assert.That(items.Realizes, Is.Zero, "count never scrolls");
+    }
+
+    [Test]
+    public void Without_item_lookup_no_container_is_read()
+    {
+        _engine.Click(_app, new Selector(TestId: "save"), 1000);
+        Assert.That(_platform.Reads[^1].Has(ReadField.ItemContainer), Is.False);
     }
 
     [Test]

@@ -26,7 +26,7 @@ internal static class Methods
         }),
         ["snapshot"] = On<SnapshotParams>((a, x) => a.Snapshot(x.AppId, x.Depth, Convert.Props(x.Props), x.MaxNodes)),
         ["locator.count"] = On<CountParams>((a, x) => a.Count(x.AppId, Convert.Selector(x.Selector))),
-        ["locator.click"] = On<ClickParams>((a, x) => a.Click(x.AppId, Convert.Selector(x.Selector), x.TimeoutMs)),
+        ["locator.click"] = On<ClickParams>((a, x) => a.Click(x.AppId, Convert.Selector(x.Selector), x.TimeoutMs, Convert.Via(x.Via))),
         ["locator.fill"] = On<FillParams>((a, x) => a.Fill(x.AppId, Convert.Selector(x.Selector), x.Value, x.TimeoutMs)),
         ["locator.expect"] = On<ExpectParams>((a, x) =>
             a.Expect(x.AppId, Convert.Selector(x.Selector), Convert.Condition(x.Condition), x.Expected, x.TimeoutMs)),
@@ -93,6 +93,14 @@ internal static class Convert
                 : throw new InvalidParamsException($"props: unknown property \"{n}\"; known: {string.Join(", ", Model.Props.WireNames)}");
         return props;
     }
+
+    public static ClickVia Via(string? via) => via switch
+    {
+        null or "auto" => ClickVia.Auto,
+        "semantic" => ClickVia.Semantic,
+        "pointer" => ClickVia.Pointer,
+        _ => throw new InvalidParamsException($"via \"{via}\" is not one of auto, semantic, pointer"),
+    };
 
     public static Condition Condition(string c) => c switch
     {

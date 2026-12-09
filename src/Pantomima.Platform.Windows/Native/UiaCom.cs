@@ -27,6 +27,12 @@ internal enum TreeScope
 }
 
 [StructLayout(LayoutKind.Sequential)]
+internal struct UiaPoint
+{
+    public int X, Y;
+}
+
+[StructLayout(LayoutKind.Sequential)]
 internal struct UiaRect
 {
     public int Left, Top, Right, Bottom;
@@ -44,11 +50,11 @@ internal partial interface IUIAutomationCondition
 [Guid("30CBE57D-D9D0-452A-AB13-7AC5AC4825EE")]
 internal partial interface IUIAutomation
 {
-    void Reserved03();
+    int CompareElements(IUIAutomationElement el1, IUIAutomationElement el2); // 3: a BOOL
     void Reserved04();
     void Reserved05();
     IUIAutomationElement ElementFromHandle(nint hwnd); // 6
-    void Reserved07();
+    IUIAutomationElement? ElementFromPoint(UiaPoint pt); // 7
     void Reserved08();
     void Reserved09();
     IUIAutomationElement ElementFromHandleBuildCache(nint hwnd, IUIAutomationCacheRequest cacheRequest); // 10
@@ -57,7 +63,7 @@ internal partial interface IUIAutomation
     void Reserved13();
     void Reserved14();
     void Reserved15();
-    void Reserved16();
+    IUIAutomationTreeWalker GetRawViewWalker(); // 16
     IUIAutomationCondition GetRawViewCondition(); // 17
     void Reserved18();
     void Reserved19();
@@ -247,6 +253,69 @@ internal partial interface IUIAutomationExpandCollapsePattern
 internal partial interface IUIAutomationValuePattern
 {
     void SetValue([MarshalAs(UnmanagedType.BStr)] string value); // 3
+}
+
+[GeneratedComInterface]
+[Guid("5ED5202E-B2AC-47A6-B638-4B0BF140D78E")]
+internal partial interface IUIAutomationSelectionPattern
+{
+    IUIAutomationElementArray? GetCurrentSelection(); // 3
+}
+
+[GeneratedComInterface]
+[Guid("32EBA289-3583-42C9-9C59-3B6D9A1E9B6A")]
+internal partial interface IUIAutomationTextPattern
+{
+    void Reserved03();
+    void Reserved04();
+    void Reserved05();
+    void Reserved06();
+    IUIAutomationTextRange GetDocumentRange(); // 7
+}
+
+[GeneratedComInterface]
+[Guid("A543CC6A-F4AE-494B-8239-C814481187A8")]
+internal partial interface IUIAutomationTextRange
+{
+    void Reserved03();
+    void Reserved04();
+    void Reserved05();
+    void Reserved06();
+    void Reserved07();
+    void Reserved08();
+    void Reserved09();
+    void Reserved10();
+    void Reserved11();
+    [return: MarshalAs(UnmanagedType.BStr)]
+    string GetText(int maxLength); // 12
+}
+
+[GeneratedComInterface]
+[Guid("4042C624-389C-4AFC-A630-9DF854A541FC")]
+internal partial interface IUIAutomationTreeWalker
+{
+    IUIAutomationElement? GetParentElement(IUIAutomationElement element); // 3: null above the root
+}
+
+[GeneratedComInterface]
+[Guid("C690FDB2-27A8-423C-812D-429773C9084E")]
+internal partial interface IUIAutomationItemContainerPattern
+{
+    IUIAutomationElement? FindItemByProperty(IUIAutomationElement? startAfter, int propertyId, ComVariant value); // 3: null when none
+}
+
+[GeneratedComInterface]
+[Guid("6BA3D7A6-04CF-4F11-8793-A8D1CDE9969F")]
+internal partial interface IUIAutomationVirtualizedItemPattern
+{
+    void Realize(); // 3
+}
+
+[GeneratedComInterface]
+[Guid("B488300F-D015-4F19-9C29-BB595E3645EF")]
+internal partial interface IUIAutomationScrollItemPattern
+{
+    void ScrollIntoView(); // 3
 }
 
 internal static unsafe partial class Ole32

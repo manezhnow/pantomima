@@ -12,6 +12,9 @@ public static class Capabilities
         "locator.expect", "system.foreground", "driver.stats",
     ];
 
+    /// `locator.click` with `via: pointer`, and the pointer fallback of `via: auto`.
+    public const string PointerInput = "pointer";
+
     public static IReadOnlyList<string> Of(IPlatform platform, IProcesses processes)
     {
         ArgumentNullException.ThrowIfNull(platform);
@@ -19,6 +22,7 @@ public static class Capabilities
         var caps = new List<string>(Always);
         if (processes.Packaged is not null) caps.Add("app.activate");
         if (platform.Capture is not null) caps.Add("window.screenshot");
+        if (platform.Pointer is not null) caps.Add(PointerInput);
         return caps;
     }
 }

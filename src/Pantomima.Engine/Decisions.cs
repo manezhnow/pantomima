@@ -92,6 +92,92 @@ public static class Decisions
     public static ReadSpec LocatorSpec(Selector selector, ReadField fields) =>
         new(fields) { Filter = FilterOf(selector), ContentUnread = true };
 
+    // --- probes ----------------------------------------------------------------------------------
+
+    /// What `expect text` probes when the match's name and value are not the text: the selected
+    /// option (a combobox shows it, but its name is its label), then the text content.
+    public static IReadOnlyList<ProbeQuery> TextProbes { get; } = [ProbeQuery.SelectedItems, ProbeQuery.Text];
+
+    /// Whether probed text is the expected text: one selected item, or the content, equal to it.
+    public static bool ProbedTextMatches(string? expected, IEnumerable<Observed> probed)
+    {
+        ArgumentNullException.ThrowIfNull(probed);
+        return expected is not null && probed.Any(o => o.Values.Count == 1 && string.Equals(o.Values[0], expected, StringComparison.Ordinal));
+    }
+
+    // --- the pointer -----------------------------------------------------------------------------
+
+    /// Where a pointer click goes: the centre of the element's bounds, or null when it has no visible
+    /// bounds (not read, or empty: a hidden copy). Never a guess (rule 16).
+    public static (int X, int Y)? ClickPoint(Bounds? bounds) =>
+        bounds is { IsEmpty: false } b ? ((int)Math.Floor(b.X + b.W / 2), (int)Math.Floor(b.Y + b.H / 2)) : null;
+
+    /// Whether a delivered route whose proof did not hold may be repeated by a pointer click (rule
+    /// 14, "success without effect"): only a route a second try cannot overdo. Select is idempotent;
+    /// Expand carries the state it wants in its proof, and the repeat runs only while that state is
+    /// still not there. Invoke and Toggle are not idempotent (a late effect plus the repeat would act
+    /// twice), and a click cannot type a value.
+    public static bool RepeatsByPointer(Delivered delivered)
+    {
+        ArgumentNullException.ThrowIfNull(delivered);
+        return delivered.Proofs.Count > 0 && delivered.Route is Route.Select or Route.Expand;
+    }
+
+    // --- virtualizing containers (IItemLookup) ---------------------------------------------------
+
+    /// An item lookup needs something an item is found by: its name or testId.
+    public static bool CanLookUp(Selector selector)
+    {
+        ArgumentNullException.ThrowIfNull(selector);
+        return selector.Name is not null || selector.TestId is not null;
+    }
+
+    /// `{role: row}` or `{role: listitem}` and nothing else: what a container's item count answers.
+    public static bool CountsItems(Selector selector)
+    {
+        ArgumentNullException.ThrowIfNull(selector);
+        return selector.Role is { } r && ReadSpec.IsRow(r) && selector.Name is null && selector.TestId is null && selector.Text is null;
+    }
+
+    /// The virtualizing containers of a read, in document order.
+    public static List<RawNode> Containers(RawTree tree)
+    {
+        ArgumentNullException.ThrowIfNull(tree);
+        var found = new List<RawNode>();
+        var stack = new Stack<RawNode>();
+        for (var i = tree.Windows.Count - 1; i >= 0; i--) stack.Push(tree.Windows[i]);
+        while (stack.Count > 0)
+        {
+            var n = stack.Pop();
+            if (n.ItemContainer == true) found.Add(n);
+            for (var i = n.Children.Count - 1; i >= 0; i--) stack.Push(n.Children[i]);
+        }
+        return found;
+    }
+
+    /// Whether an action should look in the containers: nothing matches yet, or the one match is off
+    /// screen (realized but scrolled away).
+    public static bool ShouldLookUp(IReadOnlyList<RawNode> matches)
+    {
+        ArgumentNullException.ThrowIfNull(matches);
+        return matches.Count == 0 || (matches.Count == 1 && !IsOnScreen(matches[0]));
+    }
+
+    /// `count` over a read with virtualizing containers: the realized matches inside a container whose
+    /// items match (they are of the selector's role) are replaced by the container's item count.
+    public static int CountWithItems(Selector selector, RawTree tree, IReadOnlyDictionary<RawNode, int> itemCounts)
+    {
+        ArgumentNullException.ThrowIfNull(tree);
+        ArgumentNullException.ThrowIfNull(itemCounts);
+        var total = FindAll(selector, tree).Count;
+        foreach (var (container, count) in itemCounts)
+        {
+            var inside = FindAll(selector, new RawTree("", container.Children)).Count;
+            if (inside > 0) total += count - inside;
+        }
+        return total;
+    }
+
     /// What an action reads: the selector's needs, actionability, and name/testId for candidates.
     public static ReadField ActionNeeds(Selector selector) =>
         Needs(selector) | ReadField.Enabled | ReadField.Offscreen | ReadField.Name | ReadField.TestId;
@@ -99,8 +185,8 @@ public static class Decisions
     public static ReadField ExpectNeeds(Selector selector, Condition condition) => condition switch
     {
         Condition.Visible or Condition.Hidden => Needs(selector) | ReadField.Offscreen | ReadField.Name | ReadField.TestId,
-        Condition.Enabled => Needs(selector) | ReadField.Enabled | ReadField.Name | ReadField.TestId,
-        Condition.Text => Needs(selector) | ReadField.Name | ReadField.Value | ReadField.TestId,
+        Condition.Enabled => Needs(selector) | ReadField.Enabled | ReadField.Offscreen | ReadField.Name | ReadField.TestId,
+        Condition.Text => Needs(selector) | ReadField.Name | ReadField.Value | ReadField.Offscreen | ReadField.TestId,
         _ => Needs(selector),
     };
 
@@ -109,9 +195,21 @@ public static class Decisions
 
     public static bool IsOnScreen(RawNode n) => !(n.Offscreen ?? false);
 
-    public static ActionDecision DecideAction(IReadOnlyList<RawNode> matches)
+    /// The matches that strictness and actions look at. Several matches: only those on screen. WPF
+    /// apps keep hidden copies of other tabs and charts next to the visible element, offscreen with
+    /// empty bounds (fact win.uia.raw-view-only-content); a user sees one element, so the selector
+    /// means that one. One match stays as it is, on screen or not (an item to realize, a wait).
+    public static IReadOnlyList<RawNode> Visible(IReadOnlyList<RawNode> matches)
     {
         ArgumentNullException.ThrowIfNull(matches);
+        return matches.Count > 1 ? matches.Where(IsOnScreen).ToList() : matches;
+    }
+
+    public static ActionDecision DecideAction(IReadOnlyList<RawNode> all)
+    {
+        ArgumentNullException.ThrowIfNull(all);
+        var matches = Visible(all);
+        if (matches.Count == 0 && all.Count > 1) return new ActionDecision.Wait(Observe(all, $"{all.Count} matches, none on screen"));
         if (matches.Count > 1) return new ActionDecision.Strict(Candidates(matches));
         if (matches.Count == 0) return new ActionDecision.Wait(Observe(matches, "no element matches the selector"));
         var only = matches[0];
@@ -136,7 +234,10 @@ public static class Decisions
                     : new ExpectDecision.Wait(Observe(matches, $"count is {matches.Count}, expected {want}"));
         }
 
-        // visible, enabled, text: about the single match.
+        // visible, enabled, text: about the single match, on screen when there are several.
+        var all = matches;
+        matches = Visible(all);
+        if (matches.Count == 0 && all.Count > 1) return new ExpectDecision.Wait(Observe(all, $"{all.Count} matches, none on screen"));
         if (matches.Count > 1) return new ExpectDecision.Strict(Candidates(matches));
         if (matches.Count == 0) return new ExpectDecision.Wait(Observe(matches, "no element matches the selector"));
         var n = matches[0];

@@ -16,7 +16,7 @@ internal sealed class SceneNodeId(int pid, string key) : NodeId
 /// it (rule 1). Its processes are a <see cref="FakeProcesses"/> table: every process of the scene
 /// (launched, activated or opened by the "user") shows a screen. It does what the real adapters do and
 /// no more (rule 20): it filters reads like a UIA CacheRequest TreeFilter and leaves off-screen rows unread.
-public sealed class ScenePlatform : IPlatform, ICapture
+public sealed class ScenePlatform : IPlatform, ICapture, IItemLookup, IPointerInput
 {
     /// The launch path of the scene; any other path is "app not found".
     public const string ScenePath = "pantomima-scene";
@@ -29,12 +29,14 @@ public sealed class ScenePlatform : IPlatform, ICapture
 
     public const string ProcessName = "PantomimaScene";
 
+    private readonly IClock _clock;
     private readonly bool _capture;
     private readonly Dictionary<int, SceneScreen> _apps = [];
     private int _front;
 
     public ScenePlatform(IClock clock, bool capture = true, bool packaged = true)
     {
+        _clock = clock;
         _capture = capture;
         Processes = new FakeProcesses(clock, packaged);
         Processes.AddExecutable(ScenePath, ProcessName);
@@ -54,6 +56,14 @@ public sealed class ScenePlatform : IPlatform, ICapture
 
     public ICapture? Capture => _capture ? this : null;
 
+    public IItemLookup? Items => this;
+
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Naming", "CA1720", Justification = "the port's name for pointer input (ADR 0006)")]
+    public IPointerInput? Pointer => this;
+
+    /// The app the last hit test was about: the fake has no desktop, so a click goes to it.
+    private int _pointerApp;
+
     /// The oldest epoch the engine still holds, from its last Release call.
     public Epoch? ReleasedBelow { get; private set; }
 
@@ -66,6 +76,7 @@ public sealed class ScenePlatform : IPlatform, ICapture
     public ReadResult Read(NodeId at, ReadSpec spec, Epoch e, Budget b)
     {
         var (app, el) = Resolve(at);
+        Answer(app, b);
         var count = 0;
         var truncated = false;
         var root = Node(app.Pid, el, spec);
@@ -76,15 +87,76 @@ public sealed class ScenePlatform : IPlatform, ICapture
 
     public void Release(Epoch olderThan) => ReleasedBelow = olderThan;
 
+    /// What UIA shows: a combobox's selection is its option, a text box's TextPattern its text.
+    public Observed Probe(NodeId n, ProbeQuery q, Budget b)
+    {
+        var (app, el) = Resolve(n);
+        Answer(app, b);
+        return (q, el.Role) switch
+        {
+            (ProbeQuery.SelectedItems, Role.Combobox) when el.Value is { } v => new Observed([v]),
+            (ProbeQuery.Text, Role.Textbox) => new Observed([el.Value ?? ""]),
+            _ => Observed.None,
+        };
+    }
+
     public Delivered Invoke(NodeId n, SemanticOp op, Budget b)
     {
         var (app, el) = Resolve(n);
+        Answer(app, b);
         return op switch
         {
             ActivateOp => app.Activate(n, el),
             SetValueOp v => app.SetValue(n, el, v.Value),
             _ => throw new PlatformException(PlatformFailure.Unsupported, $"{op} is not a semantic operation of this platform"),
         };
+    }
+
+    // --- IPointerInput
+
+    public Hit HitTest(NodeId target, int x, int y, Budget b)
+    {
+        var (app, el) = Resolve(target);
+        Answer(app, b);
+        _pointerApp = app.Pid;
+        if (app.At(x, y) is not { } top) return new Hit(HitKind.Nothing);
+        if (top.Key == el.Key) return new Hit(HitKind.Target);
+        bool Holds(SceneEl e) => e.Key == top.Key || e.Children.Any(Holds);
+        return el.Children.Any(Holds) ? new Hit(HitKind.Inside) : new Hit(HitKind.Other, $"{top.Role.WireName()} \"{top.Name}\" (pid {app.Pid})");
+    }
+
+    /// One app per desktop here: nothing to raise above.
+    public void Raise(NodeId target, Budget b) => Resolve(target);
+
+    public void Click(int x, int y, Budget b)
+    {
+        if (!_apps.TryGetValue(_pointerApp, out var app)) throw new PlatformException(PlatformFailure.Other, "no app under the pointer");
+        _front = app.Pid;
+        app.PointerClick(x, y, new SceneNodeId(app.Pid, "window"));
+    }
+
+    // --- IItemLookup
+
+    public NodeId? Find(NodeId container, Selector item, Budget b)
+    {
+        var (app, el) = Resolve(container);
+        Answer(app, b);
+        return app.FindItem(el.Key, item) is { } key ? new SceneNodeId(app.Pid, key) : null;
+    }
+
+    /// An item node may name a row that is not realized, so it is resolved by its app only.
+    public void Realize(NodeId item, Budget b)
+    {
+        var id = (SceneNodeId)item;
+        if (!_apps.TryGetValue(id.Pid, out var app)) throw new PlatformException(PlatformFailure.Gone, "the app is gone");
+        app.RealizeItem(id.Key);
+    }
+
+    public int? Count(NodeId container, Budget b)
+    {
+        var (app, el) = Resolve(container);
+        Answer(app, b);
+        return app.ItemCount(el.Key);
     }
 
     public Png Window(int pid, Budget b)
@@ -98,6 +170,17 @@ public sealed class ScenePlatform : IPlatform, ICapture
 
     /// No desktop here: the last launched app is "in front" and the cursor never moves.
     public ForegroundInfo Foreground() => new(_front, Processes.IsRunning(_front) && _apps.TryGetValue(_front, out var a) ? a.Title : "", 0, 0);
+
+    /// Like UIA with its transaction timeout set from the budget: a call into a hung app waits at
+    /// most the budget and then fails as Busy (rule 21).
+    private void Answer(SceneScreen app, Budget b)
+    {
+        if (!app.Hung) return;
+        var left = app.HungUntil - _clock.Now;
+        var wait = left < b.Remaining ? left : b.Remaining;
+        if (wait > TimeSpan.Zero) _clock.Sleep(wait);
+        if (app.Hung) throw new PlatformException(PlatformFailure.Busy, "UIA_E_TIMEOUT: the app's UI thread did not answer within the budget");
+    }
 
     private SceneScreen App(int pid) =>
         Processes.IsRunning(pid) && _apps.TryGetValue(pid, out var app) ? app : throw new PlatformException(PlatformFailure.AppNotFound, $"pid {pid} is not running");
@@ -121,7 +204,8 @@ public sealed class ScenePlatform : IPlatform, ICapture
         if (spec.Has(ReadField.Bounds)) n.Bounds = e.Bounds;
         if (spec.Has(ReadField.Focused)) n.Focused = false;
         if (spec.Has(ReadField.Offscreen)) n.Offscreen = e.Offscreen;
-        if (spec.Has(ReadField.Selected)) n.Selected = null;
+        if (spec.Has(ReadField.Selected)) n.Selected = e.Selected;
+        if (spec.Has(ReadField.ItemContainer)) n.ItemContainer = e.ItemContainer;
         return n;
     }
 
@@ -129,6 +213,7 @@ public sealed class ScenePlatform : IPlatform, ICapture
     /// come up to the nearest kept ancestor.
     private static bool Kept(SceneEl e, ReadSpec spec) =>
         spec.Filter is not { } f
+        || (spec.Has(ReadField.ItemContainer) && e.ItemContainer)
         || ((f.Role is not { } r || e.Role == r)
             && (f.Name is not { } name || e.Name == name)
             && (f.TestId is not { } id || e.TestId == id));

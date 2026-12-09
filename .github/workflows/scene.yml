@@ -72,7 +72,7 @@ jobs:
           wpf=fixtures/scene/wpf/bin/Release/net10.0-windows/PantomimaSceneWpf.exe
           avalonia=fixtures/scene/avalonia/bin/Release/net10.0/PantomimaSceneAvalonia.exe
           # A failed read still writes its dump with the error; check.py reports it.
-          for screen in form rows; do "$dump" --app "$wpf" --screen $screen --out dumps/wpf-$screen.json || true; done
+          for screen in form rows effects; do "$dump" --app "$wpf" --screen $screen --out dumps/wpf-$screen.json || true; done
           "$dump" --app "$wpf" --screen faults --probe --out dumps/wpf-faults.json || true
           "$dump" --app "$avalonia" --screen form --out dumps/avalonia-form.json || true
       - name: Compare with scene.json

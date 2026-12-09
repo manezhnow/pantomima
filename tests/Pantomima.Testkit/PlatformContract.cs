@@ -150,6 +150,26 @@ public abstract class PlatformContract
         return default;
     }
 
+    /// Probe: a combobox's option is its selection, not its name (the name is its label).
+    [Test]
+    public void Expect_text_of_a_combobox_is_its_selected_option()
+    {
+        var app = Launch();
+        _s.Call("locator.expect", $$$"""{"appId":"{{{app}}}","selector":{"testId":"size"},"condition":"text","expected":"Small","timeoutMs":5000}""");
+        var e = Assert.Throws<RpcErrorException>(() =>
+            _s.Call("locator.expect", $$$"""{"appId":"{{{app}}}","selector":{"testId":"size"},"condition":"text","expected":"Large","timeoutMs":300}"""));
+        Assert.That(e!.Kind, Is.EqualTo("timeout"));
+    }
+
+    /// Probe: a text box's content through its text pattern, the same text fill set.
+    [Test]
+    public void Expect_text_of_a_text_box_is_its_content()
+    {
+        var app = Launch();
+        _s.Call("locator.fill", $$$"""{"appId":"{{{app}}}","selector":{"testId":"editor"},"value":"probe me"}""");
+        _s.Call("locator.expect", $$$"""{"appId":"{{{app}}}","selector":{"testId":"editor"},"condition":"text","expected":"probe me","timeoutMs":3000}""");
+    }
+
     // --- rows: a virtualized table of 10 000 rows ------------------------------------------------
 
     private static IEnumerable<JsonElement> Nodes(JsonElement node)
@@ -203,6 +223,149 @@ public abstract class PlatformContract
             }
         });
         Assert.That(rows.Any(r => Str(r, "name") == "Row 00001" && !Flag(r, "contentUnread")), Is.True, "the first row is read in full");
+    }
+
+    /// IItemLookup: `count` of rows is every row of the virtualized grid, not the realized ones
+    /// (fact win.wpf.virtualized-rows).
+    [Test]
+    public void Count_of_rows_is_every_row_of_the_virtualized_table()
+    {
+        var app = Launch("rows");
+        _s.Call("locator.expect", $$$"""{"appId":"{{{app}}}","selector":{"testId":"rows"},"condition":"visible","timeoutMs":5000}""");
+        var all = _s.Call("locator.count", $$$"""{"appId":"{{{app}}}","selector":{"role":"row"}}""").GetProperty("count").GetInt32();
+        Assert.That(all, Is.EqualTo(10000));
+        var far = _s.Call("locator.count", $$$"""{"appId":"{{{app}}}","selector":{"role":"row","name":"Row 04000"}}""").GetProperty("count").GetInt32();
+        Assert.That(far, Is.EqualTo(1), "a row that is not realized is found by the container");
+        var none = _s.Call("locator.count", $$$"""{"appId":"{{{app}}}","selector":{"role":"row","name":"Row 99999"}}""").GetProperty("count").GetInt32();
+        Assert.That(none, Is.Zero);
+    }
+
+    /// IItemLookup: an action on a row far below realizes it, scrolls it into view and acts on it.
+    [Test]
+    public void Click_on_a_row_far_below_brings_it_into_view_and_selects_it()
+    {
+        var app = Launch("rows");
+        _s.Call("locator.expect", $$$"""{"appId":"{{{app}}}","selector":{"testId":"rows"},"condition":"visible","timeoutMs":5000}""");
+        var r = _s.Call("locator.click", $$$"""{"appId":"{{{app}}}","selector":{"role":"row","name":"Row 04000"},"timeoutMs":5000}""");
+        Assert.That(r.GetProperty("route").GetString(), Is.EqualTo("select"));
+        Assert.That(r.GetProperty("effect").GetString(), Is.EqualTo("confirmed"));
+        _s.Call("locator.expect", $$$"""{"appId":"{{{app}}}","selector":{"role":"row","name":"Row 04000"},"condition":"visible","timeoutMs":2000}""");
+    }
+
+    // --- the pointer (IPointerInput) ---------------------------------------------------------------
+
+    private bool HasPointer => _s.Call("hello").GetProperty("capabilities").EnumerateArray().Any(c => c.GetString() == "pointer");
+
+    /// Rule 7: a platform without pointer input refuses `via: pointer` at once, before any waiting.
+    [Test]
+    public void Pointer_click_is_refused_at_once_without_pointer_input()
+    {
+        if (HasPointer) Assert.Ignore("this platform has pointer input; its pointer tests cover rule 7");
+        var app = Launch();
+        var e = Assert.Throws<RpcErrorException>(() => _s.Call("locator.click", $$$"""{"appId":"{{{app}}}","selector":{"testId":"save"},"via":"pointer","timeoutMs":60000}"""));
+        Assert.That(e!.Kind, Is.EqualTo("unsupported"));
+    }
+
+    /// No semantic route (a text): the engine falls back to a pointer click at the centre of the bounds.
+    [Test]
+    public void Click_without_a_semantic_route_falls_back_to_the_pointer()
+    {
+        var app = Launch();
+        if (!HasPointer)
+        {
+            var e = Assert.Throws<RpcErrorException>(() => _s.Call("locator.click", $$$"""{"appId":"{{{app}}}","selector":{"testId":"status"}}"""));
+            Assert.That(e!.Kind, Is.EqualTo("no_semantic_route"));
+            return;
+        }
+        var r = _s.Call("locator.click", $$$"""{"appId":"{{{app}}}","selector":{"testId":"status"},"timeoutMs":5000}""");
+        Assert.That(r.GetProperty("route").GetString(), Is.EqualTo("pointer"));
+        Assert.That(r.GetProperty("effect").GetString(), Is.EqualTo("unverified"), "a pointer click has no proof");
+    }
+
+    /// Rule 14, success without effect (fact win.uia.invoke-silent-noop): the item's Select answers
+    /// yes and selects nothing. `auto` repeats the idempotent route by the pointer and proves it by
+    /// the same proof; `semantic` never clicks and says the effect is unverified.
+    [Test]
+    public void A_select_without_effect_is_repeated_by_the_pointer_and_proven()
+    {
+        var app = Launch("effects");
+        var semantic = _s.Call("locator.click", $$$"""{"appId":"{{{app}}}","selector":{"testId":"pick-alpha"},"via":"semantic","timeoutMs":5000}""");
+        Assert.That(semantic.GetProperty("route").GetString(), Is.EqualTo("select"));
+        Assert.That(semantic.GetProperty("effect").GetString(), Is.EqualTo("unverified"), "the route said yes and nothing changed");
+        _s.Call("locator.expect", $$$"""{"appId":"{{{app}}}","selector":{"testId":"status"},"condition":"text","expected":"Ready","timeoutMs":1000}""");
+        var auto = _s.Call("locator.click", $$$"""{"appId":"{{{app}}}","selector":{"testId":"pick-beta"},"timeoutMs":5000}""");
+        if (!HasPointer)
+        {
+            Assert.That((auto.GetProperty("route").GetString(), auto.GetProperty("effect").GetString()), Is.EqualTo(("select", "unverified")));
+            return;
+        }
+        Assert.That(auto.GetProperty("route").GetString(), Is.EqualTo("pointer"));
+        Assert.That(auto.GetProperty("effect").GetString(), Is.EqualTo("confirmed"), "the select proof holds after the click");
+        _s.Call("locator.expect", $$$"""{"appId":"{{{app}}}","selector":{"testId":"status"},"condition":"text","expected":"Picked: Beta","timeoutMs":3000}""");
+    }
+
+    /// The click is real input: the app's own input log sees the press and the release.
+    [Test]
+    public void Pointer_click_reaches_the_app_as_mouse_input()
+    {
+        if (!HasPointer) Assert.Ignore("no pointer input on this platform");
+        var app = Launch("faults");
+        _s.Call("locator.click", $$$"""{"appId":"{{{app}}}","selector":{"testId":"clear-log"},"timeoutMs":5000}""");
+        var r = _s.Call("locator.click", $$$"""{"appId":"{{{app}}}","selector":{"testId":"overlay-target"},"via":"pointer","timeoutMs":5000}""");
+        Assert.That(r.GetProperty("route").GetString(), Is.EqualTo("pointer"));
+        _s.Call("locator.expect", $$$"""{"appId":"{{{app}}}","selector":{"testId":"input-log","text":"mouse-up left"},"condition":"count","expected":"1","timeoutMs":3000}""");
+        _s.Call("locator.expect", $$$"""{"appId":"{{{app}}}","selector":{"testId":"status"},"condition":"text","expected":"Target pressed","timeoutMs":3000}""");
+    }
+
+    /// Rule 16: a pointer click on a covered target is an error naming what covers it, never a click
+    /// into the overlay (fact win.window.transparent-overlay).
+    [Test]
+    public void Pointer_click_on_a_covered_target_is_refused_with_what_covers_it()
+    {
+        if (!HasPointer) Assert.Ignore("no pointer input on this platform");
+        var app = Launch("faults");
+        _s.Call("locator.click", $$$"""{"appId":"{{{app}}}","selector":{"testId":"show-overlay"},"timeoutMs":5000}""");
+        _s.Call("locator.expect", $$$"""{"appId":"{{{app}}}","selector":{"testId":"overlay-close"},"condition":"visible","timeoutMs":5000}""");
+        _s.Call("locator.click", $$$"""{"appId":"{{{app}}}","selector":{"testId":"clear-log"},"timeoutMs":5000}""");
+        var e = Assert.Throws<RpcErrorException>(() =>
+            _s.Call("locator.click", $$$"""{"appId":"{{{app}}}","selector":{"testId":"overlay-target"},"via":"pointer","timeoutMs":1000}"""));
+        Assert.That(e!.Kind, Is.EqualTo("not_actionable"));
+        Assert.That(e.Message, Does.Contain("covered by"));
+        Assert.That(e.Message, Does.Contain("overlay").IgnoreCase);
+        _s.Call("locator.expect", $$$"""{"appId":"{{{app}}}","selector":{"testId":"input-log","text":"mouse-down"},"condition":"count","expected":"0","timeoutMs":1000}""");
+        // The semantic route does not go through the screen: it still reaches the covered target.
+        _s.Call("locator.click", $$$"""{"appId":"{{{app}}}","selector":{"testId":"overlay-target"},"via":"semantic","timeoutMs":5000}""");
+        _s.Call("locator.expect", $$$"""{"appId":"{{{app}}}","selector":{"testId":"status"},"condition":"text","expected":"Target pressed","timeoutMs":3000}""");
+    }
+
+    // --- rule 21: the call's deadline reaches the platform ----------------------------------------
+
+    /// The hang button blocks the app's UI thread for 5 s. Every call with a 1 s timeout must come
+    /// back as a timeout within 1 s + 500 ms: the adapter set its UIA timeouts from the budget instead
+    /// of waiting on the app (fact win.uia.timeouts).
+    [Test]
+    public void Calls_on_a_hung_app_end_within_their_timeout()
+    {
+        var app = Launch("faults");
+        try
+        {
+            _s.Call("locator.click", $$$"""{"appId":"{{{app}}}","selector":{"testId":"hang"},"via":"semantic","timeoutMs":1000}""");
+        }
+        catch (RpcErrorException e) when (e.Kind == "timeout")
+        {
+            // A provider that runs the click inside Invoke hangs the click itself: that is rule 21 too.
+        }
+        void Within(string method, string paramsJson)
+        {
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            var e = Assert.Throws<RpcErrorException>(() => _s.Call(method, paramsJson), method);
+            watch.Stop();
+            Assert.That(e!.Kind, Is.EqualTo("timeout"), $"{method}: {e.Message}");
+            Assert.That(watch.Elapsed, Is.LessThanOrEqualTo(TimeSpan.FromMilliseconds(1500)), $"{method} took {watch.ElapsedMilliseconds} ms");
+        }
+        Within("locator.expect", $$$"""{"appId":"{{{app}}}","selector":{"testId":"status"},"condition":"text","expected":"never","timeoutMs":1000}""");
+        Within("locator.click", $$$"""{"appId":"{{{app}}}","selector":{"testId":"clear-log"},"via":"semantic","timeoutMs":1000}""");
+        Within("locator.fill", $$$"""{"appId":"{{{app}}}","selector":{"testId":"input-target"},"value":"x","timeoutMs":1000}""");
     }
 
     [Test]

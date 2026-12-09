@@ -3,7 +3,8 @@ name: Pantomima E
 # The rings of ADR 0006 (src/, tests/, tools/, Pantomima.E.slnx). Active from the first phase 1 PR:
 # rules 1-5 (ArchTests, BannedApiAnalyzers, DisableTransitiveProjectReferences), rule 8 (the schema
 # is generated from the registry and must match the committed file) and rule 13 (CI reads the TRX
-# files and fails when no test ran).
+# files and fails when no test ran). Rule 10 (fact <-> test, both ways) is in ArchTests; rule 11
+# runs on the fake here and on the WPF scene in windows-e2e, with the soak of the phase 2 gate.
 on:
   push:
     branches: [main]
@@ -61,6 +62,12 @@ jobs:
             echo "::error::protocol/pantomima-e.schema.json is stale: run 'dotnet run --project tools/Pantomima.Schema' and commit it"
             exit 1
           }
+
+      - name: Rule 11, a budget is loosened only by a PR of its own
+        if: matrix.os == 'ubuntu-latest' && github.event_name == 'pull_request'
+        run: |
+          git fetch --no-tags --depth=1 origin "${{ github.base_ref }}"
+          python3 scripts/e/check-budget-pr.py FETCH_HEAD
 
       - uses: actions/upload-artifact@v4
         if: always()

@@ -6,9 +6,29 @@ namespace Pantomima.Testkit;
 
 /// Screen "form" of the scene (fixtures/scene/scene.json): the editor, Save/Cancel/Publish, Word
 /// wrap, Size, Volume and the status line. Publish turns on 800 ms after launch, as in the real scene.
-internal sealed class SceneForm(int pid, IClock clock) : SceneScreen(pid, clock)
+internal sealed class SceneForm(int pid, IClock clock, SceneOptions? options = null) : SceneScreen(pid, clock)
 {
     public const string FormTitle = "Pantomima Scene: form";
+
+    private readonly SceneOptions _options = options ?? SceneOptions.Parse([]);
+    private readonly List<(TimeSpan At, Action Apply)> _pending = [];
+
+    /// Effects land late (`--effect-delay-ms`) or never (`--noop-effects`), as rule 14 needs.
+    private void Effect(Action apply)
+    {
+        if (_options.NoopEffects) return;
+        if (_options.EffectDelayMs <= 0) apply();
+        else _pending.Add((Clock.Now + TimeSpan.FromMilliseconds(_options.EffectDelayMs), apply));
+    }
+
+    private void Settle()
+    {
+        foreach (var p in _pending.Where(p => Clock.Now >= p.At).ToList())
+        {
+            p.Apply();
+            _pending.Remove(p);
+        }
+    }
 
     public string Text { get; set; } = "";
     public string Status { get; set; } = "Ready";
@@ -21,6 +41,7 @@ internal sealed class SceneForm(int pid, IClock clock) : SceneScreen(pid, clock)
 
     public override SceneEl Build()
     {
+        Settle();
         var window = new SceneEl("window", Role.Window, Title, "") { Bounds = new Bounds(100, 100, 480, 360) };
         var y = 140;
         void Add(SceneEl e)
@@ -45,13 +66,17 @@ internal sealed class SceneForm(int pid, IClock clock) : SceneScreen(pid, clock)
         switch (el.Role)
         {
             case Role.Button:
-                if (el.Key == "save") Status = "Saved: " + Text;
-                if (el.Key == "publish") Status = "Published";
+                if (el.Key == "save") Effect(() => Status = "Saved: " + Text);
+                if (el.Key == "publish") Effect(() => Status = "Published");
                 return Delivered.Unprovable(Route.Invoke);
             case Role.Checkbox:
-                WordWrap = !WordWrap;
-                Status = WordWrap ? "Word wrap: on" : "Word wrap: off";
-                return Delivered.Proven(Route.Toggle, new Proof(node, ProofField.Checked, WordWrap ? "true" : "false"));
+                var wrap = !WordWrap;
+                Effect(() =>
+                {
+                    WordWrap = wrap;
+                    Status = wrap ? "Word wrap: on" : "Word wrap: off";
+                });
+                return Delivered.Proven(Route.Toggle, new Proof(node, ProofField.Checked, wrap ? "true" : "false"));
             default:
                 return base.Activate(node, el);
         }
@@ -60,7 +85,7 @@ internal sealed class SceneForm(int pid, IClock clock) : SceneScreen(pid, clock)
     public override Delivered SetValue(NodeId node, SceneEl el, string value)
     {
         if (el.Role != Role.Textbox) return base.SetValue(node, el, value);
-        Text = value;
+        Effect(() => Text = value);
         return Delivered.Proven(Route.Value, new Proof(node, ProofField.Value, value));
     }
 }

@@ -12,6 +12,11 @@ namespace Pantomima.Platform.Windows.Contract;
 [Fact("win.input.semantic-no-cursor")]
 [Fact("win.uia.titlebar-chrome")]
 [Fact("win.wpf.slider-parts")]
+[Fact("win.wpf.virtualized-rows")]
+[Fact("win.window.transparent-overlay")]
+[Fact("win.input.dpi")]
+[Fact("win.uia.timeouts")]
+[Fact("win.uia.invoke-silent-noop")]
 public sealed class WindowsContractTests : PlatformContract
 {
     private string _scene = "";

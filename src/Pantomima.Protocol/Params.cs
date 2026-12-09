@@ -30,8 +30,9 @@ public sealed record SelectorParams(string? Role = null, string? Name = null, st
 /// `locator.count`.
 public sealed record CountParams(string AppId, SelectorParams Selector);
 
-/// `locator.click`.
-public sealed record ClickParams(string AppId, SelectorParams Selector, int? TimeoutMs = null);
+/// `locator.click`. `via`: `auto` (default: semantic, the pointer when there is no semantic route),
+/// `semantic` or `pointer`.
+public sealed record ClickParams(string AppId, SelectorParams Selector, int? TimeoutMs = null, string? Via = null);
 
 /// `locator.fill`.
 public sealed record FillParams(string AppId, SelectorParams Selector, string Value, int? TimeoutMs = null);
