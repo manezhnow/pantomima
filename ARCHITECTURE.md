@@ -1,5 +1,15 @@
 # Pantomima architecture
 
+> **Version E is the current line.** Its architecture is [ADR 0006](docs/adr/0006-target-architecture-e.md)
+> (target layout, ports, rings, and the rules CI checks), with [ADR 0007](docs/adr/0007-no-element-handles.md),
+> [ADR 0008](docs/adr/0008-one-role-vocabulary.md), [0001-E](docs/adr/0001-E-protocol-is-the-contract.md),
+> [0002-E](docs/adr/0002-E-protocol-schema-from-registry.md) and the domain terms in [CONTEXT.md](CONTEXT.md).
+> E lives in `src/`, `tests/`, `tools/` and `Pantomima.E.slnx`. `tests/Pantomima.ArchTests` and the
+> `E` workflow check its ring rules.
+>
+> Everything below describes **version D** (`crates/`, `packages/`, `clients/`). D is kept as a
+> reference for platform behaviour and is not the target for new work.
+
 This page is the map every change should fit. Decisions behind it are in
 [docs/adr](docs/adr/README.md). If a change needs to break a rule here, write or amend an ADR
 in the same PR instead of working around it.
