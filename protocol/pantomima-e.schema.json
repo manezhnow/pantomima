@@ -25,7 +25,8 @@
           "not_owned",
           "stale_ref",
           "unsupported",
-          "platform"
+          "platform",
+          "not_focused"
         ]
       },
       "message": {
@@ -717,6 +718,8 @@
               "expand",
               "press",
               "value",
+              "focus",
+              "keys",
               "pointer"
             ]
           },
@@ -802,6 +805,8 @@
               "expand",
               "press",
               "value",
+              "focus",
+              "keys",
               "pointer"
             ]
           },
@@ -892,6 +897,366 @@
         },
         "required": [
           "elapsedMs"
+        ]
+      }
+    },
+    "locator.focus": {
+      "summary": "Wait for one actionable match and give it the keyboard focus (its window comes to the front).",
+      "params": {
+        "type": "object",
+        "properties": {
+          "appId": {
+            "type": "string"
+          },
+          "selector": {
+            "type": "object",
+            "properties": {
+              "role": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
+              },
+              "testId": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
+              },
+              "text": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
+              }
+            }
+          },
+          "timeoutMs": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "default": null
+          },
+          "via": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          }
+        },
+        "required": [
+          "appId",
+          "selector"
+        ]
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "route": {
+            "enum": [
+              "invoke",
+              "toggle",
+              "select",
+              "expand",
+              "press",
+              "value",
+              "focus",
+              "keys",
+              "pointer"
+            ]
+          },
+          "effect": {
+            "enum": [
+              "confirmed",
+              "unverified"
+            ]
+          }
+        },
+        "required": [
+          "route",
+          "effect"
+        ]
+      }
+    },
+    "locator.press": {
+      "summary": "Focus one match, then press a chord of keys named by their Latin label.",
+      "needs": "keyboard",
+      "params": {
+        "type": "object",
+        "properties": {
+          "appId": {
+            "type": "string"
+          },
+          "selector": {
+            "type": "object",
+            "properties": {
+              "role": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
+              },
+              "testId": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
+              },
+              "text": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
+              }
+            }
+          },
+          "key": {
+            "type": "string"
+          },
+          "timeoutMs": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "default": null
+          }
+        },
+        "required": [
+          "appId",
+          "selector",
+          "key"
+        ]
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "route": {
+            "enum": [
+              "invoke",
+              "toggle",
+              "select",
+              "expand",
+              "press",
+              "value",
+              "focus",
+              "keys",
+              "pointer"
+            ]
+          },
+          "effect": {
+            "enum": [
+              "confirmed",
+              "unverified"
+            ]
+          }
+        },
+        "required": [
+          "route",
+          "effect"
+        ]
+      }
+    },
+    "locator.type": {
+      "summary": "Focus one match, then type text through the current keyboard layout.",
+      "needs": "keyboard",
+      "params": {
+        "type": "object",
+        "properties": {
+          "appId": {
+            "type": "string"
+          },
+          "selector": {
+            "type": "object",
+            "properties": {
+              "role": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
+              },
+              "testId": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
+              },
+              "text": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
+              }
+            }
+          },
+          "text": {
+            "type": "string"
+          },
+          "timeoutMs": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "default": null
+          }
+        },
+        "required": [
+          "appId",
+          "selector",
+          "text"
+        ]
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "route": {
+            "enum": [
+              "invoke",
+              "toggle",
+              "select",
+              "expand",
+              "press",
+              "value",
+              "focus",
+              "keys",
+              "pointer"
+            ]
+          },
+          "effect": {
+            "enum": [
+              "confirmed",
+              "unverified"
+            ]
+          }
+        },
+        "required": [
+          "route",
+          "effect"
+        ]
+      }
+    },
+    "keyboard.press": {
+      "summary": "Press a chord into the app's focused element; refused without the focus.",
+      "needs": "keyboard",
+      "params": {
+        "type": "object",
+        "properties": {
+          "appId": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "appId",
+          "key"
+        ]
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "route": {
+            "enum": [
+              "invoke",
+              "toggle",
+              "select",
+              "expand",
+              "press",
+              "value",
+              "focus",
+              "keys",
+              "pointer"
+            ]
+          },
+          "effect": {
+            "enum": [
+              "confirmed",
+              "unverified"
+            ]
+          }
+        },
+        "required": [
+          "route",
+          "effect"
+        ]
+      }
+    },
+    "keyboard.type": {
+      "summary": "Type text into the app's focused element; refused without the focus.",
+      "needs": "keyboard",
+      "params": {
+        "type": "object",
+        "properties": {
+          "appId": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "appId",
+          "text"
+        ]
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "route": {
+            "enum": [
+              "invoke",
+              "toggle",
+              "select",
+              "expand",
+              "press",
+              "value",
+              "focus",
+              "keys",
+              "pointer"
+            ]
+          },
+          "effect": {
+            "enum": [
+              "confirmed",
+              "unverified"
+            ]
+          }
+        },
+        "required": [
+          "route",
+          "effect"
         ]
       }
     },

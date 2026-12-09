@@ -16,6 +16,9 @@ public enum ErrorKind
     StaleRef,
     Unsupported,
     Platform,
+
+    /// Keys were not sent: the app's window does not have the keyboard focus (rule 16).
+    NotFocused,
 }
 
 /// A match as reported in `candidates` and in a timeout's last observation.

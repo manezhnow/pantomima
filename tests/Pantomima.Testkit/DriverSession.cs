@@ -58,8 +58,8 @@ public sealed class InProcessSession : DriverSession
     }
 
     /// Every ring over the in-memory scene.
-    public static InProcessSession OnScene(FakeClock clock, bool capture = true, bool packaged = true) =>
-        OnScene(new ScenePlatform(clock, capture, packaged), clock);
+    public static InProcessSession OnScene(FakeClock clock, bool capture = true, bool keyboard = true, bool packaged = true) =>
+        OnScene(new ScenePlatform(clock, capture, keyboard, packaged), clock);
 
     /// Every ring over a scene the test keeps, to look at its processes.
     public static InProcessSession OnScene(ScenePlatform scene, FakeClock clock) => new(scene, scene.Processes, clock);

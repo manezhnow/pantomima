@@ -16,7 +16,7 @@ internal sealed class SceneNodeId(int pid, string key) : NodeId
 /// it (rule 1). Its processes are a <see cref="FakeProcesses"/> table: every process of the scene
 /// (launched, activated or opened by the "user") shows a screen. It does what the real adapters do and
 /// no more (rule 20): it filters reads like a UIA CacheRequest TreeFilter and leaves off-screen rows unread.
-public sealed class ScenePlatform : IPlatform, ICapture, IItemLookup, IPointerInput
+public sealed class ScenePlatform : IPlatform, ICapture, IKeyboard, IItemLookup, IPointerInput
 {
     /// The launch path of the scene; any other path is "app not found".
     public const string ScenePath = "pantomima-scene";
@@ -31,11 +31,13 @@ public sealed class ScenePlatform : IPlatform, ICapture, IItemLookup, IPointerIn
 
     private readonly IClock _clock;
     private readonly bool _capture;
+    private readonly bool _keyboard;
     private readonly Dictionary<int, SceneScreen> _apps = [];
     private int _front;
 
-    public ScenePlatform(IClock clock, bool capture = true, bool packaged = true)
+    public ScenePlatform(IClock clock, bool capture = true, bool keyboard = true, bool packaged = true)
     {
+        _keyboard = keyboard;
         _clock = clock;
         _capture = capture;
         Processes = new FakeProcesses(clock, packaged);
@@ -55,6 +57,11 @@ public sealed class ScenePlatform : IPlatform, ICapture, IItemLookup, IPointerIn
     public Conventions Conventions { get; } = new("fake", ModifierKey.Control, CoordinateUnits.PhysicalPixels);
 
     public ICapture? Capture => _capture ? this : null;
+
+    /// Declared by the Windows adapter too (rule 20): focus moves the window to the front, keys reach
+    /// only the front window, and the form's editor knows Control+A, Backspace and typed text, as a WPF
+    /// TextBox does. No layouts: a fake layout would prove nothing about rule 17.
+    public IKeyboard? Keyboard => _keyboard ? this : null;
 
     public IItemLookup? Items => this;
 
@@ -79,8 +86,9 @@ public sealed class ScenePlatform : IPlatform, ICapture, IItemLookup, IPointerIn
         Answer(app, b);
         var count = 0;
         var truncated = false;
-        var root = Node(app.Pid, el, spec);
-        Fill(root, app.Pid, el, spec, 0, ref count, ref truncated);
+        var focused = _front == app.Pid ? app.Focused : null;
+        var root = Node(app.Pid, el, focused, spec);
+        Fill(root, app.Pid, el, focused, spec, 0, ref count, ref truncated);
         LastReadNodes = count + 1;
         return new ReadResult(root) { Truncated = truncated };
     }
@@ -108,8 +116,32 @@ public sealed class ScenePlatform : IPlatform, ICapture, IItemLookup, IPointerIn
         {
             ActivateOp => app.Activate(n, el),
             SetValueOp v => app.SetValue(n, el, v.Value),
+            FocusOp => FocusOn(app, n, el),
             _ => throw new PlatformException(PlatformFailure.Unsupported, $"{op} is not a semantic operation of this platform"),
         };
+    }
+
+    private Delivered FocusOn(SceneScreen app, NodeId n, SceneEl el)
+    {
+        var delivered = app.Focus(n, el);
+        _front = app.Pid;
+        return delivered;
+    }
+
+    public FocusedWindow? FocusedWindow() =>
+        _apps.TryGetValue(_front, out var app) && app.HasWindow ? new FocusedWindow(_front, new SceneNodeId(_front, "window")) : null;
+
+    public void Press(NodeId window, Chord chord, Budget b) => Front(window).Press(chord);
+
+    public void Type(NodeId window, string text, Budget b) => Front(window).Type(text);
+
+    /// The app behind `window`, which must be the front window: keys never reach a background one.
+    private SceneScreen Front(NodeId window)
+    {
+        var id = (SceneNodeId)window;
+        if (id.Pid != _front || !_apps.TryGetValue(id.Pid, out var app))
+            throw new PlatformException(PlatformFailure.NotFocused, $"window of pid {id.Pid} does not have the keyboard focus");
+        return app;
     }
 
     // --- IPointerInput
@@ -193,7 +225,7 @@ public sealed class ScenePlatform : IPlatform, ICapture, IItemLookup, IPointerIn
         return (app, el);
     }
 
-    private static RawNode Node(int pid, SceneEl e, ReadSpec spec)
+    private static RawNode Node(int pid, SceneEl e, string? focused, ReadSpec spec)
     {
         var n = new RawNode { Id = new SceneNodeId(pid, e.Key), Role = e.Role };
         if (spec.Has(ReadField.Name)) n.Name = e.Name;
@@ -202,7 +234,7 @@ public sealed class ScenePlatform : IPlatform, ICapture, IItemLookup, IPointerIn
         if (spec.Has(ReadField.Enabled)) n.Enabled = e.Enabled;
         if (spec.Has(ReadField.Checked)) n.Checked = e.Checked;
         if (spec.Has(ReadField.Bounds)) n.Bounds = e.Bounds;
-        if (spec.Has(ReadField.Focused)) n.Focused = false;
+        if (spec.Has(ReadField.Focused)) n.Focused = e.Key == focused;
         if (spec.Has(ReadField.Offscreen)) n.Offscreen = e.Offscreen;
         if (spec.Has(ReadField.Selected)) n.Selected = e.Selected;
         if (spec.Has(ReadField.ItemContainer)) n.ItemContainer = e.ItemContainer;
@@ -220,7 +252,7 @@ public sealed class ScenePlatform : IPlatform, ICapture, IItemLookup, IPointerIn
 
     private static bool Unread(SceneEl e, ReadSpec spec) => spec.ContentUnread && ReadSpec.IsRow(e.Role) && e.Offscreen;
 
-    private static void Fill(RawNode into, int pid, SceneEl e, ReadSpec spec, int depth, ref int count, ref bool truncated)
+    private static void Fill(RawNode into, int pid, SceneEl e, string? focused, ReadSpec spec, int depth, ref int count, ref bool truncated)
     {
         if (spec.MaxDepth is { } d && depth >= d) return;
         if (depth == 0 && Unread(e, spec))
@@ -233,7 +265,7 @@ public sealed class ScenePlatform : IPlatform, ICapture, IItemLookup, IPointerIn
             var kept = Kept(c, spec);
             if (!kept)
             {
-                if (!Unread(c, spec)) Fill(into, pid, c, spec, depth, ref count, ref truncated);
+                if (!Unread(c, spec)) Fill(into, pid, c, focused, spec, depth, ref count, ref truncated);
                 continue;
             }
             if (spec.MaxNodes is { } max && count >= max)
@@ -242,10 +274,10 @@ public sealed class ScenePlatform : IPlatform, ICapture, IItemLookup, IPointerIn
                 return;
             }
             count++;
-            var n = Node(pid, c, spec);
+            var n = Node(pid, c, focused, spec);
             into.Children.Add(n);
             if (Unread(c, spec)) n.ContentUnread = true;
-            else Fill(n, pid, c, spec, depth + 1, ref count, ref truncated);
+            else Fill(n, pid, c, focused, spec, depth + 1, ref count, ref truncated);
         }
     }
 }

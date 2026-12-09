@@ -35,6 +35,9 @@ public enum PlatformFailure
     /// the driver does not own it and never takes it (rule 18).
     AlreadyRunning,
 
+    /// Keyboard input refused: the window it was meant for does not have the keyboard focus.
+    NotFocused,
+
     /// Anything else the OS reported.
     Other,
 }

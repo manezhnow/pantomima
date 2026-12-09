@@ -30,6 +30,11 @@ internal static class Methods
         ["locator.fill"] = On<FillParams>((a, x) => a.Fill(x.AppId, Convert.Selector(x.Selector), x.Value, x.TimeoutMs)),
         ["locator.expect"] = On<ExpectParams>((a, x) =>
             a.Expect(x.AppId, Convert.Selector(x.Selector), Convert.Condition(x.Condition), x.Expected, x.TimeoutMs)),
+        ["locator.focus"] = On<ClickParams>((a, x) => a.Focus(x.AppId, Convert.Selector(x.Selector), x.TimeoutMs)),
+        ["locator.press"] = On<PressParams>((a, x) => a.Press(x.AppId, Convert.Selector(x.Selector), x.Key, x.TimeoutMs)),
+        ["locator.type"] = On<TypeParams>((a, x) => a.Type(x.AppId, Convert.Selector(x.Selector), x.Text, x.TimeoutMs)),
+        ["keyboard.press"] = On<KeyboardPressParams>((a, x) => a.Press(x.AppId, null, x.Key, null)),
+        ["keyboard.type"] = On<KeyboardTypeParams>((a, x) => a.Type(x.AppId, null, x.Text, null)),
         ["window.screenshot"] = On<AppParams>((a, x) => a.Screenshot(x.AppId)),
         ["system.foreground"] = (a, _) => a.Foreground(),
         ["driver.stats"] = (a, _) => a.Stats(),

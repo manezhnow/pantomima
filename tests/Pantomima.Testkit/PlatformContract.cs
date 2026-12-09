@@ -150,6 +150,80 @@ public abstract class PlatformContract
         return default;
     }
 
+    // --- focus and keys (rules 7, 16 and 17) ----------------------------------------------------------
+
+    private string Editor(string app) =>
+        Find(_s.Call("snapshot", $$$"""{"appId":"{{{app}}}","props":["testId","value"]}""").GetProperty("tree"), "editor") is { } n
+        && n.TryGetProperty("value", out var v) ? v.GetString()! : "";
+
+    /// Rule 7 inside the contract: a platform without the keyboard does not declare its methods and
+    /// refuses them at once; one with it runs the keyboard tests below.
+    private bool KeyboardOrUnsupported(string app)
+    {
+        var caps = _s.Call("hello").GetProperty("capabilities").EnumerateArray().Select(c => c.GetString()).ToList();
+        if (caps.Contains("keyboard.type")) return true;
+        var e = Assert.Throws<RpcErrorException>(() => _s.Call("keyboard.type", $$$"""{"appId":"{{{app}}}","text":"x"}"""));
+        Assert.That(e!.Kind, Is.EqualTo("unsupported"));
+        return false;
+    }
+
+    [Test]
+    public void Focus_is_confirmed_by_a_re_read()
+    {
+        var app = Launch();
+        var r = _s.Call("locator.focus", $$$"""{"appId":"{{{app}}}","selector":{"testId":"editor"}}""");
+        Assert.That(r.GetProperty("route").GetString(), Is.EqualTo("focus"));
+        var editor = Find(_s.Call("snapshot", $$$"""{"appId":"{{{app}}}","props":["testId","focused"]}""").GetProperty("tree"), "editor");
+        Assert.That(editor!.Value.GetProperty("focused").GetBoolean(), Is.True);
+    }
+
+    [Test]
+    public void Keys_reach_the_focused_editor_and_Mod_A_selects_all()
+    {
+        var app = Launch();
+        if (!KeyboardOrUnsupported(app)) return;
+        _s.Call("locator.type", $$$"""{"appId":"{{{app}}}","selector":{"testId":"editor"},"text":"hello"}""");
+        _s.Call("locator.expect", $$$"""{"appId":"{{{app}}}","selector":{"testId":"editor"},"condition":"text","expected":"hello"}""");
+        var r = _s.Call("locator.press", $$$"""{"appId":"{{{app}}}","selector":{"testId":"editor"},"key":"Mod+A"}""");
+        Assert.That(r.GetProperty("route").GetString(), Is.EqualTo("keys"));
+        _s.Call("keyboard.type", $$$"""{"appId":"{{{app}}}","text":"bye"}""");
+        _s.Call("keyboard.press", $$$"""{"appId":"{{{app}}}","key":"Backspace"}""");
+        _s.Call("locator.expect", $$$"""{"appId":"{{{app}}}","selector":{"testId":"editor"},"condition":"text","expected":"by"}""");
+        _s.Call("locator.click", $$$"""{"appId":"{{{app}}}","selector":{"testId":"save"}}""");
+        _s.Call("locator.expect", $$$"""{"appId":"{{{app}}}","selector":{"testId":"status"},"condition":"text","expected":"Saved: by"}""");
+    }
+
+    /// Rule 16: keys to an app that does not have the keyboard focus are refused, and nothing is typed.
+    [Test]
+    public void Keys_to_an_app_without_the_focus_are_refused()
+    {
+        var launched = _s.Call("app.launch", LaunchSceneParams);
+        var driven = launched.GetProperty("appId").GetString()!;
+        if (!KeyboardOrUnsupported(driven)) return;
+        _ = Launch(); // the cover copy
+        NotInFront(launched.GetProperty("pid").GetInt32());
+        var e = Assert.Throws<RpcErrorException>(() => _s.Call("keyboard.type", $$$"""{"appId":"{{{driven}}}","text":"stray"}"""));
+        Assert.Multiple(() =>
+        {
+            Assert.That(e!.Kind, Is.EqualTo("not_focused"));
+            Assert.That(Editor(driven), Is.Empty, "no key reached the app");
+        });
+    }
+
+    /// Rule 17: a chord names keys by their Latin label; a character of a layout is not a key name.
+    [TestCase("ф")]
+    [TestCase("Mod+ф")]
+    [TestCase("Control+")]
+    [TestCase("Hyper+A")]
+    public void A_key_that_is_not_a_key_name_is_invalid_params(string key)
+    {
+        var app = Launch();
+        if (!KeyboardOrUnsupported(app)) return;
+        var e = Assert.Throws<RpcErrorException>(() =>
+            _s.Call("keyboard.press", $$$"""{"appId":"{{{app}}}","key":{{{JsonSerializer.Serialize(key)}}}}"""));
+        Assert.That(e!.Code, Is.EqualTo(-32602));
+    }
+
     /// Probe: a combobox's option is its selection, not its name (the name is its label).
     [Test]
     public void Expect_text_of_a_combobox_is_its_selected_option()

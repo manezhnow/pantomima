@@ -72,7 +72,14 @@ public abstract class PerfBudgets
         // The table fills in after the window shows: wait until the status line and a row are read.
         for (var i = 0; i < 100; i++)
         {
-            if (Count(app, """{"testId":"rows-status"}""") == 1 && Count(app, """{"role":"row"}""") > 0) return app;
+            if (Count(app, """{"testId":"rows-status"}""") == 1 && Count(app, """{"role":"row"}""") > 0)
+            {
+                // Measure with the scene in front, as a user's app is: Windows schedules the foreground
+                // process ahead of background ones, so whatever earlier tests left in front (keyboard tests
+                // focus their scene; synthesized input moves the foreground lock) would change the numbers.
+                _s.Call("locator.focus", $$$"""{"appId":"{{{app}}}","selector":{"testId":"rows"}}""");
+                return app;
+            }
             Thread.Sleep(100);
         }
         Assert.Fail("the rows screen showed no rows in 10 s");

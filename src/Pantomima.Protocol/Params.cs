@@ -40,5 +40,18 @@ public sealed record FillParams(string AppId, SelectorParams Selector, string Va
 /// `locator.expect`: wait in the engine until `condition` holds (visible, hidden, enabled, text, count).
 public sealed record ExpectParams(string AppId, SelectorParams Selector, string Condition, string? Expected = null, int? TimeoutMs = null);
 
+/// `locator.press`: give the match the focus, then press a chord of keys named by their Latin label
+/// (`Control+A`, `Mod+S`, `Enter`) on any layout.
+public sealed record PressParams(string AppId, SelectorParams Selector, string Key, int? TimeoutMs = null);
+
+/// `locator.type`: give the match the focus, then type text through the current keyboard layout.
+public sealed record TypeParams(string AppId, SelectorParams Selector, string Text, int? TimeoutMs = null);
+
+/// `keyboard.press`: a chord to the app's focused element; refused when the app does not have the focus.
+public sealed record KeyboardPressParams(string AppId, string Key);
+
+/// `keyboard.type`: text to the app's focused element; refused when the app does not have the focus.
+public sealed record KeyboardTypeParams(string AppId, string Text);
+
 /// `window.screenshot`.
 public sealed record AppParams(string AppId);

@@ -207,6 +207,10 @@ Reading the element again after an action to decide its effect against the proof
 **Refusal**:
 A failed action with a reason and a hint instead of a guess, such as declining to click an element that is covered.
 
+**Focused window**:
+The window that has the keyboard focus. Keys go only there: keys for an app whose window does not have it are a refusal (`not_focused`), never sent to whatever is in front.
+_Avoid_: active window, front app (the foreground is also about the cursor, `system.foreground`)
+
 ## Recording
 
 **Recording**:

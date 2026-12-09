@@ -36,6 +36,7 @@ public sealed class FakeElement(Role role, string? name = null, string? testId =
     public bool? Checked { get; set; }
     public bool Offscreen { get; set; }
     public bool Selected { get; set; }
+    public bool Focused { get; set; }
     public bool Gone { get; set; }
     public bool ItemContainer { get; set; }
     public Bounds? Bounds { get; set; } = new(10, 20, 100, 30);
@@ -167,6 +168,9 @@ public sealed class FakePlatform(FakeClock clock) : IPlatform, IProcesses
                 if (e.Role != Role.Textbox) throw new PlatformException(PlatformFailure.NoSemanticRoute, "no value pattern");
                 e.Value = v.Value;
                 return Delivered.Proven(Route.Value, new Proof(n, ProofField.Value, v.Value));
+            case FocusOp:
+                e.Focused = true;
+                return Delivered.Proven(Route.Focus, new Proof(n, ProofField.Focused, "true"));
             default:
                 throw new PlatformException(PlatformFailure.Unsupported, op.ToString());
         }
@@ -186,6 +190,23 @@ public sealed class FakePlatform(FakeClock clock) : IPlatform, IProcesses
     }
 
     public ForegroundInfo Foreground() => new(Pid, "Main", 10, 20);
+
+    /// The window with the keyboard focus: the app's, unless a test gives it to another process.
+    public FocusedWindow? Focus { get; set; } = new(Pid, new FakeWindowId());
+
+    public FocusedWindow? FocusedWindow() => Focus;
+
+    /// Keyboard input as the fake received it: "press Control+A", "type hi".
+    public List<string> Keys { get; } = [];
+
+    public IKeyboard? Keyboard => new FakeKeyboard(this);
+
+    private sealed class FakeKeyboard(FakePlatform p) : IKeyboard
+    {
+        public void Press(NodeId window, Chord chord, Budget b) => p.Keys.Add("press " + chord);
+
+        public void Type(NodeId window, string text, Budget b) => p.Keys.Add("type " + text);
+    }
     private static RawNode ToRaw(FakeElement e, ReadSpec spec, bool children = true)
     {
         var n = new RawNode { Id = new FakeId(e), Role = e.Role };
@@ -196,6 +217,7 @@ public sealed class FakePlatform(FakeClock clock) : IPlatform, IProcesses
         if (spec.Has(ReadField.Checked)) n.Checked = e.Checked;
         if (spec.Has(ReadField.Offscreen)) n.Offscreen = e.Offscreen;
         if (spec.Has(ReadField.Selected)) n.Selected = e.Selected;
+        if (spec.Has(ReadField.Focused)) n.Focused = e.Focused;
         if (spec.Has(ReadField.ItemContainer)) n.ItemContainer = e.ItemContainer;
         if (spec.Has(ReadField.Bounds)) n.Bounds = e.Bounds;
         if (spec.ContentUnread && ReadSpec.IsRow(e.Role) && e.Offscreen)

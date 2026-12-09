@@ -41,6 +41,23 @@ public sealed class App
     public Task<SnapshotResult> SnapshotAsync(int? depth = null, IReadOnlyList<string>? props = null, int? maxNodes = null, CancellationToken ct = default) =>
         Call<SnapshotResult>(Wire.Snapshot, new SnapshotParams(Id, depth, props, maxNodes), ct);
 
+    /// Presses a chord into the app's focused element (`Mod+S`, `Enter`); keys are named by their
+    /// Latin label on every layout. Throws with kind `not_focused` when the app does not have the
+    /// keyboard focus.
+    public Task<ActionResult> PressAsync(string key, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(key);
+        return Call<ActionResult>(Wire.KeyboardPress, new KeyboardPressParams(Id, key), ct);
+    }
+
+    /// Types text into the app's focused element through the current keyboard layout. Throws with
+    /// kind `not_focused` when the app does not have the keyboard focus.
+    public Task<ActionResult> TypeAsync(string text, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        return Call<ActionResult>(Wire.KeyboardType, new KeyboardTypeParams(Id, text), ct);
+    }
+
     /// PNG of the app's front window, taken without raising it.
     public Task<ScreenshotResult> ScreenshotAsync(CancellationToken ct = default) =>
         Call<ScreenshotResult>(Wire.Screenshot, new AppParams(Id), ct);

@@ -93,6 +93,25 @@ internal static unsafe partial class User32
     internal const uint INPUT_MOUSE = 0;
     internal const uint MOUSEEVENTF_LEFTDOWN = 0x0002;
     internal const uint MOUSEEVENTF_LEFTUP = 0x0004;
+    internal const uint MOUSEEVENTF_MOVE = 0x0001;
+
+    // --- keyboard ----------------------------------------------------------------------------------
+
+    internal const uint INPUT_KEYBOARD = 1;
+    internal const uint KEYEVENTF_EXTENDEDKEY = 0x0001;
+    internal const uint KEYEVENTF_KEYUP = 0x0002;
+    internal const uint KEYEVENTF_UNICODE = 0x0004;
+    internal const uint MAPVK_VK_TO_VSC = 0;
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct KEYBDINPUT
+    {
+        public ushort wVk;
+        public ushort wScan;
+        public uint dwFlags;
+        public uint time;
+        public nint dwExtraInfo;
+    }
 
     [StructLayout(LayoutKind.Sequential)]
     internal struct MOUSEINPUT
@@ -112,6 +131,37 @@ internal static unsafe partial class User32
 
     [LibraryImport(Lib, SetLastError = true)]
     internal static partial uint SendInput(uint count, MOUSE_INPUT* inputs, int size);
+
+    /// INPUT is a union of MOUSEINPUT, KEYBDINPUT and HARDWAREINPUT after the type; MOUSEINPUT is the
+    /// largest, so the union starts at the pointer-aligned offset and the struct has its size.
+    [StructLayout(LayoutKind.Explicit)]
+    internal struct INPUT
+    {
+        [FieldOffset(0)] public uint type;
+        [FieldOffset(8)] public KEYBDINPUT ki;
+        [FieldOffset(8)] public MOUSEINPUT mi;
+    }
+
+    [LibraryImport(Lib, SetLastError = true)]
+    internal static partial uint SendInput(uint count, INPUT* inputs, int size);
+
+    [LibraryImport(Lib)] internal static partial IntPtr GetKeyboardLayout(uint threadId);
+    [LibraryImport(Lib)] internal static partial int GetKeyboardLayoutList(int count, IntPtr* list);
+
+    [LibraryImport(Lib)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool UnloadKeyboardLayout(IntPtr hkl);
+
+    /// The input languages loaded in the session.
+    internal static IntPtr[] KeyboardLayouts()
+    {
+        var n = GetKeyboardLayoutList(0, null);
+        var list = new IntPtr[n];
+        fixed (IntPtr* p = list) n = GetKeyboardLayoutList(n, p);
+        return list[..n];
+    }
+    [LibraryImport(Lib)] internal static partial short VkKeyScanExW(char ch, IntPtr hkl);
+    [LibraryImport(Lib)] internal static partial uint MapVirtualKeyExW(uint code, uint mapType, IntPtr hkl);
 }
 
 internal static unsafe partial class Gdi32
