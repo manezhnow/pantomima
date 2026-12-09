@@ -22,8 +22,6 @@
 | win.input.layout | Клавиатурного ввода и правила 17 | Фаза 2, клавиатура |
 | win.session.uipi | Клавиатурного ввода; стенда с повышенными правами | Фаза 2, клавиатура |
 | win.input.double-click-merge | Ввода указателем (`IPointerInput`) | Фаза 2, чтения и действия UIA |
-| win.input.dpi | Ввода указателем; стенда с масштабом 150% | Фаза 2, чтения и действия UIA |
-| win.window.transparent-overlay | Hit-test указателя | Фаза 2, чтения и действия UIA |
 | win.uia.invoke-silent-noop | `SuspectedNoop` и запасного пути указателем | Фаза 2, чтения и действия UIA |
 | win.uia.subtree-e-fail | Запасного пути чтения и отрицательного кэша | Фаза 2, чтения и действия UIA |
 | win.uia.offscreen-win32-rows | `contentUnread`; Win32-списка в сцене нет, проверяет dogfood | Фаза 2, чтения и действия UIA |
