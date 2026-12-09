@@ -1,0 +1,19 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Pantomima.Driver/Pantomima.Driver.csproj" />
+    <Project Path="src/Pantomima.Engine/Pantomima.Engine.csproj" />
+    <Project Path="src/Pantomima.Model/Pantomima.Model.csproj" />
+    <Project Path="src/Pantomima.Ports/Pantomima.Ports.csproj" />
+    <Project Path="src/Pantomima.Protocol/Pantomima.Protocol.csproj" />
+    <Project Path="src/Pantomima.Rpc/Pantomima.Rpc.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Pantomima.ArchTests/Pantomima.ArchTests.csproj" />
+    <Project Path="tests/Pantomima.Engine.Tests/Pantomima.Engine.Tests.csproj" />
+    <Project Path="tests/Pantomima.Rpc.Tests/Pantomima.Rpc.Tests.csproj" />
+    <Project Path="tests/Pantomima.Testkit/Pantomima.Testkit.csproj" />
+  </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/Pantomima.Schema/Pantomima.Schema.csproj" />
+  </Folder>
+</Solution>

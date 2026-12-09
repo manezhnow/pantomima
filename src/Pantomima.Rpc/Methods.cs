@@ -1,0 +1,105 @@
+using System.Text.Json;
+using Pantomima.Engine;
+using Pantomima.Model;
+using Pantomima.Protocol;
+
+namespace Pantomima.Rpc;
+
+/// One bound method: decodes params with the registry's metadata, calls the engine, and returns the
+/// result with the metadata to serialize it (reflection-free).
+internal sealed record Handler(MethodSpec Spec, Func<IAutomation, object, object> Call);
+
+/// The JSON-RPC dispatch table, built from <see cref="Registry.Methods"/> (ADR 0001-E). A method in the
+/// registry without a handler here fails the startup check and the registry test.
+internal static class Methods
+{
+    private static readonly Dictionary<string, Func<IAutomation, object, object>> Bodies = new(StringComparer.Ordinal)
+    {
+        ["hello"] = (a, _) => a.Hello(),
+        ["app.launch"] = On<LaunchParams>((a, x) => a.Launch(x.Path, x.Args ?? [], x.TimeoutMs)),
+        ["app.attach"] = On<AttachParams>((a, x) => a.Attach(x.Pid)),
+        ["app.close"] = On<CloseParams>((a, x) =>
+        {
+            a.Close(x.AppId, x.TimeoutMs);
+            return new EmptyResult();
+        }),
+        ["snapshot"] = On<SnapshotParams>((a, x) => a.Snapshot(x.AppId, x.Depth, Convert.Props(x.Props), x.MaxNodes)),
+        ["locator.count"] = On<CountParams>((a, x) => a.Count(x.AppId, Convert.Selector(x.Selector))),
+        ["locator.click"] = On<ClickParams>((a, x) => a.Click(x.AppId, Convert.Selector(x.Selector), x.TimeoutMs)),
+        ["locator.fill"] = On<FillParams>((a, x) => a.Fill(x.AppId, Convert.Selector(x.Selector), x.Value, x.TimeoutMs)),
+        ["locator.expect"] = On<ExpectParams>((a, x) =>
+            a.Expect(x.AppId, Convert.Selector(x.Selector), Convert.Condition(x.Condition), x.Expected, x.TimeoutMs)),
+        ["window.screenshot"] = On<AppParams>((a, x) => a.Screenshot(x.AppId)),
+        ["system.foreground"] = (a, _) => a.Foreground(),
+        ["driver.stats"] = (a, _) => a.Stats(),
+    };
+
+    private static Func<IAutomation, object, object> On<TParams>(Func<IAutomation, TParams, object> body) => (a, p) => body(a, (TParams)p);
+
+    /// Registry methods without a handler (empty when the table is complete).
+    public static IReadOnlyList<string> Unbound => Registry.Methods.Where(m => !Bodies.ContainsKey(m.Name)).Select(m => m.Name).ToList();
+
+    /// Handlers that are not in the registry (empty when the table is complete).
+    public static IReadOnlyList<string> Unregistered => Bodies.Keys.Where(k => Registry.Find(k) is null).ToList();
+
+    public static Dictionary<string, Handler> Table { get; } = Registry.Methods
+        .Where(m => Bodies.ContainsKey(m.Name))
+        .ToDictionary(m => m.Name, m => new Handler(m, Bodies[m.Name]), StringComparer.Ordinal);
+
+    private static readonly byte[] EmptyObject = "{}"u8.ToArray();
+
+    /// Decodes params; a missing, null or mistyped member is a -32602 with the serializer's path.
+    public static object DecodeParams(Handler h, JsonElement? element)
+    {
+        try
+        {
+            var value = element is { } e ? e.Deserialize(h.Spec.Params) : JsonSerializer.Deserialize(EmptyObject, h.Spec.Params);
+            return value ?? throw new InvalidParamsException("params must be an object");
+        }
+        catch (JsonException e)
+        {
+            throw new InvalidParamsException("params: " + e.Message);
+        }
+    }
+
+    public static void WriteResult(Utf8JsonWriter w, Handler h, object result) => JsonSerializer.Serialize(w, result, h.Spec.Result);
+
+}
+
+/// Wire values to model values, with messages that say what is allowed (-32602).
+internal static class Convert
+{
+    public static Selector Selector(SelectorParams s)
+    {
+        Role? role = null;
+        if (s.Role is { } r)
+        {
+            if (!Roles.TryParse(r, out var parsed))
+                throw new InvalidParamsException($"selector.role \"{r}\" is not a role; roles: {string.Join(", ", Enum.GetValues<Role>().Select(x => x.WireName()))}");
+            role = parsed;
+        }
+        var selector = new Selector(role, s.Name, s.TestId, s.Text);
+        return selector.IsEmpty ? throw new InvalidParamsException("selector needs at least one of role, name, testId, text") : selector;
+    }
+
+    public static Prop Props(IReadOnlyList<string>? names)
+    {
+        if (names is null) return Prop.All;
+        var props = Prop.None;
+        foreach (var n in names)
+            props |= Model.Props.TryParse(n, out var p)
+                ? p
+                : throw new InvalidParamsException($"props: unknown property \"{n}\"; known: {string.Join(", ", Model.Props.WireNames)}");
+        return props;
+    }
+
+    public static Condition Condition(string c) => c switch
+    {
+        "visible" => Model.Condition.Visible,
+        "hidden" => Model.Condition.Hidden,
+        "enabled" => Model.Condition.Enabled,
+        "text" => Model.Condition.Text,
+        "count" => Model.Condition.Count,
+        _ => throw new InvalidParamsException($"condition \"{c}\" is not one of visible, hidden, enabled, text, count"),
+    };
+}

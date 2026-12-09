@@ -1,0 +1,37 @@
+T:System.Diagnostics.Stopwatch;the clock comes through the Clock port
+P:System.DateTime.Now;the clock comes through the Clock port
+P:System.DateTime.UtcNow;the clock comes through the Clock port
+P:System.DateTime.Today;the clock comes through the Clock port
+P:System.DateTimeOffset.Now;the clock comes through the Clock port
+P:System.DateTimeOffset.UtcNow;the clock comes through the Clock port
+P:System.Environment.TickCount;the clock comes through the Clock port
+P:System.Environment.TickCount64;the clock comes through the Clock port
+T:System.TimeProvider;the clock comes through the Clock port
+M:System.Threading.Thread.Sleep(System.Int32);sleep through the Clock port
+M:System.Threading.Thread.Sleep(System.TimeSpan);sleep through the Clock port
+M:System.Threading.Thread.SpinWait(System.Int32);sleep through the Clock port
+T:System.Threading.SpinWait;sleep through the Clock port
+T:System.Threading.Timer;sleep through the Clock port
+T:System.Threading.PeriodicTimer;sleep through the Clock port
+M:System.Threading.Tasks.Task.Delay(System.Int32);sleep through the Clock port
+M:System.Threading.Tasks.Task.Delay(System.TimeSpan);sleep through the Clock port
+M:System.Threading.Tasks.Task.Delay(System.Int32,System.Threading.CancellationToken);sleep through the Clock port
+M:System.Threading.Tasks.Task.Delay(System.TimeSpan,System.Threading.CancellationToken);sleep through the Clock port
+T:System.IO.File;no I/O in model, ports or engine
+T:System.IO.FileInfo;no I/O in model, ports or engine
+T:System.IO.FileStream;no I/O in model, ports or engine
+T:System.IO.Directory;no I/O in model, ports or engine
+T:System.IO.DirectoryInfo;no I/O in model, ports or engine
+T:System.IO.StreamReader;no I/O in model, ports or engine
+T:System.IO.StreamWriter;no I/O in model, ports or engine
+T:System.Console;no I/O in model, ports or engine
+T:System.Diagnostics.Process;no OS access in model, ports or engine
+T:System.Environment;no OS access in model, ports or engine
+T:System.Net.Http.HttpClient;no I/O in model, ports or engine
+T:System.Net.Sockets.Socket;no I/O in model, ports or engine
+T:System.Runtime.InteropServices.Marshal;no OS interop in model, ports or engine
+T:System.Runtime.InteropServices.NativeLibrary;no OS interop in model, ports or engine
+T:System.Runtime.InteropServices.DllImportAttribute;no OS interop in model, ports or engine
+T:System.Runtime.InteropServices.LibraryImportAttribute;no OS interop in model, ports or engine
+T:System.Runtime.InteropServices.ComImportAttribute;no OS interop in model, ports or engine
+T:System.OperatingSystem;the platform is chosen in the driver, not in model, ports or engine

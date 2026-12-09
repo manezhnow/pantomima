@@ -1,0 +1,44 @@
+namespace Pantomima.Ports;
+
+public enum PlatformFailure
+{
+    /// The app did not answer in time (UIA_E_TIMEOUT, kAXErrorCannotComplete): retry until the deadline.
+    Busy,
+
+    /// The element no longer exists.
+    Gone,
+
+    /// The element has no semantic route for the action.
+    NoRoute,
+
+    /// The element has the route but refuses it now (read-only value, disabled pattern).
+    NotActionable,
+
+    /// No such process.
+    AppNotFound,
+
+    /// The platform cannot do this at all (missing permission, unsupported OS feature).
+    Unsupported,
+
+    /// Anything else the OS reported.
+    Other,
+}
+
+public sealed class PlatformException : Exception
+{
+    public PlatformException(PlatformFailure failure, string message, string? hint = null, Exception? inner = null)
+        : base(message, inner)
+    {
+        Failure = failure;
+        Hint = hint;
+    }
+
+    public PlatformException() : this(PlatformFailure.Other, "platform error") { }
+
+    public PlatformException(string message) : this(PlatformFailure.Other, message) { }
+
+    public PlatformException(string message, Exception inner) : this(PlatformFailure.Other, message, null, inner) { }
+
+    public PlatformFailure Failure { get; }
+    public string? Hint { get; }
+}

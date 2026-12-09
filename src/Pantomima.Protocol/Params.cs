@@ -1,0 +1,38 @@
+namespace Pantomima.Protocol;
+
+// Params of every method (ADR 0001-E). Non-nullable members are required on the wire: the
+// serializer context respects nullable annotations and required constructor parameters, so a
+// missing or null one is a -32602 before any handler runs.
+
+/// `{}` for methods without params.
+public sealed record NoParams;
+
+/// `app.launch`: start an executable (Windows) or `.app` bundle (macOS) and wait for its window.
+public sealed record LaunchParams(string Path, IReadOnlyList<string>? Args = null, int? TimeoutMs = null);
+
+/// `app.attach`: drive a running process without owning it.
+public sealed record AttachParams(int Pid);
+
+/// `app.close`: close an app this driver launched (graceful, then kill).
+public sealed record CloseParams(string AppId, int? TimeoutMs = null);
+
+/// `snapshot`: the app's tree. `props` names the fields to read (default: all).
+public sealed record SnapshotParams(string AppId, int? Depth = null, IReadOnlyList<string>? Props = null, int? MaxNodes = null);
+
+/// A selector on the wire: `{ role?, name?, testId?, text? }`, combined with AND.
+public sealed record SelectorParams(string? Role = null, string? Name = null, string? TestId = null, string? Text = null);
+
+/// `locator.count`.
+public sealed record CountParams(string AppId, SelectorParams Selector);
+
+/// `locator.click`.
+public sealed record ClickParams(string AppId, SelectorParams Selector, int? TimeoutMs = null);
+
+/// `locator.fill`.
+public sealed record FillParams(string AppId, SelectorParams Selector, string Value, int? TimeoutMs = null);
+
+/// `locator.expect`: wait in the engine until `condition` holds (visible, hidden, enabled, text, count).
+public sealed record ExpectParams(string AppId, SelectorParams Selector, string Condition, string? Expected = null, int? TimeoutMs = null);
+
+/// `window.screenshot`.
+public sealed record AppParams(string AppId);

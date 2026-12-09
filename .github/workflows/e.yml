@@ -1,0 +1,67 @@
+name: Pantomima E
+
+# The rings of ADR 0006 (src/, tests/, tools/, Pantomima.E.slnx). Active from the first phase 1 PR:
+# rules 1-5 (ArchTests, BannedApiAnalyzers, DisableTransitiveProjectReferences), rule 8 (the schema
+# is generated from the registry and must match the committed file) and rule 13 (CI reads the TRX
+# files and fails when no test ran).
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  DOTNET_NOLOGO: "1"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+
+jobs:
+  rings:
+    name: E rings ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Format
+        if: matrix.os == 'ubuntu-latest'
+        run: dotnet format Pantomima.E.slnx --verify-no-changes
+
+      - name: Build (warnings are errors)
+        run: dotnet build Pantomima.E.slnx -c Release
+
+      - name: Test
+        run: dotnet test Pantomima.E.slnx -c Release --no-build --logger trx --results-directory "$RUNNER_TEMP/trx"
+
+      - name: Rule 13, more than zero tests ran in every test project
+        run: python3 scripts/e/check-trx.py "$RUNNER_TEMP/trx" Pantomima.ArchTests Pantomima.Engine.Tests Pantomima.Rpc.Tests
+
+      - name: Rule 8, the protocol schema matches the registry
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          dotnet run --project tools/Pantomima.Schema -c Release --no-build
+          git diff --exit-code -- protocol/pantomima-e.schema.json || {
+            echo "::error::protocol/pantomima-e.schema.json is stale: run 'dotnet run --project tools/Pantomima.Schema' and commit it"
+            exit 1
+          }
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e-trx-${{ matrix.os }}
+          path: ${{ runner.temp }}/trx
