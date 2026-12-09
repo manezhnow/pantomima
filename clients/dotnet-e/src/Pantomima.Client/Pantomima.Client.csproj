@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The C# client of Pantomima E (ADR 0006, "Клиенты"). Wire types come from Pantomima.Protocol and
+       Pantomima.Model; the client declares none of its own (rule 8, checked by tests/Pantomima.ArchTests).
+       Async, like Playwright for .NET. Starts the driver and talks JSON-RPC to it over stdio. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsAotCompatible>true</IsAotCompatible>
+    <PackageId>Pantomima.Client</PackageId>
+    <RootNamespace>Pantomima.Client</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../../../src/Pantomima.Model/Pantomima.Model.csproj" />
+    <ProjectReference Include="../../../../src/Pantomima.Protocol/Pantomima.Protocol.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Pantomima.Client.Tests" />
+  </ItemGroup>
+</Project>

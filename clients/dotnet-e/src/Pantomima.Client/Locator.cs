@@ -1,0 +1,65 @@
+using System.Globalization;
+using Pantomima.Model;
+using Pantomima.Protocol;
+
+namespace Pantomima.Client;
+
+/// A selector inside an app. Every wait (actionability, strictness, the effect of an action, expect)
+/// happens in the driver's engine within the call's timeout: the client never polls (rule 9).
+public sealed class Locator
+{
+    private readonly App _app;
+
+    internal Locator(App app, Selector selector)
+    {
+        _app = app;
+        Selector = selector;
+    }
+
+    public Selector Selector { get; }
+
+    /// How many elements match now (no waiting).
+    public async Task<int> CountAsync(CancellationToken ct = default) =>
+        (await _app.Call<CountResult>(Wire.Count, new CountParams(_app.Id, ToWire(Selector)), ct).ConfigureAwait(false)).Count;
+
+    /// Waits for exactly one actionable match and clicks it; the result says how and whether the
+    /// effect was confirmed.
+    public Task<ActionResult> ClickAsync(TimeSpan? timeout = null, CancellationToken ct = default) =>
+        _app.Call<ActionResult>(Wire.Click, new ClickParams(_app.Id, ToWire(Selector), Desktop.Ms(timeout)), ct);
+
+    /// Waits for exactly one editable match and sets its value.
+    public Task<ActionResult> FillAsync(string value, TimeSpan? timeout = null, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+        return _app.Call<ActionResult>(Wire.Fill, new FillParams(_app.Id, ToWire(Selector), value, Desktop.Ms(timeout)), ct);
+    }
+
+    /// Waits in the engine until <paramref name="condition"/> holds; throws with kind `timeout` and
+    /// what the engine last saw when it does not.
+    public Task<ExpectResult> ExpectAsync(Condition condition, string? expected = null, TimeSpan? timeout = null, CancellationToken ct = default) =>
+        _app.Call<ExpectResult>(Wire.Expect,
+            new ExpectParams(_app.Id, ToWire(Selector), condition.ToString().ToLowerInvariant(), expected, Desktop.Ms(timeout)), ct);
+
+    public Task<ExpectResult> ExpectVisibleAsync(TimeSpan? timeout = null, CancellationToken ct = default) =>
+        ExpectAsync(Condition.Visible, null, timeout, ct);
+
+    public Task<ExpectResult> ExpectHiddenAsync(TimeSpan? timeout = null, CancellationToken ct = default) =>
+        ExpectAsync(Condition.Hidden, null, timeout, ct);
+
+    public Task<ExpectResult> ExpectEnabledAsync(TimeSpan? timeout = null, CancellationToken ct = default) =>
+        ExpectAsync(Condition.Enabled, null, timeout, ct);
+
+    public Task<ExpectResult> ExpectTextAsync(string text, TimeSpan? timeout = null, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        return ExpectAsync(Condition.Text, text, timeout, ct);
+    }
+
+    public Task<ExpectResult> ExpectCountAsync(int count, TimeSpan? timeout = null, CancellationToken ct = default) =>
+        ExpectAsync(Condition.Count, count.ToString(CultureInfo.InvariantCulture), timeout, ct);
+
+    /// The model's selector in the protocol's shape.
+    private static SelectorParams ToWire(Selector s) => new(s.Role?.WireName(), s.Name, s.TestId, s.Text);
+
+    public override string ToString() => $"{_app} {Selector}";
+}

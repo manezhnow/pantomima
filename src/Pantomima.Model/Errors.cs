@@ -19,7 +19,7 @@ public enum ErrorKind
 }
 
 /// A match as reported in `candidates` and in a timeout's last observation.
-public sealed record Candidate(Role Role, string? Name, string? TestId)
+public sealed record Candidate(Role Role, string? Name = null, string? TestId = null)
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Value { get; init; }
