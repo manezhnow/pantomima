@@ -16,11 +16,16 @@
   <!-- Build every ring first; the tests read their outputs, they do not link them. -->
   <ItemGroup>
     <ProjectReference Include="../../src/*/*.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" />
+    <ProjectReference Include="../../clients/dotnet-e/src/*/*.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" />
   </ItemGroup>
   <ItemGroup>
     <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
       <_Parameter1>SrcDir</_Parameter1>
       <_Parameter2>$(MSBuildThisFileDirectory)../../src</_Parameter2>
+    </AssemblyAttribute>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>ClientDir</_Parameter1>
+      <_Parameter2>$(MSBuildThisFileDirectory)../../clients/dotnet-e/src/Pantomima.Client</_Parameter2>
     </AssemblyAttribute>
     <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
       <_Parameter1>Configuration</_Parameter1>

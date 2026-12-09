@@ -1,0 +1,5 @@
+<Project>
+  <!-- The C# client of Pantomima E (ADR 0006) shares the settings of the rings. D's client in
+       clients/dotnet keeps its own. -->
+  <Import Project="$(MSBuildThisFileDirectory)../../eng/Pantomima.props" />
+</Project>
