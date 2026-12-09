@@ -256,6 +256,41 @@ internal partial interface IUIAutomationValuePattern
 }
 
 [GeneratedComInterface]
+[Guid("5ED5202E-B2AC-47A6-B638-4B0BF140D78E")]
+internal partial interface IUIAutomationSelectionPattern
+{
+    IUIAutomationElementArray? GetCurrentSelection(); // 3
+}
+
+[GeneratedComInterface]
+[Guid("32EBA289-3583-42C9-9C59-3B6D9A1E9B6A")]
+internal partial interface IUIAutomationTextPattern
+{
+    void Reserved03();
+    void Reserved04();
+    void Reserved05();
+    void Reserved06();
+    IUIAutomationTextRange GetDocumentRange(); // 7
+}
+
+[GeneratedComInterface]
+[Guid("A543CC6A-F4AE-494B-8239-C814481187A8")]
+internal partial interface IUIAutomationTextRange
+{
+    void Reserved03();
+    void Reserved04();
+    void Reserved05();
+    void Reserved06();
+    void Reserved07();
+    void Reserved08();
+    void Reserved09();
+    void Reserved10();
+    void Reserved11();
+    [return: MarshalAs(UnmanagedType.BStr)]
+    string GetText(int maxLength); // 12
+}
+
+[GeneratedComInterface]
 [Guid("4042C624-389C-4AFC-A630-9DF854A541FC")]
 internal partial interface IUIAutomationTreeWalker
 {

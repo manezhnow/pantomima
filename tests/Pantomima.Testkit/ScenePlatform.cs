@@ -87,6 +87,19 @@ public sealed class ScenePlatform(IClock clock, bool capture = true, bool keyboa
 
     public void Release(Epoch olderThan) => ReleasedBelow = olderThan;
 
+    /// What UIA shows: a combobox's selection is its option, a text box's TextPattern its text.
+    public Observed Probe(NodeId n, ProbeQuery q, Budget b)
+    {
+        var (app, el) = Resolve(n);
+        Answer(app, b);
+        return (q, el.Role) switch
+        {
+            (ProbeQuery.SelectedItems, Role.Combobox) when el.Value is { } v => new Observed([v]),
+            (ProbeQuery.Text, Role.Textbox) => new Observed([el.Value ?? ""]),
+            _ => Observed.None,
+        };
+    }
+
     public Delivered Invoke(NodeId n, SemanticOp op, Budget b)
     {
         var (app, el) = Resolve(n);

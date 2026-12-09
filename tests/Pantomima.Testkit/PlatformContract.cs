@@ -224,6 +224,26 @@ public abstract class PlatformContract
         Assert.That(e!.Code, Is.EqualTo(-32602));
     }
 
+    /// Probe: a combobox's option is its selection, not its name (the name is its label).
+    [Test]
+    public void Expect_text_of_a_combobox_is_its_selected_option()
+    {
+        var app = Launch();
+        _s.Call("locator.expect", $$$"""{"appId":"{{{app}}}","selector":{"testId":"size"},"condition":"text","expected":"Small","timeoutMs":5000}""");
+        var e = Assert.Throws<RpcErrorException>(() =>
+            _s.Call("locator.expect", $$$"""{"appId":"{{{app}}}","selector":{"testId":"size"},"condition":"text","expected":"Large","timeoutMs":300}"""));
+        Assert.That(e!.Kind, Is.EqualTo("timeout"));
+    }
+
+    /// Probe: a text box's content through its text pattern, the same text fill set.
+    [Test]
+    public void Expect_text_of_a_text_box_is_its_content()
+    {
+        var app = Launch();
+        _s.Call("locator.fill", $$$"""{"appId":"{{{app}}}","selector":{"testId":"editor"},"value":"probe me"}""");
+        _s.Call("locator.expect", $$$"""{"appId":"{{{app}}}","selector":{"testId":"editor"},"condition":"text","expected":"probe me","timeoutMs":3000}""");
+    }
+
     // --- rows: a virtualized table of 10 000 rows ------------------------------------------------
 
     private static IEnumerable<JsonElement> Nodes(JsonElement node)

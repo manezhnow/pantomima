@@ -92,6 +92,19 @@ public static class Decisions
     public static ReadSpec LocatorSpec(Selector selector, ReadField fields) =>
         new(fields) { Filter = FilterOf(selector), ContentUnread = true };
 
+    // --- probes ----------------------------------------------------------------------------------
+
+    /// What `expect text` probes when the match's name and value are not the text: the selected
+    /// option (a combobox shows it, but its name is its label), then the text content.
+    public static IReadOnlyList<ProbeQuery> TextProbes { get; } = [ProbeQuery.SelectedItems, ProbeQuery.Text];
+
+    /// Whether probed text is the expected text: one selected item, or the content, equal to it.
+    public static bool ProbedTextMatches(string? expected, IEnumerable<Observed> probed)
+    {
+        ArgumentNullException.ThrowIfNull(probed);
+        return expected is not null && probed.Any(o => o.Values.Count == 1 && string.Equals(o.Values[0], expected, StringComparison.Ordinal));
+    }
+
     // --- the pointer -----------------------------------------------------------------------------
 
     /// Where a pointer click goes: the centre of the element's bounds, or null when it has no visible

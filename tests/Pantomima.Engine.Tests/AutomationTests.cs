@@ -225,6 +225,27 @@ public sealed class AutomationTests
     }
 
     [Test]
+    public void Expect_text_probes_the_selected_option_when_name_and_value_are_not_it()
+    {
+        var size = new FakeElement(Role.Combobox, "Size", "size");
+        _platform.Window.Add(size);
+        _platform.OnProbe = (e, q) => e == size && q == ProbeQuery.SelectedItems ? new Observed(["Medium"]) : Observed.None;
+        _engine.Expect(_app, new Selector(TestId: "size"), Condition.Text, "Medium", 1000);
+        Assert.That(_platform.Probes, Is.EqualTo(new[] { ProbeQuery.SelectedItems }));
+    }
+
+    [Test]
+    public void Expect_text_does_not_probe_when_the_name_is_the_text_and_reports_probed_text_on_timeout()
+    {
+        _engine.Expect(_app, new Selector(TestId: "status"), Condition.Text, "Ready", 1000);
+        Assert.That(_platform.Probes, Is.Empty);
+        _platform.OnProbe = (e, q) => q == ProbeQuery.Text ? new Observed(["Ready."]) : Observed.None;
+        var e = Fails(() => _engine.Expect(_app, new Selector(TestId: "status"), Condition.Text, "Done", 200));
+        Assert.That(e.Kind, Is.EqualTo(ErrorKind.Timeout));
+        Assert.That(e.Last!.Reason, Does.Contain("probed: \"Ready.\""));
+    }
+
+    [Test]
     public void Busy_app_is_retried_until_it_answers()
     {
         _platform.BusyReads = 3;
