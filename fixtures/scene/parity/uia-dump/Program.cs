@@ -229,7 +229,19 @@ sealed class Probes(int pid, AutomationElement window)
         var t = target.Current.BoundingRectangle;
         Uia.Invoke(Uia.Find(window, "show-overlay"));
         var overlay = Uia.WaitForWindow(pid, "Pantomima Scene: overlay", TimeSpan.FromSeconds(5));
-        if (overlay is null) return (false, "no overlay window in 5 s");
+        if (overlay is null)
+        {
+            var status = Uia.Find(window, "status").Current.Name;
+            var byPid = new PropertyCondition(AutomationElement.ProcessIdProperty, pid);
+            var seen = new List<string>();
+            foreach (AutomationElement top in AutomationElement.RootElement.FindAll(TreeScope.Children, byPid))
+            {
+                seen.Add($"'{top.Current.Name}' ({top.Current.ControlType.ProgrammaticName})");
+                foreach (AutomationElement w in top.FindAll(TreeScope.Children, new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Window)))
+                    seen.Add($"'{top.Current.Name}' > '{w.Current.Name}'");
+            }
+            return (false, $"no overlay window in 5 s; status '{status}'; windows of the app: {string.Join(", ", seen)}");
+        }
         var o = overlay.Current.BoundingRectangle;
         var center = new System.Windows.Point(t.X + t.Width / 2, t.Y + t.Height / 2);
         var covers = o.Contains(center);

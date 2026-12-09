@@ -80,6 +80,7 @@ jobs:
           status=0
           python fixtures/scene/parity/check.py compare wpf dumps || status=1
           python fixtures/scene/parity/check.py compare avalonia dumps || status=1
+          python -c "import json; print(json.dumps(json.load(open('dumps/wpf-faults.json', encoding='utf-8')).get('probes'), ensure_ascii=False, indent=1))" || true
           exit $status
       - uses: actions/upload-artifact@v4
         if: always()
@@ -135,6 +136,7 @@ jobs:
           status=0
           python3 fixtures/scene/parity/check.py compare appkit dumps || status=1
           python3 fixtures/scene/parity/check.py compare avalonia dumps || status=1
+          python3 -c "import json; print(json.dumps(json.load(open('dumps/appkit-faults.json')).get('probes'), ensure_ascii=False, indent=1))" || true
           exit $status
       - uses: actions/upload-artifact@v4
         if: always()
