@@ -33,4 +33,4 @@ Read-only by construction:
 | 14 | C239439 categories | All symbols: Forex expands and collapses |
 | 15 | C249043 menu hotkey | Ctrl+Q hides and shows the main menu |
 
-Scenarios 4 and 15 need keys; until the E client has them they end as inconclusive before touching anything.
+Keys: only Escape and Control+Q, through the client's focus-confirmed `PressAsync` (`Keys` in `Scenario.cs`).

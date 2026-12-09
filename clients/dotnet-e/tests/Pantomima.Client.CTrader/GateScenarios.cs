@@ -73,11 +73,16 @@ public sealed class GateScenarios : Scenario
     [Test, Order(4)]
     public Task S04_New_order_window_opens_and_closes() => Run("C218710", "Order window opens and closes without an order", async () =>
     {
-        // The window must be closed by a key, so the scenario stops before opening it when keys are missing.
-        if (!Keys.Available) await Keys.Press(App, "Escape");
         await Click(Id(Ids.NewOrder));
-        await App.GetByText("Place order").ExpectVisibleAsync(Timeout);
-        await Keys.Press(App, "Escape");
+        try
+        {
+            // The order window is read, never submitted: its Place order button stays untouched.
+            await App.GetByText("Place order").ExpectVisibleAsync(Timeout);
+        }
+        finally
+        {
+            await Keys.Press(App, "Escape");
+        }
         await App.GetByText("Place order").ExpectHiddenAsync(Timeout);
     });
 
@@ -243,7 +248,7 @@ public sealed class GateScenarios : Scenario
     [Test, Order(15)]
     public Task S15_Hotkey_hides_and_shows_main_menu() => Run("C249043", "Ctrl+Q hides and shows the main menu", async () =>
     {
-        await Keys.Press(App, "Control+Q");
+        await Keys.PressOn(Id(Ids.PositionsTab), "Control+Q");
         await Id(Ids.TradeTab).ExpectHiddenAsync(Timeout);
         await Keys.Press(App, "Control+Q");
         await Id(Ids.TradeTab).ExpectVisibleAsync(Timeout);

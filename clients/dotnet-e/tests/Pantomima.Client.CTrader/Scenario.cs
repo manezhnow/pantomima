@@ -77,16 +77,25 @@ public abstract class Scenario
     }
 }
 
-/// Keys. E's client has no keyboard call in main yet (phase 2, thread "Add keyboard input with focus and
-/// layout checks"); until it lands, the two scenarios that need keys are inconclusive before they touch anything.
+/// Keys go through the E client (keyboard.press, focus-confirmed). Safety: no chord here may trade; the
+/// suite sends only Escape and Control+Q (show or hide the main menu).
 public static class Keys
 {
-    public static Task Press(App app, string chord)
+    private static readonly HashSet<string> Allowed = new(StringComparer.Ordinal) { "Escape", "Control+Q" };
+
+    public static Task<ActionResult> Press(App app, string chord)
     {
-        _ = app;
-        Assert.Inconclusive($"needs keyboard input in the E client ({chord}); not in main yet");
-        return Task.CompletedTask;
+        if (!Safety.Armed) Assert.Fail("not on a demo account: no keys");
+        if (!Allowed.Contains(chord)) Assert.Fail($"{chord}: not on the suite's list of harmless keys");
+        return app.PressAsync(chord);
     }
 
-    public static bool Available => false;
+    /// Focuses <paramref name="target"/> (an AutomationId the deny-list allows), then presses.
+    public static Task<ActionResult> PressOn(Locator target, string chord)
+    {
+        if (!Safety.Armed) Assert.Fail("not on a demo account: no keys");
+        if (!Allowed.Contains(chord)) Assert.Fail($"{chord}: not on the suite's list of harmless keys");
+        if (target.Selector.TestId is not { } id || Safety.Forbidden.Contains(id)) Assert.Fail($"{target}: not a harmless focus target");
+        return target.PressAsync(chord, Scenario.Timeout);
+    }
 }
