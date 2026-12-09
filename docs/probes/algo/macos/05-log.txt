@@ -1,0 +1,80 @@
+# probes/algo/macos/05-log | 2026-12-09T15:14:09Z | <masked> cTrader 0.1 (227) | 79 nodes, 68 with AXIdentifier, 101 ms
+AXUnknown #CTraderApp_TradeWatch (654,543 737x415) children=3  @0/16/0/0/0/2
+  AXUnknown #TradeWatch_TabsCollectionView (654,543 737x32) children=1  @0/16/0/0/0/2/0
+    AXScrollArea #TabCollection_ScrollView (654,543 737x32) actions=ScrollLeftByPage,ScrollRightByPage,ScrollUpByPage,ScrollDownByPage children=2  @0/16/0/0/0/2/0/0
+      AXList[AXCollectionList] #_NS:55 (654,543 720x32) VisibleChildrenCount=1 children=1  @0/16/0/0/0/2/0/0/0
+        AXList[AXSectionList] (654,543 0x0) actions=ScrollToVisible disabled collapsed VisibleChildrenCount=9 children=9  @0/16/0/0/0/2/0/0/0/0
+          AXGroup (654,543 0x0) disabled collapsed  @0/16/0/0/0/2/0/0/0/0/0
+          AXGroup (654,543 91x32) disabled collapsed children=1  @0/16/0/0/0/2/0/0/0/0/1
+            AXUnknown #TradeWatchTabViewItem_FrameContainerHeaderView (654,543 91x32) children=1  @0/16/0/0/0/2/0/0/0/0/1/0
+              AXStaticText #TradeWatchTabHeader_StackView value='Positions' (661,550 77x18)  @0/16/0/0/0/2/0/0/0/0/1/0/0
+          AXGroup (745,543 91x32) disabled collapsed children=1  @0/16/0/0/0/2/0/0/0/0/2
+            AXUnknown #TradeWatchTabViewItem_FrameContainerHeaderView (745,543 91x32) children=1  @0/16/0/0/0/2/0/0/0/0/2/0
+              AXStaticText #TradeWatchTabHeader_StackView value='Orders' (752,550 77x18)  @0/16/0/0/0/2/0/0/0/0/2/0/0
+          AXGroup (836,543 91x32) disabled collapsed children=1  @0/16/0/0/0/2/0/0/0/0/3
+            AXUnknown #TradeWatchTabViewItem_FrameContainerHeaderView (836,543 91x32) children=1  @0/16/0/0/0/2/0/0/0/0/3/0
+              AXStaticText #TradeWatchTabHeader_StackView value='History' (843,550 77x18)  @0/16/0/0/0/2/0/0/0/0/3/0/0
+          AXGroup (927,543 91x32) disabled collapsed children=1  @0/16/0/0/0/2/0/0/0/0/4
+            AXUnknown #TradeWatchTabViewItem_FrameContainerHeaderView (927,543 91x32) children=1  @0/16/0/0/0/2/0/0/0/0/4/0
+              AXStaticText #TradeWatchTabHeader_StackView value='Price alerts' (934,550 77x18)  @0/16/0/0/0/2/0/0/0/0/4/0/0
+          AXGroup (1018,543 94x32) disabled collapsed children=1  @0/16/0/0/0/2/0/0/0/0/5
+            AXUnknown #TradeWatchTabViewItem_FrameContainerHeaderView (1018,543 94x32) children=1  @0/16/0/0/0/2/0/0/0/0/5/0
+              AXStaticText #TradeWatchTabHeader_StackView value='Transactions' (1025,550 80x18)  @0/16/0/0/0/2/0/0/0/0/5/0/0
+          AXGroup (1112,543 91x32) disabled collapsed children=1  @0/16/0/0/0/2/0/0/0/0/6
+            AXUnknown #TradeWatchTabViewItem_FrameContainerHeaderView (1112,543 91x32) children=1  @0/16/0/0/0/2/0/0/0/0/6/0
+              AXStaticText #TradeWatchTabHeader_StackView value='Journal' (1119,550 77x18)  @0/16/0/0/0/2/0/0/0/0/6/0/0
+          AXGroup (1203,543 91x32) disabled collapsed children=1  @0/16/0/0/0/2/0/0/0/0/7
+            AXUnknown #TradeWatchTabViewItem_FrameContainerHeaderView (1203,543 91x32) children=1  @0/16/0/0/0/2/0/0/0/0/7/0
+              AXStaticText #TradeWatchTabHeader_StackView value='Algo' (1210,550 77x18)  @0/16/0/0/0/2/0/0/0/0/7/0/0
+          AXGroup (654,543 0x0) disabled collapsed  @0/16/0/0/0/2/0/0/0/0/8
+      AXScrollBar #_NS:78 value='0' (1389,542 19x51) disabled  @0/16/0/0/0/2/0/0/1
+  AXGroup #TradeWatch_TabView (662,588 721x304) children=8  @0/16/0/0/0/2/1
+    AXTextField[AXSearchField] #ArenaLog_SearchField (661,587 97x26) actions=ShowMenu,Confirm children=1  @0/16/0/0/0/2/1/0
+      AXButton desc='search' (665,588 21x24) actions=Press  @0/16/0/0/0/2/1/0/0
+    AXMenuButton #ArenaLog_InstancesDropDownButton title='Aroon, EURUSD, h1' value='Aroon, EURUSD, h1' (764,587 270x26) actions=ShowMenu,Press  @0/16/0/0/0/2/1/1
+    AXCheckBox #ArenaLog_IsAutoselectEnabledCheckbox title='Autoselect' value='0' (1040,591 89x18) actions=Press  @0/16/0/0/0/2/1/2
+    AXCheckBox #ArenaLog_IsAutoScrollEnabledCheckbox title='Autoscroll' value='1' (1135,591 85x18) actions=Press  @0/16/0/0/0/2/1/3
+    AXButton #ArenaLog_ShowInFolderButton (1234,587 46x26) actions=Press  @0/16/0/0/0/2/1/4
+    AXButton #ArenaLog_RefreshButton (1286,587 46x26) actions=Press  @0/16/0/0/0/2/1/5
+    AXButton #ArenaLog_ClearButton (1338,587 46x26) actions=Press  @0/16/0/0/0/2/1/6
+    AXScrollArea #ArenaLog_scrollView (662,624 721x268) actions=ScrollLeftByPage,ScrollRightByPage,ScrollUpByPage,ScrollDownByPage children=2  @0/16/0/0/0/2/1/7
+      AXTextArea #ArenaLog_ContentTextView value='09/12/2026 15:08:38.804 | Info | Indicator instance [Aroon, EURUSD, h1] loaded.⏎' (662,624 704x268) actions=ShowMenu  @0/16/0/0/0/2/1/7/0
+      AXScrollBar #_NS:131 value='0' (1365,623 19x270) disabled  @0/16/0/0/0/2/1/7/1
+  AXUnknown #TradeWatch_BalanceLine (662,901 721x49) children=2  @0/16/0/0/0/2/2
+    AXScrollArea #BalanceLine_ScrollView (662,901 689x49) actions=ScrollLeftByPage,ScrollRightByPage,ScrollUpByPage,ScrollDownByPage children=7  @0/16/0/0/0/2/2/0
+      AXUnknown #BalanceLine_BalanceItem (662,901 83x49) children=1  @0/16/0/0/0/2/2/0/0
+        AXGroup #BalanceLineElementViewController title='BalanceLineElementViewControllerProxy' desc='BalanceLineElementViewControllerProxy' (662,901 83x49) children=3  @0/16/0/0/0/2/2/0/0/0
+          AXStaticText #BalanceLineElement_TitleLabel value='Balance' help='Account balance after deal execution' (663,905 47x16)  @0/16/0/0/0/2/2/0/0/0/0
+          AXImage #BalanceLineElement_TooltipImage desc='TooltipCircle' help='Account balance after deal execution' (713,902 22x22)  @0/16/0/0/0/2/2/0/0/0/1
+          AXStaticText #BalanceLineElement_BottomTextField value='€ 90 847.83' help='€ 90 847.83' (666,930 66x16)  @0/16/0/0/0/2/2/0/0/0/2
+      AXUnknown #BalanceLine_EquityItem (745,901 73x49) children=1  @0/16/0/0/0/2/2/0/1
+        AXGroup #BalanceLineElementViewController title='BalanceLineElementViewControllerProxy' desc='BalanceLineElementViewControllerProxy' (745,901 73x49) children=3  @0/16/0/0/0/2/2/0/1/0
+          AXStaticText #BalanceLineElement_TitleLabel value='Equity' help='Equity = balance + unrealised net profit and loss + bonus' (746,905 39x16)  @0/16/0/0/0/2/2/0/1/0/0
+          AXImage #BalanceLineElement_TooltipImage desc='TooltipCircle' help='Equity = balance + unrealised net profit and loss + bonus' (787,902 22x22)  @0/16/0/0/0/2/2/0/1/0/1
+          AXStaticText #BalanceLineElement_BottomTextField value='€ 90 847.83' help='€ 90 847.83' (744,930 66x16)  @0/16/0/0/0/2/2/0/1/0/2
+      AXUnknown #BalanceLine_MarginUsedItem (818,901 103x49) children=1  @0/16/0/0/0/2/2/0/2
+        AXGroup #BalanceLineElementViewController title='BalanceLineElementViewControllerProxy' desc='BalanceLineElementViewControllerProxy' (818,901 103x49) children=3  @0/16/0/0/0/2/2/0/2/0
+          AXStaticText #BalanceLineElement_TitleLabel value='Used margin' help='For hedging accounts, this is the total max margin between the sum of all buy and sell positions per symbol.⏎For netting…' (817,905 72x16)  @0/16/0/0/0/2/2/0/2/0/0
+          AXImage #BalanceLineElement_TooltipImage desc='TooltipCircle' help='For hedging accounts, this is the total max margin between the sum of all buy and sell positions per symbol.⏎For netting…' (892,902 22x22)  @0/16/0/0/0/2/2/0/2/0/1
+          AXStaticText #BalanceLineElement_BottomTextField value='€ 0.00' help='€ 0.00' (848,930 36x16)  @0/16/0/0/0/2/2/0/2/0/2
+      AXUnknown #BalanceLine_FreeMarginItem (922,901 100x49) children=1  @0/16/0/0/0/2/2/0/3
+        AXGroup #BalanceLineElementViewController title='BalanceLineElementViewControllerProxy' desc='BalanceLineElementViewControllerProxy' (922,901 100x49) children=3  @0/16/0/0/0/2/2/0/3/0
+          AXStaticText #BalanceLineElement_TitleLabel value='Free margin' help='Free margin = equity - margin used' (921,905 68x16)  @0/16/0/0/0/2/2/0/3/0/0
+          AXImage #BalanceLineElement_TooltipImage desc='TooltipCircle' help='Free margin = equity - margin used' (992,902 22x22)  @0/16/0/0/0/2/2/0/3/0/1
+          AXStaticText #BalanceLineElement_BottomTextField value='€ 90 847.83' help='€ 90 847.83' (935,930 66x16)  @0/16/0/0/0/2/2/0/3/0/2
+      AXUnknown #BalanceLine_MarginLevelItem (1022,901 100x49) children=1  @0/16/0/0/0/2/2/0/4
+        AXGroup #BalanceLineElementViewController title='BalanceLineElementViewControllerProxy' desc='BalanceLineElementViewControllerProxy' (1022,901 100x49) children=3  @0/16/0/0/0/2/2/0/4/0
+          AXStaticText #BalanceLineElement_TitleLabel value='Margin level' help='Margin level = (equity - estimated closing commission) / margin used expressed as a percentage⏎When your Margin Level is…' (1021,905 69x16)  @0/16/0/0/0/2/2/0/4/0/0
+          AXImage #BalanceLineElement_TooltipImage desc='TooltipCircle' help='Margin level = (equity - estimated closing commission) / margin used expressed as a percentage⏎When your Margin Level is…' (1093,902 22x22)  @0/16/0/0/0/2/2/0/4/0/1
+          AXStaticText #BalanceLineElement_BottomTextField value='N/A' help='N/A' (1058,930 21x16)  @0/16/0/0/0/2/2/0/4/0/2
+      AXUnknown #BalanceLine_SmartStopOutItem (1123,901 125x49) children=1  @0/16/0/0/0/2/2/0/5
+        AXGroup #BalanceLineElementViewController title='BalanceLineElementViewControllerProxy' desc='BalanceLineElementViewControllerProxy' (1123,901 125x49) children=3  @0/16/0/0/0/2/2/0/5/0
+          AXStaticText #BalanceLineElement_TitleLabel value='Stop out (Smart)' help='If the margin level (shown on the left) is below the stop-out level, position closing will start with the one that has t…' (1122,905 94x16)  @0/16/0/0/0/2/2/0/5/0/0
+          AXImage #BalanceLineElement_TooltipImage desc='TooltipCircle' help='If the margin level (shown on the left) is below the stop-out level, position closing will start with the one that has t…' (1218,902 22x22)  @0/16/0/0/0/2/2/0/5/0/1
+          AXStaticText #BalanceLineElement_BottomTextField value='30.00%' help='30.00%' (1159,930 43x16)  @0/16/0/0/0/2/2/0/5/0/2
+      AXUnknown #BalanceLine_UnrealizedNetItem (1248,901 103x49) children=1  @0/16/0/0/0/2/2/0/6
+        AXGroup #BalanceLineElementViewController title='BalanceLineElementViewControllerProxy' desc='BalanceLineElementViewControllerProxy' (1248,901 103x49) children=3  @0/16/0/0/0/2/2/0/6/0
+          AXStaticText #BalanceLineElement_TitleLabel value='Unr. net P&L' help='Current profit and loss for all open positions, including deducted or added expenses (swaps, commissions, etc.)' (1247,905 72x16)  @0/16/0/0/0/2/2/0/6/0/0
+          AXImage #BalanceLineElement_TooltipImage desc='TooltipCircle' help='Current profit and loss for all open positions, including deducted or added expenses (swaps, commissions, etc.)' (1321,902 22x22)  @0/16/0/0/0/2/2/0/6/0/1
+          AXStaticText #BalanceLineElement_BottomTextField value='€ 0.00' help='€ 0.00' (1277,930 36x16)  @0/16/0/0/0/2/2/0/6/0/2
+    AXButton #BalanceLine_SettingsButton (1358,916 18x18) actions=ShowMenu,Press  @0/16/0/0/0/2/2/1

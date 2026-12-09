@@ -1,0 +1,1033 @@
+# tool: scripts/probes/uia-dump.cs (UIA3 COM CUIAutomation8)
+# takenAtUtc: 2026-12-09T15:00:35.3909206Z
+# root: window name='cTrader 5.10.22' aid='MainWindow_AId' class='Window' fw='WPF' rect=[-11,-11,3851,2099] offscreen=0 enabled=1
+# redacted: True
+# rawNodes: 1018
+# controlNodes: 476
+# rawOnlyNodes: 542
+# controlOnlyNodes: 0
+# rawTruncated: False
+# controlTruncated: False
+# maxDepth: 200
+# controlWalkMs: 507
+# totalMs: 5033
+# foregroundBefore: 0x4303F6 pid=16476 'cTrader 5.10.22'
+# foregroundAfter: 0x4303F6 pid=16476 'cTrader 5.10.22'
+Window "cTrader 5.10.22" #MainWindow_AId .Window {Window}
+  TitleBar #TitleBar value="cTrader 5.10.22" {Value}
+    MenuBar "System" #SystemMenuBar {}
+      MenuItem "System" expand=0 {Invoke,ExpandCollapse}
+    Button "Minimize" #Minimize-Restore {Invoke}
+    Button "Restore" #Maximize-Restore {Invoke}
+    Button "Close" #Close {Invoke}
+  Custom #MenuControl_AId .MergedMenu {}
+    Button #HamburgerMenuButton_AId .Button {Invoke}
+      Image #PART_IMAGE .Image offscreen [raw-only] {}
+      Text #Apps_TradeApp_MergedMenu_CollapsedMergedMenuButtonControl__TextBlock_CountBadgeTextBlock_AId .TextBlock offscreen [raw-only] {}
+      Image #PART_IMAGE .Image {}
+      Text #Apps_TradeApp_MergedMenu_ExpandedMergedMenuButtonControl__TextBlock_TextControl_AId .TextBlock [raw-only] {}
+      Text #ApplicationTabCounter_AId .TextBlock offscreen [raw-only] {}
+      Button #Apps_TradeApp_MergedMenu_ExpandedMergedMenuButtonControl__Button_Content_AId .Button {Invoke}
+        CheckBox #ScreenModeSwitchBox_AId .CheckBox toggle=0 {Toggle}
+          Image #Controls_SwitchBox_SwitchBox__Image_ImageState_AId .Image {}
+        Button #SwitchThemeButton_AId .Button {Invoke}
+          Image #Apps_TradeApp_MergedMenu_MergedMenu__Image_SwitchTheme_AId .Image {}
+        CheckBox #SoundSwitchBox_AId .CheckBox toggle=1 {Toggle}
+          Image #Controls_SwitchBox_SwitchBox__Image_ImageState_AId .Image {}
+        Button #RunningPluginsButton_AId .Button {Invoke}
+          Image #PART_IMAGE .Image {}
+          Text "6" #RunningPluginsCountTextBlock_AId .TextBlock [raw-only] {}
+        Custom #LanguageSelector_AId .LanguageSelectorControl {}
+          Button .Button toggle=0 {Toggle}
+            Image #PART_IMAGE .Image {}
+      Image #PART_IMAGE .Image {}
+    Separator .Separator offscreen disabled [raw-only] {}
+    Custom #Apps_TradeApp_MergedMenu_MergedMenu__MotivationRibbonView_AId .MotivationRibbonView offscreen [raw-only] {}
+    Button #TradeTab_AId .Button {Invoke}
+      Image #PART_IMAGE .Image offscreen [raw-only] {}
+      Text #Apps_TradeApp_MergedMenu_CollapsedMergedMenuButtonControl__TextBlock_CountBadgeTextBlock_AId .TextBlock offscreen [raw-only] {}
+      Image #PART_IMAGE .Image {}
+      Text "Trade" #Apps_TradeApp_MergedMenu_ExpandedMergedMenuButtonControl__TextBlock_TextControl_AId .TextBlock [raw-only] {}
+      Text #ApplicationTabCounter_AId .TextBlock offscreen [raw-only] {}
+      Button #Apps_TradeApp_MergedMenu_ExpandedMergedMenuButtonControl__Button_Content_AId .Button offscreen [raw-only] {Invoke}
+      Image #PART_IMAGE .Image {}
+    Custom .MarketWatchView offscreen [raw-only] {}
+      RadioButton #MarketWatchWatchlistTab_AId .RadioButton selected offscreen [raw-only] {SelectionItem}
+        Text "Watchlists" #Controls_TabRadioButton_TabRadioButtonStyles__TextBlock_TabRadioButtonText_AId .TextBlock offscreen [raw-only] {}
+      RadioButton #MarketWatchAllSymbolsTab_AId .RadioButton offscreen [raw-only] {SelectionItem}
+        Text "All symbols" #Controls_TabRadioButton_TabRadioButtonStyles__TextBlock_TabRadioButtonText_AId .TextBlock offscreen [raw-only] {}
+      Edit #MarketWatchSearchTextBox_AId .TextBox offscreen [raw-only] {Value,Text,Scroll}
+        Pane #Resources_CTraderDictionary__ScrollViewer_PARTContentHost_AId .ScrollViewer offscreen [raw-only] {Scroll}
+          ScrollBar #VerticalScrollBar .ScrollBar offscreen disabled [raw-only] {RangeValue}
+          ScrollBar #HorizontalScrollBar .ScrollBar offscreen disabled [raw-only] {RangeValue}
+        Button #Resources_CTraderDictionary__Button_CloseButton_AId .Button offscreen [raw-only] {Invoke}
+      Text "Search" #Apps_TradeApp_MarketWatch_SearchPanelStyles__TextBlock_SearchTextBoxTip_AId .TextBlock offscreen [raw-only] {}
+      Text "Bid" #Apps_TradeApp_MarketWatch_SearchPanelStyles__TextBlock_Bid_AId .TextBlock offscreen [raw-only] {}
+      Text "Ask" #Apps_TradeApp_MarketWatch_SearchPanelStyles__TextBlock_Ask_AId .TextBlock offscreen [raw-only] {}
+      Custom .HubCloudMarketWatchSymbolsListView offscreen [raw-only] {}
+        Pane #MarketWatchScrollViewer_AId .ScrollViewer offscreen [raw-only] {Scroll}
+          Group "cTrader.ViewModels.Apps.TradeApp.MarketWatch.HubCloudWatchlist.HubCloudWatchlistViewModel" .GroupItem offscreen [raw-only] {}
+          Group "cTrader.ViewModels.Apps.TradeApp.MarketWatch.HubCloudWatchlist.HubCloudWatchlistViewModel" .GroupItem offscreen [raw-only] {}
+          Group "cTrader.ViewModels.Apps.TradeApp.MarketWatch.HubCloudWatchlist.HubCloudWatchlistViewModel" .GroupItem offscreen [raw-only] {}
+          Button "Create new watchlist" #CreateNewWatchlist_AId .Button offscreen [raw-only] {Invoke}
+            Text "Create new watchlist" #Apps_TradeApp_MarketWatch_HubCloudMarketWatchSymbolsListView__TextBlock_TextBlock_AId .TextBlock offscreen [raw-only] {}
+          ScrollBar #Resources_CTraderDictionary__ScrollBar_PARTVerticalScrollBar_AId .ScrollBar offscreen disabled [raw-only] {RangeValue}
+          ScrollBar #Resources_CTraderDictionary__ScrollBar_PARTHorizontalScrollBar_AId .ScrollBar offscreen disabled [raw-only] {RangeValue}
+      Pane #Apps_TradeApp_MergedMenu_Finder_MergedMenuFinderSymbolListView__ScrollViewer_MergedMenuFinderSymbolListView_AId .ScrollViewer offscreen [raw-only] {Scroll}
+        Group "cTrader.ViewModels.Apps.TradeApp.MarketWatch.Groups.MarketGroupViewModel" .GroupItem expand=0 offscreen [raw-only] {ExpandCollapse}
+        Group "cTrader.ViewModels.Apps.TradeApp.MarketWatch.Groups.MarketGroupViewModel" .GroupItem offscreen [raw-only] {}
+        ScrollBar #Resources_CTraderDictionary__ScrollBar_PARTVerticalScrollBar_AId .ScrollBar offscreen disabled [raw-only] {RangeValue}
+        ScrollBar #Resources_CTraderDictionary__ScrollBar_PARTHorizontalScrollBar_AId .ScrollBar offscreen disabled [raw-only] {RangeValue}
+      Pane #Apps_TradeApp_MergedMenu_Finder_MergedMenuFinderSymbolListView__ScrollViewer_MergedMenuFinderSymbolListView_AId .ScrollViewer offscreen [raw-only] {Scroll}
+        Group "cTrader.ViewModels.Apps.TradeApp.MarketWatch.Groups.MarketGroupViewModel" .GroupItem expand=0 offscreen [raw-only] {ExpandCollapse}
+        Group "cTrader.ViewModels.Apps.TradeApp.MarketWatch.Groups.MarketGroupViewModel" .GroupItem offscreen [raw-only] {}
+        ScrollBar #Resources_CTraderDictionary__ScrollBar_PARTVerticalScrollBar_AId .ScrollBar offscreen disabled [raw-only] {RangeValue}
+        ScrollBar #Resources_CTraderDictionary__ScrollBar_PARTHorizontalScrollBar_AId .ScrollBar offscreen disabled [raw-only] {RangeValue}
+    Button #CopyTab_AId .Button {Invoke}
+      Image #PART_IMAGE .Image offscreen [raw-only] {}
+      Text #Apps_TradeApp_MergedMenu_CollapsedMergedMenuButtonControl__TextBlock_CountBadgeTextBlock_AId .TextBlock offscreen [raw-only] {}
+      Image #PART_IMAGE .Image {}
+      Text "Copy" #Apps_TradeApp_MergedMenu_ExpandedMergedMenuButtonControl__TextBlock_TextControl_AId .TextBlock [raw-only] {}
+      Text #ApplicationTabCounter_AId .TextBlock offscreen [raw-only] {}
+      Button #Apps_TradeApp_MergedMenu_ExpandedMergedMenuButtonControl__Button_Content_AId .Button offscreen [raw-only] {Invoke}
+      Image #PART_IMAGE .Image {}
+    Button #AlgoTab_AId .Button {Invoke}
+      Image #PART_IMAGE .Image offscreen [raw-only] {}
+      Text "7" #Apps_TradeApp_MergedMenu_CollapsedMergedMenuButtonControl__TextBlock_CountBadgeTextBlock_AId .TextBlock offscreen [raw-only] {}
+      Image #PART_IMAGE .Image {}
+      Text "Algo" #Apps_TradeApp_MergedMenu_ExpandedMergedMenuButtonControl__TextBlock_TextControl_AId .TextBlock [raw-only] {}
+      Text "7" #ApplicationTabCounter_AId .TextBlock [raw-only] {}
+      Button #Apps_TradeApp_MergedMenu_ExpandedMergedMenuButtonControl__Button_Content_AId .Button offscreen [raw-only] {Invoke}
+      Image #PART_IMAGE .Image {}
+    RadioButton #Apps_Automate2App_AutomateMenu__TabRadioButton_CBotsTab_AId .RadioButton selected {SelectionItem}
+      Text "cBots" #Controls_TabRadioButton_TabRadioButtonStyles__TextBlock_TabRadioButtonText_AId .TextBlock [raw-only] {}
+    RadioButton #Apps_Automate2App_AutomateMenu__TabRadioButton_IndicatorsTab_AId .RadioButton {SelectionItem}
+      Text "Indicators" #Controls_TabRadioButton_TabRadioButtonStyles__TextBlock_TabRadioButtonText_AId .TextBlock [raw-only] {}
+    RadioButton #Apps_Automate2App_AutomateMenu__TabRadioButton_PluginsTab_AId .RadioButton {SelectionItem}
+      Text "Plugins" #Controls_TabRadioButton_TabRadioButtonStyles__TextBlock_TabRadioButtonText_AId .TextBlock [raw-only] {}
+    RadioButton #Apps_Automate2App_AutomateMenu__TabRadioButton_WebPluginsTab_AId .RadioButton {SelectionItem}
+      Text "WebView plugins" #Controls_TabRadioButton_TabRadioButtonStyles__TextBlock_TabRadioButtonText_AId .TextBlock [raw-only] {}
+    Edit #AlgoApplicationSearchField_AId .TextBox {Value,Text,Scroll}
+      Pane #Resources_CTraderDictionary__ScrollViewer_PARTContentHost_AId .ScrollViewer [raw-only] {Scroll}
+        ScrollBar #VerticalScrollBar .ScrollBar offscreen disabled [raw-only] {RangeValue}
+        ScrollBar #HorizontalScrollBar .ScrollBar offscreen disabled [raw-only] {RangeValue}
+      Button #Resources_CTraderDictionary__Button_CloseButton_AId .Button offscreen [raw-only] {Invoke}
+    Button "New" #AlgoApplicationCreateAlgoButton_AId .Button {Invoke}
+      Text "New" .TextBlock {}
+    Button "Stop all" #Apps_Automate2App_AutomateMenu__Button_AlgoMainWindowStopAll_AId .Button {Invoke}
+      Text "Stop all" .TextBlock {}
+    Button #Apps_Automate2App_AutomateMenu__Button_ShowHidden_AId .Button {Invoke}
+      Image #PART_IMAGE .Image offscreen [raw-only] {}
+    Button #Apps_Automate2App_AutomateMenu__Button_GetAlgosFromStoreCommand_AId .Button {Invoke}
+      Text "Get algos from Store" #Apps_Automate2App_AutomateMenu__TextBlock_GetAlgosFromStore_AId .TextBlock {}
+      Image #PART_IMAGE .Image {}
+    List #AlgoInstancesScrollView_AId .ListBox {Selection,Scroll,ItemContainer}
+      ListItem "cTrader.ViewModels.Apps.AutomateApp.AutomateTypes.Robots.AutomateRobotViewModel" .ListBoxItem {SelectionItem,ScrollItem}
+        RadioButton #AlgoTitleButton_AId .RadioButton offscreen [raw-only] {SelectionItem}
+          Button #Apps_Automate2App_AutomateMenu__Button_InfoButton_AId .Button offscreen disabled [raw-only] {Invoke}
+          Button #Apps_Automate2App_AutomateMenu__Button_ExportButton_AId .Button offscreen [raw-only] {Invoke}
+          Button #Apps_Automate2App_AutomateMenu__Button_OpenInvitePageButton_AId .Button offscreen [raw-only] {Invoke}
+          Image #PART_IMAGE .Image offscreen [raw-only] {}
+          Button "Partner" #Apps_Automate2App_AutomateMenu__Button_IsPartnerAutomateType_AId .Button offscreen [raw-only] {Invoke}
+          Text "AbsoluteWriteBot" #RobotName_AId .TextBlock offscreen [raw-only] {}
+      ListItem "cTrader.ViewModels.Apps.AutomateApp.Automate3.FakeInstances.LocalFakeAlgoInstanceViewModel" .ListBoxItem selected {SelectionItem,ScrollItem}
+        RadioButton #Content .RadioButton selected offscreen [raw-only] {SelectionItem}
+          Image #PART_IMAGE .Image offscreen [raw-only] {}
+          Button #StartBotButton_AId .Button offscreen [raw-only] {Invoke}
+            Image #PART_IMAGE .Image offscreen [raw-only] {}
+          Text "Live • " #AccountType_AId .TextBlock offscreen [raw-only] {}
+          Text "#######" #AccountName_AId .TextBlock offscreen [raw-only] {}
+          Text "<live-broker>" #AccountBroker_AId .TextBlock offscreen [raw-only] {}
+          Custom #SymbolSelectorControl_AId .SimpleSymbolSelectorControl offscreen [raw-only] {}
+            Button .Button toggle=0 offscreen [raw-only] {Toggle}
+              Text "EURUSD" #Controls_SymbolSelector_SimpleSymbolSelectorControl__TextBlockWithAutomationPeerSupport_SelectedSymbolTextBlock_AId .TextBlock offscreen [raw-only] {}
+          Button #TimeframeSelectorButton_AId .Button toggle=0 offscreen [raw-only] {Toggle}
+            Text "h1" #Apps_Automate2App_AutomateMenu__TextBlockWithAutomationPeerSupport_HeaderTextTimeframeSelector_AId .TextBlock offscreen [raw-only] {}
+          Button #SettingsButton_AId .Button toggle=0 offscreen [raw-only] {Toggle}
+            Image #PART_IMAGE .Image offscreen [raw-only] {}
+      ListItem "cTrader.ViewModels.Apps.AutomateApp.Automate3.FakeInstances.CloudFakeAlgoInstanceViewModel" .ListBoxItem {SelectionItem,ScrollItem}
+        RadioButton #Content .RadioButton offscreen [raw-only] {SelectionItem}
+          Image #PART_IMAGE .Image offscreen [raw-only] {}
+          Button #StartBotButton_AId .Button offscreen [raw-only] {Invoke}
+            Image #PART_IMAGE .Image offscreen [raw-only] {}
+          ComboBox #AccountSelector_AId .ComboBox expand=0 offscreen [raw-only] {Selection,ExpandCollapse,ItemContainer}
+            Edit #PART_EditableTextBox .TextBox offscreen [raw-only] {Value,Text,Scroll}
+              Pane #Resources_CTraderDictionary__ScrollViewer_PARTContentHost_AId .ScrollViewer offscreen [raw-only] {Scroll}
+                ScrollBar .ScrollBar offscreen [raw-only] {RangeValue}
+                ScrollBar .ScrollBar offscreen [raw-only] {RangeValue}
+            ListItem .ListBoxItem offscreen disabled {SelectionItem,ScrollItem,VirtualizedItem}
+            ListItem .ListBoxItem offscreen disabled {SelectionItem,ScrollItem,VirtualizedItem}
+            ListItem .ListBoxItem offscreen disabled {SelectionItem,ScrollItem,VirtualizedItem}
+            ListItem "cTrader.ViewModels.Apps.AutomateApp.Automate3.Cloud.Accounts.AccountSelectorItemViewModel" .ListBoxItem selected offscreen disabled {SelectionItem,ScrollItem,VirtualizedItem}
+            ListItem .ListBoxItem offscreen disabled {SelectionItem,ScrollItem,VirtualizedItem}
+            ListItem .ListBoxItem offscreen disabled {SelectionItem,ScrollItem,VirtualizedItem}
+            ListItem .ListBoxItem offscreen disabled {SelectionItem,ScrollItem,VirtualizedItem}
+            ListItem .ListBoxItem offscreen disabled {SelectionItem,ScrollItem,VirtualizedItem}
+            ListItem .ListBoxItem offscreen disabled {SelectionItem,ScrollItem,VirtualizedItem}
+            ListItem .ListBoxItem offscreen disabled {SelectionItem,ScrollItem,VirtualizedItem}
+            ListItem .ListBoxItem offscreen disabled {SelectionItem,ScrollItem,VirtualizedItem}
+            ListItem .ListBoxItem offscreen disabled {SelectionItem,ScrollItem,VirtualizedItem}
+            ListItem .ListBoxItem offscreen disabled {SelectionItem,ScrollItem,VirtualizedItem}
+            ListItem .ListBoxItem offscreen disabled {SelectionItem,ScrollItem,VirtualizedItem}
+            ListItem .ListBoxItem offscreen disabled {SelectionItem,ScrollItem,VirtualizedItem}
+            ListItem .ListBoxItem offscreen disabled {SelectionItem,ScrollItem,VirtualizedItem}
+          Custom #SymbolSelectorControl_AId .SimpleSymbolSelectorControl offscreen [raw-only] {}
+            Button .Button toggle=0 offscreen [raw-only] {Toggle}
+              Text "EURUSD" #Controls_SymbolSelector_SimpleSymbolSelectorControl__TextBlockWithAutomationPeerSupport_SelectedSymbolTextBlock_AId .TextBlock offscreen [raw-only] {}
+          Button #TimeframeSelectorButton_AId .Button toggle=0 offscreen [raw-only] {Toggle}
+            Text "h1" #Apps_Automate2App_AutomateMenu__TextBlockWithAutomationPeerSupport_HeaderTextTimeframeSelector_AId .TextBlock offscreen [raw-only] {}
+          Button #SettingsButton_AId .Button toggle=0 offscreen [raw-only] {Toggle}
+            Image #PART_IMAGE .Image offscreen [raw-only] {}
+      ListItem "cTrader.ViewModels.Apps.AutomateApp.AutomateTypes.Robots.AddRobotInstanceViewModel" .ListBoxItem {SelectionItem,ScrollItem}
+        Button #AlgoAddInstanceButton_AId .Button offscreen [raw-only] {Invoke}
+          Image #PART_IMAGE .Image offscreen [raw-only] {}
+          Text "New run" #Apps_Automate2App_AutomateMenu__TextBlock_AlgoMainWindowAddInstance_AId .TextBlock offscreen [raw-only] {}
+      ListItem "cTrader.ViewModels.Apps.AutomateApp.AutomateTypes.Robots.AutomateRobotViewModel" .ListBoxItem {SelectionItem,ScrollItem}
+        RadioButton #AlgoTitleButton_AId .RadioButton offscreen [raw-only] {SelectionItem}
+          Button #Apps_Automate2App_AutomateMenu__Button_InfoButton_AId .Button offscreen disabled [raw-only] {Invoke}
+          Button #Apps_Automate2App_AutomateMenu__Button_ExportButton_AId .Button offscreen [raw-only] {Invoke}
+          Button #Apps_Automate2App_AutomateMenu__Button_OpenInvitePageButton_AId .Button offscreen [raw-only] {Invoke}
+          Image #PART_IMAGE .Image offscreen [raw-only] {}
+          Button "Partner" #Apps_Automate2App_AutomateMenu__Button_IsPartnerAutomateType_AId .Button offscreen [raw-only] {Invoke}
+          Text "Accelerator Oscillator Sample" #RobotName_AId .TextBlock offscreen [raw-only] {}
+      ListItem "cTrader.ViewModels.Apps.AutomateApp.Automate3.FakeInstances.LocalFakeAlgoInstanceViewModel" .ListBoxItem {SelectionItem,ScrollItem}
+        RadioButton #Content .RadioButton offscreen [raw-only] {SelectionItem}
+          Image #PART_IMAGE .Image offscreen [raw-only] {}
+          Button #StartBotButton_AId .Button offscreen [raw-only] {Invoke}
+            Image #PART_IMAGE .Image offscreen [raw-only] {}
+          Text "Live • " #AccountType_AId .TextBlock offscreen [raw-only] {}
+          Text "#######" #AccountName_AId .TextBlock offscreen [raw-only] {}
+          Text "<live-broker>" #AccountBroker_AId .TextBlock offscreen [raw-only] {}
+          Custom #SymbolSelectorControl_AId .SimpleSymbolSelectorControl offscreen [raw-only] {}
+            Button .Button toggle=0 offscreen [raw-only] {Toggle}
+              Text "EURUSD" #Controls_SymbolSelector_SimpleSymbolSelectorControl__TextBlockWithAutomationPeerSupport_SelectedSymbolTextBlock_AId .TextBlock offscreen [raw-only] {}
+          Button #TimeframeSelectorButton_AId .Button toggle=0 offscreen [raw-only] {Toggle}
+            Text "h1" #Apps_Automate2App_AutomateMenu__TextBlockWithAutomationPeerSupport_HeaderTextTimeframeSelector_AId .TextBlock offscreen [raw-only] {}
+          Button #SettingsButton_AId .Button toggle=0 offscreen [raw-only] {Toggle}
+            Image #PART_IMAGE .Image offscreen [raw-only] {}
+      ListItem "cTrader.ViewModels.Apps.AutomateApp.Automate3.Cloud.CloudAlgoInstanceViewModel" .ListBoxItem {SelectionItem,ScrollItem}
+        RadioButton #Content .RadioButton offscreen [raw-only] {SelectionItem}
+          Image #PART_IMAGE .Image offscreen [raw-only] {}
+          Button #StartBotButton_AId .Button offscreen [raw-only] {Invoke}
+            Image #PART_IMAGE .Image offscreen [raw-only] {}
+          Button #StopBotButton_AId .Button offscreen disabled [raw-only] {Invoke}
+            Image #PART_IMAGE .Image offscreen disabled [raw-only] {}
+          Text #Apps_Automate2App_AutomateMenu__TextBlock_RoiViewModel_AId .TextBlock offscreen [raw-only] {}
+          ComboBox #AccountSelector_AId .ComboBox expand=0 offscreen [raw-only] {Selection,ExpandCollapse,ItemContainer}
+            Edit #PART_EditableTextBox .TextBox offscreen [raw-only] {Value,Text,Scroll}
+              Pane #Resources_CTraderDictionary__ScrollViewer_PARTContentHost_AId .ScrollViewer offscreen [raw-only] {Scroll}
+                ScrollBar .ScrollBar offscreen [raw-only] {RangeValue}
+                ScrollBar .ScrollBar offscreen [raw-only] {RangeValue}
+            ListItem .ListBoxItem offscreen disabled {SelectionItem,ScrollItem,VirtualizedItem}
+            ListItem .ListBoxItem offscreen disabled {SelectionItem,ScrollItem,VirtualizedItem}
+            ListItem .ListBoxItem offscreen disabled {SelectionItem,ScrollItem,VirtualizedItem}
+            ListItem .ListBoxItem offscreen disabled {SelectionItem,ScrollItem,VirtualizedItem}
+            ListItem .ListBoxItem offscreen disabled {SelectionItem,ScrollItem,VirtualizedItem}
+            ListItem .ListBoxItem offscreen disabled {SelectionItem,ScrollItem,VirtualizedItem}
+            ListItem .ListBoxItem offscreen disabled {SelectionItem,ScrollItem,VirtualizedItem}
+            ListItem .ListBoxItem offscreen disabled {SelectionItem,ScrollItem,VirtualizedItem}
+            ListItem .ListBoxItem offscreen disabled {SelectionItem,ScrollItem,VirtualizedItem}
+            ListItem .ListBoxItem offscreen disabled {SelectionItem,ScrollItem,VirtualizedItem}
+            ListItem .ListBoxItem offscreen disabled {SelectionItem,ScrollItem,VirtualizedItem}
+            ListItem "cTrader.ViewModels.Apps.AutomateApp.Automate3.Cloud.Accounts.AccountSelectorItemViewModel" .ListBoxItem selected offscreen disabled {SelectionItem,ScrollItem,VirtualizedItem}
+            ListItem .ListBoxItem offscreen disabled {SelectionItem,ScrollItem,VirtualizedItem}
+            ListItem .ListBoxItem offscreen disabled {SelectionItem,ScrollItem,VirtualizedItem}
+            ListItem .ListBoxItem offscreen disabled {SelectionItem,ScrollItem,VirtualizedItem}
+            ListItem .ListBoxItem offscreen disabled {SelectionItem,ScrollItem,VirtualizedItem}
+          Custom #SymbolSelectorControl_AId .SimpleSymbolSelectorControl offscreen [raw-only] {}
+            Button .Button toggle=0 offscreen [raw-only] {Toggle}
+              Text "EURUSD" #Controls_SymbolSelector_SimpleSymbolSelectorControl__TextBlockWithAutomationPeerSupport_SelectedSymbolTextBlock_AId .TextBlock offscreen [raw-only] {}
+          Button #TimeframeSelectorButton_AId .Button toggle=0 offscreen [raw-only] {Toggle}
+            Text "h1" #Apps_Automate2App_AutomateMenu__TextBlockWithAutomationPeerSupport_HeaderTextTimeframeSelector_AId .TextBlock offscreen [raw-only] {}
+          Button #SettingsButton_AId .Button toggle=0 offscreen [raw-only] {Toggle}
+            Image #PART_IMAGE .Image offscreen [raw-only] {}
+      ListItem "cTrader.ViewModels.Apps.AutomateApp.Automate3.Cloud.CloudAlgoInstanceViewModel" .ListBoxItem {SelectionItem,ScrollItem}
+        RadioButton #Content .RadioButton offscreen [raw-only] {SelectionItem}
+          Image #PART_IMAGE .Image offscreen [raw-only] {}
+          Button #StartBotButton_AId .Button offscreen [raw-only] {Invoke}
+            Image #PART_IMAGE .Image offscreen [raw-only] {}
+          Button #StopBotButton_AId .Button offscreen disabled [raw-only] {Invoke}
+            Image #PART_IMAGE .Image offscreen disabled [raw-only] {}
+          Text #Apps_Automate2App_AutomateMenu__TextBlock_RoiViewModel_AId .TextBlock offscreen [raw-only] {}
+          ComboBox #AccountSelector_AId .ComboBox expand=0 offscreen [raw-only] {Selection,ExpandCollapse,ItemContainer}
+            Edit #PART_EditableTextBox .TextBox offscreen [raw-only] {Value,Text,Scroll}
+              Pane #Resources_CTraderDictionary__ScrollViewer_PARTContentHost_AId .ScrollViewer offscreen [raw-only] {Scroll}
+                ScrollBar .ScrollBar offscreen [raw-only] {RangeValue}
+                ScrollBar .ScrollBar offscreen [raw-only] {RangeValue}
+            ListItem .ListBoxItem offscreen disabled {SelectionItem,ScrollItem,VirtualizedItem}
+            ListItem .ListBoxItem offscreen disabled {SelectionItem,ScrollItem,VirtualizedItem}
+            ListItem .ListBoxItem offscreen disabled {SelectionItem,ScrollItem,VirtualizedItem}
+            ListItem .ListBoxItem offscreen disabled {SelectionItem,ScrollItem,VirtualizedItem}
+            ListItem .ListBoxItem offscreen disabled {SelectionItem,ScrollItem,VirtualizedItem}
+            ListItem .ListBoxItem offscreen disabled {SelectionItem,ScrollItem,VirtualizedItem}
+            ListItem .ListBoxItem offscreen disabled {SelectionItem,ScrollItem,VirtualizedItem}
+            ListItem .ListBoxItem offscreen disabled {SelectionItem,ScrollItem,VirtualizedItem}
+            ListItem .ListBoxItem offscreen disabled {SelectionItem,ScrollItem,VirtualizedItem}
+            ListItem .ListBoxItem offscreen disabled {SelectionItem,ScrollItem,VirtualizedItem}
+            ListItem .ListBoxItem offscreen disabled {SelectionItem,ScrollItem,VirtualizedItem}
+            ListItem "cTrader.ViewModels.Apps.AutomateApp.Automate3.Cloud.Accounts.AccountSelectorItemViewModel" .ListBoxItem selected offscreen disabled {SelectionItem,ScrollItem,VirtualizedItem}
+            ListItem .ListBoxItem offscreen disabled {SelectionItem,ScrollItem,VirtualizedItem}
+            ListItem .ListBoxItem offscreen disabled {SelectionItem,ScrollItem,VirtualizedItem}
+            ListItem .ListBoxItem offscreen disabled {SelectionItem,ScrollItem,VirtualizedItem}
+            ListItem .ListBoxItem offscreen disabled {SelectionItem,ScrollItem,VirtualizedItem}
+          Custom #SymbolSelectorControl_AId .SimpleSymbolSelectorControl offscreen [raw-only] {}
+            Button .Button toggle=0 offscreen [raw-only] {Toggle}
+              Text "EURUSD" #Controls_SymbolSelector_SimpleSymbolSelectorControl__TextBlockWithAutomationPeerSupport_SelectedSymbolTextBlock_AId .TextBlock offscreen [raw-only] {}
+          Button #TimeframeSelectorButton_AId .Button toggle=0 offscreen [raw-only] {Toggle}
+            Text "h1" #Apps_Automate2App_AutomateMenu__TextBlockWithAutomationPeerSupport_HeaderTextTimeframeSelector_AId .TextBlock offscreen [raw-only] {}
+          Button #SettingsButton_AId .Button toggle=0 offscreen [raw-only] {Toggle}
+            Image #PART_IMAGE .Image offscreen [raw-only] {}
+      ListItem "cTrader.ViewModels.Apps.AutomateApp.AutomateTypes.Robots.AddRobotInstanceViewModel" .ListBoxItem {SelectionItem,ScrollItem}
+        Button #AlgoAddInstanceButton_AId .Button offscreen [raw-only] {Invoke}
+          Image #PART_IMAGE .Image offscreen [raw-only] {}
+          Text "New run" #Apps_Automate2App_AutomateMenu__TextBlock_AlgoMainWindowAddInstance_AId .TextBlock offscreen [raw-only] {}
+      ListItem "cTrader.ViewModels.Apps.AutomateApp.AutomateTypes.Robots.AutomateRobotViewModel" .ListBoxItem {SelectionItem,ScrollItem}
+        RadioButton #AlgoTitleButton_AId .RadioButton offscreen [raw-only] {SelectionItem}
+          Button #Apps_Automate2App_AutomateMenu__Button_InfoButton_AId .Button offscreen disabled [raw-only] {Invoke}
+          Button #Apps_Automate2App_AutomateMenu__Button_ExportButton_AId .Button offscreen [raw-only] {Invoke}
+          Button #Apps_Automate2App_AutomateMenu__Button_OpenInvitePageButton_AId .Button offscreen [raw-only] {Invoke}
+          Image #PART_IMAGE .Image offscreen [raw-only] {}
+          Button "Partner" #Apps_Automate2App_AutomateMenu__Button_IsPartnerAutomateType_AId .Button offscreen [raw-only] {Invoke}
+          Text "Accelerator Oscillator Sample 1" #RobotName_AId .TextBlock offscreen [raw-only] {}
+      ListItem "cTrader.ViewModels.Apps.AutomateApp.AutomateInstances.Robots.Group.AutomateRobotGroupViewModel" .ListBoxItem {SelectionItem,ScrollItem}
+        RadioButton #Content .RadioButton selected {SelectionItem}
+          Image #PART_IMAGE .Image {}
+          Button #StartBotButton_AId .Button {Invoke}
+            Image #PART_IMAGE .Image {}
+          Button #StopBotButton_AId .Button offscreen disabled [raw-only] {Invoke}
+            Image #PART_IMAGE .Image offscreen disabled [raw-only] {}
+          Text "Demo • " #AccountType_AId .TextBlock {}
+          Text "#######" #AccountName_AId .TextBlock {}
+          Text "Spotware" #AccountBroker_AId .TextBlock {}
+          Custom #SymbolSelectorControl_AId .SymbolSelectorControl {}
+            Button #SymbolSelectorControlButton_AId .Button toggle=0 {Toggle}
+              Text "EURUSD" #SymbolSelectorControlTextBlock_AId .TextBlock [raw-only] {}
+          Button #TimeframeSelectorButton_AId .Button toggle=0 {Toggle}
+            Text "h1" #Apps_Automate2App_AutomateMenu__TextBlockWithAutomationPeerSupport_HeaderTextTimeframeSelector_AId .TextBlock [raw-only] {}
+          Button #SettingsButton_AId .Button toggle=0 {Toggle}
+            Image #PART_IMAGE .Image {}
+      ListItem "cTrader.ViewModels.Apps.AutomateApp.Automate3.Cloud.CloudAlgoInstanceViewModel" .ListBoxItem {SelectionItem,ScrollItem}
+        RadioButton #Content .RadioButton offscreen [raw-only] {SelectionItem}
+          Image #PART_IMAGE .Image offscreen [raw-only] {}
+          Button #StartBotButton_AId .Button offscreen [raw-only] {Invoke}
+            Image #PART_IMAGE .Image offscreen [raw-only] {}
+          Button #StopBotButton_AId .Button offscreen disabled [raw-only] {Invoke}
+            Image #PART_IMAGE .Image offscreen disabled [raw-only] {}
+          Text #Apps_Automate2App_AutomateMenu__TextBlock_RoiViewModel_AId .TextBlock offscreen [raw-only] {}
+          ComboBox #AccountSelector_AId .ComboBox expand=0 offscreen [raw-only] {Selection,ExpandCollapse,ItemContainer}
+            Edit #PART_EditableTextBox .TextBox offscreen [raw-only] {Value,Text,Scroll}
+              Pane #Resources_CTraderDictionary__ScrollViewer_PARTContentHost_AId .ScrollViewer offscreen [raw-only] {Scroll}
+                ScrollBar .ScrollBar offscreen [raw-only] {RangeValue}
+                ScrollBar .ScrollBar offscreen [raw-only] {RangeValue}
+            ListItem .ListBoxItem offscreen disabled {SelectionItem,ScrollItem,VirtualizedItem}
+            ListItem .ListBoxItem offscreen disabled {SelectionItem,ScrollItem,VirtualizedItem}
+            ListItem .ListBoxItem offscreen disabled {SelectionItem,ScrollItem,VirtualizedItem}
+            ListItem .ListBoxItem offscreen disabled {SelectionItem,ScrollItem,VirtualizedItem}
+            ListItem .ListBoxItem offscreen disabled {SelectionItem,ScrollItem,VirtualizedItem}
+            ListItem .ListBoxItem offscreen disabled {SelectionItem,ScrollItem,VirtualizedItem}
+            ListItem .ListBoxItem offscreen disabled {SelectionItem,ScrollItem,VirtualizedItem}
+            ListItem .ListBoxItem offscreen disabled {SelectionItem,ScrollItem,VirtualizedItem}
+            ListItem .ListBoxItem offscreen disabled {SelectionItem,ScrollItem,VirtualizedItem}
+            ListItem .ListBoxItem offscreen disabled {SelectionItem,ScrollItem,VirtualizedItem}
+            ListItem .ListBoxItem offscreen disabled {SelectionItem,ScrollItem,VirtualizedItem}
+            ListItem "cTrader.ViewModels.Apps.AutomateApp.Automate3.Cloud.Accounts.AccountSelectorItemViewModel" .ListBoxItem selected offscreen disabled {SelectionItem,ScrollItem,VirtualizedItem}
+            ListItem .ListBoxItem offscreen disabled {SelectionItem,ScrollItem,VirtualizedItem}
+            ListItem .ListBoxItem offscreen disabled {SelectionItem,ScrollItem,VirtualizedItem}
+            ListItem .ListBoxItem offscreen disabled {SelectionItem,ScrollItem,VirtualizedItem}
+            ListItem .ListBoxItem offscreen disabled {SelectionItem,ScrollItem,VirtualizedItem}
+          Custom #SymbolSelectorControl_AId .SimpleSymbolSelectorControl offscreen [raw-only] {}
+            Button .Button toggle=0 offscreen [raw-only] {Toggle}
+              Text "EURUSD" #Controls_SymbolSelector_SimpleSymbolSelectorControl__TextBlockWithAutomationPeerSupport_SelectedSymbolTextBlock_AId .TextBlock offscreen [raw-only] {}
+          Button #TimeframeSelectorButton_AId .Button toggle=0 offscreen [raw-only] {Toggle}
+            Text "h1" #Apps_Automate2App_AutomateMenu__TextBlockWithAutomationPeerSupport_HeaderTextTimeframeSelector_AId .TextBlock offscreen [raw-only] {}
+          Button #SettingsButton_AId .Button toggle=0 offscreen [raw-only] {Toggle}
+            Image #PART_IMAGE .Image offscreen [raw-only] {}
+      ListItem "cTrader.ViewModels.Apps.AutomateApp.Automate3.Cloud.CloudAlgoInstanceViewModel" .ListBoxItem {SelectionItem,ScrollItem}
+        RadioButton #Content .RadioButton offscreen [raw-only] {SelectionItem}
+          Image #PART_IMAGE .Image offscreen [raw-only] {}
+          Button #StartBotButton_AId .Button offscreen [raw-only] {Invoke}
+            Image #PART_IMAGE .Image offscreen [raw-only] {}
+          Button #StopBotButton_AId .Button offscreen disabled [raw-only] {Invoke}
+            Image #PART_IMAGE .Image offscreen disabled [raw-only] {}
+          Text #Apps_Automate2App_AutomateMenu__TextBlock_RoiViewModel_AId .TextBlock offscreen [raw-only] {}
+          ComboBox #AccountSelector_AId .ComboBox expand=0 offscreen [raw-only] {Selection,ExpandCollapse,ItemContainer}
+            Edit #PART_EditableTextBox .TextBox offscreen [raw-only] {Value,Text,Scroll}
+              Pane #Resources_CTraderDictionary__ScrollViewer_PARTContentHost_AId .ScrollViewer offscreen [raw-only] {Scroll}
+                ScrollBar .ScrollBar offscreen [raw-only] {RangeValue}
+                ScrollBar .ScrollBar offscreen [raw-only] {RangeValue}
+            ListItem .ListBoxItem offscreen disabled {SelectionItem,ScrollItem,VirtualizedItem}
+            ListItem .ListBoxItem offscreen disabled {SelectionItem,ScrollItem,VirtualizedItem}
+            ListItem .ListBoxItem offscreen disabled {SelectionItem,ScrollItem,VirtualizedItem}
+            ListItem .ListBoxItem offscreen disabled {SelectionItem,ScrollItem,VirtualizedItem}
+            ListItem .ListBoxItem offscreen disabled {SelectionItem,ScrollItem,VirtualizedItem}
+            ListItem .ListBoxItem offscreen disabled {SelectionItem,ScrollItem,VirtualizedItem}
+            ListItem .ListBoxItem offscreen disabled {SelectionItem,ScrollItem,VirtualizedItem}
+            ListItem .ListBoxItem offscreen disabled {SelectionItem,ScrollItem,VirtualizedItem}
+            ListItem .ListBoxItem offscreen disabled {SelectionItem,ScrollItem,VirtualizedItem}
+            ListItem .ListBoxItem offscreen disabled {SelectionItem,ScrollItem,VirtualizedItem}
+            ListItem .ListBoxItem offscreen disabled {SelectionItem,ScrollItem,VirtualizedItem}
+            ListItem "cTrader.ViewModels.Apps.AutomateApp.Automate3.Cloud.Accounts.AccountSelectorItemViewModel" .ListBoxItem selected offscreen disabled {SelectionItem,ScrollItem,VirtualizedItem}
+            ListItem .ListBoxItem offscreen disabled {SelectionItem,ScrollItem,VirtualizedItem}
+            ListItem .ListBoxItem offscreen disabled {SelectionItem,ScrollItem,VirtualizedItem}
+            ListItem .ListBoxItem offscreen disabled {SelectionItem,ScrollItem,VirtualizedItem}
+            ListItem .ListBoxItem offscreen disabled {SelectionItem,ScrollItem,VirtualizedItem}
+          Custom #SymbolSelectorControl_AId .SimpleSymbolSelectorControl offscreen [raw-only] {}
+            Button .Button toggle=0 offscreen [raw-only] {Toggle}
+              Text "EURUSD" #Controls_SymbolSelector_SimpleSymbolSelectorControl__TextBlockWithAutomationPeerSupport_SelectedSymbolTextBlock_AId .TextBlock offscreen [raw-only] {}
+          Button #TimeframeSelectorButton_AId .Button toggle=0 offscreen [raw-only] {Toggle}
+            Text "h1" #Apps_Automate2App_AutomateMenu__TextBlockWithAutomationPeerSupport_HeaderTextTimeframeSelector_AId .TextBlock offscreen [raw-only] {}
+          Button #SettingsButton_AId .Button toggle=0 offscreen [raw-only] {Toggle}
+            Image #PART_IMAGE .Image offscreen [raw-only] {}
+      ListItem "cTrader.ViewModels.Apps.AutomateApp.AutomateTypes.Robots.AddRobotInstanceViewModel" .ListBoxItem {SelectionItem,ScrollItem}
+        Button #AlgoAddInstanceButton_AId .Button offscreen [raw-only] {Invoke}
+          Image #PART_IMAGE .Image offscreen [raw-only] {}
+          Text "New run" #Apps_Automate2App_AutomateMenu__TextBlock_AlgoMainWindowAddInstance_AId .TextBlock offscreen [raw-only] {}
+      ListItem "cTrader.ViewModels.Apps.AutomateApp.AutomateTypes.Robots.AutomateRobotViewModel" .ListBoxItem {SelectionItem,ScrollItem}
+        RadioButton #AlgoTitleButton_AId .RadioButton offscreen [raw-only] {SelectionItem}
+          Button #Apps_Automate2App_AutomateMenu__Button_InfoButton_AId .Button offscreen disabled [raw-only] {Invoke}
+          Button #Apps_Automate2App_AutomateMenu__Button_ExportButton_AId .Button offscreen [raw-only] {Invoke}
+          Button #Apps_Automate2App_AutomateMenu__Button_OpenInvitePageButton_AId .Button offscreen [raw-only] {Invoke}
+          Image #PART_IMAGE .Image offscreen [raw-only] {}
+          Button "Partner" #Apps_Automate2App_AutomateMenu__Button_IsPartnerAutomateType_AId .Button offscreen [raw-only] {Invoke}
+          Text "AccessRightsNoneBypassBot" #RobotName_AId .TextBlock offscreen [raw-only] {}
+      ListItem "cTrader.ViewModels.Apps.AutomateApp.Automate3.FakeInstances.LocalFakeAlgoInstanceViewModel" .ListBoxItem {SelectionItem,ScrollItem}
+        RadioButton #Content .RadioButton offscreen [raw-only] {SelectionItem}
+          Image #PART_IMAGE .Image offscreen [raw-only] {}
+          Button #StartBotButton_AId .Button offscreen [raw-only] {Invoke}
+            Image #PART_IMAGE .Image offscreen [raw-only] {}
+          Text "Live • " #AccountType_AId .TextBlock offscreen [raw-only] {}
+          Text "#######" #AccountName_AId .TextBlock offscreen [raw-only] {}
+          Text "<live-broker>" #AccountBroker_AId .TextBlock offscreen [raw-only] {}
+          Custom #SymbolSelectorControl_AId .SimpleSymbolSelectorControl offscreen [raw-only] {}
+            Button .Button toggle=0 offscreen [raw-only] {Toggle}
+              Text "EURUSD" #Controls_SymbolSelector_SimpleSymbolSelectorControl__TextBlockWithAutomationPeerSupport_SelectedSymbolTextBlock_AId .TextBlock offscreen [raw-only] {}
+          Button #TimeframeSelectorButton_AId .Button toggle=0 offscreen [raw-only] {Toggle}
+            Text "h1" #Apps_Automate2App_AutomateMenu__TextBlockWithAutomationPeerSupport_HeaderTextTimeframeSelector_AId .TextBlock offscreen [raw-only] {}
+          Button #SettingsButton_AId .Button toggle=0 offscreen [raw-only] {Toggle}
+            Image #PART_IMAGE .Image offscreen [raw-only] {}
+      ListItem "cTrader.ViewModels.Apps.AutomateApp.Automate3.Cloud.CloudAlgoInstanceViewModel" .ListBoxItem {SelectionItem,ScrollItem}
+        RadioButton #Content .RadioButton {SelectionItem}
+          Image #PART_IMAGE .Image offscreen [raw-only] {}
+          Image #PART_IMAGE .Image {}
+          Button #StartBotButton_AId .Button offscreen disabled [raw-only] {Invoke}
+            Image #PART_IMAGE .Image offscreen disabled [raw-only] {}
+          Button #StopBotButton_AId .Button {Invoke}
+            Image #PART_IMAGE .Image {}
+          Text "0.00%" #Apps_Automate2App_AutomateMenu__TextBlock_RoiViewModel_AId .TextBlock {}
+          ComboBox #AccountSelector_AId .ComboBox expand=0 disabled {Selection,ExpandCollapse,ItemContainer}
+            Edit #PART_EditableTextBox .TextBox offscreen disabled [raw-only] {Value,Text,Scroll}
+          Custom #SymbolSelectorControl_AId .SimpleSymbolSelectorControl disabled {}
+            Button .Button toggle=0 disabled {Toggle}
+              Text "EURUSD" #Controls_SymbolSelector_SimpleSymbolSelectorControl__TextBlockWithAutomationPeerSupport_SelectedSymbolTextBlock_AId .TextBlock disabled [raw-only] {}
+          Button #TimeframeSelectorButton_AId .Button toggle=0 disabled {Toggle}
+            Text "h1" #Apps_Automate2App_AutomateMenu__TextBlockWithAutomationPeerSupport_HeaderTextTimeframeSelector_AId .TextBlock disabled [raw-only] {}
+          Button #SettingsButton_AId .Button toggle=0 {Toggle}
+            Image #PART_IMAGE .Image {}
+      ListItem "cTrader.ViewModels.Apps.AutomateApp.AutomateTypes.Robots.AddRobotInstanceViewModel" .ListBoxItem {SelectionItem,ScrollItem}
+        Button #AlgoAddInstanceButton_AId .Button offscreen [raw-only] {Invoke}
+          Image #PART_IMAGE .Image offscreen [raw-only] {}
+          Text "New run" #Apps_Automate2App_AutomateMenu__TextBlock_AlgoMainWindowAddInstance_AId .TextBlock offscreen [raw-only] {}
+      ListItem "cTrader.ViewModels.Apps.AutomateApp.AutomateTypes.Robots.AutomateRobotViewModel" .ListBoxItem {SelectionItem,ScrollItem}
+        RadioButton #AlgoTitleButton_AId .RadioButton offscreen [raw-only] {SelectionItem}
+          Button #Apps_Automate2App_AutomateMenu__Button_InfoButton_AId .Button offscreen disabled [raw-only] {Invoke}
+          Button #Apps_Automate2App_AutomateMenu__Button_ExportButton_AId .Button offscreen [raw-only] {Invoke}
+          Button #Apps_Automate2App_AutomateMenu__Button_OpenInvitePageButton_AId .Button offscreen [raw-only] {Invoke}
+          Image #PART_IMAGE .Image offscreen [raw-only] {}
+          Button "Partner" #Apps_Automate2App_AutomateMenu__Button_IsPartnerAutomateType_AId .Button offscreen [raw-only] {Invoke}
+          Text "AccessRightsProbeBot" #RobotName_AId .TextBlock offscreen [raw-only] {}
+      ListItem "cTrader.ViewModels.Apps.AutomateApp.Automate3.FakeInstances.LocalFakeAlgoInstanceViewModel" .ListBoxItem {SelectionItem,ScrollItem}
+        RadioButton #Content .RadioButton offscreen [raw-only] {SelectionItem}
+          Image #PART_IMAGE .Image offscreen [raw-only] {}
+          Button #StartBotButton_AId .Button offscreen [raw-only] {Invoke}
+            Image #PART_IMAGE .Image offscreen [raw-only] {}
+          Text "Live • " #AccountType_AId .TextBlock offscreen [raw-only] {}
+          Text "#######" #AccountName_AId .TextBlock offscreen [raw-only] {}
+          Text "<live-broker>" #AccountBroker_AId .TextBlock offscreen [raw-only] {}
+          Custom #SymbolSelectorControl_AId .SimpleSymbolSelectorControl offscreen [raw-only] {}
+            Button .Button toggle=0 offscreen [raw-only] {Toggle}
+              Text "EURUSD" #Controls_SymbolSelector_SimpleSymbolSelectorControl__TextBlockWithAutomationPeerSupport_SelectedSymbolTextBlock_AId .TextBlock offscreen [raw-only] {}
+          Button #TimeframeSelectorButton_AId .Button toggle=0 offscreen [raw-only] {Toggle}
+            Text "h1" #Apps_Automate2App_AutomateMenu__TextBlockWithAutomationPeerSupport_HeaderTextTimeframeSelector_AId .TextBlock offscreen [raw-only] {}
+          Button #SettingsButton_AId .Button toggle=0 offscreen [raw-only] {Toggle}
+            Image #PART_IMAGE .Image offscreen [raw-only] {}
+      ListItem "cTrader.ViewModels.Apps.AutomateApp.Automate3.FakeInstances.CloudFakeAlgoInstanceViewModel" .ListBoxItem offscreen {SelectionItem,ScrollItem}
+        RadioButton #Content .RadioButton offscreen [raw-only] {SelectionItem}
+          Image #PART_IMAGE .Image offscreen [raw-only] {}
+          Button #StartBotButton_AId .Button offscreen [raw-only] {Invoke}
+            Image #PART_IMAGE .Image offscreen [raw-only] {}
+          ComboBox #AccountSelector_AId .ComboBox expand=0 offscreen [raw-only] {Selection,ExpandCollapse,ItemContainer}
+            Edit #PART_EditableTextBox .TextBox offscreen [raw-only] {Value,Text,Scroll}
+              Pane #Resources_CTraderDictionary__ScrollViewer_PARTContentHost_AId .ScrollViewer offscreen [raw-only] {Scroll}
+                ScrollBar .ScrollBar offscreen [raw-only] {RangeValue}
+                ScrollBar .ScrollBar offscreen [raw-only] {RangeValue}
+            ListItem .ListBoxItem offscreen disabled {SelectionItem,ScrollItem,VirtualizedItem}
+            ListItem .ListBoxItem offscreen disabled {SelectionItem,ScrollItem,VirtualizedItem}
+            ListItem .ListBoxItem offscreen disabled {SelectionItem,ScrollItem,VirtualizedItem}
+            ListItem "cTrader.ViewModels.Apps.AutomateApp.Automate3.Cloud.Accounts.AccountSelectorItemViewModel" .ListBoxItem selected offscreen disabled {SelectionItem,ScrollItem,VirtualizedItem}
+            ListItem .ListBoxItem offscreen disabled {SelectionItem,ScrollItem,VirtualizedItem}
+            ListItem .ListBoxItem offscreen disabled {SelectionItem,ScrollItem,VirtualizedItem}
+            ListItem .ListBoxItem offscreen disabled {SelectionItem,ScrollItem,VirtualizedItem}
+            ListItem .ListBoxItem offscreen disabled {SelectionItem,ScrollItem,VirtualizedItem}
+            ListItem .ListBoxItem offscreen disabled {SelectionItem,ScrollItem,VirtualizedItem}
+            ListItem .ListBoxItem offscreen disabled {SelectionItem,ScrollItem,VirtualizedItem}
+            ListItem .ListBoxItem offscreen disabled {SelectionItem,ScrollItem,VirtualizedItem}
+            ListItem .ListBoxItem offscreen disabled {SelectionItem,ScrollItem,VirtualizedItem}
+            ListItem .ListBoxItem offscreen disabled {SelectionItem,ScrollItem,VirtualizedItem}
+            ListItem .ListBoxItem offscreen disabled {SelectionItem,ScrollItem,VirtualizedItem}
+            ListItem .ListBoxItem offscreen disabled {SelectionItem,ScrollItem,VirtualizedItem}
+            ListItem .ListBoxItem offscreen disabled {SelectionItem,ScrollItem,VirtualizedItem}
+          Custom #SymbolSelectorControl_AId .SimpleSymbolSelectorControl offscreen [raw-only] {}
+            Button .Button toggle=0 offscreen [raw-only] {Toggle}
+              Text "EURUSD" #Controls_SymbolSelector_SimpleSymbolSelectorControl__TextBlockWithAutomationPeerSupport_SelectedSymbolTextBlock_AId .TextBlock offscreen [raw-only] {}
+          Button #TimeframeSelectorButton_AId .Button toggle=0 offscreen [raw-only] {Toggle}
+            Text "h1" #Apps_Automate2App_AutomateMenu__TextBlockWithAutomationPeerSupport_HeaderTextTimeframeSelector_AId .TextBlock offscreen [raw-only] {}
+          Button #SettingsButton_AId .Button toggle=0 offscreen [raw-only] {Toggle}
+            Image #PART_IMAGE .Image offscreen [raw-only] {}
+    Edit #AlgoApplicationSearchField_AId .TextBox offscreen [raw-only] {Value,Text,Scroll}
+      Pane #Resources_CTraderDictionary__ScrollViewer_PARTContentHost_AId .ScrollViewer offscreen [raw-only] {Scroll}
+        ScrollBar #VerticalScrollBar .ScrollBar offscreen disabled [raw-only] {RangeValue}
+        ScrollBar #HorizontalScrollBar .ScrollBar offscreen disabled [raw-only] {RangeValue}
+      Button #Resources_CTraderDictionary__Button_CloseButton_AId .Button offscreen [raw-only] {Invoke}
+    Button "New" #AlgoApplicationCreateAlgoButton_AId .Button offscreen [raw-only] {Invoke}
+      Text "New" .TextBlock offscreen [raw-only] {}
+    Button "Stop all" #Apps_Automate2App_AutomateMenu__Button_AlgoMainWindowStopAll_AId .Button offscreen [raw-only] {Invoke}
+    Button #Apps_Automate2App_AutomateMenu__Button_ShowHidden_AId .Button offscreen [raw-only] {Invoke}
+      Image #PART_IMAGE .Image offscreen [raw-only] {}
+    Button #Apps_Automate2App_AutomateMenu__Button_GetAlgosFromStoreCommand_AId .Button offscreen [raw-only] {Invoke}
+      Text "Get algos from Store" #Apps_Automate2App_AutomateMenu__TextBlock_GetAlgosFromStore_AId .TextBlock offscreen [raw-only] {}
+      Image #PART_IMAGE .Image offscreen [raw-only] {}
+    List #AlgoInstancesScrollView_AId .ListBox offscreen [raw-only] {Selection,Scroll,ItemContainer}
+      ListItem "cTrader.ViewModels.Apps.AutomateApp.AutomateTypes.Indicators.AutomateIndicatorViewModel" .ListBoxItem offscreen [raw-only] {SelectionItem,ScrollItem}
+        RadioButton #AlgoTitleButton_AId .RadioButton offscreen [raw-only] {SelectionItem}
+          Button #Apps_Automate2App_AutomateMenu__Button_InfoButton_AId .Button offscreen disabled [raw-only] {Invoke}
+          Button #Apps_Automate2App_AutomateMenu__Button_ExportButton_AId .Button offscreen [raw-only] {Invoke}
+          Button #Apps_Automate2App_AutomateMenu__Button_OpenInvitePageButton_AId .Button offscreen [raw-only] {Invoke}
+          Image #PART_IMAGE .Image offscreen [raw-only] {}
+          Button "Partner" #Apps_Automate2App_AutomateMenu__Button_IsPartnerAutomateType_AId .Button offscreen [raw-only] {Invoke}
+          Text "AddControlToIndicatorArea" #Apps_Automate2App_AutomateMenu__TextBlockWithAutomationPeerSupport_IndicatorName_AId .TextBlock offscreen [raw-only] {}
+      ListItem "cTrader.ViewModels.Apps.AutomateApp.AutomateTypes.Indicators.AddIndicatorInstanceViewModel" .ListBoxItem offscreen [raw-only] {SelectionItem,ScrollItem}
+        Button #AlgoAddInstanceButton_AId .Button offscreen [raw-only] {Invoke}
+          Image #PART_IMAGE .Image offscreen [raw-only] {}
+          Text "New run" #Apps_Automate2App_AutomateMenu__TextBlock_AlgoMainWindowAddInstance_AId .TextBlock offscreen [raw-only] {}
+      ListItem "cTrader.ViewModels.Apps.AutomateApp.AutomateTypes.Indicators.AutomateIndicatorViewModel" .ListBoxItem offscreen [raw-only] {SelectionItem,ScrollItem}
+        RadioButton #AlgoTitleButton_AId .RadioButton offscreen [raw-only] {SelectionItem}
+          Button #Apps_Automate2App_AutomateMenu__Button_InfoButton_AId .Button offscreen disabled [raw-only] {Invoke}
+          Button #Apps_Automate2App_AutomateMenu__Button_ExportButton_AId .Button offscreen [raw-only] {Invoke}
+          Button #Apps_Automate2App_AutomateMenu__Button_OpenInvitePageButton_AId .Button offscreen [raw-only] {Invoke}
+          Image #PART_IMAGE .Image offscreen [raw-only] {}
+          Button "Partner" #Apps_Automate2App_AutomateMenu__Button_IsPartnerAutomateType_AId .Button offscreen [raw-only] {Invoke}
+          Text "ChartZoomEventArgs Sample" #Apps_Automate2App_AutomateMenu__TextBlockWithAutomationPeerSupport_IndicatorName_AId .TextBlock offscreen [raw-only] {}
+      ListItem "cTrader.ViewModels.Apps.AutomateApp.AutomateTypes.Indicators.AddIndicatorInstanceViewModel" .ListBoxItem offscreen [raw-only] {SelectionItem,ScrollItem}
+        Button #AlgoAddInstanceButton_AId .Button offscreen [raw-only] {Invoke}
+          Image #PART_IMAGE .Image offscreen [raw-only] {}
+          Text "New run" #Apps_Automate2App_AutomateMenu__TextBlock_AlgoMainWindowAddInstance_AId .TextBlock offscreen [raw-only] {}
+      ListItem "cTrader.ViewModels.Apps.AutomateApp.AutomateTypes.Indicators.AutomateIndicatorViewModel" .ListBoxItem offscreen [raw-only] {SelectionItem,ScrollItem}
+        RadioButton #AlgoTitleButton_AId .RadioButton offscreen [raw-only] {SelectionItem}
+          Button #Apps_Automate2App_AutomateMenu__Button_InfoButton_AId .Button offscreen disabled [raw-only] {Invoke}
+          Button #Apps_Automate2App_AutomateMenu__Button_ExportButton_AId .Button offscreen [raw-only] {Invoke}
+          Button #Apps_Automate2App_AutomateMenu__Button_OpenInvitePageButton_AId .Button offscreen [raw-only] {Invoke}
+          Image #PART_IMAGE .Image offscreen [raw-only] {}
+          Button "Partner" #Apps_Automate2App_AutomateMenu__Button_IsPartnerAutomateType_AId .Button offscreen [raw-only] {Invoke}
+          Text "MtfMovingAvg" #Apps_Automate2App_AutomateMenu__TextBlockWithAutomationPeerSupport_IndicatorName_AId .TextBlock offscreen [raw-only] {}
+      ListItem "cTrader.ViewModels.Apps.AutomateApp.AutomateTypes.Indicators.AddIndicatorInstanceViewModel" .ListBoxItem offscreen [raw-only] {SelectionItem,ScrollItem}
+        Button #AlgoAddInstanceButton_AId .Button offscreen [raw-only] {Invoke}
+          Image #PART_IMAGE .Image offscreen [raw-only] {}
+          Text "New run" #Apps_Automate2App_AutomateMenu__TextBlock_AlgoMainWindowAddInstance_AId .TextBlock offscreen [raw-only] {}
+    Edit #AlgoApplicationSearchWebPluginsField_AId .TextBox offscreen [raw-only] {Value,Text,Scroll}
+      Pane #Resources_CTraderDictionary__ScrollViewer_PARTContentHost_AId .ScrollViewer offscreen [raw-only] {Scroll}
+        ScrollBar #VerticalScrollBar .ScrollBar offscreen disabled [raw-only] {RangeValue}
+        ScrollBar #HorizontalScrollBar .ScrollBar offscreen disabled [raw-only] {RangeValue}
+      Button #Resources_CTraderDictionary__Button_CloseButton_AId .Button offscreen [raw-only] {Invoke}
+    Button "Create" #AlgoApplicationCreateWebPluginButton_AId .Button offscreen [raw-only] {Invoke}
+      Text "Create" .TextBlock offscreen [raw-only] {}
+    Button #Apps_Automate2App_AutomateMenu__Button_ShowHiddenWebPlugins_AId .Button offscreen [raw-only] {Invoke}
+      Image #PART_IMAGE .Image offscreen [raw-only] {}
+    Button #Apps_Automate2App_AutomateMenu__Button_GetAlgosFromStoreCommand_AId .Button offscreen [raw-only] {Invoke}
+      Text "Get algos from Store" #Apps_Automate2App_AutomateMenu__TextBlock_GetAlgosFromStore_AId .TextBlock offscreen [raw-only] {}
+      Image #PART_IMAGE .Image offscreen [raw-only] {}
+    List #AlgoInstancesScrollWebPluginsView_AId .ListBox offscreen [raw-only] {Selection,Scroll,ItemContainer}
+      ListItem "cTrader.ViewModels.Apps.AutomateApp.AutomateTypes.WebPlugins.OwnWebPluginViewModel" .ListBoxItem offscreen disabled {SelectionItem,ScrollItem,VirtualizedItem}
+        RadioButton #AlgoTitleButton_AId .RadioButton offscreen [raw-only] {SelectionItem}
+          Text "Draft" #Apps_Automate2App_AutomateMenu__TextBlock_Draft_AId .TextBlock offscreen [raw-only] {}
+          Button #AutomateMenu_Button_DeleteCommand_AId .Button offscreen [raw-only] {Invoke}
+            Image #PART_IMAGE .Image offscreen [raw-only] {}
+          Text "new plugin" #PluginName_AId .TextBlock offscreen [raw-only] {}
+    Image #PART_IMAGE .Image {}
+    Text "Synchronisation complete" #CloudSynchronisationStateText_AId .TextBlock {}
+    Button #Apps_Automate3App_CloudSyncStatusBarStyles__Button_OpenSynchronizationGuideCommand_AId .Button offscreen [raw-only] {Invoke}
+    Text #CloudSynchronisationStateValue_AId .TextBlock offscreen [raw-only] {}
+    Button "Enable" #CloudSynchronisationEnableButton_AId .Button offscreen [raw-only] {Invoke}
+    Button "Retry" #CloudSynchronisationRetryButton_AId .Button offscreen [raw-only] {Invoke}
+    Button #AnalyzeTab_AId .Button {Invoke}
+      Image #PART_IMAGE .Image offscreen [raw-only] {}
+      Text #Apps_TradeApp_MergedMenu_CollapsedMergedMenuButtonControl__TextBlock_CountBadgeTextBlock_AId .TextBlock offscreen [raw-only] {}
+      Image #PART_IMAGE .Image {}
+      Text "Analyze" #Apps_TradeApp_MergedMenu_ExpandedMergedMenuButtonControl__TextBlock_TextControl_AId .TextBlock [raw-only] {}
+      Text #ApplicationTabCounter_AId .TextBlock offscreen [raw-only] {}
+      Button #Apps_TradeApp_MergedMenu_ExpandedMergedMenuButtonControl__Button_Content_AId .Button offscreen [raw-only] {Invoke}
+      Image #PART_IMAGE .Image {}
+    Button #InviteTab_AId .Button offscreen [raw-only] {Invoke}
+      Image #PART_IMAGE .Image offscreen [raw-only] {}
+      Text #Apps_TradeApp_MergedMenu_CollapsedMergedMenuButtonControl__TextBlock_CountBadgeTextBlock_AId .TextBlock offscreen [raw-only] {}
+      Image #PART_IMAGE .Image offscreen [raw-only] {}
+      Text "Invite" #Apps_TradeApp_MergedMenu_ExpandedMergedMenuButtonControl__TextBlock_TextControl_AId .TextBlock offscreen [raw-only] {}
+      Text #ApplicationTabCounter_AId .TextBlock offscreen [raw-only] {}
+      Button #Apps_TradeApp_MergedMenu_ExpandedMergedMenuButtonControl__Button_Content_AId .Button offscreen [raw-only] {Invoke}
+      Image #PART_IMAGE .Image offscreen [raw-only] {}
+    List .ItemsControl {ItemContainer}
+    Separator .Separator disabled {}
+    List .ItemsControl {ItemContainer}
+      DataItem "cTrader.Views.Windows.Apps.TradeApp.MergedMenu.MergedMenuButton" #PartnerCenterButton_AId .ItemsControlItem offscreen [raw-only] {}
+        Image #PART_IMAGE .Image offscreen [raw-only] {}
+        Text "Partner Centre" #Apps_TradeApp_MergedMenu_ExpandedMergedMenuButtonControl__TextBlock_TextControl_AId .TextBlock offscreen [raw-only] {}
+        Text #ApplicationTabCounter_AId .TextBlock offscreen [raw-only] {}
+        Button #Apps_TradeApp_MergedMenu_ExpandedMergedMenuButtonControl__Button_Content_AId .Button offscreen [raw-only] {Invoke}
+        Image #PART_IMAGE .Image offscreen [raw-only] {}
+      DataItem "cTrader.Views.Windows.Apps.TradeApp.MergedMenu.MergedMenuButton" #LiveChatButton_AId .ItemsControlItem offscreen disabled [raw-only] {}
+        Image #PART_IMAGE .Image offscreen disabled [raw-only] {}
+        Text "Live chat" #Apps_TradeApp_MergedMenu_ExpandedMergedMenuButtonControl__TextBlock_TextControl_AId .TextBlock offscreen disabled [raw-only] {}
+        Text #ApplicationTabCounter_AId .TextBlock offscreen disabled [raw-only] {}
+        Button #Apps_TradeApp_MergedMenu_ExpandedMergedMenuButtonControl__Button_Content_AId .Button offscreen disabled [raw-only] {Invoke}
+        Image #PART_IMAGE .Image offscreen disabled [raw-only] {}
+      DataItem "cTrader.Views.Windows.Apps.TradeApp.MergedMenu.MergedMenuButton" #ActivateAccountButton_AId .ItemsControlItem offscreen [raw-only] {}
+        Image #PART_IMAGE .Image offscreen [raw-only] {}
+        Text "Activate account" #Apps_TradeApp_MergedMenu_ExpandedMergedMenuButtonControl__TextBlock_TextControl_AId .TextBlock offscreen [raw-only] {}
+        Text #ApplicationTabCounter_AId .TextBlock offscreen [raw-only] {}
+        Button #Apps_TradeApp_MergedMenu_ExpandedMergedMenuButtonControl__Button_Content_AId .Button offscreen [raw-only] {Invoke}
+        Image #PART_IMAGE .Image offscreen [raw-only] {}
+      DataItem "cTrader.Views.Windows.Apps.TradeApp.MergedMenu.MergedMenuButton" #DepositButton_AId .ItemsControlItem {}
+        Image #PART_IMAGE .Image {}
+        Text #Apps_TradeApp_MergedMenu_CollapsedMergedMenuButtonControl__TextBlock_CountBadgeTextBlock_AId .TextBlock offscreen [raw-only] {}
+        Image #PART_IMAGE .Image offscreen [raw-only] {}
+        Text "Deposit" #Apps_TradeApp_MergedMenu_ExpandedMergedMenuButtonControl__TextBlock_TextControl_AId .TextBlock offscreen [raw-only] {}
+        Text #ApplicationTabCounter_AId .TextBlock offscreen [raw-only] {}
+        Button #Apps_TradeApp_MergedMenu_ExpandedMergedMenuButtonControl__Button_Content_AId .Button offscreen [raw-only] {Invoke}
+        Image #PART_IMAGE .Image offscreen [raw-only] {}
+      DataItem "cTrader.Views.Windows.Apps.TradeApp.MergedMenu.MergedMenuButton" #WithdrawalButton_AId .ItemsControlItem {}
+        Image #PART_IMAGE .Image {}
+        Text #Apps_TradeApp_MergedMenu_CollapsedMergedMenuButtonControl__TextBlock_CountBadgeTextBlock_AId .TextBlock offscreen [raw-only] {}
+        Image #PART_IMAGE .Image offscreen [raw-only] {}
+        Text "Withdrawal" #Apps_TradeApp_MergedMenu_ExpandedMergedMenuButtonControl__TextBlock_TextControl_AId .TextBlock offscreen [raw-only] {}
+        Text #ApplicationTabCounter_AId .TextBlock offscreen [raw-only] {}
+        Button #Apps_TradeApp_MergedMenu_ExpandedMergedMenuButtonControl__Button_Content_AId .Button offscreen [raw-only] {Invoke}
+        Image #PART_IMAGE .Image offscreen [raw-only] {}
+      DataItem "cTrader.Views.Windows.Apps.TradeApp.MergedMenu.MergedMenuButton" #SettingsButton_AId .ItemsControlItem {}
+        Image #PART_IMAGE .Image {}
+        Text #Apps_TradeApp_MergedMenu_CollapsedMergedMenuButtonControl__TextBlock_CountBadgeTextBlock_AId .TextBlock offscreen [raw-only] {}
+        Image #PART_IMAGE .Image offscreen [raw-only] {}
+        Text "Settings" #Apps_TradeApp_MergedMenu_ExpandedMergedMenuButtonControl__TextBlock_TextControl_AId .TextBlock offscreen [raw-only] {}
+        Text #ApplicationTabCounter_AId .TextBlock offscreen [raw-only] {}
+        Button #Apps_TradeApp_MergedMenu_ExpandedMergedMenuButtonControl__Button_Content_AId .Button offscreen [raw-only] {Invoke}
+        Image #PART_IMAGE .Image offscreen [raw-only] {}
+      DataItem "cTrader.Views.Windows.Apps.TradeApp.MergedMenu.MergedMenuButton" #HelpCenterButton_AId .ItemsControlItem {}
+        Image #PART_IMAGE .Image {}
+        Text #Apps_TradeApp_MergedMenu_CollapsedMergedMenuButtonControl__TextBlock_CountBadgeTextBlock_AId .TextBlock offscreen [raw-only] {}
+        Image #PART_IMAGE .Image offscreen [raw-only] {}
+        Text "Help Centre" #Apps_TradeApp_MergedMenu_ExpandedMergedMenuButtonControl__TextBlock_TextControl_AId .TextBlock offscreen [raw-only] {}
+        Text #ApplicationTabCounter_AId .TextBlock offscreen [raw-only] {}
+        Button #Apps_TradeApp_MergedMenu_ExpandedMergedMenuButtonControl__Button_Content_AId .Button offscreen [raw-only] {Invoke}
+        Image #PART_IMAGE .Image offscreen [raw-only] {}
+    Button #Apps_TradeApp_MergedMenu_MergedMenu__ToggleButton_IsLowerMenuExpanded_AId .Button toggle=1 {Toggle}
+      Image #PART_IMAGE .Image {}
+    Thumb #Apps_TradeApp_MergedMenu_MergedMenu__Thumb_Resize_AId .Thumb {}
+  Custom #ChartGroupToolbarMenu_AId .ChartGroupToolbarMenu {}
+    Button #Apps_TradeApp_ChartGroupToolbarMenu__Button_Back_AId .Button {Invoke}
+      Text "Back" #Apps_TradeApp_ChartGroupToolbarMenu__TextBlock_Back_AId .TextBlock {}
+    Button "New order" #Apps_TradeApp_ChartGroupToolbarMenu__Button_NewOrderCommand_AId .Button {Invoke}
+      Text "New order" #Apps_TradeApp_ChartGroupToolbarMenu__TextBlock_Header_AId .TextBlock {}
+    Separator .Separator disabled {}
+    MenuItem #DropdownMenuItem_AId .MenuItem expand=0 {ExpandCollapse}
+      Image #PART_IMAGE .Image {}
+    Separator .Separator disabled {}
+    Button #ZoomOut_AId .RepeatButton {Invoke}
+      Image #Controls_Zoomer_Zoomer__Image_ZoomOut_AId .Image {}
+    Button #ZoomIn_AId .RepeatButton {Invoke}
+      Image #Controls_Zoomer_Zoomer__Image_ZoomIn_AId .Image {}
+    Separator .Separator disabled {}
+    MenuItem #DropdownMenuItem_AId .MenuItem expand=0 {ExpandCollapse}
+      Image #PART_IMAGE .Image {}
+    Separator .Separator disabled {}
+    Button #Apps_TradeApp_ChartGroupToolbarMenu__Button_RB_AId .Button {Invoke}
+      Image #PART_IMAGE .Image {}
+      Text "0" #Apps_TradeApp_ChartGroupToolbarMenu__TextBlock_BadgeCounter_AId .TextBlock offscreen [raw-only] {}
+    Separator .Separator disabled {}
+    MenuItem #ObjectManager_AId .MenuItem expand=0 {ExpandCollapse}
+      Image #PART_IMAGE .Image {}
+    Separator .Separator disabled {}
+    MenuItem #HideChartObjects_AId .MenuItem {Invoke}
+      Image #PART_IMAGE .Image {}
+    Separator .Separator disabled {}
+    MenuItem #Apps_TradeApp_ChartGroupToolbarMenu__ExtendedMenuItem_ChartTemplates_AId .MenuItem expand=0 {ExpandCollapse}
+      Image #PART_IMAGE .Image {}
+    Separator .Separator disabled {}
+    List .ItemsControl {ItemContainer}
+      DataItem "cTrader.ViewModels.Charts.ChartFrames.BuiltInChartFrameMenuItemViewModel" .ItemsControlItem {}
+        Button "ChartFrameTextIcon { SubType = m, Duration = 1 }" #TimeframeButton_AId .Button {Invoke}
+          Text "m" #LetterChartFrame_AId .TextBlock {}
+          Text "1" #NumericChartFrame_AId .TextBlock {}
+      DataItem "cTrader.ViewModels.Charts.ChartFrames.BuiltInChartFrameMenuItemViewModel" .ItemsControlItem {}
+        Button "ChartFrameTextIcon { SubType = m, Duration = 5 }" #TimeframeButton_AId .Button {Invoke}
+          Text "m" #LetterChartFrame_AId .TextBlock {}
+          Text "5" #NumericChartFrame_AId .TextBlock {}
+      DataItem "cTrader.ViewModels.Charts.ChartFrames.BuiltInChartFrameMenuItemViewModel" .ItemsControlItem {}
+        Button "ChartFrameTextIcon { SubType = m, Duration = 15 }" #TimeframeButton_AId .Button {Invoke}
+          Text "m" #LetterChartFrame_AId .TextBlock {}
+          Text "15" #NumericChartFrame_AId .TextBlock {}
+      DataItem "cTrader.ViewModels.Charts.ChartFrames.BuiltInChartFrameMenuItemViewModel" .ItemsControlItem {}
+        Button "ChartFrameTextIcon { SubType = m, Duration = 30 }" #TimeframeButton_AId .Button {Invoke}
+          Text "m" #LetterChartFrame_AId .TextBlock {}
+          Text "30" #NumericChartFrame_AId .TextBlock {}
+      DataItem "cTrader.ViewModels.Charts.ChartFrames.BuiltInChartFrameMenuItemViewModel" .ItemsControlItem {}
+        Button "ChartFrameTextIcon { SubType = h, Duration = 1 }" #TimeframeButton_AId .Button {Invoke}
+          Text "h" #LetterChartFrame_AId .TextBlock {}
+          Text "1" #NumericChartFrame_AId .TextBlock {}
+      DataItem "cTrader.ViewModels.Charts.ChartFrames.BuiltInChartFrameMenuItemViewModel" .ItemsControlItem {}
+        Button "ChartFrameTextIcon { SubType = h, Duration = 4 }" #TimeframeButton_AId .Button {Invoke}
+          Text "h" #LetterChartFrame_AId .TextBlock {}
+          Text "4" #NumericChartFrame_AId .TextBlock {}
+      DataItem "cTrader.ViewModels.Charts.ChartFrames.BuiltInChartFrameMenuItemViewModel" .ItemsControlItem {}
+        Button "ChartFrameTextIcon { SubType = D, Duration = 1 }" #TimeframeButton_AId .Button {Invoke}
+          Text "D" #LetterChartFrame_AId .TextBlock {}
+          Text "1" #NumericChartFrame_AId .TextBlock {}
+      DataItem "cTrader.ViewModels.Charts.ChartFrames.BuiltInChartFrameMenuItemViewModel" .ItemsControlItem {}
+        Button "ChartFrameTextIcon { SubType = W, Duration = 1 }" #TimeframeButton_AId .Button {Invoke}
+          Text "W" #LetterChartFrame_AId .TextBlock {}
+          Text "1" #NumericChartFrame_AId .TextBlock {}
+      DataItem "cTrader.ViewModels.Charts.ChartFrames.BuiltInChartFrameMenuItemViewModel" .ItemsControlItem {}
+        Button "ChartFrameTextIcon { SubType = M, Duration = 1 }" #TimeframeButton_AId .Button {Invoke}
+          Text "M" #LetterChartFrame_AId .TextBlock {}
+          Text "1" #NumericChartFrame_AId .TextBlock {}
+      DataItem "cTrader.ViewModels.Timeframes.MoreFavoritesButtonViewModel" .ItemsControlItem {}
+        Button #MoreFavoritesButton_AId .Button {Invoke}
+          Image #PART_IMAGE .Image {}
+  Custom .TestToolsMenuView {}
+    Menu .Menu {}
+      MenuItem #TestInstrumentation_TestToolsMenuView__MenuItem_DataContextAccessor_AId .MenuItem offscreen [raw-only] {Invoke}
+      MenuItem "Test Tools" #TestInstrumentation_TestToolsMenuView__MenuItem_TestToolsMenuView_AId .MenuItem expand=0 {ExpandCollapse}
+        Text "Test Tools" .TextBlock {}
+  Separator .Separator disabled {}
+  Custom #TopRightMenuView_AId .TopRightMenuView {}
+    Custom #CTraderTopRightMenuAccountSelector_AId .AccountSelectorControl {}
+      Button #CTraderAccountSelectorButton_AId .Button toggle=0 {Toggle}
+        Custom #ConnectionIndicator_AId .ConnectionIndicator {}
+        Text "Spotware" #AccountSelector_TraderCredentialsViewModelDataTemplate__TextBlockWithAutomationPeerSupport_BrokerNameShort_AId .TextBlock {}
+        Text "Demo" #CTraderAccountTypeTextBlock_AId .TextBlock {}
+        Text "#######" #CTraderAccountNumberTextBlock_AId .TextBlock {}
+        Text " • " #AccountSelector_TraderCredentialsViewModelDataTemplate__TextBlockWithAutomationPeerSupport_TraderCredentialsViewModelDataTemplate_AId .TextBlock {}
+        Text "€ 10 027.47 • 1:10" #CTraderAccountDetailsTextBlock_AId .TextBlock {}
+        Image #AccountSelector_TraderCredentialsViewModelDataTemplate__Image_SwapFreeImage_AId .Image offscreen [raw-only] {}
+        Text #AccountSelector_AccountSelectorControl__TextBlock_ConnectionStatusMessage_AId .TextBlock [raw-only] {}
+        Text #AccountSelector_AccountSelectorControl__TextBlock_AccountSelectorControl_AId .TextBlock offscreen [raw-only] {}
+        Text "Servers under maintenance" #AccountSelector_AccountSelectorControl__TextBlock_MaintenanceModeTextBlock_AId .TextBlock offscreen [raw-only] {}
+    Separator .Separator disabled {}
+    Button "Restart" #RestartButton_AId .Button {Invoke}
+      Text "Restart" .TextBlock {}
+  Button "Publish" #MainWindow_PublishInStoreButton_AId .Button offscreen [raw-only] {Invoke}
+  Separator .Separator offscreen disabled [raw-only] {}
+  Button #Controls_Progress_CircleProgressStyles__Button_StopCommandButton_AId .Button offscreen [raw-only] {Invoke}
+  Image #Controls_Progress_CircleProgressStyles__Image_State_AId .Image offscreen [raw-only] {}
+  Image #Controls_Progress_CircleProgressStyles__Image_State_AId .Image offscreen [raw-only] {}
+  Image #Controls_Progress_CircleProgressStyles__Image_State_AId .Image offscreen [raw-only] {}
+  Text "Updating..." #Update_AppUpdateView__TextBlock_AppUpdateUpdating_AId .TextBlock offscreen [raw-only] {}
+  Text "(0%)" #Update_AppUpdateView__TextBlock_ProgressPercentage_AId .TextBlock offscreen [raw-only] {}
+  Button #UpdateAvailablePopupButton .Button toggle=0 offscreen [raw-only] {Toggle}
+  Text "Parameters" #Apps_Automate2App_AutomateParametersPanelView__TextBlock_Parameters_AId .TextBlock [raw-only] {}
+  Button #AutomateParametersLoadSettingsButton_AId .Button {Invoke}
+    Image #PART_IMAGE .Image {}
+  Button #AutomateParametersSaveSettingsButton_AId .Button {Invoke}
+    Image #PART_IMAGE .Image {}
+  Text "No parameters defined" #Apps_Automate2App_AutomateParameters__TextBlock_Parameters_AId .TextBlock offscreen [raw-only] {}
+  Pane "cTrader.ViewModels.Apps.AutomateApp.AutomateInstances.Parameters.AutomateParameterCollectionViewModel" #Apps_Automate2App_AutomateParameters__ScrollViewer_Parameters_AId .ScrollViewer {Scroll}
+    List .ItemsControl {ItemContainer}
+      DataItem "cTrader.ViewModels.Apps.AutomateApp.AutomateInstances.Parameters.AutomateParameterGroupViewModel" .ItemsControlItem {}
+        Text #Apps_Automate2App_AutomateParameters__TextBlock_GroupName_AId .TextBlock offscreen [raw-only] {}
+        Separator .Separator offscreen disabled [raw-only] {}
+        List #GroupProperties .ItemsControl {ItemContainer}
+          DataItem "cTrader.ViewModels.Apps.AutomateApp.AutomateInstances.Parameters.AutomateDoubleParameterViewModel" .ItemsControlItem {}
+            Text "Volume (Lots)" #Apps_Automate2App_AutomateParameters__TextBlock_FriendlyName_AId .TextBlock {}
+            Edit #SpinnerContent_AId .TextBox value="0.01" text="0.01" {Value,Text,Scroll}
+              Pane #Controls_NumericUpDown_NumericUpDownStyle__ScrollViewer_PARTContentHost_AId .ScrollViewer [raw-only] {Scroll}
+                ScrollBar #VerticalScrollBar .ScrollBar offscreen disabled [raw-only] {RangeValue}
+                ScrollBar #HorizontalScrollBar .ScrollBar offscreen disabled [raw-only] {RangeValue}
+            Button #SpinnerContentArrowUpButton_AId .RepeatButton {Invoke}
+            Button #SpinnerContentArrowDownButton_AId .RepeatButton {Invoke}
+          DataItem "cTrader.ViewModels.Apps.AutomateApp.AutomateInstances.Parameters.AutomateDoubleParameterViewModel" .ItemsControlItem {}
+            Text "Stop Loss (Pips)" #Apps_Automate2App_AutomateParameters__TextBlock_FriendlyName_AId .TextBlock {}
+            Edit #SpinnerContent_AId .TextBox value="10" text="10" {Value,Text,Scroll}
+              Pane #Controls_NumericUpDown_NumericUpDownStyle__ScrollViewer_PARTContentHost_AId .ScrollViewer [raw-only] {Scroll}
+                ScrollBar #VerticalScrollBar .ScrollBar offscreen disabled [raw-only] {RangeValue}
+                ScrollBar #HorizontalScrollBar .ScrollBar offscreen disabled [raw-only] {RangeValue}
+            Button #SpinnerContentArrowUpButton_AId .RepeatButton {Invoke}
+            Button #SpinnerContentArrowDownButton_AId .RepeatButton {Invoke}
+          DataItem "cTrader.ViewModels.Apps.AutomateApp.AutomateInstances.Parameters.AutomateDoubleParameterViewModel" .ItemsControlItem {}
+            Text "Take Profit (Pips)" #Apps_Automate2App_AutomateParameters__TextBlock_FriendlyName_AId .TextBlock {}
+            Edit #SpinnerContent_AId .TextBox value="10" text="10" {Value,Text,Scroll}
+              Pane #Controls_NumericUpDown_NumericUpDownStyle__ScrollViewer_PARTContentHost_AId .ScrollViewer [raw-only] {Scroll}
+                ScrollBar #VerticalScrollBar .ScrollBar offscreen disabled [raw-only] {RangeValue}
+                ScrollBar #HorizontalScrollBar .ScrollBar offscreen disabled [raw-only] {RangeValue}
+            Button #SpinnerContentArrowUpButton_AId .RepeatButton {Invoke}
+            Button #SpinnerContentArrowDownButton_AId .RepeatButton {Invoke}
+          DataItem "cTrader.ViewModels.Apps.AutomateApp.AutomateInstances.Parameters.AutomateStringParameterViewModel" .ItemsControlItem {}
+            Text "Label" #Apps_Automate2App_AutomateParameters__TextBlock_FriendlyName_AId .TextBlock {}
+            Edit #Apps_Automate2App_AutomateParameters__TextBox_StringParameter_AId .TextBox value="AcceleratorOscillatorSample1" text="AcceleratorOscillatorSample1" {Value,Text,Scroll}
+              Pane #Resources_CTraderDictionary__ScrollViewer_PARTContentHost_AId .ScrollViewer [raw-only] {Scroll}
+                ScrollBar #VerticalScrollBar .ScrollBar offscreen disabled [raw-only] {RangeValue}
+                ScrollBar #HorizontalScrollBar .ScrollBar offscreen [raw-only] {RangeValue}
+    ScrollBar #Resources_CTraderDictionary__ScrollBar_PARTHorizontalScrollBar_AId .ScrollBar offscreen disabled [raw-only] {RangeValue}
+    ScrollBar #Resources_CTraderDictionary__ScrollBar_PARTVerticalScrollBar_AId .ScrollBar offscreen disabled [raw-only] {RangeValue}
+  Button "Reset" #Apps_Automate2App_AutomateParametersPanelView__Button_ResetParametersCommand_AId .Button offscreen disabled [raw-only] {Invoke}
+  Button "Apply" #Apps_Automate2App_AutomateParametersPanelView__Button_ApplyParametersCommand_AId .Button offscreen disabled [raw-only] {Invoke}
+  Thumb #BottomLeftDockZoneSplitter .GridSplitter {}
+  Tab #AutomateRealtimeInstanceTabControl_AId .TabControl {Selection,ItemContainer}
+    TabItem "System.Windows.Controls.TabItem Header: Content:cTrader.ViewModels.TradeWatch.Positions.PositionListViewModel" #AutomateRealtimeInstancePositionsTabItem_AId .TabItem {SelectionItem}
+      Text "Positions" #Apps_Automate2App_ArenaWatch_AutomateAppArenaWatchStyles__TextBlock_Positions_AId .TextBlock {}
+      Text "5" #Resources_CTraderDictionary__TextBlock_Number_AId .TextBlock {}
+    TabItem "System.Windows.Controls.TabItem Header: Content:cTrader.ViewModels.TradeWatch.Orders.PendingOrderListViewModel" #AutomateRealtimeInstancePendingOrdersTabItem_AId .TabItem {SelectionItem}
+      Text "Orders" #Apps_Automate2App_ArenaWatch_AutomateAppArenaWatchStyles__TextBlock_Orders_AId .TextBlock {}
+      Text "2" #Resources_CTraderDictionary__TextBlock_Number_AId .TextBlock {}
+    TabItem "History" #AutomateRealtimeInstanceHistoryTabItem_AId .TabItem {SelectionItem}
+      Text "History" .TextBlock {}
+    TabItem "Transactions" #AutomateRealtimeInstanceTransactionsTabItem_AId .TabItem {SelectionItem}
+      Text "Transactions" .TextBlock {}
+    TabItem "Journal" #AutomateRealtimeInstanceJournalTabItem_AId .TabItem {SelectionItem}
+      Text "Journal" .TextBlock {}
+    TabItem "Logs" #AutomateRealtimeInstanceLogTabItem_AId .TabItem selected {SelectionItem}
+      Text "Logs" .TextBlock {}
+      Edit #AlgoInstanceLogFilterTextBox_AId .TextBox {Value,Text,Scroll}
+        Pane #Resources_CTraderDictionary__ScrollViewer_PARTContentHost_AId .ScrollViewer [raw-only] {Scroll}
+          ScrollBar #VerticalScrollBar .ScrollBar offscreen disabled [raw-only] {RangeValue}
+          ScrollBar #HorizontalScrollBar .ScrollBar offscreen disabled [raw-only] {RangeValue}
+        Button #Resources_CTraderDictionary__Button_CloseButton_AId .Button offscreen [raw-only] {Invoke}
+      ComboBox #Apps_Automate2App_ArenaWatch_AutomateAppArenaWatchStyles__ComboBox_Instances_AId .ComboBox expand=0 {Selection,ExpandCollapse,ItemContainer}
+        Edit #Resources_CTraderDictionary__TextBox_PARTEditableTextBox_AId .TextBox offscreen [raw-only] {Value,Text,Scroll}
+          Pane #Resources_CTraderDictionary__ScrollViewer_PARTContentHost_AId .ScrollViewer offscreen [raw-only] {Scroll}
+            ScrollBar #VerticalScrollBar .ScrollBar offscreen disabled [raw-only] {RangeValue}
+            ScrollBar #HorizontalScrollBar .ScrollBar offscreen disabled [raw-only] {RangeValue}
+      CheckBox "Autoscroll" #Apps_Automate2App_ArenaWatch_AutomateAppArenaWatchStyles__CheckBox_AutoscrollCheckbox_AId .CheckBox toggle=1 {Toggle}
+        Text "Autoscroll" .TextBlock {}
+      Button #Apps_Automate2App_ArenaWatch_AutomateAppArenaWatchStyles__Button_ShowInFolderCommand_AId .Button disabled {Invoke}
+        Image #PART_IMAGE .Image disabled {}
+      Button #Apps_Automate2App_ArenaWatch_AutomateAppArenaWatchStyles__Button_RefreshCommand_AId .Button disabled {Invoke}
+        Image #PART_IMAGE .Image disabled {}
+      Button #Apps_Automate2App_ArenaWatch_AutomateAppArenaWatchStyles__Button_ClearCommand_AId .Button disabled {Invoke}
+        Image #PART_IMAGE .Image disabled {}
+      Edit #Apps_Automate2App_ArenaWatch_AutomateAppArenaWatchStyles__TextBox_Content_AId .TextBox {Value,Text,Scroll}
+        Pane #Apps_Automate2App_ArenaWatch_AutomateAppArenaWatchStyles__ScrollViewer_PARTContentHost_AId .ScrollViewer [raw-only] {Scroll}
+          ScrollBar #Resources_Controls_ScrollViewerDictionary__ScrollBar_PARTHorizontalScrollBar_AId .ScrollBar offscreen disabled [raw-only] {RangeValue}
+          ScrollBar #Resources_Controls_ScrollViewerDictionary__ScrollBar_PARTVerticalScrollBar_AId .ScrollBar offscreen disabled [raw-only] {RangeValue}
+  Text "Balance" #TradeWatch_BalanceLine_BalanceLineElementResources__TextBlockWithAutomationPeerSupport_Label_AId .TextBlock [raw-only] {}
+  Image #PART_IMAGE .Image {}
+  Separator .Separator disabled {}
+  Text "€ 10 027.47" #TradeWatch_BalanceLine_BalanceLineTextElement__TextBlockWithAutomationPeerSupport_Value_AId .TextBlock [raw-only] {}
+  Separator .Separator disabled {}
+  Text "Credit" #TradeWatch_BalanceLine_BalanceLineElementResources__TextBlockWithAutomationPeerSupport_Label_AId .TextBlock [raw-only] {}
+  Image #PART_IMAGE .Image {}
+  Separator .Separator disabled {}
+  Text "€ 0.00" #TradeWatch_BalanceLine_BalanceLineTextElement__TextBlockWithAutomationPeerSupport_Value_AId .TextBlock [raw-only] {}
+  Separator .Separator disabled {}
+  Text "Equity" #TradeWatch_BalanceLine_BalanceLineElementResources__TextBlockWithAutomationPeerSupport_Label_AId .TextBlock [raw-only] {}
+  Image #PART_IMAGE .Image {}
+  Separator .Separator disabled {}
+  Text "€ 11 121.57" #TradeWatch_BalanceLine_BalanceLineTextElement__TextBlockWithAutomationPeerSupport_Value_AId .TextBlock [raw-only] {}
+  Separator .Separator disabled {}
+  Text "Used margin" #TradeWatch_BalanceLine_BalanceLineElementResources__TextBlockWithAutomationPeerSupport_Label_AId .TextBlock [raw-only] {}
+  Image #PART_IMAGE .Image {}
+  Separator .Separator disabled {}
+  Text "€ 1 372.98" #TradeWatch_BalanceLine_BalanceLineTextElement__TextBlockWithAutomationPeerSupport_Value_AId .TextBlock [raw-only] {}
+  Separator .Separator disabled {}
+  Text "Free margin" #TradeWatch_BalanceLine_BalanceLineElementResources__TextBlockWithAutomationPeerSupport_Label_AId .TextBlock [raw-only] {}
+  Image #PART_IMAGE .Image {}
+  Separator .Separator disabled {}
+  Text "€ 9 752.22" #TradeWatch_BalanceLine_BalanceLineTextElement__TextBlockWithAutomationPeerSupport_Value_AId .TextBlock [raw-only] {}
+  Separator .Separator disabled {}
+  Text "Margin level" #TradeWatch_BalanceLine_BalanceLineElementResources__TextBlockWithAutomationPeerSupport_Label_AId .TextBlock [raw-only] {}
+  Image #PART_IMAGE .Image {}
+  Separator .Separator disabled {}
+  Text "810.30%" #TradeWatch_BalanceLine_BalanceLineTextElement__TextBlockWithAutomationPeerSupport_Value_AId .TextBlock [raw-only] {}
+  Separator .Separator disabled {}
+  Text "Stop out (Smart)" #TradeWatch_BalanceLine_BalanceLineElementResources__TextBlockWithAutomationPeerSupport_Label_AId .TextBlock [raw-only] {}
+  Image #PART_IMAGE .Image {}
+  Separator .Separator disabled {}
+  Text "30.00%" #TradeWatch_BalanceLine_BalanceLineView__BalanceLineElement_SmartStopOut_AId .TextBlock [raw-only] {}
+  Separator .Separator disabled {}
+  Text "Unr. Gross" #TradeWatch_BalanceLine_BalanceLineElementResources__TextBlockWithAutomationPeerSupport_Label_AId .TextBlock [raw-only] {}
+  Image #PART_IMAGE .Image {}
+  Separator .Separator disabled {}
+  Text "€ 1 097.73" #TradeWatch_BalanceLine_BalanceLineView__TextBlockWithAutomationPeerSupport_GrossProfit_AId .TextBlock [raw-only] {}
+  Separator .Separator disabled {}
+  Text "Unr. Net" #TradeWatch_BalanceLine_BalanceLineElementResources__TextBlockWithAutomationPeerSupport_Label_AId .TextBlock [raw-only] {}
+  Image #PART_IMAGE .Image {}
+  Separator .Separator disabled {}
+  Text "€ 1 097.73" #TradeWatch_BalanceLine_BalanceLineView__TextBlockWithAutomationPeerSupport_NetProfit_AId .TextBlock [raw-only] {}
+  Button #TradeWatch_BalanceLine_BalanceLineView__ToggleButton_SettingsButton_AId .Button toggle=0 {Toggle}
+    Image #PART_IMAGE .Image {}
+  Text "Values are displayed in the indicative currency (USD). âŽHere you can switch back to the account currency (EUR)." #TradeWatch_BalanceLine_BalanceLineView__TextBlock_IndicativeCurrencyTooltipText_AId .TextBlock offscreen [raw-only] {}
+  Button #TradeWatch_BalanceLine_BalanceLineView__Button_CloseIndicativeCurrencyTooltipCommand_AId .Button offscreen [raw-only] {Invoke}
+  Thumb #BottomRightDockZoneSplitter .GridSplitter offscreen [raw-only] {}
+  Thumb #Controls_SplitPanel_SplitPanel__Thumb_PARTSplitter_AId .Thumb {}
+  Thumb #TopLeftDockZoneSplitter .GridSplitter offscreen [raw-only] {}
+  Tab #AutomateModeTabControl_AId .TabControl {Selection,ItemContainer}
+    TabItem "System.Windows.Controls.TabItem Header: Content:cTrader.ViewModels.Apps.AutomateApp.AutomateInstances.Robots.Realtime.Auâ€¦" #AutomateRealtimeTabItem_AId .TabItem selected {SelectionItem}
+      Text "EURUSD" #AutomateRealtimeSymbolTextBlock_AId .TextBlock {}
+      Separator .Separator disabled {}
+      Text "h1" #AutomateRealtimeFramePeriodTextBlock_AId .TextBlock {}
+      Custom #ChartView_AId .ChartView {}
+        Text #Charts_ChartView__TextBlock_DisabledChartMessage_AId .TextBlock offscreen [raw-only] {}
+        Button "Refresh" #Charts_ChartView__Button_ChartRefresh_AId .Button offscreen [raw-only] {Invoke}
+          Text "Refresh" .TextBlock offscreen [raw-only] {}
+        List #PanelsItemsControl .ItemsControl {ItemContainer}
+          DataItem "cTrader.ViewModels.Charts.Panels.MainPanelViewModel" .ItemsControlItem {}
+            List .ItemsControl {ItemContainer}
+              DataItem "cTrader.Views.Windows.Controls.GdiPlus.Presenters.AreaChartCloudPresenter" .ItemsControlItem {}
+              DataItem "cTrader.Views.Windows.Controls.GdiPlus.Presenters.VolumePresenter" .ItemsControlItem offscreen [raw-only] {}
+              DataItem "cTrader.Views.Windows.Controls.GdiPlus.Presenters.TrendBarsPresenter" .ItemsControlItem {}
+            Edit .TextBox offscreen [raw-only] {Value,Text}
+            List .ItemsControl {ItemContainer}
+              DataItem "cTrader.ViewModels.Charts.Targets.LevelViewModel" .ItemsControlItem {}
+              DataItem "cTrader.ViewModels.Charts.Targets.LevelViewModel" .ItemsControlItem {}
+              DataItem "cTrader.ViewModels.Charts.Targets.LevelViewModel" .ItemsControlItem {}
+              DataItem "cTrader.ViewModels.Charts.Targets.LevelViewModel" .ItemsControlItem {}
+              DataItem "cTrader.ViewModels.Charts.Targets.LevelViewModel" .ItemsControlItem {}
+              DataItem "cTrader.ViewModels.Charts.Targets.LevelViewModel" .ItemsControlItem {}
+            List .ItemsControl {ItemContainer}
+            Custom #Controls_Themes_DrawingPanel__DealMapControl_PARTDealMap_AId .DealMapControl {}
+              List #PART_DealsItemsControl .ItemsControl offscreen [raw-only] {ItemContainer}
+            List .ItemsControl {ItemContainer}
+            Thumb #Controls_Positions_ChartTradingItemsControl__Thumb_PARTThumb_AId .Thumb offscreen [raw-only] {}
+            Text "1.08759" #Controls_Axises_AxisLabels__TextBlock_PARTTextBlock_AId .TextBlock [raw-only] {}
+            Thumb #Controls_Positions_ChartTradingItemsControl__Thumb_PARTThumb_AId .Thumb offscreen [raw-only] {}
+            Text "1.08758" #Controls_Axises_AxisLabels__TextBlock_PARTTextBlock_AId .TextBlock [raw-only] {}
+            List .ItemsControl {ItemContainer}
+            Text "50 pips" .TextBlock {}
+            Text "Target" #Controls_Targets_TargetViewStyles__TextBlock_TargetsTarget_AId .TextBlock offscreen [raw-only] {}
+            Text "Pips: 42.1" #Controls_Targets_TargetViewStyles__TextBlock_TargetViewStyles_AId .TextBlock offscreen [raw-only] {}
+            Text "€ 387.09" #Controls_Targets_TargetViewStyles__TextBlock_ProfitString_AId .TextBlock offscreen [raw-only] {}
+            List .ItemsControl {ItemContainer}
+            Text "Target" #Controls_Targets_TargetViewStyles__TextBlock_TargetsTarget_AId .TextBlock offscreen [raw-only] {}
+            Text "Target" #Controls_Targets_TargetViewStyles__TextBlock_TargetsTarget_AId .TextBlock offscreen [raw-only] {}
+            Text "Target" #Controls_Targets_TargetViewStyles__TextBlock_TargetsTarget_AId .TextBlock offscreen [raw-only] {}
+            List #levels .ItemsControl {ItemContainer}
+              DataItem "cTrader.ViewModels.Charts.Targets.LevelViewModel" .ItemsControlItem {}
+              DataItem "cTrader.ViewModels.Charts.Targets.LevelViewModel" .ItemsControlItem {}
+                Text "Target" #Controls_Axises_AxisLabels__TextBlock_PARTTextBlock_AId .TextBlock [raw-only] {}
+              DataItem "cTrader.ViewModels.Charts.Targets.LevelViewModel" .ItemsControlItem {}
+              DataItem "cTrader.ViewModels.Charts.Targets.LevelViewModel" .ItemsControlItem {}
+              DataItem "cTrader.ViewModels.Charts.Targets.LevelViewModel" .ItemsControlItem {}
+              DataItem "cTrader.ViewModels.Charts.Targets.LevelViewModel" .ItemsControlItem {}
+            Button #Controls_Themes_DrawingPanel__Button_PARTDetachButton_AId .Button offscreen [raw-only] {Invoke}
+            Custom .ScrollViewerWithPagination {}
+              Button #Controls_ScrollViewers_ScrollViewerWithPagination_ScrollViewerWithPagination__Button_ButtonStyle_AId .Button offscreen [raw-only] {Invoke}
+              List .ItemsControl {ItemContainer}
+              Button #Controls_ScrollViewers_ScrollViewerWithPagination_ScrollViewerWithPagination__Button_ButtonStyle_AId .Button offscreen [raw-only] {Invoke}
+            List #Controls_Themes_DrawingPanel__ItemsControlWithAutomationPeerSupport_PendingIndicators_AId .ItemsControl {ItemContainer}
+            List #ChartBotList_AId .ItemsControl {ItemContainer}
+              DataItem "System.Windows.Controls.Button" #ChartAddBotButton_AId .ItemsControlItem offscreen [raw-only] {}
+                Image #PART_IMAGE .Image offscreen [raw-only] {}
+            Text "59:25" #Resources_CTraderDictionary__TextBlock_Text_AId .TextBlock [raw-only] {}
+        ScrollBar #ChartScrollBar_AId .ScrollBar {RangeValue}
+          Button #DecreaseRepeat_AId .RepeatButton {Invoke}
+          Button #PageLeft .RepeatButton disabled {Invoke}
+          Button #PageRight .RepeatButton disabled {Invoke}
+          Thumb #Resources_ResourceDictionaryTemplates__Thumb_Thumb_AId .Thumb disabled {}
+          Button #IncreaseRepeat_AId .RepeatButton {Invoke}
+        Custom #DeletionOverlay .ChartObjectsDeletionOverlay offscreen [raw-only] {}
+          Text #Controls_Progress_ChartObjectsDeletionOverlay__TextBlock_Message_AId .TextBlock offscreen [raw-only] {}
+        MenuItem "Template" #Charts_Themes_ChartView_Generic__ExtendedMenuItem_RelativeSource_AId .MenuItem expand=0 offscreen [raw-only] {ExpandCollapse}
+        MenuItem #Charts_Themes_ChartView_Generic__ExtendedMenuItem_ChartView_Generic_AId .MenuItem expand=0 offscreen [raw-only] {ExpandCollapse}
+        Button #AutomateStartBot_AId .Button {Invoke}
+          Image #PART_IMAGE .Image {}
+        Button #AutomateStopBot_AId .Button offscreen disabled [raw-only] {Invoke}
+          Image #PART_IMAGE .Image offscreen disabled [raw-only] {}
+        MenuItem "Viewing options" #Charts_Themes_ChartView_Generic__ExtendedMenuItem_PresentationModel_AId .MenuItem expand=0 offscreen [raw-only] {ExpandCollapse}
+        MenuItem "Indicators" #Charts_Themes_ChartView_Generic__ExtendedMenuItem_NeutralPrimaryButton_AId .MenuItem offscreen [raw-only] {Invoke}
+        MenuItem #Charts_Themes_ChartView_Generic__ExtendedMenuItem_Colors_AId .MenuItem expand=0 offscreen [raw-only] {ExpandCollapse}
+        MenuItem #Charts_Themes_ChartView_Generic__ExtendedMenuItem_Objects_AId .MenuItem expand=0 offscreen [raw-only] {ExpandCollapse}
+        Text "Search" #SmartSearchTextBlock_AId .TextBlock offscreen [raw-only] {}
+        Button #SmartSearchModePopupButton_AId .Button toggle=0 offscreen [raw-only] {Toggle}
+        Edit #SmartSearchTextBox_AId .TextBox offscreen [raw-only] {Value,Text}
+        List #SmartSearchListBox_AId .ListBox offscreen [raw-only] {Selection,ItemContainer}
+    TabItem "System.Windows.Controls.TabItem Header: Content:cTrader.ViewModels.Apps.AutomateApp.AutomateInstances.Robots.Realtime.Auâ€¦" #AutomateBacktestingTabItem_AId .TabItem {SelectionItem}
+      Text "Backtesting" #Apps_Automate2App_AutomateApp__TextBlock_Backtesting_AId .TextBlock {}
+    TabItem "System.Windows.Controls.TabItem Header: Content:cTrader.ViewModels.Apps.AutomateApp.AutomateInstances.Robots.Realtime.Auâ€¦" #AutomateOptimizationTabItem_AId .TabItem {SelectionItem}
+      Text "Optimisation" #Apps_Automate2App_AutomateApp__TextBlock_CBotOptimization_AId .TextBlock {}
+  Custom #InstrumentalToolbar_AId .ToolbarView {}
+    ToolBar #Toolbar_AId .ToolBar {}
+      Thumb #Controls_Toolbar_ToolbarView__Thumb_ToolBarThumb_AId .Thumb offscreen [raw-only] {}
+      RadioButton #Controls_Toolbar_ToolbarView__RadioButton_RB_AId .RadioButton selected {SelectionItem}
+        Image #PART_IMAGE .Image {}
+      RadioButton #Controls_Toolbar_ToolbarView__RadioButton_RB_AId .RadioButton {SelectionItem}
+        Image #PART_IMAGE .Image {}
+      RadioButton #Controls_Toolbar_ToolbarView__RadioButton_RB_AId .RadioButton {SelectionItem}
+        Image #PART_IMAGE .Image {}
+      RadioButton #Controls_Toolbar_ToolbarView__RadioButton_RB_AId .RadioButton {SelectionItem}
+        Image #PART_IMAGE .Image {}
+      RadioButton #Controls_Toolbar_ToolbarView__RadioButton_PARTDropDown_AId .RadioButton {SelectionItem}
+        Image #PART_IMAGE .Image {}
+      RadioButton #Controls_Toolbar_ToolbarView__RadioButton_RB_AId .RadioButton {SelectionItem}
+        Image #PART_IMAGE .Image {}
+      RadioButton #Controls_Toolbar_ToolbarView__RadioButton_RB_AId .RadioButton {SelectionItem}
+        Image #PART_IMAGE .Image {}
+      RadioButton #Controls_Toolbar_ToolbarView__RadioButton_RB_AId .RadioButton {SelectionItem}
+        Image #PART_IMAGE .Image {}
+      RadioButton #Controls_Toolbar_ToolbarView__RadioButton_PARTDropDown_AId .RadioButton {SelectionItem}
+        Image #PART_IMAGE .Image {}
+      RadioButton #Controls_Toolbar_ToolbarView__RadioButton_PARTDropDown_AId .RadioButton {SelectionItem}
+        Image #PART_IMAGE .Image {}
+      RadioButton #Controls_Toolbar_ToolbarView__RadioButton_PARTDropDown_AId .RadioButton {SelectionItem}
+        Image #PART_IMAGE .Image {}
+      RadioButton #Controls_Toolbar_ToolbarView__RadioButton_PARTDropDown_AId .RadioButton {SelectionItem}
+        Image #PART_IMAGE .Image {}
+      RadioButton #Controls_Toolbar_ToolbarView__RadioButton_PARTDropDown_AId .RadioButton {SelectionItem}
+        Image #PART_IMAGE .Image {}
+      RadioButton #Controls_Toolbar_ToolbarView__RadioButton_PARTDropDown_AId .RadioButton {SelectionItem}
+        Image #PART_IMAGE .Image {}
+      RadioButton #Controls_Toolbar_ToolbarView__RadioButton_RB_AId .RadioButton {SelectionItem}
+        Image #PART_IMAGE .Image {}
+      Button #Controls_ColorControls_ColorPickerStyles__ToggleButton_PARTColorPickerToggleButton_AId .Button toggle=0 {Toggle}
+      RadioButton #Controls_Toolbar_ToolbarView__RadioButton_RB_AId .RadioButton {SelectionItem}
+        Image #PART_IMAGE .Image {}
+      RadioButton #Controls_Toolbar_ToolbarView__RadioButton_RB_AId .RadioButton {SelectionItem}
+        Image #PART_IMAGE .Image {}
+      Separator #OverflowButtonSeparator .Separator offscreen disabled [raw-only] {}
+      Button #OverflowButton .Button toggle=0 offscreen [raw-only] {Toggle}
+  Custom #SharedCodeEditorContainer .SharedMonacoCodeEditorContainer offscreen [raw-only] {}
+  Custom #SharedStoreContainer .SharedStoreViewContainer offscreen [raw-only] {}
+    Custom #PART_WebView2Control .WebView2Control offscreen [raw-only] {}
+      Text "https://ct.spotware.com:443/desktop-embed/algo/instance/#######?<query redacted>" #WebBrowser_WebView2Control__TextBlock_WebView2Control_AId .TextBlock offscreen [raw-only] {}
+        Hyperlink "https://ct.spotware.com:443/desktop-embed/algo/instance/#######?<query redacted>" .Hyperlink [raw-only] {Invoke}
+      Button "Dev Tools" #Resources_CTraderDictionary__Button_ButtonContent_AId .Button offscreen [raw-only] {Invoke}
+        Text "Dev Tools" .TextBlock offscreen [raw-only] {}
+        Separator .Separator offscreen disabled [raw-only] {}
+      Button #Resources_CTraderDictionary__Button_PARTCommandButton_AId .Button offscreen [raw-only] {Invoke}
+      Text "Microsoft Edge WebView2 components are missing on your computer. To continue please download and install them and then râ€¦" #WebBrowser_WebView2Control__TextBlock_MicrosoftEdgeWebView2ComponentsAreMissing_AId .TextBlock offscreen [raw-only] {}
+      Text "https://developer.microsoft.com/en-us/microsoft-edge/webview2/#download-section" #WebBrowser_WebView2Control__TextBlock_WebView2Control_AId .TextBlock offscreen [raw-only] {}
+        Hyperlink "https://developer.microsoft.com/en-us/microsoft-edge/webview2/#download-section" .Hyperlink offscreen [raw-only] {Invoke}
+      Custom #ErrorScreen .WebView2ErrorScreen offscreen [raw-only] {}
+      Pane .HwndHost offscreen [raw-only] {}
+        Text .Static {}
+  Custom #SharedHelpCenterContainerControl .SharedHelpCenterContainer offscreen [raw-only] {}
+  Thumb #TopRightDockZoneSplitter .GridSplitter offscreen [raw-only] {}
+  Thumb #ApiReferenceGridSplitter .GridSplitter offscreen [raw-only] {}
+  Custom .StatusBarView {}
+    StatusBar .StatusBar {}
+      Text "Trading sessions: London, New York" #MainWindowViews_StatusBarView__TextBlock_MarketSessionsViewModel_AId .TextBlock {}
+      Text "|" #MainWindowViews_StatusBarView__TextBlock_StatusBarView_AId .TextBlock {}
+      Custom .ConnectionStatusBarItemView {}
+        Button .Button toggle=0 {Toggle}
+          Text "Avg : 35 ms / 35 ms |" #Controls_Toolbar_ConnectionStatusBarItemView__TextBlock_ConnectionStatusBarItemView_AId .TextBlock {}
+          Text "35 ms / 35 ms" #Controls_Toolbar_ConnectionStatusBarItemView__TextBlock_ConnectionStatusBarItemView_AId .TextBlock {}
+      Text "|" #MainWindowViews_StatusBarView__TextBlock_StatusBarView_AId .TextBlock {}
+      Custom .MemoryIndicatorView {}
+      Text "|" #MainWindowViews_StatusBarView__TextBlock_StatusBarView_AId .TextBlock {}
+      Custom #userTimeView .UserTimeView {}
+        Text "Current time:" #Controls_StatusBar_UserTimeView__TextBlock_UserTimeName_AId .TextBlock {}
+        Text "09/12/2026 17:00:34" #Controls_StatusBar_UserTimeView__TextBlock_UserTime_AId .TextBlock {}
+      Custom #root .UserTimeOffsetView {}
+        ComboBox #Controls_StatusBar_UserTimeOffsetView__ComboBox_Offsets_AId .ComboBox expand=0 {Selection,ExpandCollapse,ItemContainer}
+          Edit #Resources_CTraderDictionary__TextBox_PARTEditableTextBox_AId .TextBox offscreen [raw-only] {Value,Text,Scroll}
+            Pane #Resources_CTraderDictionary__ScrollViewer_PARTContentHost_AId .ScrollViewer offscreen [raw-only] {Scroll}
+              ScrollBar #VerticalScrollBar .ScrollBar offscreen disabled [raw-only] {RangeValue}
+              ScrollBar #HorizontalScrollBar .ScrollBar offscreen disabled [raw-only] {RangeValue}
+        Text #Controls_StatusBar_UserTimeOffsetView__TextBlock_ToolTipText_AId .TextBlock offscreen [raw-only] {}
+      Text "Server (v. 102): demo-uk-eqx-01.p.c-trader.com:443  |  Protobuf v.: 100.31639" #MainWindowViews_StatusBarView__TextBlock_StatusBarView_AId .TextBlock {}
+  Custom .PopupOverlay offscreen [raw-only] {}

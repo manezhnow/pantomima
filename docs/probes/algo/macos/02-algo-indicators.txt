@@ -1,0 +1,84 @@
+# probes/algo/macos/02-algo-indicators | 2026-12-09T15:12:24Z | <masked> cTrader 0.1 (227) | 83 nodes, 57 with AXIdentifier, 107 ms
+AXWindow[AXStandardWindow] #MainWindow title='<masked> cTrader 0.1.227' (274,30 1468x960) actions=Raise focused children=6  @
+  AXSplitGroup #_NS:49 (274,30 1468x960) children=16  @0
+    AXImage #MergedMenuItem_RootStackView desc='IconTrade' (295,106 26x26)  @0/0
+    AXStaticText #MergedMenuItem_HeaderTitle value='Trade' (341,110 306x18)  @0/1
+    AXImage #MergedMenuItem_RootStackView desc='IconCopy' (295,144 26x26)  @0/2
+    AXStaticText #MergedMenuItem_HeaderTitle value='Copy' (341,148 306x18)  @0/3
+    AXImage #MergedMenuItem_RootStackView desc='IconBot' (295,182 26x26)  @0/4
+    AXStaticText #MergedMenuItem_HeaderTitle value='Algo' (341,186 306x18)  @0/5
+    AXRadioGroup #Automate3Menu_MenuTabSegmentedControl value='<element AXRadioButton>' (281,221 366x26) children=4  @0/6
+      AXRadioButton[AXSegment] desc='cBots' value='0' (283,223 91x24) actions=Press  @0/6/0
+      AXRadioButton[AXSegment] desc='Indicators' value='1' (374,223 91x24) actions=Press  @0/6/1
+      AXRadioButton[AXSegment] desc='Plugins' value='0' (465,223 91x24) actions=Press  @0/6/2
+      AXRadioButton[AXSegment] desc='WebView plugins' value='0' (556,223 91x24) actions=Press  @0/6/3
+    AXGroup #Automate3Menu_TabView (282,254 372x612) children=1  @0/7
+      AXUnknown #Automate3Menu_IndicatorsPanelProxy (282,254 372x612) children=4  @0/7/0
+        AXTextField[AXSearchField] #AutomateTypePanelItem_SearchField (281,253 287x26) actions=ShowMenu,Confirm children=1  @0/7/0/0
+          AXButton desc='search' (285,254 21x24) actions=Press  @0/7/0/0/0
+        AXButton #AutomateTypePanelItem_CreateAutomateTypeButton title='New' (570,253 53x26) actions=Press  @0/7/0/1
+        AXButton help='Show all algos' (625,253 22x26) actions=Press  @0/7/0/2
+        AXUnknown #AutomateTypePanelItem_FilteredView (282,286 372x580) children=2  @0/7/0/3
+          AXButton #AutomateTypePanelFilteredItem_GetAlgosButton title='Get algos from Store' desc='Up-right arrow in a square' (281,293 366x34) actions=Press  @0/7/0/3/0
+          AXScrollArea #AutomateTypePanelFilteredItem_ScrollView (282,344 356x522) actions=ScrollLeftByPage,ScrollRightByPage,ScrollUpByPage,ScrollDownByPage children=1  @0/7/0/3/1
+            AXOutline #_NS:29 (281,343 374x524) RowsCount=0 VisibleRowsCount=0 SelectedRowsCount=0 ColumnsCount=1 children=1  @0/7/0/3/1/0
+              AXColumn #AutomaticTableColumnIdentifier.0 (282,344 372x522) RowsCount=0 VisibleRowsCount=0  @0/7/0/3/1/0/0
+    AXUnknown #Automate3Menu_SyncStatusBar (274,866 380x44) children=3  @0/8
+      AXStaticText #CloudSyncStatusBar_MainLabel value='Synchronisation disabled' (281,879 154x18)  @0/8/0
+      AXButton #CloudSyncStatusBar_DisabledHelpButton desc='info' (441,877 22x22) actions=Press  @0/8/1
+      AXButton #CloudSyncStatusBar_EnableSyncButton title='Enable' (572,875 67x26) actions=Press  @0/8/2
+    AXImage #MergedMenuItem_RootStackView desc='InviteAppIcon' (295,916 26x26)  @0/9
+    AXStaticText #MergedMenuItem_HeaderTitle value='Invite' (341,920 306x18)  @0/10
+    AXImage #MergedMenuItem_RootStackView desc='IconAnalyze' (295,954 26x26)  @0/11
+    AXStaticText #MergedMenuItem_HeaderTitle value='Analyze' (341,958 306x18)  @0/12
+    AXSplitter value='379.5' (653,98 0x892) disabled collapsed  @0/13
+    AXGroup #AppController_TabView (654,98 1088x860) children=1  @0/14
+      AXUnknown #AppController_AutomateAppViewControllerProxy (654,98 1088x860) children=1  @0/14/0
+        AXSplitGroup #_NS:36 (654,98 1088x860) children=2  @0/14/0/0
+          AXSplitGroup #_NS:42 (654,98 1088x860) children=2  @0/14/0/0/0
+            AXUnknown #AutomateApp_TopElementViewControllerProxy (654,98 1088x860) children=1  @0/14/0/0/0/0
+              AXGroup #TopElement_MainStackView (654,98 1087x860) children=1  @0/14/0/0/0/0/0
+                AXUnknown #TopElement_AutomateHomeViewControllerProxy (654,98 1087x860) children=1  @0/14/0/0/0/0/0/0
+                  AXGroup #AutomateHomeViewController title='AutomateHomeViewControllerProxy' desc='AutomateHomeViewControllerProxy' (654,98 1087x860) children=1  @0/14/0/0/0/0/0/0/0
+                    AXGroup (654,98 1087x860) children=1  @0/14/0/0/0/0/0/0/0/0
+                      AXScrollArea (654,98 1087x860) actions=ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/0/0/0/0/0/0/0
+                        AXWebArea desc='<masked> Broker cTrader | Open Trading Platform' (654,98 1087x860) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/0/0/0/0/0/0/0/0
+            AXSplitter value='860' (654,958 1088x1) disabled collapsed  @0/14/0/0/0/1
+          AXSplitter value='1088' (1742,98 1x860) disabled collapsed  @0/14/0/0/1
+    AXUnknown #AppController_StatusBarViewProxy (654,958 1088x32) children=6  @0/15
+      AXImage #StatusBar_TradingSessionImageView desc='Circle' (663,969 10x10)  @0/15/0
+      AXStaticText #StatusBar_TitleLabel value='Trading sessions: London, New York' (679,966 176x15)  @0/15/1
+      AXStaticText #StatusBar_CurrentTrendBarLabel (861,966 2x15)  @0/15/2
+      AXUnknown #StatusBar_UserTimeView (1395,967 170x13) children=2  @0/15/3
+        AXStaticText #UserTime_TitleLabel value='Current time:' help='Set your local time in cTrader by selecting your country's time shift' (1394,966 66x15)  @0/15/3/0
+        AXStaticText #UserTime_ValueLabel value='09/12/2026 19:42:24' (1463,966 103x15)  @0/15/3/1
+      AXUnknown #StatusBar_UserTimeOffsetView (1573,964 78x20) children=2  @0/15/4
+        AXStaticText #UserTimeOffset_SelectedItemLabel value='UTC+4:30' help='Set your local time in cTrader by selecting your country's time shift' (1572,966 52x15)  @0/15/4/0
+        AXImage #UserTimeOffset_ImageView desc='ChevronDownSquare' (1630,963 22x22)  @0/15/4/1
+      AXStaticText #StatusBar_ConnectionStatusLabel value='1.9 ms / 3 ms' (1667,966 65x15)  @0/15/5
+  AXToolbar (274,62 1468x36) actions=ShowMenu children=12  @1
+    AXButton #QuickTradeSettingsMergedMenuToolbarItemIdentifier desc='Quick Trade' help='Quick Trade' (398,62 36x36) actions=Press,Name:Move next Target:0x0 Selector:(null)  @1/0
+    AXButton #HotkeysSettingsMergedMenuToolbarItemIdentifier desc='Hotkeys' help='Hotkeys' (434,62 36x36) actions=Press,Name:Move next Target:0x0 Selector:(null)  @1/1
+    AXButton #SwitchThemeMergedMenuToolbarItemIdentifier desc='Switch colour theme' help='Switch colour theme' (470,62 36x36) actions=Press,Name:Move next Target:0x0 Selector:(null)  @1/2
+    AXCheckBox #SwitchSoundMergedMenuToolbarItemIdentifier desc='Sound is on' value='1' help='Sound is on' (506,62 36x36) actions=Press,Name:Move next Target:0x0 Selector:(null)  @1/3
+    AXButton #RunningPluginsMergedMenuToolbarItemIdentifier desc='Running plugins: 0' help='Running plugins: 0' (542,62 36x36) actions=Press,Name:Move next Target:0x0 Selector:(null)  @1/4
+    AXMenuButton #LanguageSelectorMergedMenuToolbarItemIdentifier (578,62 36x36) actions=ShowMenu,Press,Name:Move next Target:0x0 Selector:(null)  @1/5
+    AXButton #PartnerCenterButton_AId desc='Partner Centre' help='Partner Centre' (614,62 36x36) actions=Press,Name:Move next Target:0x0 Selector:(null)  @1/6
+    AXMenuButton #AlgoLayoutModeSwitcherChartGroupToolbarMenuItemIdentifier desc='Switch layout mode' help='Switch layout mode' (658,62 36x36) actions=ShowMenu,Press,Name:Move next Target:0x0 Selector:(null),Name:Remove from toolbar Target:0x0 Selector:(null)  @1/7
+    AXButton #BackToAutomateHomePageCommandChartGroupToolbarMenuItemIdentifier desc='Back' (694,62 71x36) actions=Press,Name:Move previous Target:0x0 Selector:(null),Name:Move next Target:0x0 Selector:(null),Name:Remove from toolbar Target:0x0 Selector:(null)  @1/8
+    AXButton #DepositToolbarMenuItemIdentifier desc='Deposit' help='Deposit' (1349,62 36x36) actions=Press,Name:Move previous Target:0x0 Selector:(null),Name:Move next Target:0x0 Selector:(null),Name:Remove from toolbar Target:0x0 Selector:(null)  @1/9
+    AXButton #WithdrawalToolbarMenuItemIdentifier desc='Withdrawal' help='Withdrawal' (1385,62 36x36) actions=Press,Name:Move previous Target:0x0 Selector:(null),Name:Move next Target:0x0 Selector:(null),Name:Remove from toolbar Target:0x0 Selector:(null)  @1/10
+    AXGroup (1421,62 317x36) actions=Name:Move previous Target:0x0 Selector:(null),Name:Remove from toolbar Target:0x0 Selector:(null) children=8  @1/11
+      AXStaticText desc='Trading accounts' value='<masked>' (1434,68 69x16)  @1/11/0
+      AXStaticText desc='Trading accounts' value=' • ' (1501,68 14x16)  @1/11/1
+      AXStaticText desc='Trading accounts' value='Demo' (1513,68 33x16)  @1/11/2
+      AXStaticText desc='Trading accounts' value=' • ' (1544,68 14x16)  @1/11/3
+      AXStaticText desc='Trading accounts' value='#######' (1556,68 47x16)  @1/11/4
+      AXStaticText desc='Trading accounts' value=' • ' (1601,68 14x16)  @1/11/5
+      AXStaticText desc='Trading accounts' value='€ 90 847.83 • 1:10' (1613,68 98x16)  @1/11/6
+      AXDisclosureTriangle #AccountSelectorControl_RootView desc='Trading accounts' value='0' (1713,65 22x22) actions=Press  @1/11/7
+  AXButton[AXCloseButton] (282,38 16x16) actions=Press  @2
+  AXButton[AXFullScreenButton] help='this button also has an action to zoom the window' (328,38 16x16) actions=Press,ZoomWindow,ShowMenu children=1  @3
+    AXGroup (329,39 14x14)  @3/0
+  AXButton[AXMinimizeButton] (305,38 16x16) actions=Press  @4
+  AXStaticText value='<masked> cTrader 0.1.227' (667,38 191x16)  @5
