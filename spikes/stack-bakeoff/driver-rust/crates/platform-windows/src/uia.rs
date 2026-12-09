@@ -9,10 +9,10 @@ use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CLSCTX_INPRO
 use windows::Win32::System::Variant::{VARIANT, VT_BSTR, VT_I4};
 use windows::Win32::UI::Accessibility::{
     CUIAutomation, CUIAutomation8, IUIAutomation, IUIAutomation2, IUIAutomationCacheRequest, IUIAutomationCondition,
-    IUIAutomationElement, TreeScope_Children, TreeScope_Element, TreeScope_Subtree, UIA_AutomationIdPropertyId,
+    IUIAutomationElement, TreeScope_Element, TreeScope_Subtree, UIA_AutomationIdPropertyId,
     UIA_BoundingRectanglePropertyId, UIA_ControlTypePropertyId, UIA_HasKeyboardFocusPropertyId,
-    UIA_IsEnabledPropertyId, UIA_IsOffscreenPropertyId, UIA_NamePropertyId, UIA_ProcessIdPropertyId,
-    UIA_ToggleToggleStatePropertyId, UIA_ValueValuePropertyId, UIA_PATTERN_ID, UIA_PROPERTY_ID,
+    UIA_IsEnabledPropertyId, UIA_IsOffscreenPropertyId, UIA_NamePropertyId, UIA_ToggleToggleStatePropertyId,
+    UIA_ValueValuePropertyId, UIA_PATTERN_ID, UIA_PROPERTY_ID,
 };
 
 use crate::roles::role_of;
@@ -150,21 +150,6 @@ impl Uia {
         }
     }
 
-    /// The app's top-level windows: the desktop's children with its process id.
-    fn top_level(&self, pid: Pid) -> PResult<Vec<IUIAutomationElement>> {
-        // SAFETY: plain COM calls on live interfaces.
-        unsafe {
-            let root = self.automation.GetRootElement().map_err(|e| error("GetRootElement", &e))?;
-            let condition = self
-                .automation
-                .CreatePropertyCondition(UIA_ProcessIdPropertyId, &VARIANT::from(pid as i32))
-                .map_err(|e| error("CreatePropertyCondition", &e))?;
-            let found = root.FindAll(TreeScope_Children, &condition).map_err(|e| error("FindAll windows", &e))?;
-            let n = found.Length().map_err(|e| error("FindAll windows", &e))?;
-            Ok((0..n).filter_map(|i| found.GetElement(i).ok()).collect())
-        }
-    }
-
     /// Every top-level window of `pid` with its subtree: one `BuildUpdatedCache` per window.
     pub fn read(
         &self,
@@ -176,12 +161,15 @@ impl Uia {
         let generation = table.begin(pid, spec.keep);
         let mut left = spec.max_nodes.unwrap_or(usize::MAX);
         let mut out = Vec::new();
-        for window in self.top_level(pid)? {
+        // One cross-process call per window: EnumWindows finds the process's windows locally, then
+        // ElementFromHandleBuildCache reads each one. (FindAll over the desktop's children asked every
+        // top-level window on the desktop for its process id: ~15 ms per call on a CI runner.)
+        for hwnd in crate::win32::top_level_windows(pid, true) {
             if left == 0 {
                 break;
             }
-            // SAFETY: plain COM call on a live interface.
-            let cached = match unsafe { window.BuildUpdatedCache(&request) } {
+            // SAFETY: plain COM call; a stale hwnd only makes it fail.
+            let cached = match unsafe { self.automation.ElementFromHandleBuildCache(hwnd, &request) } {
                 Ok(c) => c,
                 // A window that closed since FindAll is simply not there any more.
                 Err(e) if e.code() == UIA_E_ELEMENTNOTAVAILABLE => continue,

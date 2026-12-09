@@ -114,22 +114,36 @@ async Task Fixture()
         await Task.Delay(1500);
         var before = await driver.ForegroundAsync();
         var stolen = 0; var moved = 0; var actions = 0;
+        var byAction = new JsonObject { ["fill"] = 0, ["click"] = 0, ["toggle"] = 0 };
+        var seen = new JsonArray();
+        async Task Check(string action)
+        {
+            actions++;
+            var now = await driver.ForegroundAsync();
+            if (now.Pid != before.Pid)
+            {
+                stolen++;
+                byAction[action] = byAction[action]!.GetValue<int>() + 1;
+                if (seen.Count < 5) seen.Add(new JsonObject { ["after"] = action, ["pid"] = now.Pid, ["title"] = now.Title });
+            }
+            if ((now.X, now.Y) != (before.X, before.Y)) moved++;
+        }
         for (var i = 0; i < 20; i++)
         {
             await app.GetByTestId("editor").FillAsync("bg " + i);
+            await Check("fill");
             await app.GetByTestId("save").ClickAsync();
+            await Check("click");
             await app.GetByTestId("wrap").ClickAsync();
-            actions += 3;
-            var now = await driver.ForegroundAsync();
-            if (now.Pid != before.Pid) stolen++;
-            if ((now.X, now.Y) != (before.X, before.Y)) moved++;
+            await Check("toggle");
         }
         var statusOk = true;
         try { await app.GetByTestId("status").ToHaveTextAsync("Saved: bg 19"); } catch { statusOk = false; }
         result["background"] = new JsonObject
         {
-            ["foregroundPid"] = before.Pid, ["otherPid"] = otherApp.Pid, ["checks"] = 20, ["actions"] = actions,
-            ["focusStolenChecks"] = stolen, ["cursorMovedChecks"] = moved, ["effectsLanded"] = statusOk,
+            ["foregroundPid"] = before.Pid, ["foregroundTitle"] = before.Title, ["drivenPid"] = app.Pid, ["otherPid"] = otherApp.Pid, ["actions"] = actions,
+            ["stolenByAction"] = byAction, ["stolenSamples"] = seen,
+            ["focusChangedAfterActions"] = stolen, ["cursorMovedAfterActions"] = moved, ["effectsLanded"] = statusOk,
         };
         try { await otherApp.CloseAsync(); } catch { /* ignore */ }
     }
