@@ -148,6 +148,7 @@ public sealed partial class FaultsWindow : Window
         _overlay = new Window
         {
             Title = "Pantomima Scene: overlay",
+            Owner = this,
             WindowStyle = WindowStyle.None,
             ResizeMode = ResizeMode.NoResize,
             ShowInTaskbar = false,

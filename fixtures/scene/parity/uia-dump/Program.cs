@@ -67,14 +67,17 @@ static class Uia
     public static AutomationElement? WaitForWindow(int pid, string name, TimeSpan timeout)
     {
         var sw = Stopwatch.StartNew();
-        while (sw.Elapsed < timeout)
+        do
         {
-            var found = AutomationElement.RootElement.FindFirst(TreeScope.Children, new AndCondition(
-                new PropertyCondition(AutomationElement.ProcessIdProperty, pid),
-                new PropertyCondition(AutomationElement.NameProperty, name)));
+            // WPF puts an owned window (a dialog, the overlay) under its owner in the UIA tree, not under the desktop.
+            var byPid = new PropertyCondition(AutomationElement.ProcessIdProperty, pid);
+            var byName = new PropertyCondition(AutomationElement.NameProperty, name);
+            var found = AutomationElement.RootElement.FindFirst(TreeScope.Children, new AndCondition(byPid, byName));
+            foreach (AutomationElement top in AutomationElement.RootElement.FindAll(TreeScope.Children, byPid))
+                found ??= top.FindFirst(TreeScope.Children, new AndCondition(byName, new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Window)));
             if (found is not null) return found;
-            Thread.Sleep(200);
-        }
+            if (timeout > TimeSpan.Zero) Thread.Sleep(200);
+        } while (sw.Elapsed < timeout);
         return null;
     }
 
