@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The C# client against the release driver on a real platform (category e2e). In CI: the
+       "E windows e2e" job of .github/workflows/e.yml, NativeAOT win-x64 driver on the WPF scene.
+       Environment (rule 13):
+         PANTOMIMA_E2E_PLATFORM=windows   turns the suite on; then a missing driver or scene fails
+         PANTOMIMA_DRIVER                 the published pantomima-driver(.exe)
+         PANTOMIMA_SCENE_WPF              PantomimaSceneWpf.exe
+       Without PANTOMIMA_E2E_PLATFORM every test is ignored (a developer machine, the Linux job). -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <NoWarn>$(NoWarn);CA1707;CA1515;CA1861;CA2007</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Using Include="NUnit.Framework" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="NUnit" Version="4.3.2" />
+    <PackageReference Include="NUnit3TestAdapter" Version="5.0.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Pantomima.Client/Pantomima.Client.csproj" />
+    <ProjectReference Include="../../../../src/Pantomima.Model/Pantomima.Model.csproj" />
+  </ItemGroup>
+</Project>

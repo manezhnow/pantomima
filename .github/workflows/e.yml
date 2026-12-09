@@ -103,9 +103,18 @@ jobs:
           export PANTOMIMA_SCENE_WPF="$PWD/fixtures/scene/wpf/bin/Release/net10.0-windows/PantomimaSceneWpf.exe"
           dotnet test tests/Pantomima.Platform.Windows.Contract -c Release --logger trx --logger "console;verbosity=normal" --results-directory "$RUNNER_TEMP/trx-e2e"
 
+      - name: Test the C# client (e2e)
+        if: always()
+        env:
+          PANTOMIMA_E2E_PLATFORM: windows
+        run: |
+          export PANTOMIMA_DRIVER="$RUNNER_TEMP/driver/pantomima-driver.exe"
+          export PANTOMIMA_SCENE_WPF="$PWD/fixtures/scene/wpf/bin/Release/net10.0-windows/PantomimaSceneWpf.exe"
+          dotnet test clients/dotnet-e/tests/Pantomima.Client.E2E -c Release --logger trx --logger "console;verbosity=normal" --results-directory "$RUNNER_TEMP/trx-e2e"
+
       - name: Rule 13, more than zero tests ran
         if: always()
-        run: python3 scripts/e/check-trx.py "$RUNNER_TEMP/trx-e2e" Pantomima.Platform.Windows.Contract
+        run: python3 scripts/e/check-trx.py "$RUNNER_TEMP/trx-e2e" Pantomima.Platform.Windows.Contract Pantomima.Client.E2E
 
       - uses: actions/upload-artifact@v4
         if: always()

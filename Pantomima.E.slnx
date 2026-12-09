@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/clients/">
     <Project Path="clients/dotnet-e/src/Pantomima.Client/Pantomima.Client.csproj" />
+    <Project Path="clients/dotnet-e/tests/Pantomima.Client.E2E/Pantomima.Client.E2E.csproj" />
     <Project Path="clients/dotnet-e/tests/Pantomima.Client.Tests/Pantomima.Client.Tests.csproj" />
   </Folder>
   <Folder Name="/src/">
