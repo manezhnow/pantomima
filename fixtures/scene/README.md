@@ -65,6 +65,10 @@ mouse-up left 120,48
 wheel 0,-120                   dx,dy: на Windows delta колеса, на macOS scrollingDelta
 ```
 
+Окно без рамки WPF без явного `AutomationProperties.Name` получает в UIA имя своего содержимого
+(`Close overlay`), а не заголовок; поэтому оверлей на WPF называет себя явно. Кандидат в
+`docs/platform-facts/windows.md`.
+
 Коды клавиш платформенные: сравнивать их между ОС — работа адаптера E, а не сцены.
 
 ## Тест паритета

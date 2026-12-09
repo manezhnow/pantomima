@@ -161,6 +161,9 @@ public sealed partial class FaultsWindow : Window
             Height = bottomRight.Y - topLeft.Y,
             Content = close,
         };
+        // A borderless WPF window has no title bar, and UIA names it after its content ('Close overlay'),
+        // so the title is set as the accessible name too.
+        System.Windows.Automation.AutomationProperties.SetName(_overlay, _overlay.Title);
         close.Click += (_, _) => _overlay?.Close();
         _overlay.Closed += (_, _) => _overlay = null;
         _overlay.Show();
