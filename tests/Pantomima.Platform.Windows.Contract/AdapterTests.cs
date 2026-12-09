@@ -33,7 +33,8 @@ public sealed class AdapterTests
 
     [Test]
     [Fact("win.uia.titlebar-chrome")]
-    public void Reads_leave_out_the_title_bar()
+    [Fact("win.wpf.slider-parts")]
+    public void Reads_leave_out_the_title_bar_and_the_slider_parts()
     {
         var platform = new WindowsPlatform();
         var pid = Launch(platform);

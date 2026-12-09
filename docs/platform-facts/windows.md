@@ -109,8 +109,14 @@
 ### win.uia.titlebar-chrome
 - **Факт:** у окна верхнего уровня (и у WPF) UIA показывает неклиентский `TitleBar` (ControlType 50037) с `MenuBar "System"` и кнопками Minimize, Maximize/Restore и Close, и в control view, и в raw view. Без исключения `getByRole('button')` считает и их: на форме сцены 6 кнопок вместо 3.
 - **Источник:** дамп cTrader из пробы Algo (`docs/probes/algo/windows/00-trade.txt`: `TitleBar #TitleBar` с тремя `Button`); адаптер E, PR этого факта.
-- **Проверка:** `AdapterTests.Reads_leave_out_the_title_bar` (только Save, Cancel, Publish) и контракт-тест `Count_by_role_finds_the_three_buttons` на WPF-сцене (`tests/Pantomima.Platform.Windows.Contract`). Адаптер пропускает поддерево `TitleBar` при чтении; окно закрывает `app.close`.
+- **Проверка:** `AdapterTests.Reads_leave_out_the_title_bar_and_the_slider_parts` (только Save, Cancel, Publish) и контракт-тест `Count_by_role_finds_the_three_buttons` на WPF-сцене (`tests/Pantomima.Platform.Windows.Contract`). Адаптер пропускает поддерево `TitleBar` при чтении; окно закрывает `app.close`.
 - **Статус:** подтверждён 9 декабря (дамп cTrader); тест на WPF-сцене в CI windows-latest.
+
+### win.wpf.slider-parts
+- **Факт:** WPF `Slider` показывает в дереве UIA части своего шаблона: две безымянные `RepeatButton` (ControlType Button) и `Thumb`. Без исключения `getByRole('button')` на форме сцены находит 5 кнопок (Save, Cancel, Publish и две без имени), а на других платформах таких детей у слайдера нет.
+- **Источник:** CI windows-latest, PR 85 (первый прогон e2e: `role=button` дал 5, у двух лишних имя пустое); FlaUI `Slider` берёт кнопки крупного шага у WPF-слайдера из его детей-Button.
+- **Проверка:** `AdapterTests.Reads_leave_out_the_title_bar_and_the_slider_parts` и контракт-тест `Count_by_role_finds_the_three_buttons` на WPF-сцене. Адаптер читает слайдер как лист; значение меняется через RangeValue (фаза 2).
+- **Статус:** подтверждён 9 декабря (windows-latest).
 
 ## Ожидание и события
 

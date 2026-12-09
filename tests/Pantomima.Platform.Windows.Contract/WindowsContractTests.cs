@@ -11,6 +11,7 @@ namespace Pantomima.Platform.Windows.Contract;
 [Fact("win.uia.auto-set-focus")]
 [Fact("win.input.semantic-no-cursor")]
 [Fact("win.uia.titlebar-chrome")]
+[Fact("win.wpf.slider-parts")]
 public sealed class WindowsContractTests : PlatformContract
 {
     private string _scene = "";

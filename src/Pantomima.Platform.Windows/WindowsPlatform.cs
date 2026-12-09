@@ -250,6 +250,7 @@ public sealed class WindowsPlatform : IPlatform
         if (spec.Has(ReadField.Offscreen)) n.Offscreen = Visibility.IsOffscreen(rect, window);
 
         if (spec.MaxDepth is { } max && depth >= max) return n;
+        if (controlType == UiaRoles.Slider) return n; // its Track parts are not the app's UI
         IUIAutomationElementArray? kids;
         try
         {

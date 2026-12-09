@@ -44,5 +44,10 @@ internal static class UiaRoles
     /// `role=button` counts the app's buttons only (fact win.uia.titlebar-chrome).
     public const int TitleBar = 50037;
 
+    /// A WPF Slider shows its template's Track parts as children: two nameless RepeatButtons (Button)
+    /// and a Thumb. They are the slider's insides, not the app's buttons, and no other platform shows
+    /// them: the adapter reads a slider as a leaf (fact win.wpf.slider-parts).
+    public const int Slider = 50015;
+
     public static Role Map(int controlType) => ByControlType.TryGetValue(controlType, out var r) ? r : Role.Other;
 }
