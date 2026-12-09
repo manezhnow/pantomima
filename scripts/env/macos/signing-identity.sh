@@ -80,7 +80,7 @@ show() {
   echo "keychain:    $PANTOMIMA_KEYCHAIN"
   echo "certificate: $PANTOMIMA_CERT_NAME"
   echo "sha1:        $sha"
-  echo "requirement: identifier \"$PANTOMIMA_CODE_ID\" and certificate leaf = H\"$(tr 'A-F' 'a-f' <<<"$sha")\""
+  echo "requirement: identifier \"$PANTOMIMA_CODE_ID\" and certificate root = H\"$(tr 'A-F' 'a-f' <<<"$sha")\""
 }
 
 case "${1:-show}" in

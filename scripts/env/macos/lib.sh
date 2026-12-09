@@ -16,7 +16,7 @@ PANTOMIMA_CODE_ID=${PANTOMIMA_CODE_ID:-dev.pantomima.driver}
 
 die() { echo "error: $*" >&2; exit 1; }
 
-# SHA-1 of the identity's certificate, as codesign -s and TCC's "certificate leaf" expect.
+# SHA-1 of the identity's certificate, as codesign -s and the "certificate root" clause of the requirement expect (self-signed: root = leaf).
 identity_sha1() {
   security find-certificate -c "$PANTOMIMA_CERT_NAME" -Z "$PANTOMIMA_KEYCHAIN" 2>/dev/null |
     sed -n 's/^SHA-1 hash: //p' | head -1

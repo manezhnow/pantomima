@@ -26,7 +26,7 @@ dogfood по-прежнему в [`scripts/dogfood/`](../scripts/dogfood/).
 | Подпись бинарника | Что TCC сохраняет в гранте | После изменения кода и пересборки |
 | --- | --- | --- |
 | ad-hoc (по умолчанию у линкера, apphost .NET, `codesign -s -`) | `cdhash H"..."` | грант слетает |
-| стабильный сертификат (`sign.sh`) | `identifier "dev.pantomima.driver" and certificate leaf = H"<sha1>"` | грант сохраняется |
+| стабильный сертификат (`sign.sh`) | `identifier "dev.pantomima.driver" and certificate root = H"<sha1>"` (у самоподписанного корень и лист — один сертификат) | грант сохраняется |
 
 ### Один раз на первом Маке
 
@@ -165,4 +165,35 @@ dogfood. Результаты: `./env-verify-windows/result.txt`.
 
 ## Результаты проверки
 
-_Заполняется по итогам прогона на VM._
+9 декабря 2026, Мак Романа (хост macOS 27.3), все шаги PASS.
+
+**macOS**, клон `pantomima-dogfood-base`: macOS 26.6.2, SIP выключен, .NET SDK 10.0.405, одноразовая
+идентичность, созданная в VM.
+
+| Шаг | single-file | NativeAOT |
+| --- | --- | --- |
+| 1. подписана, гранта нет | нет доступа | нет доступа |
+| 2. грант на путь + требование | доступ | доступ |
+| 3. код изменён, пересобран, переподписан | доступ (cdhash `28267565…` → `9c7c27d4…`) | доступ (cdhash `cd5aec2a…` → `c4404a08…`) |
+| 4. контроль: ad-hoc | нет доступа | нет доступа |
+| 5. переподписана сертификатом | доступ | доступ |
+
+«Доступ» значит `AXIsProcessTrusted`, `CGPreflightPostEventAccess` и `CGPreflightScreenCaptureAccess`
+вернули true и чтение `AXRole` у Finder дало 0; «нет доступа» — все три false и `-25211`
+(`kAXErrorAPIDisabled`). Требование подписанных сборок на всех шагах одно:
+`identifier "dev.pantomima.driver" and certificate root = H"…"`; у ad-hoc — `cdhash H"…"`.
+`codesign` подписывает недоверенным самоподписанным сертификатом без ошибок, TCC такое требование
+принимает. NativeAOT для osx-arm64 собирается и ведёт себя так же, как single-file.
+
+**Windows**, клон `pantomima-win-base` (автологин уже был в базе):
+
+| Шаг | ready | Сессия | input desktop | UIA, окон верхнего уровня |
+| --- | --- | --- | --- | --- |
+| 1. по ssh | false | 0 (консоль 1) | нет | 0 |
+| 2. через PantoRun после загрузки | true | 1 | `Default` | 2 |
+| 3. через PantoRun после перезагрузки | true | 1 | `Default` | 2 |
+
+Уровень целостности во всех случаях высокий. Прогон занял 96 с; после перезагрузки рабочий стол
+появился через 5 с после sshd. В базе остался `AutoLogonCount` от `<LogonCount>` из Autounattend
+(9999996 и уменьшается на 1 за вход): запаса хватит надолго, а `autologon.ps1`, применённый к базе,
+убирает счётчик совсем.
