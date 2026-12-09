@@ -12,10 +12,12 @@ public static class Capabilities
         "locator.expect", "system.foreground", "driver.stats",
     ];
 
-    public static IReadOnlyList<string> Of(IPlatform platform)
+    public static IReadOnlyList<string> Of(IPlatform platform, IProcesses processes)
     {
         ArgumentNullException.ThrowIfNull(platform);
+        ArgumentNullException.ThrowIfNull(processes);
         var caps = new List<string>(Always);
+        if (processes.Packaged is not null) caps.Add("app.activate");
         if (platform.Capture is not null) caps.Add("window.screenshot");
         return caps;
     }

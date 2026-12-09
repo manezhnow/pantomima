@@ -31,6 +31,10 @@ public enum PlatformFailure
     /// The asked option does not exist (a combobox item, a menu entry).
     NoSuchOption,
 
+    /// A launch reached an app that was running before it (a single-instance app the user opened):
+    /// the driver does not own it and never takes it (rule 18).
+    AlreadyRunning,
+
     /// Anything else the OS reported.
     Other,
 }

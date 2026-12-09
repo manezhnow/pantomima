@@ -17,6 +17,7 @@ internal static class Methods
     {
         ["hello"] = (a, _) => a.Hello(),
         ["app.launch"] = On<LaunchParams>((a, x) => a.Launch(x.Path, x.Args ?? [], x.TimeoutMs)),
+        ["app.activate"] = On<ActivateParams>((a, x) => a.Activate(x.Aumid, x.Args ?? [], x.TimeoutMs)),
         ["app.attach"] = On<AttachParams>((a, x) => a.Attach(x.Pid)),
         ["app.close"] = On<CloseParams>((a, x) =>
         {

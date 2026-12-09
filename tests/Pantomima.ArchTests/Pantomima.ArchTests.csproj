@@ -17,6 +17,8 @@
   <ItemGroup>
     <ProjectReference Include="../../src/*/*.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" />
     <ProjectReference Include="../../clients/dotnet-e/src/*/*.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" />
+    <!-- Rule 20 reads the fakes too. -->
+    <ProjectReference Include="../Pantomima.Testkit/Pantomima.Testkit.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" />
   </ItemGroup>
   <ItemGroup>
     <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">

@@ -23,7 +23,7 @@ public sealed class Automation : IAutomation
     }
 
     public HelloResult Hello() =>
-        new(_options.Name, _options.Version, "dotnet", _platform.Conventions.Name, Capabilities.Of(_platform));
+        new(_options.Name, _options.Version, "dotnet", _platform.Conventions.Name, Capabilities.Of(_platform, _processes));
 
     /// Starts a new read generation for one call and releases the generations nobody holds: older
     /// than this call and than every app's latest snapshot refs.
@@ -39,15 +39,39 @@ public sealed class Automation : IAutomation
     {
         var deadline = StartDeadline(timeoutMs);
         var epoch = Begin();
-        var pid = Call(() => _processes.Start(path, args));
-        var app = _apps.Add(pid, owned: true);
+        return WaitForWindow(Call(() => _processes.Start(path, args)), path, timeoutMs, deadline, epoch);
+    }
+
+    public LaunchResult Activate(string appUserModelId, IReadOnlyList<string> args, int? timeoutMs)
+    {
+        // Rule 7: refused before any waiting when the platform has no packaged apps.
+        var packaged = _processes.Packaged
+            ?? throw new DriverException(ErrorKind.Unsupported, $"{_platform.Conventions.Name} cannot start apps by AUMID in this build",
+                "use app.launch with the executable's path");
+        if (string.IsNullOrWhiteSpace(appUserModelId)) throw new InvalidParamsException("aumid must not be empty");
+        var deadline = StartDeadline(timeoutMs);
+        var epoch = Begin();
+        return WaitForWindow(Call(() => packaged.Activate(appUserModelId, args)), appUserModelId, timeoutMs, deadline, epoch);
+    }
+
+    /// Waits for the first window of a process this driver just started. The app is owned from here
+    /// on; on any failure it is closed, since the caller never got an appId for it.
+    private LaunchResult WaitForWindow(LaunchedProcess process, string what, int? timeoutMs, Deadline deadline, Epoch epoch)
+    {
+        var pid = process.Pid;
+        var app = _apps.Add(pid, process);
         try
         {
             var lastBusy = false;
             while (true)
             {
-                if (!_processes.IsRunning(pid))
-                    throw new DriverException(ErrorKind.Platform, $"{path} exited before it showed a window");
+                if (!_processes.IsRunning(process))
+                {
+                    // Never look for "the app it handed over to" by name: that may be the user's copy (rule 18).
+                    throw new DriverException(ErrorKind.Platform, $"{what} (pid {pid}) exited before it showed a window",
+                        "if it hands its launch over to a running or packaged instance, start that one with app.activate (AUMID), "
+                        + "or drive the user's copy with app.attach");
+                }
                 try
                 {
                     if (_platform.Roots(pid, epoch, deadline.Budget(_options.MinCallBudget)).Count > 0) return new LaunchResult(app.Id, pid);
@@ -64,7 +88,7 @@ public sealed class Automation : IAutomation
                 if (deadline.Passed)
                 {
                     throw new DriverException(ErrorKind.Timeout,
-                        $"{path} (pid {pid}) showed no window within {timeoutMs ?? (int)_options.DefaultTimeout.TotalMilliseconds} ms",
+                        $"{what} (pid {pid}) showed no window within {timeoutMs ?? (int)_options.DefaultTimeout.TotalMilliseconds} ms",
                         lastBusy ? "the app did not answer accessibility calls in time" : null)
                     {
                         Last = new Observation(0, [], lastBusy ? "app busy" : "no top-level window"),
@@ -75,9 +99,8 @@ public sealed class Automation : IAutomation
         }
         catch
         {
-            // The caller never got an appId for it: do not leave it running.
             _apps.Remove(app.Id);
-            Ignore(() => _processes.Kill(pid));
+            Ignore(() => _processes.Kill(process));
             throw;
         }
     }
@@ -86,7 +109,7 @@ public sealed class Automation : IAutomation
     {
         if (pid <= 0 || !_processes.IsRunning(pid))
             throw new DriverException(ErrorKind.AppNotFound, $"no running process with pid {pid}");
-        return new AttachResult(_apps.Add(pid, owned: false).Id);
+        return new AttachResult(_apps.Add(pid, process: null).Id);
     }
 
     public void Close(string appId, int? timeoutMs)
@@ -99,24 +122,27 @@ public sealed class Automation : IAutomation
         _apps.Remove(appId);
     }
 
-    public void Shutdown()
+    public int Shutdown()
     {
         var owned = _apps.Owned();
-        if (owned.Count == 0) return;
+        if (owned.Count == 0) return 0;
         CloseGracefullyThenKill(owned, Deadline.After(_clock, _options.ShutdownGrace));
         foreach (var a in owned) _apps.Remove(a.Id);
+        return owned.Count;
     }
 
     private void CloseGracefullyThenKill(IReadOnlyList<AppEntry> apps, Deadline deadline)
     {
-        foreach (var a in apps) Ignore(() => _processes.RequestClose(a.Pid));
-        while (apps.Any(a => _processes.IsRunning(a.Pid)) && !deadline.Passed) deadline.SleepPoll(_options.PollInterval);
+        // Only processes this driver started, by their handle (rule 18): never a pid or a name.
+        var processes = apps.Select(a => a.Process ?? throw new InvalidOperationException($"{a.Id} is not owned")).ToList();
+        foreach (var p in processes) Ignore(() => _processes.RequestClose(p));
+        while (processes.Any(_processes.IsRunning) && !deadline.Passed) deadline.SleepPoll(_options.PollInterval);
 
-        var survivors = apps.Where(a => _processes.IsRunning(a.Pid)).ToList();
+        var survivors = processes.Where(_processes.IsRunning).ToList();
         if (survivors.Count == 0) return;
-        foreach (var a in survivors) Ignore(() => _processes.Kill(a.Pid));
+        foreach (var p in survivors) Ignore(() => _processes.Kill(p));
         var killWait = Deadline.After(_clock, _options.KillWait);
-        while (survivors.Any(a => _processes.IsRunning(a.Pid)) && !killWait.Passed) killWait.SleepPoll(_options.PollInterval);
+        while (survivors.Any(_processes.IsRunning) && !killWait.Passed) killWait.SleepPoll(_options.PollInterval);
     }
 
     public SnapshotResult Snapshot(string appId, int? depth = null, Prop props = Prop.All, int? maxNodes = null)
@@ -317,7 +343,7 @@ public sealed class Automation : IAutomation
     /// windows. A window that closed between Roots and Read is left out.
     private RawTree ReadApp(AppEntry app, ReadSpec spec, Epoch epoch, Deadline deadline)
     {
-        if (!_processes.IsRunning(app.Pid)) throw new PlatformException(PlatformFailure.AppNotFound, $"pid {app.Pid} is not running");
+        if (!IsRunning(app)) throw new PlatformException(PlatformFailure.AppNotFound, $"pid {app.Pid} is not running");
         var windows = new List<RawNode>();
         var left = spec.MaxNodes;
         var truncated = false;
@@ -411,13 +437,19 @@ public sealed class Automation : IAutomation
             _ => ErrorKind.Platform,
         };
         var message = e.Message;
-        if (kind == ErrorKind.Platform && app is not null && !_processes.IsRunning(app.Pid))
+        if (e.Failure == PlatformFailure.AlreadyRunning)
+            return new DriverException(ErrorKind.NotOwned, e.Message,
+                e.Hint ?? "the driver never takes an app the user opened: close it first, or drive it with app.attach");
+        if (kind == ErrorKind.Platform && app is not null && !IsRunning(app))
         {
             kind = ErrorKind.AppNotFound;
             message = $"{app.Id} (pid {app.Pid}) is no longer running: {e.Message}";
         }
         return new DriverException(kind, message, e.Hint);
     }
+
+    /// A launched app by its handle (a reused pid is not it); an attached one by its pid.
+    private bool IsRunning(AppEntry app) => app.Process is { } p ? _processes.IsRunning(p) : _processes.IsRunning(app.Pid);
 
     private T Call<T>(Func<T> f)
     {

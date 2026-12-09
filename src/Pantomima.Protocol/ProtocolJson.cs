@@ -13,6 +13,7 @@ namespace Pantomima.Protocol;
     UnmappedMemberHandling = JsonUnmappedMemberHandling.Skip)]
 [JsonSerializable(typeof(NoParams))]
 [JsonSerializable(typeof(LaunchParams))]
+[JsonSerializable(typeof(ActivateParams))]
 [JsonSerializable(typeof(AttachParams))]
 [JsonSerializable(typeof(CloseParams))]
 [JsonSerializable(typeof(SnapshotParams))]

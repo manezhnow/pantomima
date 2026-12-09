@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using System.Runtime.InteropServices.Marshalling;
 
 namespace Pantomima.Platform.Windows.Native;
 
@@ -44,6 +45,10 @@ internal static unsafe partial class User32
     internal static partial bool PostMessageW(IntPtr hwnd, uint msg, nuint wParam, nint lParam);
 
     [LibraryImport(Lib)] internal static partial IntPtr GetForegroundWindow();
+    [LibraryImport(Lib)] internal static partial int GetClassNameW(IntPtr hwnd, char* name, int max);
+
+    [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf16)]
+    internal static partial IntPtr FindWindowExW(IntPtr parent, IntPtr childAfter, string? className, string? windowName);
     [LibraryImport(Lib)] internal static partial int GetWindowTextLengthW(IntPtr hwnd);
     [LibraryImport(Lib)] internal static partial int GetWindowTextW(IntPtr hwnd, char* text, int max);
 
@@ -116,8 +121,31 @@ internal static unsafe class TopLevel
             handle.Free();
         }
         // Owned windows (dialogs) are not roots: UI Automation shows them under their owner.
-        return all.Where(h => User32.GetWindowThreadProcessId(h, out var p) != 0 && p == (uint)pid
-                              && User32.IsWindowVisible(h) && User32.GetWindow(h, User32.GW_OWNER) == IntPtr.Zero).ToList();
+        return all.Where(h => User32.IsWindowVisible(h) && User32.GetWindow(h, User32.GW_OWNER) == IntPtr.Zero
+                              && (OwnerPid(h) == (uint)pid || IsStoreFrameOf(h, (uint)pid))).ToList();
+    }
+
+    private static uint OwnerPid(IntPtr hwnd) => User32.GetWindowThreadProcessId(hwnd, out var p) != 0 ? p : 0;
+
+    /// Fact win.store.frame-pid: a Store app's window is an ApplicationFrameWindow of the shared
+    /// ApplicationFrameHost.exe; the app's own process owns the CoreWindow inside it.
+    private static bool IsStoreFrameOf(IntPtr hwnd, uint pid)
+    {
+        if (ClassName(hwnd) != "ApplicationFrameWindow") return false;
+        for (var child = User32.FindWindowExW(hwnd, IntPtr.Zero, "Windows.UI.Core.CoreWindow", null);
+             child != IntPtr.Zero;
+             child = User32.FindWindowExW(hwnd, child, "Windows.UI.Core.CoreWindow", null))
+        {
+            if (OwnerPid(child) == pid) return true;
+        }
+        return false;
+    }
+
+    private static string ClassName(IntPtr hwnd)
+    {
+        var buffer = stackalloc char[256];
+        var n = User32.GetClassNameW(hwnd, buffer, 256);
+        return n > 0 ? new string(buffer, 0, n) : "";
     }
 
     [UnmanagedCallersOnly]

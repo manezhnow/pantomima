@@ -70,6 +70,15 @@ public sealed class Desktop : IAsyncDisposable
         return new App(this, r.AppId, r.Pid);
     }
 
+    /// Starts a packaged app (Windows MSIX or Store) by its AUMID and waits for its window. Fails with
+    /// <c>not_owned</c> when the app is already open: the driver never takes the user's copy.
+    public async Task<App> ActivateAppAsync(string aumid, IReadOnlyList<string>? args = null, TimeSpan? timeout = null, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(aumid);
+        var r = await CallAsync<LaunchResult>(Wire.Activate, new ActivateParams(aumid, args, Ms(timeout)), ct).ConfigureAwait(false);
+        return new App(this, r.AppId, r.Pid);
+    }
+
     /// Drives a running process without owning it: the driver never closes it.
     public async Task<App> AttachAsync(int pid, CancellationToken ct = default)
     {
