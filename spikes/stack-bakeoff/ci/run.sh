@@ -49,15 +49,18 @@ for s in rust dotnet; do
   BAKEOFF_DRIVER="$D" BAKEOFF_APP="$APP" dotnet test tests/Bakeoff.Conformance -c Release --no-build \
     --logger "trx;LogFileName=$PWD/$OUT/conformance-$OS-$s.trx" >"$OUT/conformance-$OS-$s.txt" 2>&1
   grep -E "Passed!|Failed!|^\s+Failed " "$OUT/conformance-$OS-$s.txt" | tee -a "$OUT/run.log"
+  echo "---- conformance $s failure details"; grep -A8 "Error Message" "$OUT/conformance-$OS-$s.txt" | head -120
 done
+# Runs a command with a time limit (no GNU timeout on macOS).
+limited() { local secs=$1; shift; "$@" & local pid=$!; ( sleep "$secs"; kill -TERM $pid 2>/dev/null ) & local w=$!; wait $pid; local rc=$?; kill $w 2>/dev/null; return $rc; }
 
 for i in $(seq 1 "$ROUNDS"); do
   for s in rust dotnet; do
     D=$R; [ $s = dotnet ] && D=$N
     log "bench $s round $i"
-    dotnet run --project bench/Bakeoff.Bench -c Release --no-build -- fixture --driver "$D" --app "$APP" --other "$APP" \
+    limited 900 dotnet run --project bench/Bakeoff.Bench -c Release --no-build -- fixture --driver "$D" --app "$APP" --other "$APP" \
       --reps "$REPS" --out "$OUT/bench-$OS-$s-$i.json" >"$OUT/bench-$OS-$s-$i.log" 2>&1
-    log "bench $s round $i rc=$?"
+    rc=$?; log "bench $s round $i rc=$rc"; if [ $rc -ne 0 ]; then tail -25 "$OUT/bench-$OS-$s-$i.log"; [ "$OS" = macos ] && pkill -f 'PantomimaMacTestApp|pantomima-spike|Bakeoff.Bench'; fi
   done
 done
 for f in "$OUT"/bench-*.log; do echo "==== $f"; tail -30 "$f"; done

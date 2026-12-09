@@ -55,7 +55,22 @@ public sealed class Driver : IAsyncDisposable
     public static List<string> StderrLines { get; } = [];
     public int Pid => _process.Id;
 
+    /// The longest any call may take before the client gives up on a hung driver.
+    public static TimeSpan CallLimit { get; set; } = TimeSpan.FromSeconds(90);
+
     public async Task<JsonNode?> CallAsync(string method, JsonObject? @params = null, CancellationToken ct = default)
+    {
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        limit.CancelAfter(CallLimit);
+        try { return await CallCoreAsync(method, @params, limit.Token); }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            throw new DriverException(-2, $"{method}: no answer from the driver within {CallLimit.TotalSeconds:0} s (client limit)",
+                new JsonObject { ["kind"] = "client_timeout" });
+        }
+    }
+
+    private async Task<JsonNode?> CallCoreAsync(string method, JsonObject? @params, CancellationToken ct)
     {
         await _lock.WaitAsync(ct);
         try
