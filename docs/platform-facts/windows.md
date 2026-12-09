@@ -76,6 +76,7 @@
 - **Источник:** эксперименты E5 и E6, PR #69 (поиск строки 4000 за 156 мс холодным, выбор 180 мс); A `docs/mvp-windows-run.md:490` (763 мс на 10 000 строк); B `WindowsDriver.cs:405-525`.
 - **Проверка:** e2e на WPF-сцене со списком 10 000 строк: `getByRole('row', {name})` для строки вне экрана находится и выбирается в бюджете; `count` строк возвращает 10 000, а не число реализованных.
 - **Статус:** подтверждён 3 декабря (E5, E6).
+- **В E:** `IItemLookup` (`Find` = FindItemByProperty, `Realize` = Realize + ScrollIntoView, `Count` = Grid.RowCount). Контракт-тесты `Count_of_rows_is_every_row_of_the_virtualized_table` и `Click_on_a_row_far_below_brings_it_into_view_and_selects_it`. У строки DataGrid только для чтения Invoke (начать правку) падает, поэтому активация строки идёт через SelectionItem.
 
 ### win.wpf.isoffscreen
 - **Факт:** у WPF `IsOffscreen` по умолчанию равен `!IsVisible`, поэтому реализованный элемент списка, прокрученный из видимой области, не считается offscreen.

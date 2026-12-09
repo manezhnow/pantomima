@@ -249,6 +249,27 @@ internal partial interface IUIAutomationValuePattern
     void SetValue([MarshalAs(UnmanagedType.BStr)] string value); // 3
 }
 
+[GeneratedComInterface]
+[Guid("C690FDB2-27A8-423C-812D-429773C9084E")]
+internal partial interface IUIAutomationItemContainerPattern
+{
+    IUIAutomationElement? FindItemByProperty(IUIAutomationElement? startAfter, int propertyId, ComVariant value); // 3: null when none
+}
+
+[GeneratedComInterface]
+[Guid("6BA3D7A6-04CF-4F11-8793-A8D1CDE9969F")]
+internal partial interface IUIAutomationVirtualizedItemPattern
+{
+    void Realize(); // 3
+}
+
+[GeneratedComInterface]
+[Guid("B488300F-D015-4F19-9C29-BB595E3645EF")]
+internal partial interface IUIAutomationScrollItemPattern
+{
+    void ScrollIntoView(); // 3
+}
+
 internal static unsafe partial class Ole32
 {
     internal const uint CLSCTX_INPROC_SERVER = 1;

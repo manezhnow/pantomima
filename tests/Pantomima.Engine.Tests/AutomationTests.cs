@@ -220,6 +220,55 @@ public sealed class AutomationTests
         Assert.That(table.ContentUnread, Is.Null, "only rows are left unread");
     }
 
+    private FakeItems Grid(out FakeElement far)
+    {
+        var grid = new FakeElement(Role.Table, "Rows") { ItemContainer = true }.Add(new FakeElement(Role.Row, "Row 00001"), new FakeElement(Role.Row, "Row 00002"));
+        _platform.Window.Add(grid);
+        far = new FakeElement(Role.Row, "Row 04000") { OnClick = e => { e.Selected = true; return Delivered.Proven(Route.Select, new Proof(new FakeId(e), ProofField.Selected, "true")); } };
+        var items = new FakeItems(grid) { Total = 10000 };
+        items.Hidden.Add(far);
+        _platform.Items = items;
+        return items;
+    }
+
+    [Test]
+    public void Click_on_a_virtualized_item_realizes_it_and_acts_without_waiting()
+    {
+        var items = Grid(out var far);
+        var r = _engine.Click(_app, new Selector(Role.Row, "Row 04000"), 5000);
+        Assert.That(r, Is.EqualTo(new ActionResult(Route.Select, Effect.Confirmed)));
+        Assert.That((items.Realizes, far.Selected, _clock.Sleeps), Is.EqualTo((1, true, 0)));
+        Assert.That(_platform.Reads[^1].Has(ReadField.ItemContainer), Is.True);
+    }
+
+    [Test]
+    public void Click_on_an_item_no_container_has_waits_and_does_not_realize()
+    {
+        var items = Grid(out _);
+        var e = Fails(() => _engine.Click(_app, new Selector(Role.Row, "Row 99999"), 200));
+        Assert.That(e.Kind, Is.EqualTo(ErrorKind.Timeout));
+        Assert.That(items.Realizes, Is.Zero);
+        Assert.That(items.Finds, Is.GreaterThan(1), "looked again on every poll");
+    }
+
+    [Test]
+    public void Count_of_rows_is_the_container_count_and_a_named_item_is_found_without_realizing()
+    {
+        var items = Grid(out _);
+        Assert.That(_engine.Count(_app, new Selector(Role.Row)).Count, Is.EqualTo(10000));
+        Assert.That(_engine.Count(_app, new Selector(Role.Row, "Row 04000")).Count, Is.EqualTo(1));
+        Assert.That(_engine.Count(_app, new Selector(Role.Row, "Row 00001")).Count, Is.EqualTo(1));
+        Assert.That(_engine.Count(_app, new Selector(Role.Button)).Count, Is.EqualTo(3), "a container's count only counts its own items");
+        Assert.That(items.Realizes, Is.Zero, "count never scrolls");
+    }
+
+    [Test]
+    public void Without_item_lookup_no_container_is_read()
+    {
+        _engine.Click(_app, new Selector(TestId: "save"), 1000);
+        Assert.That(_platform.Reads[^1].Has(ReadField.ItemContainer), Is.False);
+    }
+
     [Test]
     public void Expect_hidden_passes_at_once_and_visible_times_out()
     {
