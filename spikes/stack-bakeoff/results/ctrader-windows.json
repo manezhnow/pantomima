@@ -1,104 +1,18 @@
 {
-  "about": "DRAFT for the run on a real Windows machine, not yet run there. Written from a snapshot of cTrader 5.12.60393 (Consolidation, demo) in the UTM Win11 ARM64 VM on 2026-12-08; results from that VM were discarded (emulation layer). Check the testIds against a snapshot on the real machine first. AlgoTab_AId exposes Invoke but invoking it does not switch the app tab, so the tab switch uses the TradeWatch tabs (History, Positions).",
+  "about": "Read-only cTrader steps (demo account). Checked against snapshots of consstable cTrader 5.12.60498 (demo account) on the real Windows PC XTR20220809, 2026-12-09. Same file for both stacks. Changed from the UTM draft: this build exposes no Market Watch list content to UIA (no symbol rows, no group headers, in either tab, on both stacks; snapshots are not truncated), so the symbol-row steps of the draft cannot pass and were replaced. The search step proves the value through the box's ValuePattern, not a search result. The tab switch is proved by the Create watchlist button, which only the Watchlists tab shows. The count step counts the open position rows of the demo account in TradeWatch.",
   "steps": [
-    {
-      "label": "search_fill",
-      "op": "fill",
-      "selector": {
-        "testId": "MarketWatchSearchTextBox_AId"
-      },
-      "value": "EURUSD"
-    },
-    {
-      "label": "search_result",
-      "op": "expect",
-      "selector": {
-        "testId": "FinderSymbolViewSymbolName_AId",
-        "name": "EURUSD"
-      },
-      "condition": "count",
-      "expected": "2"
-    },
-    {
-      "label": "search_clear",
-      "op": "fill",
-      "selector": {
-        "testId": "MarketWatchSearchTextBox_AId"
-      },
-      "value": ""
-    },
-    {
-      "label": "search_gone",
-      "op": "expect",
-      "selector": {
-        "testId": "FinderSymbolViewSymbolName_AId",
-        "name": "EURUSD"
-      },
-      "condition": "hidden"
-    },
-    {
-      "label": "all_symbols_tab",
-      "op": "click",
-      "selector": {
-        "testId": "MarketWatchAllSymbolsTab_AId"
-      }
-    },
-    {
-      "label": "all_symbols_rows",
-      "op": "expect",
-      "selector": {
-        "testId": "FinderSymbolViewSymbolName_AId",
-        "name": "BTC/USD"
-      },
-      "condition": "visible"
-    },
-    {
-      "label": "all_symbols_count",
-      "op": "count",
-      "selector": {
-        "testId": "FinderSymbolViewSymbolName_AId"
-      }
-    },
-    {
-      "label": "watchlists_tab",
-      "op": "click",
-      "selector": {
-        "testId": "MarketWatchWatchlistTab_AId"
-      }
-    },
-    {
-      "label": "history_tab",
-      "op": "click",
-      "selector": {
-        "testId": "HistoryTab_AId"
-      }
-    },
-    {
-      "label": "history_grid",
-      "op": "expect",
-      "selector": {
-        "testId": "DealListDataGrid_AId"
-      },
-      "condition": "visible"
-    },
-    {
-      "label": "positions_tab",
-      "op": "click",
-      "selector": {
-        "testId": "PositionsTab_AId"
-      }
-    },
-    {
-      "label": "positions_grid",
-      "op": "expect",
-      "selector": {
-        "testId": "PositionListDataGrid_AId"
-      },
-      "condition": "visible"
-    },
-    {
-      "label": "main_snapshot",
-      "op": "snapshot"
-    }
+    { "label": "search_fill", "op": "fill", "selector": { "testId": "MarketWatchSearchTextBox_AId" }, "value": "EURUSD" },
+    { "label": "search_value", "op": "expect", "selector": { "testId": "MarketWatchSearchTextBox_AId" }, "condition": "text", "expected": "EURUSD" },
+    { "label": "search_clear", "op": "fill", "selector": { "testId": "MarketWatchSearchTextBox_AId" }, "value": "" },
+    { "label": "all_symbols_tab", "op": "click", "selector": { "testId": "MarketWatchAllSymbolsTab_AId" } },
+    { "label": "all_symbols_no_create", "op": "expect", "selector": { "testId": "CreateNewWatchlist_AId" }, "condition": "hidden" },
+    { "label": "watchlists_tab", "op": "click", "selector": { "testId": "MarketWatchWatchlistTab_AId" } },
+    { "label": "watchlists_create", "op": "expect", "selector": { "testId": "CreateNewWatchlist_AId" }, "condition": "visible" },
+    { "label": "history_tab", "op": "click", "selector": { "testId": "HistoryTab_AId" } },
+    { "label": "history_grid", "op": "expect", "selector": { "testId": "DealListDataGrid_AId" }, "condition": "visible" },
+    { "label": "positions_tab", "op": "click", "selector": { "testId": "PositionsTab_AId" } },
+    { "label": "positions_grid", "op": "expect", "selector": { "testId": "PositionListDataGrid_AId" }, "condition": "visible" },
+    { "label": "positions_count", "op": "count", "selector": { "role": "row", "name": "cTrader.ViewModels.TradeWatch.Positions.TradeWatchPositionViewModel" } },
+    { "label": "main_snapshot", "op": "snapshot" }
   ]
 }
