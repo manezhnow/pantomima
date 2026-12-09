@@ -16,8 +16,8 @@
     "G12": { "metric": "gate suite builds and passes in CI on every MR", "baselineBest": "does not build on HEAD", "gate": { "buildsAndPasses": true } }
   },
   "budgets": {
-    "$comment": "Правило 11: сцена со списком на 10 000 строк. Статус proposed: числа выведены из G5/G6 и экспериментов E5/E6 (WPF-грид 5000 строк: поиск по имени вне экрана 156 мс) и утверждаются на гейте фазы 0. Значения в мс, p95.",
-    "status": "proposed",
+    "$comment": "Правило 11: сцена со списком на 10 000 строк. Числа выведены из G5/G6 и экспериментов E5/E6 (WPF-грид 5000 строк: поиск по имени вне экрана 156 мс); Roman утвердил их на гейте фазы 0 9 декабря 2026. Значения в мс, p95.",
+    "status": "accepted",
     "list10k": {
       "fake":       { "count": 100,  "findByName": 20,  "snapshot": 150 },
       "windowsWpf": { "count": 1000, "findByName": 200, "snapshot": 300 },
