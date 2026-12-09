@@ -80,8 +80,19 @@ public sealed partial class WindowsPlatform : IPlatform, ICapture, IItemLookup, 
     // --- reading ---------------------------------------------------------------------------------
 
     /// UIA's connection and transaction timeouts follow the caller's remaining deadline.
+    /// Fact win.input.dpi: physical pixels on the calling thread. The process default comes from the
+    /// driver's manifest and the constructor; a thread can still differ (a host that set its own
+    /// awareness, a thread created in another context), and then UIA bounds and SetCursorPos disagree
+    /// by the monitor's scale. Cheap: one call when the thread is already per-monitor-v2.
+    internal static void EnsurePhysicalPixels()
+    {
+        if (!User32.AreDpiAwarenessContextsEqual(User32.GetThreadDpiAwarenessContext(), User32.DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2))
+            User32.SetThreadDpiAwarenessContext(User32.DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    }
+
     private void SetTimeouts(Budget budget)
     {
+        EnsurePhysicalPixels();
         if (_uia2 is null) return;
         var ms = (uint)Math.Clamp(budget.Remaining.TotalMilliseconds, 100, 60_000);
         _uia2.SetConnectionTimeout(ms);
