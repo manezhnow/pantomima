@@ -120,6 +120,13 @@
 - **Проверка:** `AdapterTests.Reads_leave_out_the_title_bar_and_the_slider_parts` и контракт-тест `Count_by_role_finds_the_three_buttons` на WPF-сцене. Адаптер читает слайдер как лист; значение меняется через RangeValue (фаза 2).
 - **Статус:** подтверждён 9 декабря (windows-latest).
 
+### win.ctrader.history-grid-no-peer
+- **Факт:** у грида вкладки History в cTrader 5.12 (consstable 5.12.60498) нет automation peer: у выбранной `HistoryTab_AId` единственный ребёнок в raw view — Text «History», DataGrid, DataItem и ListItem под `TradeWatchTabControl_AId` нет даже через 8 с, хотя на экране 10 строк. MSAA их тоже не отдаёт. Грид Positions на той же панели виден (`PositionListDataGrid_AId` с Grid, Table и ItemContainer). Строки History недоступны ни селекторам, ни `snapshot`; это ограничение приложения, а не адаптера.
+- **Источник:** прогон сценариев cTrader 9 декабря, S09, XTR20220809 (UIA raw view напрямую).
+- **Проверка:** проба на cTrader: после выбора `HistoryTab_AId` в raw view под `TradeWatchTabControl_AId` нет элементов DataGrid, DataItem и ListItem, а у Positions они есть. В CI её не прогнать (cTrader на раннере нет).
+- **Статус:** подтверждён 9 декабря (cTrader 5.12).
+- **В E:** ничего: E не придумывает строки, которых нет в дереве. S09 вынесен из гейта фазы 2 как ограничение cTrader (решение за Романом).
+
 ## Ожидание и события
 
 ### win.uia.events-cost
