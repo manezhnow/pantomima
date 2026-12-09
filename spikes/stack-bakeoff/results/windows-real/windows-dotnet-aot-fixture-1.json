@@ -1,0 +1,161 @@
+{
+  "mode": "fixture",
+  "startedAt": "2026-12-09T13:47:13.4229146Z",
+  "machine": "XTR20220809",
+  "stack": "dotnet",
+  "platform": "windows",
+  "driverVersion": "0.1.0",
+  "coldStartMs": {
+    "n": 5,
+    "p50": 14.63,
+    "p95": 23.66,
+    "min": 14.37,
+    "max": 23.66,
+    "mean": 16.42
+  },
+  "driverBytes": 10473984,
+  "launchMs": 517.8934,
+  "latencyMs": {
+    "snapshot_full": {
+      "n": 30,
+      "p50": 26.97,
+      "p95": 32.85,
+      "min": 22.3,
+      "max": 33.74,
+      "mean": 27.21,
+      "errors": 0
+    },
+    "snapshot_roles_only": {
+      "n": 30,
+      "p50": 14.21,
+      "p95": 17.03,
+      "min": 12.21,
+      "max": 17.13,
+      "mean": 14.34,
+      "errors": 0
+    },
+    "fill": {
+      "n": 50,
+      "p50": 18,
+      "p95": 20.24,
+      "min": 16.71,
+      "max": 24.68,
+      "mean": 18.38,
+      "errors": 0
+    },
+    "click_save": {
+      "n": 50,
+      "p50": 17.25,
+      "p95": 19.04,
+      "min": 13.88,
+      "max": 23.84,
+      "mean": 17.41,
+      "errors": 0
+    },
+    "toggle_wrap": {
+      "n": 50,
+      "p50": 18.24,
+      "p95": 21.13,
+      "min": 16.56,
+      "max": 24.64,
+      "mean": 18.57,
+      "errors": 0
+    },
+    "expect_visible": {
+      "n": 50,
+      "p50": 15.23,
+      "p95": 17.3,
+      "min": 13.52,
+      "max": 17.68,
+      "mean": 15.36,
+      "errors": 0
+    },
+    "count_buttons": {
+      "n": 50,
+      "p50": 13.51,
+      "p95": 16.88,
+      "min": 11.18,
+      "max": 17.13,
+      "mean": 13.59,
+      "errors": 0
+    },
+    "screenshot": {
+      "n": 10,
+      "p50": 32.94,
+      "p95": 37,
+      "min": 30.23,
+      "max": 37,
+      "mean": 33.23,
+      "errors": 0
+    },
+    "count_catalog_1500": {
+      "n": 5,
+      "p50": 1327.67,
+      "p95": 2872.46,
+      "min": 1216.19,
+      "max": 2872.46,
+      "mean": 1854.05,
+      "errors": 0
+    },
+    "expect_count_1500": {
+      "n": 5,
+      "p50": 1259.08,
+      "p95": 1278.43,
+      "min": 1246.47,
+      "max": 1278.43,
+      "mean": 1260.86,
+      "errors": 0
+    },
+    "snapshot_full_with_catalog": {
+      "n": 3,
+      "p50": 1864.94,
+      "p95": 1891.5,
+      "min": 1824.79,
+      "max": 1891.5,
+      "mean": 1860.41,
+      "errors": 0
+    },
+    "close_catalog_ms": 1441.3233
+  },
+  "reliability": {
+    "reps": 100,
+    "passed": 100,
+    "failures": []
+  },
+  "relaunch": {
+    "ok": 10,
+    "of": 10,
+    "ms": {
+      "n": 10,
+      "p50": 567.34,
+      "p95": 599.1,
+      "min": 553.6,
+      "max": 599.1,
+      "mean": 570.43
+    }
+  },
+  "background": {
+    "foregroundPid": 16476,
+    "foregroundTitle": "cTrader 5.10.22",
+    "drivenPid": 1592,
+    "otherPid": 7380,
+    "actions": 60,
+    "stolenByAction": {
+      "fill": 0,
+      "click": 0,
+      "toggle": 0
+    },
+    "stolenSamples": [],
+    "focusChangedAfterActions": 0,
+    "cursorMovedAfterActions": 0,
+    "effectsLanded": true
+  },
+  "leak": {
+    "snapshots": 1000,
+    "rssBeforeBytes": 58859520,
+    "rssAfterBytes": 45260800,
+    "seconds": 22.3243654
+  },
+  "failuresTotal": 0,
+  "finishedAt": "2026-12-09T13:48:28.1171213Z"
+}
