@@ -141,6 +141,38 @@ RSS before/after 200 snapshots (MB): 80.7 -> 81.2, 79.1 -> 80.3, 82.1 -> 80.1
 
 RSS before/after 200 snapshots (MB): 18.1 -> 19.9, 20.6 -> 21.7, 18.6 -> 21.3
 
+## CPU and memory (extra runs, sampled every 1 s)
+
+Extra runs after the bench, same binaries and scenario: cTrader R, N, R, N (20 reps each), then the fixture R, N
+(50 reps). A PowerShell sampler read every second: driver CPU time and working set/private bytes, cTrader CPU time
+and the total system CPU (`\Processor(_Total)\% Processor Time`). Raw samples: `windows-real/cpu-*.csv`,
+summaries `windows-real/cpu-*-summary.json`. All runs passed (20/20, 50/50). CPU is given in % of one core;
+the machine has 16 logical CPUs, so 100% of one core is 6.25% of the machine. A cTrader run is 480 driver
+operations (20 x 13 steps, then 20 + 200 snapshots) plus 5 cold starts; driver figures include those cold starts.
+
+cTrader with no driver attached, measured for 60 s right after: 13.4% of one core, working set 718 MB, system 3.2%.
+
+| | R run 1 | R run 2 | N run 1 | N run 2 |
+| --- | --- | --- | --- | --- |
+| wall time, s | 251.4 | 248.1 | 254.6 | 251.7 |
+| driver CPU, s | 6.48 | 6.23 | 8.69 | 8.64 |
+| driver CPU per operation, ms | 13.5 | 13.0 | 18.1 | 18.0 |
+| driver CPU avg / peak, % of one core | 2.6 / 6.1 | 2.5 / 6.2 | 3.4 / 12.4 | 3.4 / 15.5 |
+| driver working set avg / peak, MB | 18.3 / 20.8 | 18.7 / 21.5 | 85.7 / 109.8 | 85.6 / 112.6 |
+| driver private bytes peak, MB | 8.4 | 9.1 | 79.5 | 82.7 |
+| cTrader CPU, s (% of one core) | 262.5 (104.4) | 259.4 (104.6) | 265.6 (104.3) | 263.8 (104.8) |
+| cTrader CPU above idle per operation, ms | 477 | 471 | 482 | 479 |
+| system CPU avg, % | 11.5 | 12.7 | 12.4 | 11.9 |
+
+So on cTrader the work is in cTrader, not in the driver: each operation costs cTrader about 0.47-0.48 s of CPU
+(its UI thread answering UIA), the same for both stacks, which is the whole step time. The driver itself uses
+13 ms (R) or 18 ms (N) of CPU per operation.
+
+Fixture (50 reps, about 60 s): R driver CPU 4.78 s (avg 8.1%, peak 23.4% of one core), working set avg 18.9 MB,
+peak 22.4 MB, private peak 9.6 MB; N driver CPU 5.91 s (avg 9.9%, peak 32.2%), working set avg 95.9 MB, peak
+115.9 MB, private peak 83.9 MB. System CPU avg 14.1% (R), 14.0% (N).
+
+Full per-step min / p50 / p95 / max / mean tables of every run: `windows-real/DETAIL.md`.
 ## Not run
 
 - MCP check (RUNBOOK 6) and the macOS TCC step: out of scope for this run.

@@ -1,0 +1,142 @@
+{
+  "mode": "ctrader",
+  "startedAt": "2026-12-09T11:51:05.6150736Z",
+  "machine": "XTR20220809",
+  "stack": "dotnet",
+  "platform": "windows",
+  "driverVersion": "0.1.0",
+  "coldStartMs": {
+    "n": 5,
+    "p50": 66.1,
+    "p95": 76.64,
+    "min": 63.32,
+    "max": 76.64,
+    "mean": 68.11
+  },
+  "driverBytes": 95972606,
+  "reliability": {
+    "reps": 20,
+    "passed": 20,
+    "failures": []
+  },
+  "latencyMs": {
+    "00_fill_search_fill": {
+      "n": 20,
+      "p50": 456.64,
+      "p95": 546.94,
+      "min": 442.36,
+      "max": 547.48,
+      "mean": 469.2
+    },
+    "01_expect_search_value": {
+      "n": 20,
+      "p50": 426.2,
+      "p95": 451.1,
+      "min": 402.26,
+      "max": 452.24,
+      "mean": 429.84
+    },
+    "02_fill_search_clear": {
+      "n": 20,
+      "p50": 472.35,
+      "p95": 498.46,
+      "min": 445.6,
+      "max": 529.63,
+      "mean": 475.12
+    },
+    "03_click_all_symbols_tab": {
+      "n": 20,
+      "p50": 445.86,
+      "p95": 462.01,
+      "min": 414.85,
+      "max": 464.43,
+      "mean": 444.43
+    },
+    "04_expect_all_symbols_no_create": {
+      "n": 20,
+      "p50": 414.67,
+      "p95": 456,
+      "min": 398.6,
+      "max": 467.79,
+      "mean": 420.15
+    },
+    "05_click_watchlists_tab": {
+      "n": 20,
+      "p50": 434.97,
+      "p95": 460.21,
+      "min": 409.78,
+      "max": 466.57,
+      "mean": 440.99
+    },
+    "06_expect_watchlists_create": {
+      "n": 20,
+      "p50": 414.93,
+      "p95": 445.06,
+      "min": 391.52,
+      "max": 464.24,
+      "mean": 421.21
+    },
+    "07_click_history_tab": {
+      "n": 20,
+      "p50": 547.08,
+      "p95": 577.34,
+      "min": 518.33,
+      "max": 592.97,
+      "mean": 551.92
+    },
+    "08_expect_history_grid": {
+      "n": 20,
+      "p50": 533.7,
+      "p95": 589.98,
+      "min": 496.87,
+      "max": 621.18,
+      "mean": 536.01
+    },
+    "09_click_positions_tab": {
+      "n": 20,
+      "p50": 570.1,
+      "p95": 630.39,
+      "min": 539.35,
+      "max": 638.47,
+      "mean": 576.01
+    },
+    "10_expect_positions_grid": {
+      "n": 20,
+      "p50": 470.73,
+      "p95": 534.26,
+      "min": 434.33,
+      "max": 595.27,
+      "mean": 481.24
+    },
+    "11_count_positions_count": {
+      "n": 20,
+      "p50": 403.68,
+      "p95": 437.08,
+      "min": 375.31,
+      "max": 582.96,
+      "mean": 410.19
+    },
+    "12_snapshot_main_snapshot": {
+      "n": 20,
+      "p50": 573.71,
+      "p95": 634.48,
+      "min": 547.3,
+      "max": 650.79,
+      "mean": 579.96
+    }
+  },
+  "snapshotMs": {
+    "n": 20,
+    "p50": 578.43,
+    "p95": 649.14,
+    "min": 555.74,
+    "max": 650.67,
+    "mean": 587.45
+  },
+  "leak": {
+    "snapshots": 200,
+    "rssBeforeBytes": 83357696,
+    "rssAfterBytes": 82821120
+  },
+  "finishedAt": "2026-12-09T11:55:18.6781417Z"
+}
