@@ -244,9 +244,13 @@ public sealed class FakeItems(FakeElement grid) : IItemLookup
     public int Finds { get; private set; }
     public int Realizes { get; private set; }
 
+    /// The container answers every lookup with E_INVALIDARG (cTrader's containers for AutomationId).
+    public bool Refuses { get; set; }
+
     public NodeId? Find(NodeId container, Selector item, Budget b)
     {
         Finds++;
+        if (Refuses) throw new PlatformException(PlatformFailure.Other, "FindItemByProperty: UI Automation error 0x80070057 (ArgumentException)");
         Assert.That(((FakeId)container).Element, Is.SameAs(grid));
         return grid.Children.Concat(Hidden).FirstOrDefault(e => e.Name == item.Name) is { } hit ? new FakeId(hit) : null;
     }

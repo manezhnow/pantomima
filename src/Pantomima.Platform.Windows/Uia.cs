@@ -51,6 +51,7 @@ internal static class Ids
     public const int UIA_E_TIMEOUT = unchecked((int)0x80131505);
     public const int UIA_E_INVALIDOPERATION = unchecked((int)0x80131509);
     public const int E_UNEXPECTED = unchecked((int)0x8000FFFF);
+    public const int E_NOTIMPL = unchecked((int)0x80004001);
     public const int RPC_E_DISCONNECTED = unchecked((int)0x80010108);
     public const int RPC_S_SERVER_UNAVAILABLE = unchecked((int)0x800706BA);
     public const int CO_E_OBJNOTCONNECTED = unchecked((int)0x800401FD);
@@ -86,6 +87,14 @@ internal static class Uia
         {
             throw Translate(what, e);
         }
+        catch (Exception e) when (e is not PlatformException && e.HResult < 0)
+        {
+            // Source-generated COM throws the .NET exception of the HRESULT, not a COMException:
+            // E_INVALIDARG is an ArgumentException, E_NOTIMPL a NotImplementedException,
+            // E_ACCESSDENIED an UnauthorizedAccessException. Every failure of a UIA call is a port
+            // failure that names the call, never an internal error.
+            throw Translate(what, e);
+        }
     }
 
     public static void Call(string what, Action f) => Call(what, () =>
@@ -97,7 +106,7 @@ internal static class Uia
     private static PlatformException Busy(string what, Exception e) =>
         new(PlatformFailure.Busy, $"{what}: UI Automation timed out; the app's UI thread did not answer in time", null, e);
 
-    public static PlatformException Translate(string what, COMException e) => e.HResult switch
+    public static PlatformException Translate(string what, Exception e) => e.HResult switch
     {
         Ids.UIA_E_TIMEOUT => Busy(what, e),
         Ids.UIA_E_ELEMENTNOTAVAILABLE or Ids.E_UNEXPECTED or Ids.RPC_E_DISCONNECTED or Ids.RPC_S_SERVER_UNAVAILABLE or Ids.CO_E_OBJNOTCONNECTED =>
@@ -105,7 +114,8 @@ internal static class Uia
         Ids.UIA_E_ELEMENTNOTENABLED => new PlatformException(PlatformFailure.NotActionable, $"{what}: the element is not enabled", null, e),
         Ids.UIA_E_INVALIDOPERATION => new PlatformException(PlatformFailure.NotActionable, $"{what}: invalid operation (0x{e.HResult:X8})", null, e),
         Ids.UIA_E_NOTSUPPORTED => new PlatformException(PlatformFailure.NoSemanticRoute, $"{what}: not supported (0x{e.HResult:X8})", null, e),
-        _ => new PlatformException(PlatformFailure.Other, $"{what}: UI Automation error 0x{e.HResult:X8}: {e.Message}", null, e),
+        Ids.E_NOTIMPL => new PlatformException(PlatformFailure.NoSemanticRoute, $"{what}: not implemented by the provider (0x{e.HResult:X8})", null, e),
+        _ => new PlatformException(PlatformFailure.Other, $"{what}: UI Automation error 0x{e.HResult:X8} ({e.GetType().Name}): {e.Message}", null, e),
     };
 }
 
