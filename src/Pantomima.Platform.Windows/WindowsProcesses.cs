@@ -159,6 +159,7 @@ public sealed class WindowsProcesses : IProcesses, IPackagedApps
         unchecked((int)0x80070490), // ERROR_NOT_FOUND
         unchecked((int)0x80070057), // E_INVALIDARG: not an AUMID
         unchecked((int)0x80270254), // E_APPLICATION_NOT_REGISTERED
+        unchecked((int)0x80073CF1), // ERROR_PACKAGE_NOT_FOUND (seen on windows-latest for an unknown package)
     ];
 
     private static PlatformException ActivationFailure(string aumid, int hr) =>
