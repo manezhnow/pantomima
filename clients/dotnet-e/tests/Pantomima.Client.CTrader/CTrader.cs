@@ -112,6 +112,18 @@ public static class Tree
 
     public static IEnumerable<Node> ById(Node root, string testId) => All(root).Where(n => n.TestId == testId);
 
+    /// On screen: cTrader keeps hidden copies of charts and tabs in the raw view (offscreen, empty bounds).
+    public static bool Visible(Node n) => n.Offscreen != true && n.Bounds is { IsEmpty: false };
+
+    /// The one visible node with this id; fails with how many there were.
+    public static Node VisibleById(Node root, string testId)
+    {
+        var all = ById(root, testId).ToList();
+        var shown = all.Where(Visible).ToList();
+        if (shown.Count != 1) Assert.Fail($"{testId}: {shown.Count} visible of {all.Count} in the tree");
+        return shown[0];
+    }
+
     /// Name, else value, of the first node with this id.
     public static string? Text(Node root, string testId) =>
         ById(root, testId).Select(n => n.Name ?? n.Value).FirstOrDefault(t => t is not null);

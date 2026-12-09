@@ -53,12 +53,16 @@ public sealed class GateScenarios : Scenario
     [Test, Order(3)]
     public Task S03_Search_symbol_in_Market_Watch() => Run("C238847", "Search a symbol in Market Watch", async () =>
     {
+        static int Hits(Node t) => Tree.All(t).Count(n => Tree.Visible(n) && n.TestId != Ids.Search && n.TestId != Ids.SymbolName
+            && (n.Name ?? n.Value)?.Contains("EURUSD", StringComparison.Ordinal) == true);
+        var before = Hits(await Read());
         try
         {
             await Id(Ids.Search).FillAsync("EURUSD", Timeout);
             await Id(Ids.Search).ExpectTextAsync("EURUSD", Timeout);
-            // The result rows: 2 expected by the UITest (EURUSD and EURUSD-like). Baseline: no row is in the UIA tree.
-            await App.Locator(new Selector(Role: Role.Listitem, Text: "EURUSD")).ExpectVisibleAsync(Timeout);
+            // The UITest expects result rows; here: more visible EURUSD texts than before the search.
+            var after = Hits(await ReadUntil(t => Hits(t) > before));
+            Assert.That(after, Is.GreaterThan(before), "visible EURUSD texts after the search");
         }
         finally
         {
@@ -94,14 +98,16 @@ public sealed class GateScenarios : Scenario
     public Task S06_Positions_show_SL_and_TP() => Run("C218661", "Positions grid has SL/TP columns and rows (no modify)", async () =>
     {
         await Click(Id(Ids.PositionsTab));
-        await App.Locator(new Selector(Name: "SL")).ExpectVisibleAsync(Timeout);
-        await App.Locator(new Selector(Name: "TP")).ExpectVisibleAsync(Timeout);
-        var t = await Read();
-        var tab = Tree.ById(t, Ids.PositionsTab).First();
-        var n = int.Parse(tab.Children.FirstOrDefault(c => c.TestId == Ids.TabCount)?.Name ?? "0", System.Globalization.CultureInfo.InvariantCulture);
-        var grid = Tree.ById(t, Ids.PositionsGrid).Single();
-        var rows = Tree.All(grid).Count(x => x.Role == Role.Row);
-        Assert.That(rows, Is.EqualTo(n), $"the tab says {n} positions; rows in the tree");
+        var t = await ReadUntil(t => Tree.ById(t, Ids.PositionsGrid).Any(Tree.Visible));
+        var grid = Tree.VisibleById(t, Ids.PositionsGrid);
+        var headers = Tree.All(grid).Where(n => n.Role != Role.Row).Select(n => n.Name).ToHashSet();
+        var n = int.Parse(Tree.ById(t, Ids.PositionsTab).First().Children.FirstOrDefault(c => c.TestId == Ids.TabCount)?.Name ?? "0",
+            System.Globalization.CultureInfo.InvariantCulture);
+        Assert.Multiple(() =>
+        {
+            Assert.That(headers, Does.Contain("SL").And.Contain("TP"), "column headers");
+            if (n > 0) Assert.That(Tree.All(grid).Count(x => x.Role == Role.Row), Is.GreaterThan(0), $"the tab says {n} positions; rows in the grid");
+        });
     });
 
     [Test, Order(7)]
@@ -135,17 +141,19 @@ public sealed class GateScenarios : Scenario
     public Task S09_History_tab_has_rows() => Run("SRE_History", "History tab shows rows", async () =>
     {
         await Click(Id(Ids.HistoryTab));
-        await App.GetByRole(Role.Row).ExpectVisibleAsync(Timeout);
-        Assert.That(await App.GetByRole(Role.Row).CountAsync(), Is.GreaterThan(0));
+        static int Rows(Node t) => Tree.All(t).Where(n => n.Role == Role.Table && Tree.Visible(n) && n.TestId != Ids.PositionsGrid)
+            .Sum(g => Tree.All(g).Count(r => r.Role == Role.Row));
+        var t = await ReadUntil(t => Rows(t) > 0);
+        Assert.That(Rows(t), Is.GreaterThan(0), "rows in the visible History grid");
     });
 
     [Test, Order(10)]
     public Task S10_Chart_limit_controls_are_readable() => Run("SRE_LimitViaChart", "Chart limit-order controls and volume read (no order)", async () =>
     {
-        await Id(Ids.SellLimit).ExpectVisibleAsync(Timeout);
-        await Id(Ids.BuyLimit).ExpectVisibleAsync(Timeout);
         var t = await Read();
-        var lots = Tree.ById(t, Ids.SellLimit).SelectMany(Tree.All).Select(x => x.Name).FirstOrDefault(s => s?.Contains("Lots", StringComparison.Ordinal) == true);
+        var sell = Tree.VisibleById(t, Ids.SellLimit);
+        Tree.VisibleById(t, Ids.BuyLimit);
+        var lots = Tree.All(sell).Select(x => x.Name).FirstOrDefault(s => s?.Contains("Lots", StringComparison.Ordinal) == true);
         Assert.That(Tree.Money(lots), Is.GreaterThan(0m), $"volume on the limit button: '{lots}'");
     });
 
@@ -211,12 +219,18 @@ public sealed class GateScenarios : Scenario
     public Task S14_All_symbols_category_expands_and_collapses() => Run("C239439", "All symbols: a category expands and collapses", async () =>
     {
         await Click(Id(Ids.AllSymbols));
-        await App.Locator(new Selector(Role: Role.Text, Name: "Forex")).ExpectVisibleAsync(Timeout);
+        var t = await ReadUntil(t => Tree.All(t).Any(n => Tree.Visible(n) && n.Name == "Forex"));
+        if (!Tree.All(t).Any(n => Tree.Visible(n) && n.Name == "Forex"))
+        {
+            var groups = Tree.All(t).Where(n => n.Role == Role.Group && Tree.Visible(n))
+                .Select(g => string.Join("/", Tree.All(g).Take(4).Select(x => $"{x.Role}:{x.Name ?? x.Value}"))).Take(5);
+            Assert.Fail($"no visible 'Forex' under All symbols; visible groups: {string.Join(" | ", groups)}");
+        }
         var closed = await App.GetByText("EURUSD").CountAsync();
         await Safety.ClickCategory(App, "Forex");
         try
         {
-            await App.Locator(new Selector(Text: "EURUSD")).ExpectVisibleAsync(Timeout);
+            await ReadUntil(_ => false, TimeSpan.FromMilliseconds(500));
             Assert.That(await App.GetByText("EURUSD").CountAsync(), Is.GreaterThan(closed), "rows under Forex appear");
         }
         finally

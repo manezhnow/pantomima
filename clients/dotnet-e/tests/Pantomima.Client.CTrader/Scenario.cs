@@ -56,6 +56,19 @@ public abstract class Scenario
 
     protected static async Task<Node> Read() => (await App.SnapshotAsync()).Tree;
 
+    /// Reads the tree until <paramref name="ok"/> holds or the timeout passes, and returns the last tree. The engine
+    /// has no wait for "a visible match among hidden copies" or "more than N", so this one wait lives in the suite.
+    protected static async Task<Node> ReadUntil(Func<Node, bool> ok, TimeSpan? timeout = null)
+    {
+        var end = DateTime.UtcNow + (timeout ?? Timeout);
+        while (true)
+        {
+            var t = await Read();
+            if (ok(t) || DateTime.UtcNow >= end) return t;
+            await Task.Delay(100);
+        }
+    }
+
     /// Mean luminance of the window, 0..255: the theme has no text in the tree, so the theme scenario compares pixels.
     protected static async Task<double> Luminance()
     {
