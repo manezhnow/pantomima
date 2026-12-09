@@ -170,25 +170,32 @@ public sealed class GateScenarios : Scenario
     [Test, Order(11)]
     public Task S11_Change_chart_period_and_restore() => Run("C219419", "Change chart period, then restore it", async () =>
     {
+        // Every chart has its own period button; the chart is picked by its symbol (within + has, rule 15).
         var t = await Read();
-        var letter = Tree.Text(t, Ids.TimeframeLetter);
-        var number = Tree.Text(t, Ids.TimeframeNumber);
+        var symbol = Tree.All(t).Where(c => c.Name == Ids.ChartContainer && Tree.Visible(c)).SelectMany(c => Tree.ById(c, Ids.SymbolName)).Select(n => n.Name).FirstOrDefault(n => !string.IsNullOrEmpty(n));
+        Assert.That(symbol, Is.Not.Null, "a chart symbol");
+        var chart = App.GetByName(Ids.ChartContainer).Has(new Selector(TestId: Ids.SymbolName, Name: symbol));
+        var button = chart.GetByTestId(Ids.Timeframe);
+        string? Frame(Node tree, string id) => Tree.All(tree)
+            .Where(n => n.Name == Ids.ChartContainer && Tree.Visible(n) && Tree.All(n).Any(c => c.TestId == Ids.SymbolName && c.Name == symbol))
+            .Select(c => Tree.Text(c, id)).FirstOrDefault(x => x is not null);
+        var letter = Frame(t, Ids.TimeframeLetter);
+        var number = Frame(t, Ids.TimeframeNumber);
+        Assert.That(letter, Is.Not.Null, $"period of the {symbol} chart");
         var (toLetter, toNumber) = letter == "h" && number == "1" ? ("m", "15") : ("h", "1");
         try
         {
-            await Click(Id(Ids.Timeframe));
+            await Click(button);
             await Click(Id(Ids.TimeframeOption, Option(toLetter, toNumber)));
-            await Id(Ids.TimeframeLetter).ExpectTextAsync(toLetter, Timeout);
-            await Id(Ids.TimeframeNumber).ExpectTextAsync(toNumber, Timeout);
+            var after = await ReadUntil(x => Frame(x, Ids.TimeframeLetter) == toLetter && Frame(x, Ids.TimeframeNumber) == toNumber);
+            Assert.That($"{Frame(after, Ids.TimeframeLetter)}{Frame(after, Ids.TimeframeNumber)}", Is.EqualTo($"{toLetter}{toNumber}"), $"period of the {symbol} chart");
         }
         finally
         {
-            if (letter is not null && number is not null)
-            {
-                await Click(Id(Ids.Timeframe));
-                await Click(Id(Ids.TimeframeOption, Option(letter, number)));
-                await Id(Ids.TimeframeLetter).ExpectTextAsync(letter, Timeout);
-            }
+            await Click(button);
+            await Click(Id(Ids.TimeframeOption, Option(letter!, number!)));
+            var back = await ReadUntil(x => Frame(x, Ids.TimeframeLetter) == letter && Frame(x, Ids.TimeframeNumber) == number);
+            Assert.That($"{Frame(back, Ids.TimeframeLetter)}{Frame(back, Ids.TimeframeNumber)}", Is.EqualTo($"{letter}{number}"), "period restored");
         }
 
         static string Option(string l, string n) => $"ChartFrameTextIcon {{ SubType = {l}, Duration = {n} }}";

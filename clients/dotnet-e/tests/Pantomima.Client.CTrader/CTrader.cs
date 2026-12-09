@@ -194,6 +194,7 @@ public static class Ids
     public const string TimeframeLetter = "LetterChartFrame_AId";
     public const string TimeframeNumber = "NumericChartFrame_AId";
     public const string SymbolName = "SymbolSelectorControlTextBlock_AId";
+    public const string ChartContainer = "cTrader.ViewModels.Charts.Detached.Container.ChartContainerViewModel";
     public const string SwitchTheme = "SwitchThemeButton_AId";
     public const string Hamburger = "HamburgerMenuButton_AId";
     /// 5.12: the left sidebar holds Market Watch and the theme button; Name is "Collapse sidebar" when it is open.
