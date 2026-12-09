@@ -23,6 +23,10 @@ public interface IPlatform
     /// not the adapter, decides on a pointer fallback.
     Delivered Invoke(NodeId n, SemanticOp op, Budget b);
 
+    /// Reads what a node's fields do not hold: the selected option of a combobox or list, the text of
+    /// a document. Empty when the element has none of it; never waits for it to appear.
+    Observed Probe(NodeId n, ProbeQuery q, Budget b);
+
     /// Drops caches and native handles of reads older than `olderThan`; the engine decides when.
     void Release(Epoch olderThan);
 
@@ -123,4 +127,21 @@ public enum HitKind
 public sealed record Hit(HitKind Kind, string? What = null)
 {
     public bool OnTarget => Kind is HitKind.Target or HitKind.Inside;
+}
+
+/// What <see cref="IPlatform.Probe"/> reads.
+public enum ProbeQuery
+{
+    /// The names of the selected items (UIA Selection, AXSelectedChildren): a combobox's option.
+    SelectedItems,
+
+    /// The element's text content (UIA TextPattern document range, AXValue of a text area), apart
+    /// from its accessible name.
+    Text,
+}
+
+/// The values a probe read, in the element's order.
+public sealed record Observed(IReadOnlyList<string> Values)
+{
+    public static Observed None { get; } = new([]);
 }

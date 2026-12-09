@@ -21,6 +21,8 @@ internal static class Ids
     public const int IsSelectionItemPatternAvailable = 30036;
     public const int IsTogglePatternAvailable = 30041;
     public const int IsValuePatternAvailable = 30043;
+    public const int IsSelectionPatternAvailable = 30037;
+    public const int IsTextPatternAvailable = 30040;
     public const int ValueValue = 30045;
     public const int ValueIsReadOnly = 30046;
     public const int GridRowCount = 30062;
@@ -32,7 +34,9 @@ internal static class Ids
     public const int ToggleState = 30086;
 
     public const int InvokePattern = 10000;
+    public const int SelectionPattern = 10001;
     public const int ValuePattern = 10002;
+    public const int TextPattern = 10014;
     public const int ExpandCollapsePattern = 10005;
     public const int SelectionItemPattern = 10010;
     public const int TogglePattern = 10015;

@@ -166,6 +166,17 @@ public sealed class FakePlatform(FakeClock clock) : IPlatform, IProcesses
 
     public void Release(Epoch olderThan) => Releases.Add(olderThan);
 
+    /// What Probe reads; none by default.
+    public Func<FakeElement, ProbeQuery, Observed> OnProbe { get; set; } = (_, _) => Observed.None;
+
+    public List<ProbeQuery> Probes { get; } = [];
+
+    public Observed Probe(NodeId n, ProbeQuery q, Budget b)
+    {
+        Probes.Add(q);
+        return OnProbe(((FakeId)n).Element, q);
+    }
+
     public ForegroundInfo Foreground() => new(Pid, "Main", 10, 20);
     private static RawNode ToRaw(FakeElement e, ReadSpec spec, bool children = true)
     {
