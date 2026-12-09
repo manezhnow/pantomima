@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Ring 3, inbound: the wire contract (ADR 0001-E). Params of every method, the method registry and
+       PROTOCOL_VERSION. Results and errors are the model's vocabulary. The C# client references this
+       assembly instead of declaring wire types (rule 8). Depends on model only. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Pantomima.Model/Pantomima.Model.csproj" />
+  </ItemGroup>
+</Project>

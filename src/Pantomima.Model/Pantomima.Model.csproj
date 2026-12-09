@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Ring "model": wire types. May depend on the serialization library only (System.Text.Json). -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <PantomimaPureRing>true</PantomimaPureRing>
+  </PropertyGroup>
+</Project>

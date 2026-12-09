@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Test-only: the in-memory scene platform, the fake clock, driver sessions (in process and over a
+       real driver's stdio) and the platform contract suite. Never referenced by src/ (rule 1). -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>false</IsTestProject>
+    <NoWarn>$(NoWarn);CA1707;CA1515;CA1861;CA2201;CA1063;CA1816;CA1001</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Using Include="NUnit.Framework" />
+    <PackageReference Include="NUnit" Version="4.3.2" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Pantomima.Model/Pantomima.Model.csproj" />
+    <ProjectReference Include="../../src/Pantomima.Ports/Pantomima.Ports.csproj" />
+    <ProjectReference Include="../../src/Pantomima.Engine/Pantomima.Engine.csproj" />
+    <ProjectReference Include="../../src/Pantomima.Protocol/Pantomima.Protocol.csproj" />
+    <ProjectReference Include="../../src/Pantomima.Rpc/Pantomima.Rpc.csproj" />
+  </ItemGroup>
+</Project>

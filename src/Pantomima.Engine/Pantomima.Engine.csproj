@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Ring "engine": pure decisions plus the shell that owns waiting. Depends on model and ports. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <PantomimaPureRing>true</PantomimaPureRing>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Pantomima.Model/Pantomima.Model.csproj" />
+    <ProjectReference Include="../Pantomima.Ports/Pantomima.Ports.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Pantomima.Engine.Tests" />
+  </ItemGroup>
+</Project>

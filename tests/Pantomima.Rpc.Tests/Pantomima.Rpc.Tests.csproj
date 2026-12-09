@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Every ring in one process over the wire protocol: the registry, JSON-RPC errors and the platform
+       contract on the in-memory scene. No OS, no real time. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <NoWarn>$(NoWarn);CA1707;CA1515;CA1861;CA2201;CA1001</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Using Include="NUnit.Framework" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="NUnit" Version="4.3.2" />
+    <PackageReference Include="NUnit3TestAdapter" Version="5.0.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Pantomima.Model/Pantomima.Model.csproj" />
+    <ProjectReference Include="../../src/Pantomima.Ports/Pantomima.Ports.csproj" />
+    <ProjectReference Include="../../src/Pantomima.Engine/Pantomima.Engine.csproj" />
+    <ProjectReference Include="../../src/Pantomima.Protocol/Pantomima.Protocol.csproj" />
+    <ProjectReference Include="../../src/Pantomima.Rpc/Pantomima.Rpc.csproj" />
+    <ProjectReference Include="../Pantomima.Testkit/Pantomima.Testkit.csproj" />
+  </ItemGroup>
+</Project>
