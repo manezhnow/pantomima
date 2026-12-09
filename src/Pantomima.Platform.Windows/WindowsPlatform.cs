@@ -16,7 +16,7 @@ namespace Pantomima.Platform.Windows;
 /// Raw view, not control view: some WPF UIs (cTrader's Algo view) show their content only there
 /// (fact win.uia.raw-view-only-content). Visibility therefore comes from bounds, not IsOffscreen
 /// (<see cref="Visibility"/>).
-public sealed class WindowsPlatform : IPlatform, ICapture
+public sealed class WindowsPlatform : IPlatform, ICapture, IItemLookup
 {
     private readonly IUIAutomation _uia;
     private readonly IUIAutomation2? _uia2;
@@ -29,6 +29,8 @@ public sealed class WindowsPlatform : IPlatform, ICapture
     private readonly WindowsProcesses _processes;
     private IUIAutomationCacheRequest? _clickProbe;
     private IUIAutomationCacheRequest? _fillProbe;
+    private IUIAutomationCacheRequest? _itemProbe;
+    private IUIAutomationCacheRequest? _countProbe;
 
     public WindowsPlatform(WindowsProcesses processes) : this(processes, autoSetFocus: false)
     {
@@ -69,6 +71,8 @@ public sealed class WindowsPlatform : IPlatform, ICapture
 
     public ICapture? Capture => this;
 
+    public IItemLookup? Items => this;
+
     // --- reading ---------------------------------------------------------------------------------
 
     /// UIA's connection and transaction timeouts follow the caller's remaining deadline.
@@ -91,7 +95,7 @@ public sealed class WindowsPlatform : IPlatform, ICapture
         r = _uia.CreateCacheRequest();
         foreach (var property in Properties(fields, spec.ContentUnread)) r.AddProperty(property);
         r.SetTreeScope(scope);
-        r.SetTreeFilter(spec.Filter is { } f && scope != TreeScope.Element ? Filter(f, spec.ContentUnread) : _rawView);
+        r.SetTreeFilter(spec.Filter is { } f && scope != TreeScope.Element ? Filter(f, spec.ContentUnread, spec.Has(ReadField.ItemContainer)) : _rawView);
         _requests[key] = r;
         return r;
     }
@@ -112,6 +116,7 @@ public sealed class WindowsPlatform : IPlatform, ICapture
         if ((fields & ReadField.Focused) != 0) p.Add(Ids.HasKeyboardFocus);
         if ((fields & ReadField.Selected) != 0) p.Add(Ids.SelectionItemIsSelected);
         if ((fields & ReadField.Expanded) != 0) p.Add(Ids.ExpandCollapseState);
+        if ((fields & ReadField.ItemContainer) != 0) p.Add(Ids.IsItemContainerPatternAvailable);
         return p;
     }
 
@@ -119,7 +124,7 @@ public sealed class WindowsPlatform : IPlatform, ICapture
     /// rules). The title bar and the slider stay in the filtered tree so their parts still nest under
     /// them and are left out (facts win.uia.titlebar-chrome, win.wpf.slider-parts); with contentUnread
     /// the rows stay so an off-screen row's cells still nest under it and are left unread.
-    private IUIAutomationCondition Filter(Selector selector, bool keepRows)
+    private IUIAutomationCondition Filter(Selector selector, bool keepRows, bool keepContainers)
     {
         IUIAutomationCondition? match = null;
         void And(IUIAutomationCondition c) => match = match is null ? c : _uia.CreateAndCondition(match, c);
@@ -129,7 +134,10 @@ public sealed class WindowsPlatform : IPlatform, ICapture
         if (match is null) return _rawView;
         var structure = new List<int> { UiaRoles.TitleBar, UiaRoles.Slider };
         if (keepRows) structure.AddRange(UiaRoles.Rows);
-        return _uia.CreateAndCondition(_rawView, _uia.CreateOrCondition(match, AnyControlType(structure)));
+        var keep = _uia.CreateOrCondition(match, AnyControlType(structure));
+        // The engine looks for virtualized items in the containers of the read (IItemLookup).
+        if (keepContainers) keep = _uia.CreateOrCondition(keep, BoolCondition(Ids.IsItemContainerPatternAvailable, true));
+        return _uia.CreateAndCondition(_rawView, keep);
     }
 
     private IUIAutomationCondition AnyControlType(IReadOnlyList<int> types)
@@ -144,6 +152,19 @@ public sealed class WindowsPlatform : IPlatform, ICapture
     }
 
     private IUIAutomationCondition IntCondition(int property, int value)
+    {
+        var v = ComVariant.Create(value);
+        try
+        {
+            return _uia.CreatePropertyCondition(property, v);
+        }
+        finally
+        {
+            v.Dispose();
+        }
+    }
+
+    private IUIAutomationCondition BoolCondition(int property, bool value)
     {
         var v = ComVariant.Create(value);
         try
@@ -221,6 +242,7 @@ public sealed class WindowsPlatform : IPlatform, ICapture
         if (spec.Has(ReadField.Focused)) n.Focused = Cached<bool>(e, Ids.HasKeyboardFocus);
 
         if (spec.Has(ReadField.Selected)) n.Selected = Cached<bool>(e, Ids.SelectionItemIsSelected);
+        if (spec.Has(ReadField.ItemContainer)) n.ItemContainer = Cached<bool>(e, Ids.IsItemContainerPatternAvailable);
         if (spec.Has(ReadField.Expanded)) n.Expanded = Cached<int>(e, Ids.ExpandCollapseState) switch { 0 => false, 1 or 2 => true, _ => null };
         var rect = spec.Has(ReadField.Bounds) || spec.Has(ReadField.Offscreen) || spec.ContentUnread ? CachedRect(e) : null;
         if (spec.Has(ReadField.Bounds) && rect is { } r) n.Bounds = new Bounds(r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top);
@@ -331,8 +353,16 @@ public sealed class WindowsPlatform : IPlatform, ICapture
 
         if (Has(Ids.IsInvokePatternAvailable))
         {
-            Uia.Call("Invoke", () => Pattern<IUIAutomationInvokePattern>(e, Ids.InvokePattern).Invoke());
-            return Delivered.Unprovable(Route.Invoke);
+            try
+            {
+                Uia.Call("Invoke", () => Pattern<IUIAutomationInvokePattern>(e, Ids.InvokePattern).Invoke());
+                return Delivered.Unprovable(Route.Invoke);
+            }
+            catch (PlatformException x) when (x.Failure == PlatformFailure.NotActionable && Has(Ids.IsSelectionItemPatternAvailable))
+            {
+                // A row of a read-only WPF DataGrid: Invoke means "begin edit" and fails; Select is
+                // its activation (fact win.wpf.virtualized-rows).
+            }
         }
         if (Has(Ids.IsTogglePatternAvailable))
         {
@@ -394,6 +424,55 @@ public sealed class WindowsPlatform : IPlatform, ICapture
         var p = Uia.Call("GetCurrentPatternAs", () => e.GetCurrentPatternAs(patternId, iid));
         if (p == 0) throw new PlatformException(PlatformFailure.NoSemanticRoute, $"pattern {patternId} is not available");
         return Ole32.Wrap<T>(p);
+    }
+
+    // --- virtualized items (fact win.wpf.virtualized-rows) -----------------------------------------
+
+    /// ItemContainer.FindItemByProperty on Name, else AutomationId: one cross-process call that finds
+    /// the item whether it is realized or not, without scrolling.
+    public NodeId? Find(NodeId container, Selector item, Budget b)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        SetTimeouts(b);
+        var id = Node(container);
+        var (property, value) = item.Name is { } name ? (Ids.Name, name)
+            : item.TestId is { } testId ? (Ids.AutomationId, testId)
+            : throw new ArgumentException("an item is found by name or testId", nameof(item));
+        var pattern = Pattern<IUIAutomationItemContainerPattern>(id.Element, Ids.ItemContainerPattern);
+        var v = ComVariant.Create(value);
+        try
+        {
+            var found = Uia.Call("FindItemByProperty", () => pattern.FindItemByProperty(null, property, v));
+            return found is null ? null : new UiaNodeId(id.Pid, found, 0);
+        }
+        finally
+        {
+            v.Dispose();
+        }
+    }
+
+    /// VirtualizedItem.Realize when the item has it, then ScrollItem.ScrollIntoView: into the tree and
+    /// into view. Neither sets focus or activates the window.
+    public void Realize(NodeId item, Budget b)
+    {
+        SetTimeouts(b);
+        var id = Node(item);
+        _itemProbe ??= Probe(Ids.IsVirtualizedItemPatternAvailable, Ids.IsScrollItemPatternAvailable);
+        var e = Uia.Call("BuildUpdatedCache", () => id.Element.BuildUpdatedCache(_itemProbe));
+        if (Cached<bool>(e, Ids.IsVirtualizedItemPatternAvailable) == true)
+            Uia.Call("Realize", () => Pattern<IUIAutomationVirtualizedItemPattern>(e, Ids.VirtualizedItemPattern).Realize());
+        if (Cached<bool>(e, Ids.IsScrollItemPatternAvailable) == true)
+            Uia.Call("ScrollIntoView", () => Pattern<IUIAutomationScrollItemPattern>(e, Ids.ScrollItemPattern).ScrollIntoView());
+    }
+
+    /// Grid.RowCount: the rows of a grid without reading them. Lists do not say.
+    public int? Count(NodeId container, Budget b)
+    {
+        SetTimeouts(b);
+        var id = Node(container);
+        _countProbe ??= Probe(Ids.GridRowCount);
+        var e = Uia.Call("BuildUpdatedCache", () => id.Element.BuildUpdatedCache(_countProbe));
+        return Cached<int>(e, Ids.GridRowCount);
     }
 
     // --- capture and foreground --------------------------------------------------------------

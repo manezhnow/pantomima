@@ -22,7 +22,11 @@ internal static class Ids
     public const int IsValuePatternAvailable = 30043;
     public const int ValueValue = 30045;
     public const int ValueIsReadOnly = 30046;
+    public const int GridRowCount = 30062;
     public const int ExpandCollapseState = 30070;
+    public const int IsItemContainerPatternAvailable = 30108;
+    public const int IsVirtualizedItemPatternAvailable = 30109;
+    public const int IsScrollItemPatternAvailable = 30035;
     public const int SelectionItemIsSelected = 30079;
     public const int ToggleState = 30086;
 
@@ -31,6 +35,9 @@ internal static class Ids
     public const int ExpandCollapsePattern = 10005;
     public const int SelectionItemPattern = 10010;
     public const int TogglePattern = 10015;
+    public const int ScrollItemPattern = 10017;
+    public const int ItemContainerPattern = 10019;
+    public const int VirtualizedItemPattern = 10020;
 
     public const int UIA_E_ELEMENTNOTENABLED = unchecked((int)0x80040200);
     public const int UIA_E_ELEMENTNOTAVAILABLE = unchecked((int)0x80040201);

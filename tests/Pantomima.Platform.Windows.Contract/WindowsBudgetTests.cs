@@ -19,7 +19,6 @@ public sealed class WindowsBudgetTests : PerfBudgets
 
     protected override string BudgetKey => "windowsWpf";
 
-    /// Until the adapter finds rows past the realized ones (fact win.wpf.virtualized-rows), count sees
-    /// the realized rows only; this suite checks time, that fact checks the number.
-    protected override int? ExpectedRowCount => null;
+    /// Every row, not only the realized ones: count goes through the grid's row count (IItemLookup).
+    protected override int? ExpectedRowCount => 10_000;
 }
