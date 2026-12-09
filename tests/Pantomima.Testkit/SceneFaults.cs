@@ -7,7 +7,7 @@ namespace Pantomima.Testkit;
 /// Screen "faults" of the scene (fixtures/scene/scene.json), as far as the fake platform can show it:
 /// the window over the target and the log of the input the window received. The overlay appears 500 ms
 /// after show-overlay, as in the real scene, and covers overlay-target exactly.
-internal sealed class SceneFaults(int pid, IClock clock) : SceneScreen(pid, clock)
+internal sealed class SceneFaults(int pid, IClock clock, SceneOptions options) : SceneScreen(pid, clock)
 {
     private static readonly TimeSpan OverlayDelay = TimeSpan.FromMilliseconds(500);
     private readonly List<string> _log = [];
@@ -54,6 +54,11 @@ internal sealed class SceneFaults(int pid, IClock clock) : SceneScreen(pid, cloc
         if (el.Role != Role.Button) return base.Activate(node, el);
         switch (el.Key)
         {
+            case "hang":
+                // WPF's Invoke posts the click; the handler then blocks the UI thread.
+                HungUntil = Clock.Now + TimeSpan.FromMilliseconds(options.HangMs);
+                Status = $"Hung for {options.HangMs} ms";
+                break;
             case "overlay-target":
                 Status = "Target pressed";
                 break;

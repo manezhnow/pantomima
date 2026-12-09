@@ -370,6 +370,36 @@ public abstract class PlatformContract
         _s.Call("locator.expect", $$$"""{"appId":"{{{app}}}","selector":{"testId":"status"},"condition":"text","expected":"Target pressed","timeoutMs":3000}""");
     }
 
+    // --- rule 21: the call's deadline reaches the platform ----------------------------------------
+
+    /// The hang button blocks the app's UI thread for 5 s. Every call with a 1 s timeout must come
+    /// back as a timeout within 1 s + 500 ms: the adapter set its UIA timeouts from the budget instead
+    /// of waiting on the app (fact win.uia.timeouts).
+    [Test]
+    public void Calls_on_a_hung_app_end_within_their_timeout()
+    {
+        var app = Launch("faults");
+        try
+        {
+            _s.Call("locator.click", $$$"""{"appId":"{{{app}}}","selector":{"testId":"hang"},"via":"semantic","timeoutMs":1000}""");
+        }
+        catch (RpcErrorException e) when (e.Kind == "timeout")
+        {
+            // A provider that runs the click inside Invoke hangs the click itself: that is rule 21 too.
+        }
+        void Within(string method, string paramsJson)
+        {
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            var e = Assert.Throws<RpcErrorException>(() => _s.Call(method, paramsJson), method);
+            watch.Stop();
+            Assert.That(e!.Kind, Is.EqualTo("timeout"), $"{method}: {e.Message}");
+            Assert.That(watch.Elapsed, Is.LessThanOrEqualTo(TimeSpan.FromMilliseconds(1500)), $"{method} took {watch.ElapsedMilliseconds} ms");
+        }
+        Within("locator.expect", $$$"""{"appId":"{{{app}}}","selector":{"testId":"status"},"condition":"text","expected":"never","timeoutMs":1000}""");
+        Within("locator.click", $$$"""{"appId":"{{{app}}}","selector":{"testId":"clear-log"},"via":"semantic","timeoutMs":1000}""");
+        Within("locator.fill", $$$"""{"appId":"{{{app}}}","selector":{"testId":"input-target"},"value":"x","timeoutMs":1000}""");
+    }
+
     [Test]
     public void Launch_of_a_missing_app_is_app_not_found()
     {

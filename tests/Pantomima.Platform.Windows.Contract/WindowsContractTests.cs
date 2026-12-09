@@ -15,6 +15,7 @@ namespace Pantomima.Platform.Windows.Contract;
 [Fact("win.wpf.virtualized-rows")]
 [Fact("win.window.transparent-overlay")]
 [Fact("win.input.dpi")]
+[Fact("win.uia.timeouts")]
 public sealed class WindowsContractTests : PlatformContract
 {
     private string _scene = "";

@@ -22,6 +22,25 @@ internal sealed record SceneEl(string Key, Role Role, string? Name, string? Test
     public List<SceneEl> Children { get; } = [];
 }
 
+/// The scene's launch options (fixtures/scene/README.md) that the fake honours, plus two of its own
+/// for rule 14: `--effect-delay-ms n` applies every effect of the form screen n ms late, and
+/// `--noop-effects` never applies them (the "success without effect" of fact win.uia.invoke-silent-noop).
+internal sealed record SceneOptions(string Screen, int HangMs, int EffectDelayMs, bool NoopEffects)
+{
+    public static SceneOptions Parse(IReadOnlyList<string> args)
+    {
+        string? Value(string name)
+        {
+            for (var i = 0; i < args.Count - 1; i++)
+                if (args[i] == name) return args[i + 1];
+            return null;
+        }
+        int Int(string name, int fallback) =>
+            Value(name) is { } v ? int.Parse(v, System.Globalization.CultureInfo.InvariantCulture) : fallback;
+        return new SceneOptions(Value("--screen") ?? "form", Int("--hang-ms", 5000), Int("--effect-delay-ms", 0), args.Contains("--noop-effects"));
+    }
+}
+
 /// One simulated copy of a screen of the scene (fixtures/scene/scene.json). The window shows 100 ms
 /// after launch, as in the real scene. Time comes from the clock the engine uses, so a fake clock
 /// makes it deterministic.
@@ -36,6 +55,11 @@ internal abstract class SceneScreen(int pid, IClock clock)
     protected TimeSpan Age => Clock.Now - _born;
 
     public bool HasWindow => Age >= TimeSpan.FromMilliseconds(100);
+
+    /// Until when the app's UI thread is blocked (the hang button): accessibility calls get no answer.
+    public TimeSpan HungUntil { get; protected set; }
+
+    public bool Hung => Clock.Now < HungUntil;
 
     public abstract string Title { get; }
 
@@ -121,16 +145,13 @@ internal abstract class SceneScreen(int pid, IClock clock)
     /// Builds the screen named by `--screen` (default form).
     public static SceneScreen Open(int pid, IClock clock, IReadOnlyList<string> args)
     {
-        var at = -1;
-        for (var i = 0; i < args.Count - 1; i++)
-            if (args[i] == "--screen") at = i + 1;
-        var screen = at < 0 ? "form" : args[at];
-        return screen switch
+        var o = SceneOptions.Parse(args);
+        return o.Screen switch
         {
-            "form" => new SceneForm(pid, clock),
+            "form" => new SceneForm(pid, clock, o),
             "rows" => new SceneRows(pid, clock),
-            "faults" => new SceneFaults(pid, clock),
-            _ => throw new PlatformException(PlatformFailure.Other, $"the scene has no screen {screen}"),
+            "faults" => new SceneFaults(pid, clock, o),
+            _ => throw new PlatformException(PlatformFailure.Other, $"the scene has no screen {o.Screen}"),
         };
     }
 }
