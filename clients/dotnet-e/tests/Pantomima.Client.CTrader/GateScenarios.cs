@@ -260,17 +260,20 @@ public sealed class GateScenarios : Scenario
         // 5.12: "show/hide menu" collapses the left sidebar to its icons; the toggle's UIA Name says which. expect text
         // reads "" on this button (the Name is not its text), so the Name is read from the tree.
         static string? Toggle(Node t) => Tree.Text(t, Ids.SidebarToggle);
-        Assert.That(Toggle(await Read()), Is.EqualTo(Ids.SidebarOpen));
+        // Opening Algo collapses the sidebar, so the start state varies: Ctrl+Q must flip it, and flip it back.
+        var start = Toggle(await Read());
+        Assert.That(start, Is.EqualTo(Ids.SidebarOpen).Or.EqualTo(Ids.SidebarClosed), "sidebar toggle readable");
+        var flipped = start == Ids.SidebarOpen ? Ids.SidebarClosed : Ids.SidebarOpen;
         await Keys.PressOn(Id(Ids.PositionsTab), "Control+Q");
         try
         {
-            Assert.That(Toggle(await ReadUntil(t => Toggle(t) == Ids.SidebarClosed)), Is.EqualTo(Ids.SidebarClosed), "Ctrl+Q collapsed the sidebar");
+            Assert.That(Toggle(await ReadUntil(t => Toggle(t) == flipped)), Is.EqualTo(flipped), "Ctrl+Q flipped the sidebar");
         }
         finally
         {
-            if (Toggle(await Read()) == Ids.SidebarClosed)
+            if (Toggle(await Read()) == flipped)
                 await Keys.Press(App, "Control+Q");
         }
-        Assert.That(Toggle(await ReadUntil(t => Toggle(t) == Ids.SidebarOpen)), Is.EqualTo(Ids.SidebarOpen), "Ctrl+Q expanded it again");
+        Assert.That(Toggle(await ReadUntil(t => Toggle(t) == start)), Is.EqualTo(start), "Ctrl+Q flipped it back");
     });
 }
