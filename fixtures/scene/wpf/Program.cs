@@ -31,7 +31,7 @@ public static class Program
 }
 
 /// Command line of every scene implementation; scene.json documents it under app.launch.
-public sealed record SceneOptions(string Screen, int HangMs, int SlowMs, int OverlayDelayMs, string Layout)
+public sealed record SceneOptions(string Screen, int HangMs, int SlowMs, int OverlayDelayMs, string Layout, int KeyDelayMs = 0)
 {
     public static readonly string[] Screens = ["form", "rows", "faults", "effects"];
 
@@ -49,6 +49,7 @@ public sealed record SceneOptions(string Screen, int HangMs, int SlowMs, int Ove
                 "--slow-ms" => o with { SlowMs = Ms() },
                 "--overlay-delay-ms" => o with { OverlayDelayMs = Ms() },
                 "--layout" => o with { Layout = Next() },
+                "--key-delay-ms" => o with { KeyDelayMs = Ms() },
                 _ => throw new ArgumentException($"unknown argument {args[i]}"),
             };
         }

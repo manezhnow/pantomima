@@ -54,33 +54,29 @@ public sealed class KeyboardLayoutTests
         return null;
     }
 
+    /// An app whose UI thread is busy on key-downs (GC, JIT on the first Unicode character, a slow
+    /// handler) still gets the text as typed: characters that the layout lacks go as VK_PACKET, and
+    /// the next one is not sent before the app has taken the previous one (fact win.input.packet-order).
     [Test]
-    public void Probe_latin_on_russian_fresh_launches()
+    [Fact("win.input.packet-order")]
+    public void Text_arrives_as_typed_when_the_app_is_slow_to_take_keys()
     {
-        TestContext.Out.WriteLine("PROBE ctfmon before: " + System.Diagnostics.Process.GetProcessesByName("ctfmon").Length);
         var scene = JsonSerializer.Serialize(E2E.Scene);
-        var bad = 0;
-        const int runs = 25;
-        for (var i = 0; i < runs; i++)
+        var app = _s.Call("app.launch", $$$"""{"path":{{{scene}}},"args":["--screen","faults","--layout","ru","--key-delay-ms","40"]}""")
+            .GetProperty("appId").GetString()!;
+        Call("locator.click", app, """ "selector":{"testId":"switch-layout"} """);
+        Call("locator.expect", app, """ "selector":{"testId":"status"},"condition":"text","expected":"Layout: 00000419" """);
+        Call("locator.click", app, """ "selector":{"testId":"clear-log"} """);
+
+        const string text = "мир! abc xyz";
+        Call("locator.type", app, $$$""" "selector":{"testId":"input-target"},"text":{{{JsonSerializer.Serialize(text)}}} """);
+        var got = Value(app, "input-target");
+        for (var waited = 0; got != text && waited < 3000; waited += 100)
         {
-            var app = _s.Call("app.launch", $$$"""{"path":{{{scene}}},"args":["--screen","faults","--layout","ru"]}""")
-                .GetProperty("appId").GetString()!;
-            Call("locator.click", app, """ "selector":{"testId":"switch-layout"} """);
-            Call("locator.expect", app, """ "selector":{"testId":"status"},"condition":"text","expected":"Layout: 00000419" """);
-            Call("locator.click", app, """ "selector":{"testId":"clear-log"} """);
-            const string text = "привет, мир! abc";
-            Call("locator.type", app, $$$""" "selector":{"testId":"input-target"},"text":{{{JsonSerializer.Serialize(text)}}} """);
-            Thread.Sleep(500);
-            var got = Value(app, "input-target");
-            if (got != text)
-            {
-                bad++;
-                TestContext.Out.WriteLine($"PROBE run {i}: got '{got}'\n" + Value(app, "input-log"));
-            }
-            _s.Call("app.close", $$$"""{"appId":"{{{app}}}"}""");
+            Thread.Sleep(100); // pacing: the scene takes 40 ms per key-down
+            got = Value(app, "input-target");
         }
-        TestContext.Out.WriteLine($"PROBE bad runs: {bad} of {runs}; ctfmon after: " + System.Diagnostics.Process.GetProcessesByName("ctfmon").Length);
-        Assert.That(bad, Is.Zero);
+        Assert.That(got, Is.EqualTo(text), () => "input log:\n" + Value(app, "input-log"));
     }
 
     // Russian: Cyrillic through the layout's own keys, Latin as Unicode. French (AZERTY): digits need

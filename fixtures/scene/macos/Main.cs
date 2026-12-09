@@ -29,7 +29,7 @@ return 0;
 namespace PantomimaSceneMac
 {
     /// Command line of every scene implementation; scene.json documents it under app.launch.
-    public sealed record SceneOptions(string Screen, int HangMs, int SlowMs, int OverlayDelayMs, string Layout)
+    public sealed record SceneOptions(string Screen, int HangMs, int SlowMs, int OverlayDelayMs, string Layout, int KeyDelayMs = 0)
     {
         public static readonly string[] Screens = ["form", "rows", "faults"];
 
@@ -47,6 +47,7 @@ namespace PantomimaSceneMac
                     "--slow-ms" => o with { SlowMs = Ms() },
                     "--overlay-delay-ms" => o with { OverlayDelayMs = Ms() },
                     "--layout" => o with { Layout = Next() },
+                    "--key-delay-ms" => o with { KeyDelayMs = Ms() },
                     // Added by macOS when an app is started from Finder or open(1).
                     var a when a.StartsWith("-psn_", StringComparison.Ordinal) => o,
                     _ => throw new ArgumentException($"unknown argument {args[i]}"),
@@ -269,6 +270,7 @@ namespace PantomimaSceneMac
             {
                 case NSEventType.KeyDown:
                     Log($"key-down kc:0x{e.KeyCode:X2}{Mods(e)}");
+                    if (_options.KeyDelayMs > 0) Thread.Sleep(_options.KeyDelayMs); // a busy UI thread
                     var text = e.Characters ?? "";
                     // AppKit puts function keys (arrows, F1) in the private use area; they are not text.
                     if (text.Length > 0 && !text.Any(c => char.IsControl(c) || (c >= '' && c <= ''))) Log("text " + Escape(text));

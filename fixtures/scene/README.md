@@ -26,6 +26,7 @@ PantomimaSceneWpf.exe --screen faults --hang-ms 3000
 | `--hang-ms <n>` | 5000 | На сколько кнопка `hang` блокирует UI-поток. |
 | `--slow-ms <n>` | 1000 | Сколько длится каждое чтение доступности кнопки `slow`. |
 | `--overlay-delay-ms <n>` | 500 | Через сколько после `show-overlay` появляется окно поверх цели. |
+| `--key-delay-ms <n>` | 0 | На сколько экран `faults` блокирует UI-поток на каждом нажатии клавиши, как занятое приложение (GC, JIT, медленный обработчик). |
 | `--layout <id>` | `ru` | Какую раскладку включает `switch-layout`: `ru`, `us`, `fr`, `de`, либо KLID на Windows (`00000419`) или id источника ввода на macOS (`com.apple.keylayout.Russian`). |
 
 Сборка: `dotnet build fixtures/scene/wpf -c Release` (собирается на любой ОС, запускается на Windows),

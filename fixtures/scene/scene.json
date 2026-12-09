@@ -7,6 +7,7 @@
       "hangMs": "--hang-ms <n>, default 5000: how long the hang button blocks the UI thread.",
       "slowMs": "--slow-ms <n>, default 1000: how long every accessibility read of the slow button takes.",
       "overlayDelayMs": "--overlay-delay-ms <n>, default 500: how long after show-overlay the overlay window appears.",
+      "keyDelayMs": "--key-delay-ms <n>, default 0: how long the faults screen blocks its UI thread on every key-down, as a busy app (GC, JIT, a slow handler) would.",
       "layout": "--layout <id>, default ru: the keyboard layout switch-layout activates. Windows takes a KLID (00000419) or one of ru, us, fr, de; macOS takes an input source id (com.apple.keylayout.Russian) or one of the same short names."
     },
     "windowTitlePrefix": "Pantomima Scene"

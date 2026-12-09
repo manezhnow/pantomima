@@ -67,7 +67,11 @@ public sealed partial class FaultsWindow : Window
         foreach (UIElement e in new UIElement[] { hang, slow, target, showOverlay, switchLayout, input, _log, clear, _status }) panel.Children.Add(e);
 
         // Every input event the window receives, handled or not, before any control sees it.
-        AddHandler(PreviewKeyDownEvent, new KeyEventHandler((_, e) => Log($"key-down vk:0x{Vk(e):X2}{Mods()}")), true);
+        AddHandler(PreviewKeyDownEvent, new KeyEventHandler((_, e) =>
+        {
+            Log($"key-down vk:0x{Vk(e):X2}{Mods()}");
+            if (_options.KeyDelayMs > 0) Thread.Sleep(_options.KeyDelayMs); // a busy UI thread: GC, JIT, a slow handler
+        }), true);
         AddHandler(PreviewKeyUpEvent, new KeyEventHandler((_, e) => Log($"key-up vk:0x{Vk(e):X2}{Mods()}")), true);
         AddHandler(PreviewTextInputEvent, new TextCompositionEventHandler((_, e) => Log("text " + Escape(e.Text))), true);
         AddHandler(PreviewMouseDownEvent, new MouseButtonEventHandler((_, e) => Log($"mouse-down {Button(e.ChangedButton)} {Point(e)}")), true);
