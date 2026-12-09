@@ -141,8 +141,28 @@ public sealed class Automation : IAutomation
     {
         RequireSelector(selector);
         var app = _apps.Get(appId);
-        var raw = ReadRetryingBusy(app, Decisions.LocatorSpec(selector, Decisions.Needs(selector)), Begin(), StartDeadline(null));
-        return new CountResult(Decisions.FindAll(selector, raw).Count);
+        var deadline = StartDeadline(null);
+        var items = _platform.Items;
+        var lookUp = items is not null && (Decisions.CountsItems(selector) || Decisions.CanLookUp(selector));
+        var fields = Decisions.Needs(selector) | (lookUp ? ReadField.ItemContainer : ReadField.None);
+        var raw = ReadRetryingBusy(app, Decisions.LocatorSpec(selector, fields), Begin(), deadline);
+        var count = Decisions.FindAll(selector, raw).Count;
+        if (!lookUp || items is null) return new CountResult(count);
+
+        var containers = Decisions.Containers(raw);
+        if (Decisions.CountsItems(selector))
+        {
+            // Every row of a virtualized grid, not only the realized ones (fact win.wpf.virtualized-rows).
+            var counts = new Dictionary<RawNode, int>(ReferenceEqualityComparer.Instance);
+            foreach (var c in containers)
+                if (CallFor(app, () => items.Count(c.Id, deadline.Budget(_options.MinCallBudget))) is { } n)
+                    counts[c] = n;
+            return new CountResult(Decisions.CountWithItems(selector, raw, counts));
+        }
+        if (count > 0) return new CountResult(count);
+        // A named item that is not realized: ItemContainer finds the first one per container, without
+        // scrolling, so a count of a virtualized item is at most one per container.
+        return new CountResult(containers.Count(c => CallFor(app, () => items.Find(c.Id, selector, deadline.Budget(_options.MinCallBudget))) is not null));
     }
 
     public ActionResult Click(string appId, Selector selector, int? timeoutMs) =>
@@ -242,7 +262,9 @@ public sealed class Automation : IAutomation
     /// element that went away between the read and `act` means another read, until the deadline.
     private T ActOn<T>(AppEntry app, Selector selector, Deadline deadline, int? timeoutMs, ReadField extra, Func<RawNode, Epoch, T> act)
     {
-        var spec = Decisions.LocatorSpec(selector, Decisions.ActionNeeds(selector) | extra);
+        var items = Decisions.CanLookUp(selector) ? _platform.Items : null;
+        var spec = Decisions.LocatorSpec(selector, Decisions.ActionNeeds(selector) | extra | (items is null ? ReadField.None : ReadField.ItemContainer));
+        var realized = false;
         Observation last;
         while (true)
         {
@@ -252,7 +274,15 @@ public sealed class Automation : IAutomation
                 // iteration to the next.
                 var epoch = Begin();
                 var raw = ReadApp(app, spec, epoch, deadline);
-                switch (Decisions.DecideAction(Decisions.FindAll(selector, raw)))
+                var matches = Decisions.FindAll(selector, raw);
+                if (items is not null && !realized && Decisions.ShouldLookUp(matches)
+                    && RealizeItem(items, Decisions.Containers(raw), selector, deadline))
+                {
+                    // The item is in the tree and in view now: read again at once.
+                    realized = true;
+                    continue;
+                }
+                switch (Decisions.DecideAction(matches))
                 {
                     case ActionDecision.Act a:
                         return act(a.Target, epoch);
@@ -372,6 +402,19 @@ public sealed class Automation : IAutomation
             $"{app.Id} (pid {app.Pid}) does not have the keyboard focus; " +
             (focused is null ? "no window has it" : $"pid {focused.Pid} has it") + "; no keys were sent",
             hint);
+
+    /// Finds the selector's item in the first container that has it and realizes it (into the tree and
+    /// into view). False: no container has it.
+    private bool RealizeItem(IItemLookup items, IReadOnlyList<RawNode> containers, Selector selector, Deadline deadline)
+    {
+        foreach (var c in containers)
+        {
+            if (items.Find(c.Id, selector, deadline.Budget(_options.MinCallBudget)) is not { } item) continue;
+            items.Realize(item, deadline.Budget(_options.MinCallBudget));
+            return true;
+        }
+        return false;
+    }
 
     private ActionResult ActOnRef(string appId, string reference, SemanticOp op)
     {

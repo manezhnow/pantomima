@@ -279,6 +279,33 @@ public abstract class PlatformContract
         Assert.That(rows.Any(r => Str(r, "name") == "Row 00001" && !Flag(r, "contentUnread")), Is.True, "the first row is read in full");
     }
 
+    /// IItemLookup: `count` of rows is every row of the virtualized grid, not the realized ones
+    /// (fact win.wpf.virtualized-rows).
+    [Test]
+    public void Count_of_rows_is_every_row_of_the_virtualized_table()
+    {
+        var app = Launch("rows");
+        _s.Call("locator.expect", $$$"""{"appId":"{{{app}}}","selector":{"testId":"rows"},"condition":"visible","timeoutMs":5000}""");
+        var all = _s.Call("locator.count", $$$"""{"appId":"{{{app}}}","selector":{"role":"row"}}""").GetProperty("count").GetInt32();
+        Assert.That(all, Is.EqualTo(10000));
+        var far = _s.Call("locator.count", $$$"""{"appId":"{{{app}}}","selector":{"role":"row","name":"Row 04000"}}""").GetProperty("count").GetInt32();
+        Assert.That(far, Is.EqualTo(1), "a row that is not realized is found by the container");
+        var none = _s.Call("locator.count", $$$"""{"appId":"{{{app}}}","selector":{"role":"row","name":"Row 99999"}}""").GetProperty("count").GetInt32();
+        Assert.That(none, Is.Zero);
+    }
+
+    /// IItemLookup: an action on a row far below realizes it, scrolls it into view and acts on it.
+    [Test]
+    public void Click_on_a_row_far_below_brings_it_into_view_and_selects_it()
+    {
+        var app = Launch("rows");
+        _s.Call("locator.expect", $$$"""{"appId":"{{{app}}}","selector":{"testId":"rows"},"condition":"visible","timeoutMs":5000}""");
+        var r = _s.Call("locator.click", $$$"""{"appId":"{{{app}}}","selector":{"role":"row","name":"Row 04000"},"timeoutMs":5000}""");
+        Assert.That(r.GetProperty("route").GetString(), Is.EqualTo("select"));
+        Assert.That(r.GetProperty("effect").GetString(), Is.EqualTo("confirmed"));
+        _s.Call("locator.expect", $$$"""{"appId":"{{{app}}}","selector":{"role":"row","name":"Row 04000"},"condition":"visible","timeoutMs":2000}""");
+    }
+
     [Test]
     public void Launch_of_a_missing_app_is_app_not_found()
     {

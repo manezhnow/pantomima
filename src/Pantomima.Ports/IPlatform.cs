@@ -41,6 +41,26 @@ public interface IPlatform
 
     /// Keyboard input to the focused window.
     IKeyboard? Keyboard => null;
+
+    /// Items of virtualizing lists and grids that are not in the tree yet (UIA ItemContainer).
+    IItemLookup? Items => null;
+}
+
+/// Virtualizing containers (fact win.wpf.virtualized-rows): a list or grid shows only the items
+/// around the visible ones in the tree; this finds the rest without reading them. A container is a
+/// node read with <see cref="ReadField.ItemContainer"/> = true.
+public interface IItemLookup
+{
+    /// The container's item, matched on the selector's name, else its testId, whether or not it is in
+    /// the tree now. Does not scroll or change the UI. Null: no such item.
+    NodeId? Find(NodeId container, Selector item, Budget b);
+
+    /// Brings a found item into the tree and into view (VirtualizedItem.Realize, then
+    /// ScrollItem.ScrollIntoView). Changes what the list shows: only actions call it.
+    void Realize(NodeId item, Budget b);
+
+    /// How many items the container has, realized or not; null when the container does not say.
+    int? Count(NodeId container, Budget b);
 }
 
 /// The window with the keyboard focus and its process.

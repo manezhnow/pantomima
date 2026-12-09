@@ -14,6 +14,11 @@ internal sealed record SceneEl(string Key, Role Role, string? Name, string? Test
     /// Outside the visible area of its window or list, as the adapters report it.
     public bool Offscreen { get; init; }
 
+    public bool? Selected { get; init; }
+
+    /// A virtualizing list or grid (UIA ItemContainer).
+    public bool ItemContainer { get; init; }
+
     public List<SceneEl> Children { get; } = [];
 }
 
@@ -75,6 +80,14 @@ internal abstract class SceneScreen(int pid, IClock clock)
     public virtual void Type(string text)
     {
     }
+    /// The key of a container's item by name, else testId, realized or not; null when none.
+    public virtual string? FindItem(string container, Selector item) => null;
+
+    /// Brings an item found by <see cref="FindItem"/> into the tree and into view.
+    public virtual void RealizeItem(string item) =>
+        throw new PlatformException(PlatformFailure.Unsupported, "not a virtualized item");
+
+    public virtual int? ItemCount(string container) => null;
 
     /// Builds the screen named by `--screen` (default form).
     public static SceneScreen Open(int pid, IClock clock, IReadOnlyList<string> args)
@@ -108,6 +121,9 @@ internal sealed class SceneRows(int pid, IClock clock) : SceneScreen(pid, clock)
     /// The first visible row, 0-based.
     public int Top { get; set; }
 
+    /// The selected row, 0-based, or -1.
+    public int SelectedRow { get; set; } = -1;
+
     public override string Title => "Pantomima Scene: rows";
 
     public static string CellText(int index) => $"Row {index + 1:D5}";
@@ -115,14 +131,14 @@ internal sealed class SceneRows(int pid, IClock clock) : SceneScreen(pid, clock)
     public override SceneEl Build()
     {
         var window = new SceneEl("window", Role.Window, Title, null) { Bounds = new Bounds(100, 100, 320, 480) };
-        var table = new SceneEl("rows", Role.Table, "Rows", "rows") { Bounds = new Bounds(116, 116, 288, 420) };
+        var table = new SceneEl("rows", Role.Table, "Rows", "rows") { Bounds = new Bounds(116, 116, 288, 420), ItemContainer = true };
         var last = Math.Min(RowCount, Top + VisibleRows + BufferRows);
         for (var i = Top; i < last; i++)
         {
             var slot = i - Top;
             var offscreen = slot >= VisibleRows;
             var bounds = new Bounds(117, 136 + slot * RowHeight, 286, RowHeight);
-            var row = new SceneEl($"row:{i}", Role.Row, CellText(i), null) { Bounds = bounds, Offscreen = offscreen };
+            var row = new SceneEl($"row:{i}", Role.Row, CellText(i), null) { Bounds = bounds, Offscreen = offscreen, Selected = i == SelectedRow };
             row.Children.Add(new SceneEl($"cell:{i}", Role.Cell, CellText(i), null) { Bounds = bounds, Offscreen = offscreen });
             table.Children.Add(row);
         }
@@ -134,4 +150,33 @@ internal sealed class SceneRows(int pid, IClock clock) : SceneScreen(pid, clock)
         });
         return window;
     }
+
+    /// A row's route is SelectionItem.Select (a read-only grid's Invoke fails on WPF).
+    public override Delivered Activate(NodeId node, SceneEl el)
+    {
+        if (el.Role != Role.Row) return base.Activate(node, el);
+        SelectedRow = int.Parse(el.Key.AsSpan(4), System.Globalization.CultureInfo.InvariantCulture);
+        return Delivered.Proven(Route.Select, new Proof(node, ProofField.Selected, "true"));
+    }
+
+    /// Like WPF's FindItemByProperty: the row whose name (its cell text) matches; rows have no testId.
+    public override string? FindItem(string container, Selector item)
+    {
+        if (container != "rows" || item.Name is not { } name || !name.StartsWith("Row ", StringComparison.Ordinal)) return null;
+        return int.TryParse(name.AsSpan(4), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var n)
+               && n >= 1 && n <= RowCount && CellText(n - 1) == name
+            ? $"item:{n - 1}"
+            : null;
+    }
+
+    /// Realize scrolls the row to the top of the view, as DataGrid.ScrollIntoView does for a row below it.
+    public override void RealizeItem(string item)
+    {
+        if (!item.StartsWith("item:", StringComparison.Ordinal)) throw new PlatformException(PlatformFailure.Gone, $"{item} is not an item");
+        var index = int.Parse(item.AsSpan(5), System.Globalization.CultureInfo.InvariantCulture);
+        if (index >= Top && index < Top + VisibleRows) return;
+        Top = Math.Clamp(index, 0, RowCount - VisibleRows);
+    }
+
+    public override int? ItemCount(string container) => container == "rows" ? RowCount : null;
 }

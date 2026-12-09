@@ -38,6 +38,7 @@ public sealed class FakeElement(Role role, string? name = null, string? testId =
     public bool Selected { get; set; }
     public bool Focused { get; set; }
     public bool Gone { get; set; }
+    public bool ItemContainer { get; set; }
     public List<FakeElement> Children { get; } = [];
 
     /// What a click does; null means no semantic route.
@@ -83,6 +84,8 @@ public sealed class FakePlatform(FakeClock clock) : IPlatform, IProcesses
     public Conventions Conventions { get; } = new("windows", ModifierKey.Control, CoordinateUnits.PhysicalPixels);
 
     public ICapture? Capture { get; } = new FakeCapture();
+
+    public IItemLookup? Items { get; set; }
 
     // --- IProcesses
 
@@ -191,6 +194,7 @@ public sealed class FakePlatform(FakeClock clock) : IPlatform, IProcesses
         if (spec.Has(ReadField.Offscreen)) n.Offscreen = e.Offscreen;
         if (spec.Has(ReadField.Selected)) n.Selected = e.Selected;
         if (spec.Has(ReadField.Focused)) n.Focused = e.Focused;
+        if (spec.Has(ReadField.ItemContainer)) n.ItemContainer = e.ItemContainer;
         if (spec.ContentUnread && ReadSpec.IsRow(e.Role) && e.Offscreen)
         {
             n.ContentUnread = true;
@@ -205,4 +209,29 @@ public sealed class FakePlatform(FakeClock clock) : IPlatform, IProcesses
 public sealed class FakeCapture : ICapture
 {
     public Png Window(int pid, Budget b) => new(PngEncoder.EncodeRgba(new byte[4 * 2 * 2], 2, 2), 2, 2);
+}
+
+/// A virtualizing container: `Hidden` items are not in the tree until realized.
+public sealed class FakeItems(FakeElement grid) : IItemLookup
+{
+    public List<FakeElement> Hidden { get; } = [];
+    public int? Total { get; set; }
+    public int Finds { get; private set; }
+    public int Realizes { get; private set; }
+
+    public NodeId? Find(NodeId container, Selector item, Budget b)
+    {
+        Finds++;
+        Assert.That(((FakeId)container).Element, Is.SameAs(grid));
+        return grid.Children.Concat(Hidden).FirstOrDefault(e => e.Name == item.Name) is { } hit ? new FakeId(hit) : null;
+    }
+
+    public void Realize(NodeId item, Budget b)
+    {
+        Realizes++;
+        var e = ((FakeId)item).Element;
+        if (Hidden.Remove(e)) grid.Children.Add(e);
+    }
+
+    public int? Count(NodeId container, Budget b) => Total;
 }

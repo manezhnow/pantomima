@@ -92,6 +92,61 @@ public static class Decisions
     public static ReadSpec LocatorSpec(Selector selector, ReadField fields) =>
         new(fields) { Filter = FilterOf(selector), ContentUnread = true };
 
+    // --- virtualizing containers (IItemLookup) ---------------------------------------------------
+
+    /// An item lookup needs something an item is found by: its name or testId.
+    public static bool CanLookUp(Selector selector)
+    {
+        ArgumentNullException.ThrowIfNull(selector);
+        return selector.Name is not null || selector.TestId is not null;
+    }
+
+    /// `{role: row}` or `{role: listitem}` and nothing else: what a container's item count answers.
+    public static bool CountsItems(Selector selector)
+    {
+        ArgumentNullException.ThrowIfNull(selector);
+        return selector.Role is { } r && ReadSpec.IsRow(r) && selector.Name is null && selector.TestId is null && selector.Text is null;
+    }
+
+    /// The virtualizing containers of a read, in document order.
+    public static List<RawNode> Containers(RawTree tree)
+    {
+        ArgumentNullException.ThrowIfNull(tree);
+        var found = new List<RawNode>();
+        var stack = new Stack<RawNode>();
+        for (var i = tree.Windows.Count - 1; i >= 0; i--) stack.Push(tree.Windows[i]);
+        while (stack.Count > 0)
+        {
+            var n = stack.Pop();
+            if (n.ItemContainer == true) found.Add(n);
+            for (var i = n.Children.Count - 1; i >= 0; i--) stack.Push(n.Children[i]);
+        }
+        return found;
+    }
+
+    /// Whether an action should look in the containers: nothing matches yet, or the one match is off
+    /// screen (realized but scrolled away).
+    public static bool ShouldLookUp(IReadOnlyList<RawNode> matches)
+    {
+        ArgumentNullException.ThrowIfNull(matches);
+        return matches.Count == 0 || (matches.Count == 1 && !IsOnScreen(matches[0]));
+    }
+
+    /// `count` over a read with virtualizing containers: the realized matches inside a container whose
+    /// items match (they are of the selector's role) are replaced by the container's item count.
+    public static int CountWithItems(Selector selector, RawTree tree, IReadOnlyDictionary<RawNode, int> itemCounts)
+    {
+        ArgumentNullException.ThrowIfNull(tree);
+        ArgumentNullException.ThrowIfNull(itemCounts);
+        var total = FindAll(selector, tree).Count;
+        foreach (var (container, count) in itemCounts)
+        {
+            var inside = FindAll(selector, new RawTree("", container.Children)).Count;
+            if (inside > 0) total += count - inside;
+        }
+        return total;
+    }
+
     /// What an action reads: the selector's needs, actionability, and name/testId for candidates.
     public static ReadField ActionNeeds(Selector selector) =>
         Needs(selector) | ReadField.Enabled | ReadField.Offscreen | ReadField.Name | ReadField.TestId;
