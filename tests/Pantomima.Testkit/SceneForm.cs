@@ -8,31 +8,19 @@ namespace Pantomima.Testkit;
 /// Save/Cancel/Publish, Word wrap, Size, Volume and the status line. Publish turns on 800 ms after
 /// launch and the window shows after 100 ms, as in the real scene. Time comes from the clock the
 /// engine uses, so a fake clock makes it deterministic.
-internal sealed class SceneForm(int pid, IClock clock)
+internal sealed class SceneForm(int pid, IClock clock) : SceneScreen(pid, clock)
 {
     public const string Title = "Pantomima Scene: form";
-    private readonly TimeSpan _born = clock.Now;
 
-    public int Pid { get; } = pid;
+    public override string WindowTitle => Title;
     public string Text { get; set; } = "";
     public string Status { get; set; } = "Ready";
     public bool WordWrap { get; set; }
     public string Size { get; set; } = "Small";
     public int Volume { get; set; } = 20;
-    public bool CanPublish => clock.Now - _born >= TimeSpan.FromMilliseconds(800);
-    public bool HasWindow => clock.Now - _born >= TimeSpan.FromMilliseconds(100);
+    public bool CanPublish => Age >= TimeSpan.FromMilliseconds(800);
 
-    /// One element of the simulated UI, built afresh on every read.
-    internal sealed record El(string Key, Role Role, string? Name, string? TestId)
-    {
-        public string? Value { get; init; }
-        public bool Enabled { get; init; } = true;
-        public bool? Checked { get; init; }
-        public Bounds Bounds { get; init; } = new(0, 0, 100, 24);
-        public List<El> Children { get; } = [];
-    }
-
-    public El Build()
+    public override El Build()
     {
         var window = new El("window", Role.Window, Title, "") { Bounds = new Bounds(100, 100, 480, 360) };
         var y = 140;
@@ -54,5 +42,5 @@ internal sealed class SceneForm(int pid, IClock clock)
         return window;
     }
 
-    public El? Find(string key) => key == "window" ? Build() : Build().Children.FirstOrDefault(c => c.Key == key);
+    public override El? Find(string key) => key == "window" ? Build() : Build().Children.FirstOrDefault(c => c.Key == key);
 }

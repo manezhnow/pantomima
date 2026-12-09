@@ -180,6 +180,7 @@ public sealed partial class ArchitectureTests
     /// Built-in COM interop breaks under trimming and NativeAOT (fact win.dotnet.builtin-com-not-aot):
     /// even platform rings declare COM interfaces with [GeneratedComInterface] only.
     [TestCaseSource(nameof(Rings))]
+    [Fact("win.dotnet.builtin-com-not-aot")]
     public void Rule4_no_ring_uses_built_in_com_interop(Ring ring)
     {
         using var asm = ring.Load();

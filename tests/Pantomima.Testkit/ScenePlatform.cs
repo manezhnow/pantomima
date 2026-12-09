@@ -11,7 +11,7 @@ internal sealed class SceneNodeId(int pid, string key) : NodeId
     public override string Describe() => $"{Pid}:{Key}";
 }
 
-/// An in-memory platform that simulates the scene's `form` screen (no processes, no OS), so the
+/// An in-memory platform that simulates the scene's `form` and `rows` screens (no processes, no OS), so the
 /// engine, the protocol and the contract suite run on any machine. Test-only: the release driver
 /// never references it (rule 1). It is its own process table too.
 public sealed class ScenePlatform(IClock clock, bool capture = true) : IPlatform, IProcesses, ICapture
@@ -19,7 +19,7 @@ public sealed class ScenePlatform(IClock clock, bool capture = true) : IPlatform
     /// The launch path this platform recognizes; any other path is "app not found".
     public const string ScenePath = "pantomima-scene";
 
-    private readonly Dictionary<int, SceneForm> _apps = [];
+    private readonly Dictionary<int, SceneScreen> _apps = [];
     private int _nextPid = 4000;
     private int _front;
 
@@ -37,9 +37,22 @@ public sealed class ScenePlatform(IClock clock, bool capture = true) : IPlatform
     {
         if (path != ScenePath) throw new PlatformException(PlatformFailure.AppNotFound, $"no such file: {path}");
         var pid = ++_nextPid;
-        _apps[pid] = new SceneForm(pid, clock);
+        _apps[pid] = Screen(args) switch
+        {
+            "form" => new SceneForm(pid, clock),
+            "rows" => new SceneRows(pid, clock),
+            var other => throw new PlatformException(PlatformFailure.Other, $"the fake scene has no screen '{other}' (it has form and rows)"),
+        };
         _front = pid;
         return pid;
+    }
+
+    /// `--screen <id>`, as the real scene takes it; form by default.
+    private static string Screen(IReadOnlyList<string> args)
+    {
+        for (var i = 0; i < args.Count - 1; i++)
+            if (args[i] == "--screen") return args[i + 1];
+        return "form";
     }
 
     public bool IsRunning(int pid) => _apps.ContainsKey(pid);
@@ -75,7 +88,8 @@ public sealed class ScenePlatform(IClock clock, bool capture = true) : IPlatform
 
     private Delivered Activate(NodeId node)
     {
-        var (app, el) = Resolve(node);
+        var (screen, el) = Resolve(node);
+        if (screen is not SceneForm app) throw new PlatformException(PlatformFailure.NoSemanticRoute, $"{el.Role.WireName()} \"{el.Name}\" has no Invoke pattern");
         if (!el.Enabled) throw new PlatformException(PlatformFailure.NotActionable, $"{el.Name} is disabled");
         switch (el.Role)
         {
@@ -94,8 +108,8 @@ public sealed class ScenePlatform(IClock clock, bool capture = true) : IPlatform
 
     private Delivered SetValue(NodeId node, string value)
     {
-        var (app, el) = Resolve(node);
-        if (el.Role != Role.Textbox) throw new PlatformException(PlatformFailure.NoSemanticRoute, $"{el.Role.WireName()} \"{el.Name}\" has no Value pattern");
+        var (screen, el) = Resolve(node);
+        if (screen is not SceneForm app || el.Role != Role.Textbox) throw new PlatformException(PlatformFailure.NoSemanticRoute, $"{el.Role.WireName()} \"{el.Name}\" has no Value pattern");
         app.Text = value;
         return Delivered.Proven(Route.Value, new Proof(node, ProofField.Value, value));
     }
@@ -110,12 +124,12 @@ public sealed class ScenePlatform(IClock clock, bool capture = true) : IPlatform
     }
 
     /// No desktop here: the last launched app is "in front" and the cursor never moves.
-    public ForegroundInfo Foreground() => new(_front, _apps.ContainsKey(_front) ? SceneForm.Title : "", 0, 0);
+    public ForegroundInfo Foreground() => new(_front, _apps.TryGetValue(_front, out var app) ? app.WindowTitle : "", 0, 0);
 
-    private SceneForm App(int pid) =>
+    private SceneScreen App(int pid) =>
         _apps.TryGetValue(pid, out var app) ? app : throw new PlatformException(PlatformFailure.AppNotFound, $"pid {pid} is not running");
 
-    private (SceneForm App, SceneForm.El El) Resolve(NodeId node)
+    private (SceneScreen App, SceneScreen.El El) Resolve(NodeId node)
     {
         var id = (SceneNodeId)node;
         if (!_apps.TryGetValue(id.Pid, out var app)) throw new PlatformException(PlatformFailure.Gone, "the app is gone");
@@ -123,7 +137,7 @@ public sealed class ScenePlatform(IClock clock, bool capture = true) : IPlatform
         return (app, el);
     }
 
-    private static RawNode ToRaw(int pid, SceneForm.El e, ReadSpec spec, int depth, ref int count, ref bool truncated)
+    private static RawNode ToRaw(int pid, SceneScreen.El e, ReadSpec spec, int depth, ref int count, ref bool truncated)
     {
         count++;
         var n = new RawNode { Id = new SceneNodeId(pid, e.Key), Role = e.Role };
