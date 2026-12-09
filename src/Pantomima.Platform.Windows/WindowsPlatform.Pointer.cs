@@ -108,8 +108,15 @@ public sealed partial class WindowsPlatform
 
     public unsafe void Click(int x, int y, Budget b)
     {
+        EnsurePhysicalPixels();
         if (!User32.SetCursorPos(x, y))
             throw new PlatformException(PlatformFailure.Other, $"SetCursorPos({x}, {y}) failed: error {Marshal.GetLastPInvokeError()}");
+        // Never click blind: the cursor must be where the bounds say. A scaled position means the
+        // coordinates are not physical pixels on this thread (fact win.input.dpi).
+        if (User32.GetCursorPos(out var at) && (at.X != x || at.Y != y))
+            throw new PlatformException(PlatformFailure.Other,
+                $"the cursor went to ({at.X}, {at.Y}), not ({x}, {y}); no click was sent",
+                "DPI scaling: the driver must be per-monitor-v2 DPI aware (fact win.input.dpi)");
         var inputs = stackalloc User32.MOUSE_INPUT[2];
         inputs[0] = new User32.MOUSE_INPUT { Type = User32.INPUT_MOUSE, Mi = new User32.MOUSEINPUT { Flags = User32.MOUSEEVENTF_LEFTDOWN } };
         inputs[1] = new User32.MOUSE_INPUT { Type = User32.INPUT_MOUSE, Mi = new User32.MOUSEINPUT { Flags = User32.MOUSEEVENTF_LEFTUP } };

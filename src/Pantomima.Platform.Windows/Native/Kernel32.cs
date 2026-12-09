@@ -179,5 +179,5 @@ internal static class Activation
 {
     internal static readonly Guid CLSID_ApplicationActivationManager = new("45BA127D-10A8-46EA-8AB7-56EA9078943C");
     internal const uint CLSCTX_INPROC_SERVER_OR_LOCAL = 0x1 | 0x4;
-    internal const uint AO_NOERRORUI = 0x1;
+    internal const uint AO_NONE = 0x0;
 }

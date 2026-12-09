@@ -10,6 +10,7 @@
     <TargetFramework Condition="'$(PantomimaWindows)' == 'true'">net10.0-windows</TargetFramework>
     <TargetFramework Condition="'$(PantomimaWindows)' != 'true'">net10.0</TargetFramework>
     <DefineConstants Condition="'$(PantomimaWindows)' == 'true'">$(DefineConstants);PANTOMIMA_WINDOWS</DefineConstants>
+    <ApplicationManifest Condition="'$(PantomimaWindows)' == 'true'">app.manifest</ApplicationManifest>
     <InvariantGlobalization>true</InvariantGlobalization>
     <TieredPGO>true</TieredPGO>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
