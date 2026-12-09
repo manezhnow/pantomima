@@ -7,6 +7,7 @@
   <ItemGroup>
     <ProjectReference Include="../Pantomima.Model/Pantomima.Model.csproj" />
     <ProjectReference Include="../Pantomima.Ports/Pantomima.Ports.csproj" />
+    <ProjectReference Include="../Pantomima.Protocol/Pantomima.Protocol.csproj" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Pantomima.Engine.Tests" />
