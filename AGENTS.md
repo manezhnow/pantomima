@@ -1,5 +1,18 @@
 # Working on Pantomima
 
+## Version E (current)
+
+- E is a .NET 10 rewrite in `src/`, `tests/` and `tools/` (`Pantomima.E.slnx`). Its architecture,
+  rings and CI rules are in `docs/adr/0006-target-architecture-e.md`, with ADRs 0007, 0008, 0001-E and 0002-E.
+  Domain terms are in `CONTEXT.md`, and platform facts in `docs/platform-facts/`.
+- Build and test: `dotnet build Pantomima.E.slnx -c Release && dotnet test Pantomima.E.slnx -c Release`.
+  `tests/Pantomima.ArchTests` checks the rings, and `eng/BannedSymbols.PureRings.txt` lists the APIs the pure rings must not use.
+
+## Version D (reference)
+
+Everything below is about version D (Rust `crates/`, TS `packages/`, `clients/dotnet`). It is kept
+for reference and its CI still runs, but new work goes into E.
+
 - Build and test: `cargo build && cargo test`, then `pnpm install && pnpm build && pnpm test`.
   The TypeScript tests spawn `target/debug/pantomima-driver`, so build the driver first.
 - .NET client: `cd clients/dotnet && dotnet format --verify-no-changes && dotnet test` (needs the driver too).
