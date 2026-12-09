@@ -201,6 +201,10 @@ public sealed class GateScenarios : Scenario
 
         async Task Pick(string l, string n)
         {
+            // The period button is a toggle that stays On after a pick, and then a click only turns it Off: reset it first.
+            bool? On(Node x) => Tree.All(x).Where(c => c.Name == Ids.ChartContainer && Tree.Visible(c) && Tree.All(c).Any(d => d.TestId == Ids.SymbolName && d.Name == symbol))
+                .SelectMany(c => Tree.ById(c, Ids.Timeframe)).Select(b => b.Checked).FirstOrDefault();
+            if (On(await Read()) == true) await Safety.Click(button, ClickVia.Pointer);
             await Safety.Click(button, ClickVia.Pointer);
             var list = Id(Ids.TimeframeList);
             await list.ExpectVisibleAsync(Timeout);
