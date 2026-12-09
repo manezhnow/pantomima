@@ -128,7 +128,7 @@ class CompareTest(unittest.TestCase):
             Path(tmp, "avalonia-form.json").write_text(json.dumps(perfect("uia", "form")), encoding="utf-8")
             self.assertEqual(check.compare(SCENE, "avalonia", Path(tmp)), [])
             msgs = check.compare(SCENE, "wpf", Path(tmp))
-            self.assertEqual(len(msgs), 3, msgs)
+            self.assertEqual(len(msgs), len(SCENE["implementations"]["wpf"]["screens"]), msgs)
             self.assertTrue(all("no dump" in m for m in msgs))
 
 
