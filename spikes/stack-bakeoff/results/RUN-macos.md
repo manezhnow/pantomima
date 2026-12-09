@@ -25,7 +25,11 @@ See `macos-tcc.md` (same VM).
 
 ## cTrader bench (VM 2: clone of `macos-golden-gate`, macOS 27.2, 6 vCPU, 10 GB)
 
-cTrader for Mac 0.1.227 (`winautotests`), logged in to a demo account on the consstable test server, left
+cTrader for Mac 0.1.227 preinstalled in the `macos-golden-gate` image, logged in to a demo account, left
+(Correction: an earlier version said "`winautotests` on the consstable server". Roman says that combination does not
+exist, and nothing recorded in the run proves either name: no window title or server field was saved, and the VM clone
+was deleted. Treat build flavour and server as unknown. Both stacks ran against the same cTrader process, so the R/N
+comparison holds.) It was
 running as is (pid 374 for the whole run). Scenario `ctrader-macos.json` (11 read-only steps, same file for
 both stacks), 20 reps per run, runs in the order R, N, R, N, R, N, attached to the running cTrader. The same
 binaries as VM 1 were copied over. Raw files: `vm-macos/macos-<stack>-ctrader-<n>.json|log`.
