@@ -1,0 +1,9 @@
+{"step":"dotnet-publish-singlefile-clean","ms":17600,"rc":0}
+{"step":"dotnet-incremental-publish","ms":16618,"rc":0}
+{"step":"dotnet-publish-aot","ms":1089,"rc":1}
+{"step":"fixture-build","ms":1477,"rc":0}
+{"step":"harness-build","ms":2919,"rc":0}
+{"step":"rust-clean-release","ms":48130,"rc":0}
+{"step":"rust-incremental-release","ms":24592,"rc":0}
+{"step":"dotnet-publish-aot-msvc","ms":1164,"rc":1}
+{"step":"dotnet-publish-aot-nu1903-not-error","ms":4120,"rc":1}
