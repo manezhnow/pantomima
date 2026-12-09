@@ -26,9 +26,6 @@
 | win.window.owned-dialogs | Корней из owned-окон и модального диалога в сцене | Фаза 2, чтения и действия UIA |
 | win.window.popup-classes | Корней из всплывающих окон и контекстного меню в сцене | Фаза 2, чтения и действия UIA |
 | win.window.wm-close | Закрытия через `WM_CLOSE` под захватом мыши | Фаза 2, процессы |
-| win.store.frame-pid | Store-приложений в `IProcesses` | Фаза 2, процессы |
-| win.store.launch-stub | Запуска по AUMID | Фаза 2, процессы |
-| win.process.job-object | Job object и правила 18 | Фаза 2, процессы |
 | common.app-output | Захвата stdout и stderr приложения | Фаза 2, процессы |
 | win.session.interactive | Проверки сессии при старте драйвера (`hello`) | Фаза 2, без владельца |
 | win.uia.events-cost | Порта событий (`IChanges`) | Фаза 2, без владельца |

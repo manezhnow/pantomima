@@ -5,13 +5,16 @@ using Pantomima.Ports;
 namespace Pantomima.Engine;
 
 /// An app the driver knows: launched (owned, closed by the driver) or attached (never closed).
-internal sealed class AppEntry(string id, int pid, bool owned)
+internal sealed class AppEntry(string id, int pid, LaunchedProcess? process)
 {
     private int _refCounter;
 
     public string Id { get; } = id;
     public int Pid { get; } = pid;
-    public bool Owned { get; } = owned;
+    /// The process this driver started (rule 18), recognised by handle and start time; null when attached.
+    public LaunchedProcess? Process { get; } = process;
+
+    public bool Owned => Process is not null;
 
     /// Refs of the latest snapshot. Replaced as a whole by the next one.
     public Dictionary<string, NodeId> Refs { get; set; } = new(StringComparer.Ordinal);
@@ -43,10 +46,10 @@ internal sealed class AppRegistry
     private readonly Dictionary<string, AppEntry> _apps = new(StringComparer.Ordinal);
     private int _next;
 
-    public AppEntry Add(int pid, bool owned)
+    public AppEntry Add(int pid, LaunchedProcess? process)
     {
         var id = "app-" + (++_next).ToString(CultureInfo.InvariantCulture);
-        var app = new AppEntry(id, pid, owned);
+        var app = new AppEntry(id, pid, process);
         _apps[id] = app;
         return app;
     }

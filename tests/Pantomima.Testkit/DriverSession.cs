@@ -58,11 +58,11 @@ public sealed class InProcessSession : DriverSession
     }
 
     /// Every ring over the in-memory scene.
-    public static InProcessSession OnScene(FakeClock clock, bool capture = true, bool keyboard = true)
-    {
-        var scene = new ScenePlatform(clock, capture, keyboard);
-        return new InProcessSession(scene, scene, clock);
-    }
+    public static InProcessSession OnScene(FakeClock clock, bool capture = true, bool keyboard = true, bool packaged = true) =>
+        OnScene(new ScenePlatform(clock, capture, keyboard, packaged), clock);
+
+    /// Every ring over a scene the test keeps, to look at its processes.
+    public static InProcessSession OnScene(ScenePlatform scene, FakeClock clock) => new(scene, scene.Processes, clock);
 
     protected override string Exchange(string requestLine) =>
         _server.Handle(Encoding.UTF8.GetBytes(requestLine)) is { } reply ? Encoding.UTF8.GetString(reply) : "";
@@ -92,6 +92,24 @@ public sealed class ProcessSession : DriverSession
         _driver = Process.Start(psi) ?? throw new InvalidOperationException($"could not start {driverPath}");
     }
 
+    /// The driver's pid, to look at it from outside.
+    public int DriverPid => _driver.Id;
+
+    /// Ends the driver the hard way (a crash, Task Manager): no shutdown runs in the driver.
+    public void KillDriver()
+    {
+        _driver.Kill();
+        _driver.WaitForExit(10_000);
+    }
+
+    /// Closes the driver's stdin and waits for it to exit; returns its exit code.
+    public int CloseInput()
+    {
+        _driver.StandardInput.Close();
+        if (!_driver.WaitForExit(20_000)) throw new InvalidOperationException("the driver did not exit after its stdin closed");
+        return _driver.ExitCode;
+    }
+
     protected override string Exchange(string requestLine)
     {
         _driver.StandardInput.WriteLine(requestLine);
@@ -101,8 +119,11 @@ public sealed class ProcessSession : DriverSession
 
     public override void Dispose()
     {
-        _driver.StandardInput.Close();
-        if (!_driver.WaitForExit(10_000)) _driver.Kill();
+        if (!_driver.HasExited)
+        {
+            _driver.StandardInput.Close();
+            if (!_driver.WaitForExit(10_000)) _driver.Kill();
+        }
         _driver.Dispose();
         base.Dispose();
     }

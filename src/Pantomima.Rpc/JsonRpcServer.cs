@@ -19,26 +19,65 @@ public sealed class JsonRpcServer(IAutomation automation, Stream input, Stream o
     public const int InternalError = -32603;
     public const int DomainError = -32000;
 
-    /// Serves until input ends, then closes every launched app.
+    // One request at a time; a signal's shutdown waits for the request in flight (StdioHost).
+    private readonly Lock _gate = new();
+    private bool _shutDown;
+
+    /// Serves until input ends, then closes every launched app. An I/O failure (the client closed
+    /// stdout) is not swallowed: it closes the apps and propagates, so the process exits non-zero.
     public void Run()
     {
         var reader = new LineReader(input);
+        var reason = "input closed";
         try
         {
             while (reader.ReadLine() is { } line)
             {
                 if (line.AsSpan().Trim(" \t"u8).IsEmpty) continue;
-                if (Handle(line) is { } reply)
+                lock (_gate)
                 {
-                    output.Write(reply);
-                    output.WriteByte((byte)'\n');
-                    output.Flush();
+                    if (_shutDown) return;
+                    if (Handle(line) is { } reply)
+                    {
+                        output.Write(reply);
+                        output.WriteByte((byte)'\n');
+                        output.Flush();
+                    }
                 }
             }
         }
+        catch
+        {
+            reason = "crash";
+            throw;
+        }
         finally
         {
-            automation.Shutdown();
+            Shutdown(Timeout.InfiniteTimeSpan, reason);
+        }
+    }
+
+    /// Closes every launched app once, after the request in flight (if any) has answered; safe from
+    /// any thread. Returns how many apps it closed, or null when it gave up waiting for the request
+    /// in flight (or another thread already shut down).
+    public int? Shutdown(TimeSpan waitForRequest, string reason)
+    {
+        if (!_gate.TryEnter(waitForRequest))
+        {
+            log.WriteLine($"shutdown ({reason}): a request is still running, so the apps are left to the OS (Windows: their job objects end them with the driver)");
+            return null;
+        }
+        try
+        {
+            if (_shutDown) return null;
+            _shutDown = true;
+            var closed = automation.Shutdown();
+            log.WriteLine($"shutdown ({reason}): closed {closed} launched app(s)");
+            return closed;
+        }
+        finally
+        {
+            _gate.Exit();
         }
     }
 

@@ -76,7 +76,7 @@
 - **Источник:** эксперименты E5 и E6, PR #69 (поиск строки 4000 за 156 мс холодным, выбор 180 мс); A `docs/mvp-windows-run.md:490` (763 мс на 10 000 строк); B `WindowsDriver.cs:405-525`.
 - **Проверка:** e2e на WPF-сцене со списком 10 000 строк: `getByRole('row', {name})` для строки вне экрана находится и выбирается в бюджете; `count` строк возвращает 10 000, а не число реализованных.
 - **Статус:** подтверждён 3 декабря (E5, E6).
-- **В E:** `IItemLookup` (`Find` = FindItemByProperty, `Realize` = Realize + ScrollIntoView, `Count` = Grid.RowCount). Контракт-тесты `Count_of_rows_is_every_row_of_the_virtualized_table` и `Click_on_a_row_far_below_brings_it_into_view_and_selects_it`. У строки DataGrid только для чтения Invoke (начать правку) падает, поэтому активация строки идёт через SelectionItem.
+- **В E:** `IItemLookup` (`Find` = FindItemByProperty, `Realize` = Realize + ScrollIntoView, `Count` = Grid.RowCount). Контракт-тесты `Count_of_rows_is_every_row_of_the_virtualized_table` и `Click_on_a_row_far_below_brings_it_into_view_and_selects_it`. У строки DataGrid только для чтения Invoke (начать правку) падает, поэтому активация строки идёт через SelectionItem. Контейнеры cTrader отвечают на `FindItemByProperty(AutomationId)` E_INVALIDARG (9 декабря, consstable 5.12): адаптер считает это «не найдено» в этом контейнере, движок пропускает контейнер, который не может искать, и действует по тому, что нашло чтение (`A_container_that_refuses_lookups_is_skipped_and_the_click_goes_on`). Любое HRESULT-исключение вызова UIA (source-gen COM бросает `ArgumentException`, а не `COMException`) `Uia.Call` переводит в ошибку порта с именем вызова.
 
 ### win.wpf.isoffscreen
 - **Факт:** у `DataGrid` WPF (.NET 10) реализованная строка за нижним краем видимой области сообщает `IsOffscreen = true`, строки внутри неё — `false`. Виртуализация реализует только видимые строки и одну частично видимую (20 строк на гриде высотой 385 px), запаса строк вне экрана нет. Прежняя формулировка из спайка N («`IsOffscreen` равен `!IsVisible`, прокрученная строка не offscreen») для `DataGrid` не подтвердилась; для других списков WPF не проверялась.
@@ -212,19 +212,21 @@
 - **Факт:** окно Store-приложения — `ApplicationFrameWindow`, которым владеет общий `ApplicationFrameHost.exe`. Процесс приложения — у дочернего `Windows.UI.Core.CoreWindow` (или по AUMID, когда рамка свёрнута и CoreWindow на верхнем уровне). Без этого `app=<pid>` видит окна всех Store-приложений.
 - **Источник:** эксперимент E3 (main 10/10 падений, прототип 10/10 успехов); B `Interop/TopLevelWindows.cs:25-94`; D `uia.rs:424-450`.
 - **Проверка:** e2e на Windows-VM: Калькулятор при открытом Блокноте, `app=<pid>` видит только Калькулятор, `close` закрывает его.
-- **Статус:** подтверждён 3 декабря (E3, Win11 VM).
+- **Статус:** подтверждён 3 декабря (E3, Win11 VM). В E: `TopLevel.VisibleUnownedWindows` берёт и рамку `ApplicationFrameWindow`, внутри которой `CoreWindow` принадлежит процессу; проверяется тем же e2e с `PANTOMIMA_E2E_AUMID`.
 
 ### win.store.launch-stub
 - **Факт:** `calc.exe`, `notepad.exe` и `mspaint.exe` в Windows 11 — заглушки, которые передают запуск упакованному приложению и сразу завершаются. Надёжный запуск — `IApplicationActivationManager::ActivateApplication(AUMID)`, он возвращает pid приложения без угадывания окна по заголовку.
 - **Источник:** dogfood 3 декабря; perf-заметка (ожидание передачи окна 3 с, потом 0,5 с); `history/lineage/windows-backends.md`, R2; ADR 0006, фаза 2 (процессы с AUMID).
 - **Проверка:** e2e на Windows-VM: `app.launch` по AUMID Калькулятора возвращает pid `CalculatorApp.exe` и первое окно меньше чем за 1,5 с.
-- **Статус:** подтверждён (поведение заглушек); запуск по AUMID — гипотеза.
+- **Реализация в E:** `app.activate` (`IPackagedApps`) через `ActivateApplication`. Если возвращённый процесс стартовал раньше вызова, это открытая копия пользователя (single-instance), и драйвер отвечает `not_owned`, а не берёт её.
+- **Статус:** подтверждён (поведение заглушек); запуск по AUMID реализован, на реальном приложении проверяется e2e с `PANTOMIMA_E2E_AUMID` (CI задаёт его, если на раннере есть Калькулятор).
 
 ### win.process.job-object
 - **Факт:** процессы, запущенные драйвером, надо держать в job object и опознавать по handle и времени старта, а не по имени или PID: иначе `launch` может подхватить или закрыть открытое приложение пользователя.
 - **Источник:** ADR 0006, правило 18; D `driver/apps.rs` (`taskkill` и разбор строк), ревью 8 декабря.
-- **Проверка:** e2e правила 18: открытая пользователем копия сцены не закрывается при `close` и при закрытии stdin драйвера; запущенная драйвером закрывается.
-- **Статус:** гипотеза (решение ADR, на Windows не проверялось).
+- **Проверка:** e2e правила 18 (`ProcessTests`): открытая пользователем копия сцены не закрывается при `close`, при закрытии stdin драйвера и при убийстве драйвера; запущенная драйвером закрывается во всех трёх случаях (при убийстве драйвера её завершает job object с `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`).
+- **Реализация в E:** у каждого запущенного приложения свой job object; процесс создаётся `CREATE_SUSPENDED`, кладётся в job и только потом запускается, так что его дочерние процессы тоже в job. Закрытие и kill идут через handle и job (`TerminateJobObject`), никогда через pid или имя; порт `IProcesses` принимает для них только `LaunchedProcess`.
+- **Статус:** реализовано (правило 18), проверяется e2e на windows-latest.
 
 ## Захват экрана и поставка
 

@@ -10,6 +10,11 @@ public sealed record NoParams;
 /// `app.launch`: start an executable (Windows) or `.app` bundle (macOS) and wait for its window.
 public sealed record LaunchParams(string Path, IReadOnlyList<string>? Args = null, int? TimeoutMs = null);
 
+/// `app.activate`: start a packaged app (Windows MSIX or Store) by its Application User Model ID,
+/// e.g. `Microsoft.WindowsCalculator_8wekyb3d8bbwe!App`, and wait for its window. Fails with
+/// `not_owned` when the app was already running: the driver never takes the user's copy.
+public sealed record ActivateParams(string Aumid, IReadOnlyList<string>? Args = null, int? TimeoutMs = null);
+
 /// `app.attach`: drive a running process without owning it.
 public sealed record AttachParams(int Pid);
 

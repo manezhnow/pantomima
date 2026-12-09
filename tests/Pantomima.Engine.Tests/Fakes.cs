@@ -94,23 +94,31 @@ public sealed class FakePlatform(FakeClock clock) : IPlatform, IProcesses
 
     // --- IProcesses
 
-    public int Start(string path, IReadOnlyList<string> args)
+    private sealed class FakeLaunched : LaunchedProcess
+    {
+        public override int Pid => FakePlatform.Pid;
+        public override DateTimeOffset StartedAt { get; } = DateTimeOffset.UnixEpoch;
+    }
+
+    public LaunchedProcess Start(string path, IReadOnlyList<string> args)
     {
         if (path == "missing") throw new PlatformException(PlatformFailure.AppNotFound, "no such file");
         Running = true;
-        return Pid;
+        return new FakeLaunched();
     }
+
+    public bool IsRunning(LaunchedProcess process) => Running;
 
     public bool IsRunning(int pid) => pid == Pid && Running;
 
     public string Name(int pid) => "FakeApp";
 
-    public void RequestClose(int pid)
+    public void RequestClose(LaunchedProcess process)
     {
         if (ClosesOnRequest) Running = false;
     }
 
-    public void Kill(int pid)
+    public void Kill(LaunchedProcess process)
     {
         Kills++;
         Running = false;
@@ -236,9 +244,13 @@ public sealed class FakeItems(FakeElement grid) : IItemLookup
     public int Finds { get; private set; }
     public int Realizes { get; private set; }
 
+    /// The container answers every lookup with E_INVALIDARG (cTrader's containers for AutomationId).
+    public bool Refuses { get; set; }
+
     public NodeId? Find(NodeId container, Selector item, Budget b)
     {
         Finds++;
+        if (Refuses) throw new PlatformException(PlatformFailure.Other, "FindItemByProperty: UI Automation error 0x80070057 (ArgumentException)");
         Assert.That(((FakeId)container).Element, Is.SameAs(grid));
         return grid.Children.Concat(Hidden).FirstOrDefault(e => e.Name == item.Name) is { } hit ? new FakeId(hit) : null;
     }
