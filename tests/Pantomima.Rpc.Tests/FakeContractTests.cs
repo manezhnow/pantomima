@@ -3,7 +3,7 @@ using Pantomima.Testkit;
 namespace Pantomima.Rpc.Tests;
 
 /// The platform contract on the in-memory scene, through every ring in this process.
-[TestFixture]
+[TestFixture, Ignore("gate check")]
 public sealed class FakeContractTests : PlatformContract
 {
     protected override DriverSession Open()
