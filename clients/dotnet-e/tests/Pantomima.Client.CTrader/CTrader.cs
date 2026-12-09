@@ -191,6 +191,9 @@ public static class Ids
     public const string HistoryTab = "HistoryTab_AId";
     public const string Timeframe = "TimeframeSelectorButton_AId";
     public const string TimeframeOption = "TimeframeButton_AId";
+    /// 5.12: the period list a chart's own button opens; its items are ChangeFrameButton named "15 minutes", "6 hours"...
+    public const string TimeframeList = "StandartTimeframe_AId";
+    public const string TimeframeChoice = "ChangeFrameButton";
     public const string TimeframeLetter = "LetterChartFrame_AId";
     public const string TimeframeNumber = "NumericChartFrame_AId";
     public const string SymbolName = "SymbolSelectorControlTextBlock_AId";

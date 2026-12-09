@@ -182,23 +182,41 @@ public sealed class GateScenarios : Scenario
         var letter = Frame(t, Ids.TimeframeLetter);
         var number = Frame(t, Ids.TimeframeNumber);
         Assert.That(letter, Is.Not.Null, $"period of the {symbol} chart");
+        // The toolbar's quick periods act on the active chart, not this one: the period is set from this chart's own
+        // list (StandartTimeframe_AId), which has minutes and hours only. Another period could not be put back, so stop.
+        if (Label(letter!, number!) is null) Assert.Inconclusive($"the {symbol} chart is on {letter}{number}, which its list cannot restore");
         var (toLetter, toNumber) = letter == "h" && number == "1" ? ("m", "15") : ("h", "1");
         try
         {
-            await Click(button);
-            await Click(Id(Ids.TimeframeOption, Option(toLetter, toNumber)));
+            await Pick(toLetter, toNumber);
             var after = await ReadUntil(x => Frame(x, Ids.TimeframeLetter) == toLetter && Frame(x, Ids.TimeframeNumber) == toNumber);
             Assert.That($"{Frame(after, Ids.TimeframeLetter)}{Frame(after, Ids.TimeframeNumber)}", Is.EqualTo($"{toLetter}{toNumber}"), $"period of the {symbol} chart");
         }
         finally
         {
-            await Click(button);
-            await Click(Id(Ids.TimeframeOption, Option(letter!, number!)));
+            await Pick(letter!, number!);
             var back = await ReadUntil(x => Frame(x, Ids.TimeframeLetter) == letter && Frame(x, Ids.TimeframeNumber) == number);
             Assert.That($"{Frame(back, Ids.TimeframeLetter)}{Frame(back, Ids.TimeframeNumber)}", Is.EqualTo($"{letter}{number}"), "period restored");
         }
 
-        static string Option(string l, string n) => $"ChartFrameTextIcon {{ SubType = {l}, Duration = {n} }}";
+        async Task Pick(string l, string n)
+        {
+            await Safety.Click(button, ClickVia.Pointer);
+            var list = Id(Ids.TimeframeList);
+            await list.ExpectVisibleAsync(Timeout);
+            await Click(list.Locate(new Selector(TestId: Ids.TimeframeChoice, Name: Label(l, n))));
+            if (Tree.ById(await Read(), Ids.TimeframeList).Any(Tree.Visible)) await Keys.Press(App, "Escape");
+            await list.ExpectHiddenAsync(Timeout);
+        }
+
+        static string? Label(string l, string n) => (l, n) switch
+        {
+            ("m", "1") => "1 minute",
+            ("m", _) => $"{n} minutes",
+            ("h", "1") => "1 hour",
+            ("h", _) => $"{n} hours",
+            _ => null,
+        };
     });
 
     [Test, Order(12)]
