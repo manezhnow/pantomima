@@ -384,7 +384,6 @@ namespace PantomimaSceneMac
                 Thread.Sleep(_delayMs);
                 return base.AccessibilityFrame;
             }
-            set => base.AccessibilityFrame = value;
         }
     }
 
