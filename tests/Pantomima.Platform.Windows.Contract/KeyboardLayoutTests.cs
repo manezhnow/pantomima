@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Pantomima.Platform.Windows.Native;
 using Pantomima.Testkit;
 
 namespace Pantomima.Platform.Windows.Contract;
@@ -16,11 +17,25 @@ public sealed class KeyboardLayoutTests
 {
     private ProcessSession _s = null!;
 
-    [SetUp]
-    public void Open() => _s = new ProcessSession(E2E.Driver);
+    private HashSet<IntPtr> _layoutsBefore = [];
 
+    [SetUp]
+    public void Open()
+    {
+        _layoutsBefore = Layouts();
+        _s = new ProcessSession(E2E.Driver);
+    }
+
+    /// Leaves the desktop's input languages as they were: a layout the scene loaded stays loaded in the
+    /// session otherwise, in every process that starts after it, the later tests' included.
     [TearDown]
-    public void Close() => _s.Dispose();
+    public void Close()
+    {
+        _s.Dispose();
+        foreach (var hkl in Layouts().Except(_layoutsBefore)) User32.UnloadKeyboardLayout(hkl);
+    }
+
+    private static HashSet<IntPtr> Layouts() => User32.KeyboardLayouts().ToHashSet();
 
     private JsonElement Call(string method, string app, string rest) => _s.Call(method, $$$"""{"appId":"{{{app}}}",{{{rest}}}}""");
 

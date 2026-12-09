@@ -142,6 +142,20 @@ internal static unsafe partial class User32
     internal static partial uint SendInput(uint count, INPUT* inputs, int size);
 
     [LibraryImport(Lib)] internal static partial IntPtr GetKeyboardLayout(uint threadId);
+    [LibraryImport(Lib)] internal static partial int GetKeyboardLayoutList(int count, IntPtr* list);
+
+    [LibraryImport(Lib)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool UnloadKeyboardLayout(IntPtr hkl);
+
+    /// The input languages loaded in the session.
+    internal static IntPtr[] KeyboardLayouts()
+    {
+        var n = GetKeyboardLayoutList(0, null);
+        var list = new IntPtr[n];
+        fixed (IntPtr* p = list) n = GetKeyboardLayoutList(n, p);
+        return list[..n];
+    }
     [LibraryImport(Lib)] internal static partial short VkKeyScanExW(char ch, IntPtr hkl);
     [LibraryImport(Lib)] internal static partial uint MapVirtualKeyExW(uint code, uint mapType, IntPtr hkl);
 }
