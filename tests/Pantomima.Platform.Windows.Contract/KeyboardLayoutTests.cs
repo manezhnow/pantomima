@@ -54,29 +54,32 @@ public sealed class KeyboardLayoutTests
         return null;
     }
 
-    [Test, Repeat(1)]
-    public void Probe_latin_on_russian_many_times()
+    [Test]
+    public void Probe_latin_on_russian_fresh_launches()
     {
+        TestContext.Out.WriteLine("PROBE ctfmon before: " + System.Diagnostics.Process.GetProcessesByName("ctfmon").Length);
         var scene = JsonSerializer.Serialize(E2E.Scene);
-        var app = _s.Call("app.launch", $$$"""{"path":{{{scene}}},"args":["--screen","faults","--layout","ru"]}""")
-            .GetProperty("appId").GetString()!;
-        Call("locator.click", app, """ "selector":{"testId":"switch-layout"} """);
-        Call("locator.expect", app, """ "selector":{"testId":"status"},"condition":"text","expected":"Layout: 00000419" """);
         var bad = 0;
-        for (var i = 0; i < 40; i++)
+        const int runs = 25;
+        for (var i = 0; i < runs; i++)
         {
+            var app = _s.Call("app.launch", $$$"""{"path":{{{scene}}},"args":["--screen","faults","--layout","ru"]}""")
+                .GetProperty("appId").GetString()!;
+            Call("locator.click", app, """ "selector":{"testId":"switch-layout"} """);
+            Call("locator.expect", app, """ "selector":{"testId":"status"},"condition":"text","expected":"Layout: 00000419" """);
             Call("locator.click", app, """ "selector":{"testId":"clear-log"} """);
-            Call("locator.press", app, """ "selector":{"testId":"input-target"},"key":"Mod+A" """);
-            Call("keyboard.press", app, """ "key":"Backspace" """);
-            const string text = "мир! abc xyz";
-            Call("keyboard.type", app, $$$""" "text":{{{JsonSerializer.Serialize(text)}}} """);
-            Thread.Sleep(300);
+            const string text = "привет, мир! abc";
+            Call("locator.type", app, $$$""" "selector":{"testId":"input-target"},"text":{{{JsonSerializer.Serialize(text)}}} """);
+            Thread.Sleep(500);
             var got = Value(app, "input-target");
-            if (got == text) continue;
-            bad++;
-            TestContext.Out.WriteLine($"PROBE run {i}: got '{got}'\n" + Value(app, "input-log"));
+            if (got != text)
+            {
+                bad++;
+                TestContext.Out.WriteLine($"PROBE run {i}: got '{got}'\n" + Value(app, "input-log"));
+            }
+            _s.Call("app.close", $$$"""{"appId":"{{{app}}}"}""");
         }
-        TestContext.Out.WriteLine($"PROBE bad runs: {bad} of 40");
+        TestContext.Out.WriteLine($"PROBE bad runs: {bad} of {runs}; ctfmon after: " + System.Diagnostics.Process.GetProcessesByName("ctfmon").Length);
         Assert.That(bad, Is.Zero);
     }
 
