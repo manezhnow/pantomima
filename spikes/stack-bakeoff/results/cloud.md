@@ -53,7 +53,7 @@ Diffs: `agent-tasks/*.diff`. Windows/macOS parts of the feature are type-checked
 | 2 | N | macOS | 0/15, `the bundle's executable is missing` | `CFBundleCopyExecutableURL` answers relative to Contents/MacOS | anchor the relative path to the bundle |
 | 3 | harness | macOS | multi-second reads, timing tests fail (R 11/15) | Mac fixture kept the 1500-row Catalog window open, so every read crawled it (on Windows the catalog sits in an unselected tab) | Catalog window opens on demand (`catalog-toggle`), like the WPF tab |
 | 4 | harness | macOS | R bench was killed silently at 900 s | 40 catalog reads at 5–35 s each | catalog reps 5/5/3, progress lines, 1500 s limit |
-| 5 | R | macOS | background check saw foreground pid 0 every time, so "0 steals" proved nothing | run 7: AXFocusedApplication answers kAXErrorCannotComplete (−25204) to R, every time; N gets it from the same call | fallback to the front layer-0 window owner from CGWindowListCopyWindowInfo |
+| 5 | R | macOS | background check saw foreground pid 0 every time, so "0 steals" proved nothing | run 7: AXFocusedApplication answers kAXErrorCannotComplete (−25204) to R, every time; N gets it from the same call | fallback to the front layer-0 window owner from CGWindowListCopyWindowInfo; run 8: R sees the other app in front, 0/60 steals, same as N |
 
 ## macOS run 6 (GitHub Actions macos-latest arm64, 3 alternating rounds, `results/ci-macos-run6`)
 
@@ -63,3 +63,8 @@ Diffs: `agent-tasks/*.diff`. Windows/macOS parts of the feature are type-checked
 - 1500-row table: R finishes but breaks the SPEC deadline (count 4.5–13 s, snapshot 24–35 s against 5 s + 500 ms). N keeps the deadline and fails 3 of 5 counts and 3 of 3 snapshots. The AX cost itself is the platform's; neither stack has scoped reads.
 - Cold start p50: R 32–39 ms, N 62–100 ms. Driver: R 2.75 MB, N 29.7 MB (osx-arm64 single-file). RSS: R ~46 MB, N ~83 MB.
 - Background: N saw the other app in front for all 60 checks, with no focus steal and no cursor moves. R measured nothing (fix 5).
+
+## macOS runs 7 and 8
+
+- Conformance 15/15 for both stacks in both runs (N's long-list count made the 5 s deadline this time; it is borderline on this runner).
+- Background after fix 5 (run 8): both stacks keep the other app in front for all 60 checks in all 3 rounds; cursor never moved.
