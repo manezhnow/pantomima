@@ -466,7 +466,21 @@ public sealed partial class WindowsPlatform : IPlatform, ICapture, IItemLookup, 
         var v = ComVariant.Create(value);
         try
         {
-            var found = Uia.Call("FindItemByProperty", () => pattern.FindItemByProperty(null, property, v));
+            var found = Uia.Call("FindItemByProperty", () =>
+            {
+                try
+                {
+                    return pattern.FindItemByProperty(null, property, v);
+                }
+                catch (ArgumentException)
+                {
+                    // E_INVALIDARG: this container cannot look items up by this property (WPF's
+                    // ItemsControl peers accept only some properties, custom peers fewer; cTrader's
+                    // containers refuse AutomationId). Not an error: the item is not found here
+                    // (fact win.wpf.virtualized-rows).
+                    return null;
+                }
+            });
             return found is null ? null : new UiaNodeId(id.Pid, found, 0);
         }
         finally

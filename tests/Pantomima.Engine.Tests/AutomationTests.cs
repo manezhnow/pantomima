@@ -430,6 +430,18 @@ public sealed class AutomationTests
     }
 
     [Test]
+    public void A_container_that_refuses_lookups_is_skipped_and_the_click_goes_on()
+    {
+        var items = Grid(out _);
+        items.Refuses = true;
+        _save.Gone = true;
+        var t0 = _clock.Now;
+        _platform.BeforeRead = now => _save.Gone = now - t0 < TimeSpan.FromMilliseconds(200);
+        Assert.That(_engine.Click(_app, new Selector(TestId: "save"), 5000).Route, Is.EqualTo(Route.Invoke));
+        Assert.That(items.Finds, Is.GreaterThan(0), "the lookup was tried while nothing matched");
+    }
+
+    [Test]
     public void Click_on_an_item_no_container_has_waits_and_does_not_realize()
     {
         var items = Grid(out _);

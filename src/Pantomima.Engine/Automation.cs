@@ -556,7 +556,18 @@ public sealed class Automation : IAutomation
     {
         foreach (var c in containers)
         {
-            if (items.Find(c.Id, selector, deadline.Budget(_options.MinCallBudget)) is not { } item) continue;
+            NodeId? item;
+            try
+            {
+                item = items.Find(c.Id, selector, deadline.Budget(_options.MinCallBudget));
+            }
+            catch (PlatformException e) when (e.Failure is PlatformFailure.Other or PlatformFailure.NoSemanticRoute or PlatformFailure.Unsupported)
+            {
+                // The lookup only helps: a container that cannot look items up is skipped, and the
+                // action goes on with what the read found.
+                continue;
+            }
+            if (item is null) continue;
             items.Realize(item, deadline.Budget(_options.MinCallBudget));
             return true;
         }
