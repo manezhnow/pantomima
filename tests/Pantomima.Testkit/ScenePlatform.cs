@@ -13,8 +13,8 @@ internal sealed class SceneNodeId(int pid, string key) : NodeId
 
 /// An in-memory platform that simulates the scene's `form` screen (no processes, no OS), so the
 /// engine, the protocol and the contract suite run on any machine. Test-only: the release driver
-/// never references it (rule 1).
-public sealed class ScenePlatform(IClock clock) : IPlatform
+/// never references it (rule 1). It is its own process table too.
+public sealed class ScenePlatform(IClock clock, bool capture = true) : IPlatform, IProcesses, ICapture
 {
     /// The launch path this platform recognizes; any other path is "app not found".
     public const string ScenePath = "pantomima-scene";
@@ -23,13 +23,12 @@ public sealed class ScenePlatform(IClock clock) : IPlatform
     private int _nextPid = 4000;
     private int _front;
 
-    public string Name => "fake";
+    public Conventions Conventions { get; } = new("fake", ModifierKey.Control, CoordinateUnits.PhysicalPixels);
 
-    public IReadOnlyList<string> Capabilities { get; } =
-    [
-        "hello", "app.launch", "app.attach", "app.close", "snapshot", "locator.count", "locator.click", "locator.fill",
-        "locator.expect", "window.screenshot", "system.foreground", "driver.stats",
-    ];
+    public ICapture? Capture => capture ? this : null;
+
+    /// The oldest epoch the engine still holds, from its last Release call.
+    public Epoch? ReleasedBelow { get; private set; }
 
     /// Pids of apps that are running now.
     public IReadOnlyCollection<int> Running => _apps.Keys;
@@ -45,29 +44,36 @@ public sealed class ScenePlatform(IClock clock) : IPlatform
 
     public bool IsRunning(int pid) => _apps.ContainsKey(pid);
 
-    public bool HasWindow(int pid, TimeSpan budget) => App(pid).HasWindow;
+    public string Name(int pid) => _apps.ContainsKey(pid) ? "PantomimaScene" : throw new PlatformException(PlatformFailure.AppNotFound, $"pid {pid} is not running");
 
     public void RequestClose(int pid) => _apps.Remove(pid);
 
     public void Kill(int pid) => _apps.Remove(pid);
 
-    public RawTree ReadTree(int pid, ReadSpec spec, TimeSpan budget)
+    public SelfStats Self() => new(0, null);
+
+    public IReadOnlyList<NodeId> Roots(int pid, Epoch e, Budget b) =>
+        App(pid).HasWindow ? [new SceneNodeId(pid, "window")] : [];
+
+    public ReadResult Read(NodeId at, ReadSpec spec, Epoch e, Budget b)
     {
+        var (app, el) = Resolve(at);
         var count = 0;
         var truncated = false;
-        var window = ToRaw(pid, App(pid).Build(), spec, 0, ref count, ref truncated);
-        return new RawTree("PantomimaScene", [window]) { Truncated = truncated };
+        var root = ToRaw(app.Pid, el, spec, 0, ref count, ref truncated);
+        return new ReadResult(root) { Truncated = truncated };
     }
 
-    public RawNode ReadNode(NodeId node, ReadSpec spec, TimeSpan budget)
+    public void Release(Epoch olderThan) => ReleasedBelow = olderThan;
+
+    public Delivered Invoke(NodeId n, SemanticOp op, Budget b) => op switch
     {
-        var (app, el) = Resolve(node);
-        var count = 0;
-        var truncated = false;
-        return ToRaw(app.Pid, el, spec with { MaxDepth = 0 }, 0, ref count, ref truncated);
-    }
+        ActivateOp => Activate(n),
+        SetValueOp v => SetValue(n, v.Value),
+        _ => throw new PlatformException(PlatformFailure.Unsupported, $"{op} is not a semantic operation of this platform"),
+    };
 
-    public Delivered Click(NodeId node, TimeSpan budget)
+    private Delivered Activate(NodeId node)
     {
         var (app, el) = Resolve(node);
         if (!el.Enabled) throw new PlatformException(PlatformFailure.NotActionable, $"{el.Name} is disabled");
@@ -76,25 +82,25 @@ public sealed class ScenePlatform(IClock clock) : IPlatform
             case Role.Button:
                 if (el.Key == "save") app.Status = "Saved: " + app.Text;
                 if (el.Key == "publish") app.Status = "Published";
-                return new Delivered(Route.Invoke, null);
+                return Delivered.Unprovable(Route.Invoke);
             case Role.Checkbox:
                 app.WordWrap = !app.WordWrap;
                 app.Status = app.WordWrap ? "Word wrap: on" : "Word wrap: off";
-                return new Delivered(Route.Toggle, new Proof(node, ProofField.Checked, app.WordWrap ? "true" : "false"));
+                return Delivered.Proven(Route.Toggle, new Proof(node, ProofField.Checked, app.WordWrap ? "true" : "false"));
             default:
-                throw new PlatformException(PlatformFailure.NoRoute, $"{el.Role.WireName()} \"{el.Name}\" has no Invoke or Toggle pattern");
+                throw new PlatformException(PlatformFailure.NoSemanticRoute, $"{el.Role.WireName()} \"{el.Name}\" has no Invoke or Toggle pattern");
         }
     }
 
-    public Delivered Fill(NodeId node, string value, TimeSpan budget)
+    private Delivered SetValue(NodeId node, string value)
     {
         var (app, el) = Resolve(node);
-        if (el.Role != Role.Textbox) throw new PlatformException(PlatformFailure.NoRoute, $"{el.Role.WireName()} \"{el.Name}\" has no Value pattern");
+        if (el.Role != Role.Textbox) throw new PlatformException(PlatformFailure.NoSemanticRoute, $"{el.Role.WireName()} \"{el.Name}\" has no Value pattern");
         app.Text = value;
-        return new Delivered(Route.Value, new Proof(node, ProofField.Value, value));
+        return Delivered.Proven(Route.Value, new Proof(node, ProofField.Value, value));
     }
 
-    public Png Screenshot(int pid, TimeSpan budget)
+    public Png Window(int pid, Budget b)
     {
         App(pid);
         const int w = 48, h = 36;
@@ -105,8 +111,6 @@ public sealed class ScenePlatform(IClock clock) : IPlatform
 
     /// No desktop here: the last launched app is "in front" and the cursor never moves.
     public ForegroundInfo Foreground() => new(_front, _apps.ContainsKey(_front) ? SceneForm.Title : "", 0, 0);
-
-    public SelfStats Stats() => new(0, null);
 
     private SceneForm App(int pid) =>
         _apps.TryGetValue(pid, out var app) ? app : throw new PlatformException(PlatformFailure.AppNotFound, $"pid {pid} is not running");

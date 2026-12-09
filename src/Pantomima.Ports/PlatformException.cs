@@ -1,5 +1,7 @@
 namespace Pantomima.Ports;
 
+/// Why a port call failed. The only exception an adapter lets out (ADR 0006); it wraps the rest in Other.
+
 public enum PlatformFailure
 {
     /// The app did not answer in time (UIA_E_TIMEOUT, kAXErrorCannotComplete): retry until the deadline.
@@ -8,8 +10,8 @@ public enum PlatformFailure
     /// The element no longer exists.
     Gone,
 
-    /// The element has no semantic route for the action.
-    NoRoute,
+    /// The element has no semantic route for the action; the engine may fall back to the pointer.
+    NoSemanticRoute,
 
     /// The element has the route but refuses it now (read-only value, disabled pattern).
     NotActionable,
@@ -17,8 +19,17 @@ public enum PlatformFailure
     /// No such process.
     AppNotFound,
 
-    /// The platform cannot do this at all (missing permission, unsupported OS feature).
+    /// The platform cannot do this at all (unsupported OS feature).
     Unsupported,
+
+    /// The OS refused: Accessibility or Screen Recording on macOS, UIPI on Windows.
+    PermissionDenied,
+
+    /// The target is outside every visible area and cannot be acted on now.
+    OffScreen,
+
+    /// The asked option does not exist (a combobox item, a menu entry).
+    NoSuchOption,
 
     /// Anything else the OS reported.
     Other,

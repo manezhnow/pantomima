@@ -12,7 +12,7 @@ public sealed class ProtocolTests
     public void Open()
     {
         var clock = new FakeClock();
-        _s = new InProcessSession(new ScenePlatform(clock), clock);
+        _s = InProcessSession.OnScene(clock);
     }
 
     [TearDown]
@@ -94,5 +94,36 @@ public sealed class ProtocolTests
             Assert.That(hello.GetProperty("name").GetString(), Is.EqualTo("pantomima-driver"));
             Assert.That(hello.GetProperty("platform").GetString(), Is.EqualTo("fake"));
         });
+    }
+}
+
+/// Rule 7: a capability the platform does not offer is absent from hello and fails at once.
+public sealed class CapabilityTests
+{
+    [Test]
+    public void A_platform_without_capture_does_not_declare_screenshots_and_refuses_them_at_once()
+    {
+        var clock = new FakeClock();
+        using var s = InProcessSession.OnScene(clock, capture: false);
+        var caps = s.Call("hello").GetProperty("capabilities").EnumerateArray().Select(c => c.GetString()).ToList();
+        Assert.That(caps, Does.Not.Contain("window.screenshot"));
+        var app = s.Call("app.launch", $$$"""{"path":"{{{ScenePlatform.ScenePath}}}"}""").GetProperty("appId").GetString();
+        var before = clock.Now;
+        var e = Assert.Throws<RpcErrorException>(() => s.Call("window.screenshot", $$$"""{"appId":"{{{app}}}"}"""));
+        Assert.Multiple(() =>
+        {
+            Assert.That(e!.Kind, Is.EqualTo("unsupported"));
+            Assert.That(clock.Now, Is.EqualTo(before), "refused before any waiting");
+        });
+    }
+
+    [Test]
+    public void Every_declared_capability_is_a_registry_method()
+    {
+        var clock = new FakeClock();
+        using var s = InProcessSession.OnScene(clock);
+        var caps = s.Call("hello").GetProperty("capabilities").EnumerateArray().Select(c => c.GetString()!).ToList();
+        Assert.That(caps, Is.SubsetOf(Registry.Methods.Select(m => m.Name)));
+        Assert.That(caps, Does.Contain("window.screenshot"));
     }
 }

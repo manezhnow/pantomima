@@ -47,7 +47,7 @@ internal partial interface IUIAutomation
     void Reserved03();
     void Reserved04();
     void Reserved05();
-    void Reserved06();
+    IUIAutomationElement ElementFromHandle(nint hwnd); // 6
     void Reserved07();
     void Reserved08();
     void Reserved09();

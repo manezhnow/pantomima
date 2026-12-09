@@ -19,9 +19,10 @@ public static class Program
         }
 
         IPlatform platform;
+        IProcesses processes;
         try
         {
-            platform = CreatePlatform();
+            (platform, processes) = CreatePlatform();
         }
         catch (PlatformException e)
         {
@@ -33,7 +34,7 @@ public static class Program
         {
             Version = typeof(Program).Assembly.GetName().Version?.ToString(3) ?? "0.1.0",
         };
-        var automation = new Automation(platform, new SystemClock(), options);
+        var automation = new Automation(platform, processes, new SystemClock(), options);
 
         using var stdin = Console.OpenStandardInput();
         using var stdout = Console.OpenStandardOutput();
@@ -43,12 +44,14 @@ public static class Program
 
     /// The adapter choice: the only place that asks which OS this is (rule 5). The macOS (AX) adapter
     /// joins in its own pull request.
-#pragma warning disable CA1859 // the port is the point: on Windows builds only one adapter exists so far
-    private static IPlatform CreatePlatform()
-#pragma warning restore CA1859
+    private static (IPlatform, IProcesses) CreatePlatform()
     {
 #if PANTOMIMA_WINDOWS
-        if (OperatingSystem.IsWindows()) return new Pantomima.Platform.Windows.WindowsPlatform();
+        if (OperatingSystem.IsWindows())
+        {
+            var processes = new Pantomima.Platform.Windows.WindowsProcesses();
+            return (new Pantomima.Platform.Windows.WindowsPlatform(processes), processes);
+        }
 #endif
         throw new PlatformException(PlatformFailure.Unsupported,
             $"no platform adapter for {System.Runtime.InteropServices.RuntimeInformation.OSDescription} in this build",

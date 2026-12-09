@@ -49,8 +49,14 @@ public sealed class FakeElement(Role role, string? name = null, string? testId =
     }
 }
 
-/// A scripted platform over one fake app (pid 42). It records every ReadSpec it was given.
-public sealed class FakePlatform(FakeClock clock) : IPlatform
+/// The window of the fake app as a root: reading it reads the whole tree.
+public sealed class FakeWindowId : NodeId
+{
+    public override string Describe() => "window";
+}
+
+/// A scripted platform over one fake app (pid 42). It records every tree read's ReadSpec.
+public sealed class FakePlatform(FakeClock clock) : IPlatform, IProcesses
 {
     public const int Pid = 42;
     public FakeElement Window { get; set; } = new(Role.Window, "Main");
@@ -60,8 +66,9 @@ public sealed class FakePlatform(FakeClock clock) : IPlatform
     public bool ClosesOnRequest { get; set; } = true;
     public bool HasAnyWindow { get; set; } = true;
     public int Kills { get; private set; }
+    public List<Epoch> Releases { get; } = [];
 
-    /// Read calls that fail as Busy before reads succeed.
+    /// Tree reads that fail as Busy before reads succeed.
     public int BusyReads { get; set; }
 
     /// How much fake time one tree read costs.
@@ -70,11 +77,13 @@ public sealed class FakePlatform(FakeClock clock) : IPlatform
     /// Runs before each read, with the current clock: scripts changes over time.
     public Action<TimeSpan>? BeforeRead { get; set; }
 
-    /// Proofs are read with this element state applied after this many proof reads (null: never).
     public int ProofReads { get; private set; }
 
-    public string Name => "windows";
-    public IReadOnlyList<string> Capabilities => ["snapshot", "locator.click"];
+    public Conventions Conventions { get; } = new("windows", ModifierKey.Control, CoordinateUnits.PhysicalPixels);
+
+    public ICapture? Capture { get; } = new FakeCapture();
+
+    // --- IProcesses
 
     public int Start(string path, IReadOnlyList<string> args)
     {
@@ -85,11 +94,7 @@ public sealed class FakePlatform(FakeClock clock) : IPlatform
 
     public bool IsRunning(int pid) => pid == Pid && Running;
 
-    public bool HasWindow(int pid, TimeSpan budget)
-    {
-        BeforeRead?.Invoke(clock.Now);
-        return HasAnyWindow;
-    }
+    public string Name(int pid) => "FakeApp";
 
     public void RequestClose(int pid)
     {
@@ -102,52 +107,58 @@ public sealed class FakePlatform(FakeClock clock) : IPlatform
         Running = false;
     }
 
-    public RawTree ReadTree(int pid, ReadSpec spec, TimeSpan budget)
+    public SelfStats Self() => new(1234, null);
+
+    // --- IPlatform
+
+    public IReadOnlyList<NodeId> Roots(int pid, Epoch e, Budget b)
     {
         if (pid != Pid || !Running) throw new PlatformException(PlatformFailure.AppNotFound, "not running");
-        Reads.Add(spec);
-        Budgets.Add(budget);
+        BeforeRead?.Invoke(clock.Now);
+        return HasAnyWindow ? [new FakeWindowId()] : [];
+    }
+
+    public ReadResult Read(NodeId at, ReadSpec spec, Epoch e, Budget b)
+    {
         clock.Advance(ReadCost);
         BeforeRead?.Invoke(clock.Now);
-        if (BusyReads > 0)
+        if (at is FakeWindowId)
         {
-            BusyReads--;
-            throw new PlatformException(PlatformFailure.Busy, "UIA_E_TIMEOUT");
+            Reads.Add(spec);
+            Budgets.Add(b.Remaining);
+            if (BusyReads > 0)
+            {
+                BusyReads--;
+                throw new PlatformException(PlatformFailure.Busy, "UIA_E_TIMEOUT");
+            }
+            return new ReadResult(ToRaw(Window, spec));
         }
-        return new RawTree("FakeApp", [ToRaw(Window, spec)]);
-    }
-
-    public RawNode ReadNode(NodeId node, ReadSpec spec, TimeSpan budget)
-    {
         ProofReads++;
-        clock.Advance(ReadCost);
-        BeforeRead?.Invoke(clock.Now);
-        var e = ((FakeId)node).Element;
-        if (e.Gone) throw new PlatformException(PlatformFailure.Gone, "gone");
-        return ToRaw(e, spec, children: false);
+        var el = ((FakeId)at).Element;
+        if (el.Gone) throw new PlatformException(PlatformFailure.Gone, "gone");
+        return new ReadResult(ToRaw(el, spec, children: spec.MaxDepth != 0));
     }
 
-    public Delivered Click(NodeId node, TimeSpan budget)
+    public Delivered Invoke(NodeId n, SemanticOp op, Budget b)
     {
-        var e = ((FakeId)node).Element;
+        var e = ((FakeId)n).Element;
         if (e.Gone) throw new PlatformException(PlatformFailure.Gone, "gone");
-        return e.OnClick?.Invoke(e) ?? throw new PlatformException(PlatformFailure.NoRoute, "no pattern");
+        switch (op)
+        {
+            case ActivateOp:
+                return e.OnClick?.Invoke(e) ?? throw new PlatformException(PlatformFailure.NoSemanticRoute, "no pattern");
+            case SetValueOp v:
+                if (e.Role != Role.Textbox) throw new PlatformException(PlatformFailure.NoSemanticRoute, "no value pattern");
+                e.Value = v.Value;
+                return Delivered.Proven(Route.Value, new Proof(n, ProofField.Value, v.Value));
+            default:
+                throw new PlatformException(PlatformFailure.Unsupported, op.ToString());
+        }
     }
 
-    public Delivered Fill(NodeId node, string value, TimeSpan budget)
-    {
-        var e = ((FakeId)node).Element;
-        if (e.Role != Role.Textbox) throw new PlatformException(PlatformFailure.NoRoute, "no value pattern");
-        e.Value = value;
-        return new Delivered(Route.Value, new Proof(node, ProofField.Value, value));
-    }
-
-    public Png Screenshot(int pid, TimeSpan budget) => new(PngEncoder.EncodeRgba(new byte[4 * 2 * 2], 2, 2), 2, 2);
+    public void Release(Epoch olderThan) => Releases.Add(olderThan);
 
     public ForegroundInfo Foreground() => new(Pid, "Main", 10, 20);
-
-    public SelfStats Stats() => new(1234, null);
-
     private static RawNode ToRaw(FakeElement e, ReadSpec spec, bool children = true)
     {
         var n = new RawNode { Id = new FakeId(e), Role = e.Role };
@@ -162,4 +173,9 @@ public sealed class FakePlatform(FakeClock clock) : IPlatform
             foreach (var c in e.Children.Where(c => !c.Gone)) n.Children.Add(ToRaw(c, spec));
         return n;
     }
+}
+
+public sealed class FakeCapture : ICapture
+{
+    public Png Window(int pid, Budget b) => new(PngEncoder.EncodeRgba(new byte[4 * 2 * 2], 2, 2), 2, 2);
 }
