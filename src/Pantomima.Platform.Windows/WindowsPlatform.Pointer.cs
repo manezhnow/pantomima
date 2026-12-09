@@ -32,7 +32,18 @@ public sealed partial class WindowsPlatform
                 return new Hit(depth == 0 ? HitKind.Target : HitKind.Inside);
             e = Uia.Call("GetParentElement", () => _rawWalker.GetParentElement(at));
         }
-        return new Hit(HitKind.Other, Describe(hit));
+        return new Hit(HitKind.Other, $"{Describe(hit)} in {TopWindowAt(x, y)}");
+    }
+
+    /// The top-level window under the point, by title, class and pid: which window covers the target.
+    private static unsafe string TopWindowAt(int x, int y)
+    {
+        var root = User32.GetAncestor(User32.WindowFromPoint(new User32.POINT { X = x, Y = y }), User32.GA_ROOT);
+        if (root == IntPtr.Zero) return "no window";
+        User32.GetWindowThreadProcessId(root, out var pid);
+        var buffer = stackalloc char[256];
+        var n = User32.GetClassNameW(root, buffer, 256);
+        return $"window \"{TopLevel.Title(root)}\" (class {new string(buffer, 0, Math.Max(0, n))}, pid {pid})";
     }
 
     /// "button "Close overlay" (pid 123)": what is on top, for the error message (fact

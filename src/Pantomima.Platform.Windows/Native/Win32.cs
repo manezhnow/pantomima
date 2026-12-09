@@ -66,6 +66,12 @@ internal static unsafe partial class User32
     [return: MarshalAs(UnmanagedType.Bool)]
     internal static partial bool SetProcessDpiAwarenessContext(IntPtr value);
 
+    internal const uint GA_ROOT = 2;
+
+    [LibraryImport(Lib)] internal static partial IntPtr WindowFromPoint(POINT point);
+    [LibraryImport(Lib)] internal static partial IntPtr GetAncestor(IntPtr hwnd, uint flags);
+    [LibraryImport(Lib)] internal static partial int GetClassNameW(IntPtr hwnd, char* name, int max);
+
     internal const uint SWP_NOSIZE = 0x0001;
     internal const uint SWP_NOMOVE = 0x0002;
     internal const uint SWP_NOACTIVATE = 0x0010;
