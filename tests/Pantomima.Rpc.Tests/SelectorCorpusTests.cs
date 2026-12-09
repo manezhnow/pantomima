@@ -54,13 +54,18 @@ public sealed class SelectorCorpusTests
     public void Selector_text_and_decision(JsonElement c)
     {
         var wire = c.GetProperty("selector").Deserialize(ProtocolJson.Default.SelectorParams)!;
+        var expect = c.GetProperty("expect");
+        if (expect.TryGetProperty("invalidParams", out _))
+        {
+            Assert.Throws<InvalidParamsException>(() => Convert.Selector(wire));
+            return;
+        }
         var selector = Convert.Selector(wire);
         Assert.That(selector.ToString(), Is.EqualTo(c.GetProperty("text").GetString()));
 
         var window = new RawNode { Id = new CorpusId("window"), Role = Role.Window, Name = "w" };
         foreach (var e in c.GetProperty("tree").EnumerateArray()) window.Children.Add(Node(e));
         var tree = new RawTree("", [window]);
-        var expect = c.GetProperty("expect");
 
         if (Decisions.ScopeOf(selector, tree) is Decisions.Scope.Strict parent)
         {

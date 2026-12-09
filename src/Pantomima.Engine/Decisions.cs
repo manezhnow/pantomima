@@ -48,7 +48,21 @@ public static class Decisions
             && !(node.Name?.Contains(text, StringComparison.Ordinal) ?? false)
             && !(node.Value?.Contains(text, StringComparison.Ordinal) ?? false))
             return false;
+        if (selector.Has is { } has && !HasDescendant(has, node)) return false;
         return true;
+    }
+
+    /// Whether any descendant of `node` (on screen or not) matches `has`.
+    private static bool HasDescendant(Selector has, RawNode node)
+    {
+        var stack = new Stack<RawNode>(node.Children);
+        while (stack.Count > 0)
+        {
+            var n = stack.Pop();
+            if (Matches(has, n)) return true;
+            foreach (var c in n.Children) stack.Push(c);
+        }
+        return false;
     }
 
     /// Every node of every window that matches, in document order.
@@ -118,6 +132,7 @@ public static class Decisions
         if (selector.Text is not null) f |= ReadField.Name | ReadField.Value;
         // The parent must be the one on screen, and a strict parent names its candidates.
         if (selector.Within is { } parent) f |= Needs(parent) | ReadField.Offscreen | ReadField.Name | ReadField.TestId;
+        if (selector.Has is { } has) f |= Needs(has);
         return f;
     }
 
@@ -127,7 +142,8 @@ public static class Decisions
     {
         ArgumentNullException.ThrowIfNull(selector);
         // A scoped read needs the parent and its subtree: no OS filter (it would drop the parent).
-        if (selector.Within is not null) return null;
+        // So does `has`: the filter would drop the descendants it looks for.
+        if (selector.Within is not null || selector.Has is not null) return null;
         var f = selector with { Text = null };
         return f.IsEmpty ? null : f;
     }
@@ -175,14 +191,14 @@ public static class Decisions
     {
         ArgumentNullException.ThrowIfNull(selector);
         // A scoped item would need a container inside the parent; not looked up (yet).
-        return selector.Within is null && (selector.Name is not null || selector.TestId is not null);
+        return selector.Within is null && selector.Has is null && (selector.Name is not null || selector.TestId is not null);
     }
 
     /// `{role: row}` or `{role: listitem}` and nothing else: what a container's item count answers.
     public static bool CountsItems(Selector selector)
     {
         ArgumentNullException.ThrowIfNull(selector);
-        return selector.Role is { } r && ReadSpec.IsRow(r) && selector.Name is null && selector.TestId is null && selector.Text is null;
+        return selector.Role is { } r && ReadSpec.IsRow(r) && selector.Name is null && selector.TestId is null && selector.Text is null && selector.Has is null && selector.Within is null;
     }
 
     /// The virtualizing containers of a read, in document order.

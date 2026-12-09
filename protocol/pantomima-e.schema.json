@@ -663,8 +663,57 @@
                   "within": {
                     "$ref": "#/properties/selector/properties/within",
                     "default": null
+                  },
+                  "has": {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "properties": {
+                      "role": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "default": null
+                      },
+                      "name": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "default": null
+                      },
+                      "testId": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "default": null
+                      },
+                      "text": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "default": null
+                      },
+                      "within": {
+                        "$ref": "#/properties/selector/properties/within",
+                        "default": null
+                      },
+                      "has": {
+                        "$ref": "#/properties/selector/properties/within/properties/has",
+                        "default": null
+                      }
+                    },
+                    "default": null
                   }
                 },
+                "default": null
+              },
+              "has": {
+                "$ref": "#/properties/selector/properties/within/properties/has",
                 "default": null
               }
             }
@@ -763,8 +812,57 @@
                   "within": {
                     "$ref": "#/properties/selector/properties/within",
                     "default": null
+                  },
+                  "has": {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "properties": {
+                      "role": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "default": null
+                      },
+                      "name": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "default": null
+                      },
+                      "testId": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "default": null
+                      },
+                      "text": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "default": null
+                      },
+                      "within": {
+                        "$ref": "#/properties/selector/properties/within",
+                        "default": null
+                      },
+                      "has": {
+                        "$ref": "#/properties/selector/properties/within/properties/has",
+                        "default": null
+                      }
+                    },
+                    "default": null
                   }
                 },
+                "default": null
+              },
+              "has": {
+                "$ref": "#/properties/selector/properties/within/properties/has",
                 "default": null
               }
             }
@@ -894,8 +992,57 @@
                   "within": {
                     "$ref": "#/properties/selector/properties/within",
                     "default": null
+                  },
+                  "has": {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "properties": {
+                      "role": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "default": null
+                      },
+                      "name": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "default": null
+                      },
+                      "testId": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "default": null
+                      },
+                      "text": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "default": null
+                      },
+                      "within": {
+                        "$ref": "#/properties/selector/properties/within",
+                        "default": null
+                      },
+                      "has": {
+                        "$ref": "#/properties/selector/properties/within/properties/has",
+                        "default": null
+                      }
+                    },
+                    "default": null
                   }
                 },
+                "default": null
+              },
+              "has": {
+                "$ref": "#/properties/selector/properties/within/properties/has",
                 "default": null
               }
             }
@@ -1022,8 +1169,57 @@
                   "within": {
                     "$ref": "#/properties/selector/properties/within",
                     "default": null
+                  },
+                  "has": {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "properties": {
+                      "role": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "default": null
+                      },
+                      "name": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "default": null
+                      },
+                      "testId": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "default": null
+                      },
+                      "text": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "default": null
+                      },
+                      "within": {
+                        "$ref": "#/properties/selector/properties/within",
+                        "default": null
+                      },
+                      "has": {
+                        "$ref": "#/properties/selector/properties/within/properties/has",
+                        "default": null
+                      }
+                    },
+                    "default": null
                   }
                 },
+                "default": null
+              },
+              "has": {
+                "$ref": "#/properties/selector/properties/within/properties/has",
                 "default": null
               }
             }
@@ -1140,8 +1336,57 @@
                   "within": {
                     "$ref": "#/properties/selector/properties/within",
                     "default": null
+                  },
+                  "has": {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "properties": {
+                      "role": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "default": null
+                      },
+                      "name": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "default": null
+                      },
+                      "testId": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "default": null
+                      },
+                      "text": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "default": null
+                      },
+                      "within": {
+                        "$ref": "#/properties/selector/properties/within",
+                        "default": null
+                      },
+                      "has": {
+                        "$ref": "#/properties/selector/properties/within/properties/has",
+                        "default": null
+                      }
+                    },
+                    "default": null
                   }
                 },
+                "default": null
+              },
+              "has": {
+                "$ref": "#/properties/selector/properties/within/properties/has",
                 "default": null
               }
             }
@@ -1272,8 +1517,57 @@
                   "within": {
                     "$ref": "#/properties/selector/properties/within",
                     "default": null
+                  },
+                  "has": {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "properties": {
+                      "role": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "default": null
+                      },
+                      "name": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "default": null
+                      },
+                      "testId": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "default": null
+                      },
+                      "text": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "default": null
+                      },
+                      "within": {
+                        "$ref": "#/properties/selector/properties/within",
+                        "default": null
+                      },
+                      "has": {
+                        "$ref": "#/properties/selector/properties/within/properties/has",
+                        "default": null
+                      }
+                    },
+                    "default": null
                   }
                 },
+                "default": null
+              },
+              "has": {
+                "$ref": "#/properties/selector/properties/within/properties/has",
                 "default": null
               }
             }
@@ -1401,8 +1695,57 @@
                   "within": {
                     "$ref": "#/properties/selector/properties/within",
                     "default": null
+                  },
+                  "has": {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "properties": {
+                      "role": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "default": null
+                      },
+                      "name": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "default": null
+                      },
+                      "testId": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "default": null
+                      },
+                      "text": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "default": null
+                      },
+                      "within": {
+                        "$ref": "#/properties/selector/properties/within",
+                        "default": null
+                      },
+                      "has": {
+                        "$ref": "#/properties/selector/properties/within/properties/has",
+                        "default": null
+                      }
+                    },
+                    "default": null
                   }
                 },
+                "default": null
+              },
+              "has": {
+                "$ref": "#/properties/selector/properties/within/properties/has",
                 "default": null
               }
             }

@@ -32,6 +32,18 @@ var chart = app.Locator(new Selector(TestId: "ChartView_AId", Name: "GBPUSD"));
 await chart.GetByTestId("TimeframeSelectorButton_AId").ClickAsync();
 ```
 
+`Has(selector)` keeps only the matches that have a descendant matching `selector` (`has` on the wire), on screen or
+not. With `within`, it picks one parent among look-alikes by what the parent holds. For example, cTrader's charts
+are all `ChartContainerViewModel`, and only the symbol text inside each one tells them apart:
+
+```csharp
+var chart = app.GetByName("cTrader.ViewModels.Charts.Detached.Container.ChartContainerViewModel")
+    .Has(new Selector(TestId: "SymbolSelectorControlTextBlock_AId", Name: "GBPUSD"));
+await chart.GetByTestId("TimeframeSelectorButton_AId").ClickAsync();
+```
+
+`has` cannot have its own `within`. Rows left unread off screen (`contentUnread`) have no descendants to match.
+
 There is no `nth`: an index into the matches breaks when the layout changes.
 
 ## Clicks and their effect

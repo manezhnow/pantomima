@@ -27,6 +27,14 @@ public sealed class Locator
         return new Locator(_app, selector with { Within = Selector });
     }
 
+    /// This locator's matches that have a descendant matching <paramref name="descendant"/> (`has` on
+    /// the wire): the chart whose symbol text is GBPUSD, the row that holds a given cell.
+    public Locator Has(Selector descendant)
+    {
+        ArgumentNullException.ThrowIfNull(descendant);
+        return new Locator(_app, Selector with { Has = descendant });
+    }
+
     public Locator GetByRole(Role role, string? name = null) => Locate(new Selector(Role: role, Name: name));
 
     public Locator GetByTestId(string testId) => Locate(new Selector(TestId: testId));
@@ -104,7 +112,8 @@ public sealed class Locator
         ExpectAsync(Condition.Count, count.ToString(CultureInfo.InvariantCulture), timeout, ct);
 
     /// The model's selector in the protocol's shape.
-    internal static SelectorParams ToWire(Selector s) => new(s.Role?.WireName(), s.Name, s.TestId, s.Text, s.Within is { } w ? ToWire(w) : null);
+    internal static SelectorParams ToWire(Selector s) =>
+        new(s.Role?.WireName(), s.Name, s.TestId, s.Text, s.Within is { } w ? ToWire(w) : null, s.Has is { } h ? ToWire(h) : null);
 
     public override string ToString() => $"{_app} {Selector}";
 }
