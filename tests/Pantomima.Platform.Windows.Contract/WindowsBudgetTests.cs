@@ -19,6 +19,14 @@ public sealed class WindowsBudgetTests : PerfBudgets
 
     protected override string BudgetKey => "windowsWpf";
 
+    /// On windows-latest one slow call in a few is the shared runner, so the budget holds the median
+    /// of 7 calls after warming up; every sample and p90 are in the log.
+    protected override int Samples => 7;
+
+    protected override int WarmUp => 5;
+
+    protected override BudgetStatistic Statistic => BudgetStatistic.Median;
+
     /// Every row, not only the realized ones: count goes through the grid's row count (IItemLookup).
     protected override int? ExpectedRowCount => 10_000;
 }
