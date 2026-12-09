@@ -56,7 +56,7 @@
 - **Факт:** условие `CacheRequest.TreeFilter` (например `IsControlElement AND (условие селектора OR NativeWindowHandle != 0)`) у WPF и UWP исполняется в процессе приложения, и через границу процессов идут только совпадения. У Win32-прокси выигрыш небольшой: на 7-Zip `FindFirst` с фильтром 3,1 с против 2,2 с у полного чтения.
 - **Источник:** A `FlaUiDriver.cs:872-889`, B `WindowsDriver.cs:933-946`; эксперимент E5 (`experiments/results/README.md`).
 - **Проверка:** тест на WPF-сцене со списком 10 000 строк: `ReadSpec` с условием возвращает только совпадения, время в бюджете `findByName`.
-- **Статус:** из истории (A, B), частично подтверждён E5.
+- **Статус:** из истории (A, B), частично подтверждён E5. В E: `ReadSpec.Filter` → `TreeFilter` в адаптере, тест `AdapterTests.A_filtered_read_returns_the_matches_and_not_the_rest`.
 
 ### win.uia.subtree-e-fail
 - **Факт:** некоторые окна отвечают E_FAIL на запрос поддерева с `CacheRequest`; для них нужен запасной путь (`FindAll` с областью Element) и отрицательный кэш, чтобы не повторять неудачный запрос.
@@ -68,6 +68,7 @@
 - **Факт:** ячейки строки Win32-списка (SysListView32) прокси строит по сообщению на свойство; чтение ячеек всех строк папки 7-Zip на 4665 файлов стоило около 80 с на запрос. Строка вне экрана (`IsOffscreen`) читается без детей, сама строка с именем доступна селекторам.
 - **Источник:** D `uia.rs:376-384` (`is_offscreen_win32_row`); dogfood 3 декабря, блокер 2 (`count()` 75–84 с).
 - **Проверка:** e2e на 7-Zip в dogfood и тест `contentUnread` на сцене (Win32-список в WPF-сцене не воспроизводится, поэтому факт проверяет dogfood).
+- **В E:** `ReadSpec.ContentUnread`; адаптер не спускается в строку вне экрана (видимость по границам). Тесты: `AdapterTests.A_content_unread_read_leaves_the_cells_of_off_screen_rows_out` и контракт `Snapshot_leaves_the_cells_of_off_screen_rows_unread`. Экономия на Win32-списке (чтение ячеек всё ещё идёт в одном CacheRequest) не замерена.
 - **Статус:** подтверждён 3 декабря.
 
 ### win.wpf.virtualized-rows

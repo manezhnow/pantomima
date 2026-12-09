@@ -10,8 +10,11 @@ public abstract class PlatformContract
     /// A fresh session per test.
     protected abstract DriverSession Open();
 
+    /// `app.launch` params that start one screen of the scene (`form`, `rows`, `faults`).
+    protected abstract string LaunchParams(string screen);
+
     /// `app.launch` params that start the scene's form screen.
-    protected abstract string LaunchSceneParams { get; }
+    protected string LaunchSceneParams => LaunchParams("form");
 
     /// The `platform` field `hello` must report.
     protected abstract string ExpectedPlatform { get; }
@@ -24,7 +27,7 @@ public abstract class PlatformContract
     [TearDown]
     public void CloseSession() => _s.Dispose();
 
-    private string Launch() => _s.Call("app.launch", LaunchSceneParams).GetProperty("appId").GetString()!;
+    private string Launch(string screen = "form") => _s.Call("app.launch", LaunchParams(screen)).GetProperty("appId").GetString()!;
 
     private string Status(string app) =>
         Find(_s.Call("snapshot", $$$"""{"appId":"{{{app}}}"}""").GetProperty("tree"), "status") is { } n && n.TryGetProperty("name", out var name)
@@ -145,6 +148,61 @@ public abstract class PlatformContract
         }
         Assert.Inconclusive($"the driven app (pid {drivenPid}) stayed in front");
         return default;
+    }
+
+    // --- rows: a virtualized table of 10 000 rows ------------------------------------------------
+
+    private static IEnumerable<JsonElement> Nodes(JsonElement node)
+    {
+        yield return node;
+        if (!node.TryGetProperty("children", out var children)) yield break;
+        foreach (var c in children.EnumerateArray())
+            foreach (var n in Nodes(c))
+                yield return n;
+    }
+
+    private static string? Str(JsonElement n, string p) => n.TryGetProperty(p, out var v) ? v.GetString() : null;
+
+    private static bool Flag(JsonElement n, string p) => n.TryGetProperty(p, out var v) && v.GetBoolean();
+
+    [Test]
+    public void Count_finds_a_visible_row_by_role_and_name()
+    {
+        var app = Launch("rows");
+        _s.Call("locator.expect", $$$"""{"appId":"{{{app}}}","selector":{"testId":"rows"},"condition":"visible","timeoutMs":5000}""");
+        var count = _s.Call("locator.count", $$$"""{"appId":"{{{app}}}","selector":{"role":"row","name":"Row 00001"}}""").GetProperty("count").GetInt32();
+        Assert.That(count, Is.EqualTo(1));
+        var status = _s.Call("locator.count", $$$"""{"appId":"{{{app}}}","selector":{"testId":"rows-status","text":"10000"}}""").GetProperty("count").GetInt32();
+        Assert.That(status, Is.EqualTo(1), "text is matched by the engine on top of the OS filter");
+    }
+
+    /// ReadSpec.ContentUnread: a snapshot reads the cells of the rows on screen and leaves the cells of
+    /// off-screen rows unread, marking those rows `contentUnread`.
+    [Test]
+    public void Snapshot_leaves_the_cells_of_off_screen_rows_unread()
+    {
+        var app = Launch("rows");
+        _s.Call("locator.expect", $$$"""{"appId":"{{{app}}}","selector":{"testId":"rows"},"condition":"visible","timeoutMs":5000}""");
+        var tree = _s.Call("snapshot", $$$"""{"appId":"{{{app}}}"}""").GetProperty("tree");
+        var rows = Nodes(tree).Where(n => Str(n, "role") == "row").ToList();
+        Assert.That(rows, Is.Not.Empty, "the realized rows are in the tree");
+        Assert.Multiple(() =>
+        {
+            foreach (var row in rows)
+            {
+                var hasCells = row.TryGetProperty("children", out var c) && c.GetArrayLength() > 0;
+                if (Flag(row, "contentUnread"))
+                {
+                    Assert.That(hasCells, Is.False, $"{Str(row, "name")} is contentUnread but has children");
+                    Assert.That(Flag(row, "offscreen"), Is.True, $"{Str(row, "name")} is contentUnread but on screen");
+                }
+                else if (!Flag(row, "offscreen"))
+                {
+                    Assert.That(hasCells, Is.True, $"{Str(row, "name")} is on screen but its cells were not read");
+                }
+            }
+        });
+        Assert.That(rows.Any(r => Str(r, "name") == "Row 00001" && !Flag(r, "contentUnread")), Is.True, "the first row is read in full");
     }
 
     [Test]

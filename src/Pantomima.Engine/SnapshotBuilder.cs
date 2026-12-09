@@ -60,5 +60,6 @@ internal static class SnapshotBuilder
         Bounds = props.HasFlag(Prop.Bounds) ? r.Bounds : null,
         Focused = props.HasFlag(Prop.Focused) ? r.Focused : null,
         Offscreen = props.HasFlag(Prop.Offscreen) ? r.Offscreen : null,
+        ContentUnread = r.ContentUnread ? true : null,
     };
 }

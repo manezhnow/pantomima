@@ -12,7 +12,7 @@ public sealed class FakeContractTests : PlatformContract
         return InProcessSession.OnScene(clock);
     }
 
-    protected override string LaunchSceneParams => $$$"""{"path":"{{{ScenePlatform.ScenePath}}}"}""";
+    protected override string LaunchParams(string screen) => $$$"""{"path":"{{{ScenePlatform.ScenePath}}}","args":["--screen","{{{screen}}}"]}""";
 
     protected override string ExpectedPlatform => "fake";
 }
