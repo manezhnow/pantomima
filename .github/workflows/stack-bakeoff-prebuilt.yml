@@ -1,0 +1,40 @@
+name: Stack bake-off prebuilt R driver
+
+# Builds stack R's driver for win-x64 with MSVC (as in the bake-off CI) and commits it to the branch, so a
+# Windows machine without a Rust toolchain or MSVC linker can run the bake-off with `git pull`.
+on:
+  push:
+    branches: ["claude/**"]
+    paths: [".github/workflows/stack-bakeoff-prebuilt.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build release
+        working-directory: spikes/stack-bakeoff/driver-rust
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustc -V
+          start=$(date +%s); cargo build --release; echo "clean release build: $(( $(date +%s) - start ))s"
+      - name: Commit binary
+        run: |
+          out=spikes/stack-bakeoff/prebuilt/win-x64
+          mkdir -p $out
+          cp spikes/stack-bakeoff/driver-rust/target/release/pantomima-spike.exe $out/
+          { echo "built by GitHub Actions run ${{ github.run_id }} from ${{ github.sha }}"; rustc -V; sha256sum $out/pantomima-spike.exe; } > $out/BUILD.txt
+          cat $out/BUILD.txt
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f $out
+          git commit -m "bakeoff: prebuilt R driver for win-x64 (MSVC, run ${{ github.run_id }})"
+          git push origin HEAD:${{ github.ref_name }}
