@@ -37,8 +37,8 @@ public sealed class FakeProcesses(IClock clock, bool packaged = true) : IProcess
     private int _nextPid = 4000;
     private long _ticks;
 
-    /// Called when a process starts, with its pid and name (the scene opens a form for it).
-    public Action<int, string>? Started { get; set; }
+    /// Called when a process starts, with its pid, name and arguments (the scene opens a screen for it).
+    public Action<int, string, IReadOnlyList<string>>? Started { get; set; }
 
     /// Reuse the most recently freed pid for the next process, as Windows often does.
     public bool ReusePids { get; set; }
@@ -60,8 +60,8 @@ public sealed class FakeProcesses(IClock clock, bool packaged = true) : IProcess
     /// The user opens an executable or a packaged app outside the driver; returns its pid.
     public int OpenAsUser(string pathOrAumid) =>
         _packages.TryGetValue(pathOrAumid, out var name)
-            ? Spawn(name, pathOrAumid).Pid
-            : Spawn(_executables[pathOrAumid].Name, null).Pid;
+            ? Spawn(name, pathOrAumid, []).Pid
+            : Spawn(_executables[pathOrAumid].Name, null, []).Pid;
 
     /// The process exits by itself (a crash, the user closed it).
     public void Exit(int pid)
@@ -82,10 +82,10 @@ public sealed class FakeProcesses(IClock clock, bool packaged = true) : IProcess
     public LaunchedProcess Start(string path, IReadOnlyList<string> args)
     {
         if (!_executables.TryGetValue(path, out var program)) throw new PlatformException(PlatformFailure.AppNotFound, $"no such file: {path}");
-        var proc = Spawn(program.Name, null);
+        var proc = Spawn(program.Name, null, args);
         if (program.HandsOverTo is { } aumid)
         {
-            if (RunningCopy(aumid) is null) Spawn(_packages[aumid], aumid);
+            if (RunningCopy(aumid) is null) Spawn(_packages[aumid], aumid, args);
             End(proc);
         }
         return new Launched(proc);
@@ -122,7 +122,7 @@ public sealed class FakeProcesses(IClock clock, bool packaged = true) : IProcess
             throw new PlatformException(PlatformFailure.AlreadyRunning,
                 $"{appUserModelId} is already running (pid {running.Pid}, started before this launch)");
         }
-        return new Launched(Spawn(name, appUserModelId));
+        return new Launched(Spawn(name, appUserModelId, args));
     }
 
     // ---
@@ -134,7 +134,7 @@ public sealed class FakeProcesses(IClock clock, bool packaged = true) : IProcess
 
     private Proc? RunningCopy(string aumid) => _all.FirstOrDefault(p => p.Aumid == aumid && !p.Exited);
 
-    private Proc Spawn(string name, string? aumid)
+    private Proc Spawn(string name, string? aumid, IReadOnlyList<string> args)
     {
         var pid = ++_nextPid;
         while (ReusePids && _freed.Count > 0)
@@ -147,7 +147,7 @@ public sealed class FakeProcesses(IClock clock, bool packaged = true) : IProcess
         }
         var proc = new Proc(pid, name, aumid, Boot + clock.Now + TimeSpan.FromTicks(++_ticks));
         _all.Add(proc);
-        Started?.Invoke(pid, name);
+        Started?.Invoke(pid, name, args);
         return proc;
     }
 

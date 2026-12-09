@@ -17,6 +17,10 @@ public sealed class RawNode
     public bool? Offscreen { get; set; }
     public bool? Selected { get; set; }
     public bool? Expanded { get; set; }
+
+    /// An off-screen row read without its children (<see cref="ReadSpec.ContentUnread"/>).
+    public bool ContentUnread { get; set; }
+
     public List<RawNode> Children { get; init; } = [];
 }
 

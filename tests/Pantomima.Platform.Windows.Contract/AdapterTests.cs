@@ -83,9 +83,55 @@ public sealed class AdapterTests
         Assert.That((after.CursorX, after.CursorY), Is.EqualTo((before.CursorX, before.CursorY)), "semantic actions never move the cursor");
     }
 
-    private int Launch(WindowsPlatform platform)
+    /// The filter runs in the app's process: a read with a selector's filter brings back the match and
+    /// little else, and the title bar's buttons still stay out (they nest under the kept TitleBar).
+    [Test]
+    [Fact("win.uia.tree-filter")]
+    [Fact("win.uia.titlebar-chrome")]
+    public void A_filtered_read_returns_the_matches_and_not_the_rest()
     {
-        var launched = _processes.Start(E2E.Scene, ["--screen", "form"]);
+        var platform = NewPlatform();
+        var pid = Launch(platform);
+        _ = Find(platform, pid, "save", ReadField.TestId);
+        var all = ReadAll(platform, pid, new ReadSpec(ReadField.TestId | ReadField.Name)).SelectMany(Flatten).ToList();
+        var filtered = ReadAll(platform, pid, new ReadSpec(ReadField.TestId | ReadField.Name) { Filter = new Selector(Role: Role.Button) })
+            .SelectMany(w => w.Children.SelectMany(Flatten)).ToList();
+        Assert.Multiple(() =>
+        {
+            Assert.That(filtered.Where(n => n.Role == Role.Button).Select(n => n.Name), Is.EquivalentTo(new[] { "Save", "Cancel", "Publish" }));
+            Assert.That(filtered.Where(n => n.Role != Role.Button).Select(n => n.Role), Is.SubsetOf(new[] { Role.Slider }), "only the slider stays as structure");
+            Assert.That(filtered, Has.Count.LessThan(all.Count / 2), $"filtered {filtered.Count} of {all.Count} nodes");
+        });
+    }
+
+    /// Rows past the visible part of the virtualized grid come back without their cells.
+    [Test]
+    [Fact("win.wpf.virtualized-rows")]
+    public void A_content_unread_read_leaves_the_cells_of_off_screen_rows_out()
+    {
+        var platform = NewPlatform();
+        var pid = Launch(platform, "rows");
+        var spec = new ReadSpec(ReadField.Name | ReadField.Offscreen) { ContentUnread = true };
+        List<RawNode> rows = [];
+        for (var i = 0; i < 50 && rows.Count == 0; i++, Thread.Sleep(100))
+            rows = ReadAll(platform, pid, spec).SelectMany(Flatten).Where(n => n.Role == Role.Row).ToList();
+        Assert.That(rows, Is.Not.Empty, "the grid's realized rows");
+        Assert.That(rows.Count, Is.LessThan(200), "virtualized: only the rows around the visible ones are in the tree");
+        Assert.Multiple(() =>
+        {
+            foreach (var r in rows)
+            {
+                if (r.ContentUnread) Assert.That((r.Offscreen, r.Children.Count), Is.EqualTo((true, 0)), r.Name);
+                if (r.Offscreen == false) Assert.That(r.ContentUnread, Is.False, r.Name);
+            }
+        });
+        var first = rows.Single(r => r.Name == "Row 00001");
+        Assert.That(first.Children, Is.Not.Empty, "an on-screen row is read with its cells");
+    }
+
+    private int Launch(WindowsPlatform platform, string screen = "form")
+    {
+        var launched = _processes.Start(E2E.Scene, ["--screen", screen]);
         _started.Add(launched);
         var pid = launched.Pid;
         bool HasWindow() => platform.Roots(pid, _epoch, Budget).Count > 0;

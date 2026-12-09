@@ -462,6 +462,12 @@
                   "null"
                 ]
               },
+              "contentUnread": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
               "children": {
                 "type": "array",
                 "items": {
@@ -536,6 +542,12 @@
                       ]
                     },
                     "offscreen": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "contentUnread": {
                       "type": [
                         "boolean",
                         "null"
