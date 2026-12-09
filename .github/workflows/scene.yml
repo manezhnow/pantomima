@@ -1,0 +1,143 @@
+name: Scene parity
+
+# The shared scene of Pantomima E (fixtures/scene, ADR 0006 phase 0): one spec, scene.json, and its
+# implementations on WPF, AppKit (.NET for macOS) and Avalonia. Each implementation is started on each of
+# its screens, read through the OS accessibility API (UIA on Windows, AX on macOS) and compared with the
+# spec; the faults screen is also probed to check that every fault really happens.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "fixtures/scene/**"
+      - ".github/workflows/scene.yml"
+  pull_request:
+    paths:
+      - "fixtures/scene/**"
+      - ".github/workflows/scene.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: scene-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  DOTNET_NOLOGO: "1"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+
+jobs:
+  spec:
+    name: scene spec and parity checker
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Lint scene.json
+        run: python3 fixtures/scene/parity/check.py lint
+      - name: Test the parity checker
+        run: python3 -m unittest discover -s fixtures/scene/parity -v
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      # The Windows projects compile anywhere, so a broken build shows up here first.
+      - name: Build the WPF and Avalonia scenes and the UIA reader
+        run: |
+          dotnet build fixtures/scene/wpf -c Release
+          dotnet build fixtures/scene/avalonia -c Release
+          dotnet build fixtures/scene/parity/uia-dump -c Release
+
+  windows:
+    name: windows (WPF and Avalonia over UIA)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Build
+        run: |
+          dotnet build fixtures/scene/wpf -c Release
+          dotnet build fixtures/scene/avalonia -c Release
+          dotnet build fixtures/scene/parity/uia-dump -c Release
+      - name: Read every screen through UIA
+        run: |
+          mkdir -p dumps
+          dump=fixtures/scene/parity/uia-dump/bin/Release/net10.0-windows/UiaDump.exe
+          wpf=fixtures/scene/wpf/bin/Release/net10.0-windows/PantomimaSceneWpf.exe
+          avalonia=fixtures/scene/avalonia/bin/Release/net10.0/PantomimaSceneAvalonia.exe
+          # A failed read still writes its dump with the error; check.py reports it.
+          for screen in form rows; do "$dump" --app "$wpf" --screen $screen --out dumps/wpf-$screen.json || true; done
+          "$dump" --app "$wpf" --screen faults --probe --out dumps/wpf-faults.json || true
+          "$dump" --app "$avalonia" --screen form --out dumps/avalonia-form.json || true
+      - name: Compare with scene.json
+        run: |
+          status=0
+          python fixtures/scene/parity/check.py compare wpf dumps || status=1
+          python fixtures/scene/parity/check.py compare avalonia dumps || status=1
+          exit $status
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: scene-dumps-windows
+          path: dumps
+
+  macos:
+    name: macos (AppKit and Avalonia over AX)
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      # Use the runner's default Xcode when it has the macOS SDK; otherwise the newest one that does
+      # (the same step as dotnet-macos.yml).
+      - name: Pick an Xcode with a macOS SDK
+        run: |
+          sdk=Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk
+          default=$(cd "$(xcode-select -p)/../.." && pwd -P)
+          xcode=""
+          for candidate in "$default" $(ls -d /Applications/Xcode_*.app | sort -rV); do
+            real=$(cd "$candidate" && pwd -P)
+            if [ -d "$real/$sdk" ]; then xcode="$real"; break; fi
+            echo "Skipping $candidate: no macOS SDK"
+          done
+          if [ -z "$xcode" ]; then echo "No Xcode with a macOS SDK" >&2; exit 1; fi
+          echo "Using $xcode"
+          sudo xcode-select -s "$xcode"
+      - name: Install the macOS workload
+        run: dotnet workload install macos
+      - name: Build
+        run: |
+          dotnet build fixtures/scene/macos -c Release
+          dotnet build fixtures/scene/avalonia -c Release
+          swiftc -O fixtures/scene/parity/ax-dump.swift -o ax-dump
+      - name: Read every screen through AX
+        run: |
+          mkdir -p dumps
+          # The build makes an app per architecture; take the runner's own.
+          arch=$(uname -m | sed 's/x86_64/x64/')
+          appkit=$(find "$PWD/fixtures/scene/macos/bin/Release" -path "*osx-$arch/*.app/Contents/MacOS/PantomimaSceneMac" | head -1)
+          avalonia=$PWD/fixtures/scene/avalonia/bin/Release/net10.0/PantomimaSceneAvalonia
+          echo "AppKit: $appkit"
+          # A failed read still writes its dump with the error; check.py reports it.
+          for screen in form rows; do ./ax-dump --app "$appkit" --screen $screen --out dumps/appkit-$screen.json || true; done
+          ./ax-dump --app "$appkit" --screen faults --probe --out dumps/appkit-faults.json || true
+          ./ax-dump --app "$avalonia" --screen form --out dumps/avalonia-form.json || true
+      - name: Compare with scene.json
+        run: |
+          status=0
+          python3 fixtures/scene/parity/check.py compare appkit dumps || status=1
+          python3 fixtures/scene/parity/check.py compare avalonia dumps || status=1
+          exit $status
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: scene-dumps-macos
+          path: dumps

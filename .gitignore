@@ -10,3 +10,4 @@ obj/
 TestResults/
 test-results/
 dogfood-results/
+__pycache__/
