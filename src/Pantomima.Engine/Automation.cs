@@ -214,12 +214,12 @@ public sealed class Automation : IAutomation
                         return new ExpectResult(deadline.Elapsed.TotalMilliseconds);
                     case ExpectDecision.Strict s:
                         throw StrictError(selector, s.Candidates);
-                    case ExpectDecision.Wait w when condition == Condition.Text && matches.Count == 1:
+                    case ExpectDecision.Wait w when condition == Condition.Text && Decisions.Visible(matches) is [var only]:
                         // Name and value are not the text: read what they do not hold (Probe).
                         var probed = new List<Observed>();
                         foreach (var q in Decisions.TextProbes)
                         {
-                            probed.Add(_platform.Probe(matches[0].Id, q, deadline.Budget(_options.MinCallBudget)));
+                            probed.Add(_platform.Probe(only.Id, q, deadline.Budget(_options.MinCallBudget)));
                             if (Decisions.ProbedTextMatches(expected, probed)) return new ExpectResult(deadline.Elapsed.TotalMilliseconds);
                         }
                         var shown = probed.SelectMany(o => o.Values).ToList();
