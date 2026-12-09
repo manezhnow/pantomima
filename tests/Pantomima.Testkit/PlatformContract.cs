@@ -377,6 +377,22 @@ public abstract class PlatformContract
         Assert.That(e.Message, Does.Contain("role=listitem"));
     }
 
+    /// Rule 15, `has`: only elements with a matching descendant; with `within`, it picks the parent
+    /// among look-alikes by what it holds (cTrader's charts by their symbol text).
+    [Test]
+    public void Has_keeps_the_elements_that_hold_a_match()
+    {
+        var app = Launch("effects");
+        int Count(string selector) => _s.Call("locator.count", "{\"appId\":\"" + app + "\",\"selector\":" + selector + "}").GetProperty("count").GetInt32();
+        Assert.That(Count("""{"role":"list","has":{"name":"Beta"}}"""), Is.EqualTo(1));
+        Assert.That(Count("""{"role":"list","has":{"name":"Gamma"}}"""), Is.Zero);
+        var r = _s.Call("locator.click", $$$$"""{"appId":"{{{{app}}}}","selector":{"role":"listitem","name":"Beta","within":{"role":"list","has":{"name":"Alpha"}}},"via":"semantic","timeoutMs":5000}""");
+        Assert.That(r.GetProperty("route").GetString(), Is.EqualTo("select"));
+        var e = Assert.Throws<RpcErrorException>(() =>
+            _s.Call("locator.count", $$$$$"""{"appId":"{{{{{app}}}}}","selector":{"role":"list","has":{"name":"Beta","within":{"testId":"picker"}}}}"""));
+        Assert.That(e!.Code, Is.EqualTo(-32602));
+    }
+
     /// Rule 14, success without effect (fact win.uia.invoke-silent-noop): the item's Select answers
     /// yes and selects nothing. `auto` repeats the idempotent route by the pointer and proves it by
     /// the same proof; `semantic` never clicks and says the effect is unverified.

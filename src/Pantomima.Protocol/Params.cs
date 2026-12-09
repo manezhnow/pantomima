@@ -26,7 +26,8 @@ public sealed record SnapshotParams(string AppId, int? Depth = null, IReadOnlyLi
 
 /// A selector on the wire: `{ role?, name?, testId?, text?, within? }`, combined with AND. `within`
 /// is the parent selector: the search runs inside exactly one on-screen match of it.
-public sealed record SelectorParams(string? Role = null, string? Name = null, string? TestId = null, string? Text = null, SelectorParams? Within = null);
+/// `has` keeps only elements with a descendant that matches it (no `within` inside `has`).
+public sealed record SelectorParams(string? Role = null, string? Name = null, string? TestId = null, string? Text = null, SelectorParams? Within = null, SelectorParams? Has = null);
 
 /// `locator.count`.
 public sealed record CountParams(string AppId, SelectorParams Selector);

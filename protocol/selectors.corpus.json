@@ -4,84 +4,515 @@
   "cases": [
     {
       "name": "plain testId",
-      "selector": { "testId": "save" },
+      "selector": {
+        "testId": "save"
+      },
       "text": "{testId=\"save\"}",
-      "tree": [ { "role": "button", "name": "Save", "testId": "save" } ],
-      "expect": { "one": "save" }
+      "tree": [
+        {
+          "role": "button",
+          "name": "Save",
+          "testId": "save"
+        }
+      ],
+      "expect": {
+        "one": "save"
+      }
     },
     {
       "name": "hidden copies do not make a selector strict",
-      "selector": { "testId": "tf" },
+      "selector": {
+        "testId": "tf"
+      },
       "text": "{testId=\"tf\"}",
       "tree": [
-        { "role": "button", "testId": "tf", "name": "h1" },
-        { "role": "button", "testId": "tf", "name": "copy", "offscreen": true }
+        {
+          "role": "button",
+          "testId": "tf",
+          "name": "h1"
+        },
+        {
+          "role": "button",
+          "testId": "tf",
+          "name": "copy",
+          "offscreen": true
+        }
       ],
-      "expect": { "one": "tf" }
+      "expect": {
+        "one": "tf"
+      }
     },
     {
       "name": "two charts: strict without within",
-      "selector": { "testId": "tf" },
+      "selector": {
+        "testId": "tf"
+      },
       "text": "{testId=\"tf\"}",
       "tree": [
-        { "role": "group", "testId": "chart", "name": "EURUSD", "children": [ { "role": "button", "testId": "tf", "name": "h1" } ] },
-        { "role": "group", "testId": "chart", "name": "GBPUSD", "children": [ { "role": "button", "testId": "tf", "name": "m5" } ] }
+        {
+          "role": "group",
+          "testId": "chart",
+          "name": "EURUSD",
+          "children": [
+            {
+              "role": "button",
+              "testId": "tf",
+              "name": "h1"
+            }
+          ]
+        },
+        {
+          "role": "group",
+          "testId": "chart",
+          "name": "GBPUSD",
+          "children": [
+            {
+              "role": "button",
+              "testId": "tf",
+              "name": "m5"
+            }
+          ]
+        }
       ],
-      "expect": { "strict": "{testId=\"tf\"}", "candidates": ["tf", "tf"] }
+      "expect": {
+        "strict": "{testId=\"tf\"}",
+        "candidates": [
+          "tf",
+          "tf"
+        ]
+      }
     },
     {
       "name": "within one chart",
-      "selector": { "testId": "tf", "within": { "testId": "chart", "name": "GBPUSD" } },
+      "selector": {
+        "testId": "tf",
+        "within": {
+          "testId": "chart",
+          "name": "GBPUSD"
+        }
+      },
       "text": "{testId=\"tf\"} within {name=\"GBPUSD\", testId=\"chart\"}",
       "tree": [
-        { "role": "group", "testId": "chart", "name": "EURUSD", "children": [ { "role": "button", "testId": "tf", "name": "h1" } ] },
-        { "role": "group", "testId": "chart", "name": "GBPUSD", "children": [ { "role": "button", "testId": "tf", "name": "m5" } ] }
+        {
+          "role": "group",
+          "testId": "chart",
+          "name": "EURUSD",
+          "children": [
+            {
+              "role": "button",
+              "testId": "tf",
+              "name": "h1"
+            }
+          ]
+        },
+        {
+          "role": "group",
+          "testId": "chart",
+          "name": "GBPUSD",
+          "children": [
+            {
+              "role": "button",
+              "testId": "tf",
+              "name": "m5"
+            }
+          ]
+        }
       ],
-      "expect": { "one": "tf", "name": "m5" }
+      "expect": {
+        "one": "tf",
+        "name": "m5"
+      }
     },
     {
       "name": "within: two parents on screen is strict on the parent",
-      "selector": { "testId": "tf", "within": { "testId": "chart" } },
+      "selector": {
+        "testId": "tf",
+        "within": {
+          "testId": "chart"
+        }
+      },
       "text": "{testId=\"tf\"} within {testId=\"chart\"}",
       "tree": [
-        { "role": "group", "testId": "chart", "name": "EURUSD", "children": [ { "role": "button", "testId": "tf", "name": "h1" } ] },
-        { "role": "group", "testId": "chart", "name": "GBPUSD", "children": [ { "role": "button", "testId": "tf", "name": "m5" } ] }
+        {
+          "role": "group",
+          "testId": "chart",
+          "name": "EURUSD",
+          "children": [
+            {
+              "role": "button",
+              "testId": "tf",
+              "name": "h1"
+            }
+          ]
+        },
+        {
+          "role": "group",
+          "testId": "chart",
+          "name": "GBPUSD",
+          "children": [
+            {
+              "role": "button",
+              "testId": "tf",
+              "name": "m5"
+            }
+          ]
+        }
       ],
-      "expect": { "strict": "{testId=\"chart\"}", "candidates": ["chart", "chart"] }
+      "expect": {
+        "strict": "{testId=\"chart\"}",
+        "candidates": [
+          "chart",
+          "chart"
+        ]
+      }
     },
     {
       "name": "within: a hidden copy of the parent does not count",
-      "selector": { "testId": "tf", "within": { "testId": "chart" } },
+      "selector": {
+        "testId": "tf",
+        "within": {
+          "testId": "chart"
+        }
+      },
       "text": "{testId=\"tf\"} within {testId=\"chart\"}",
       "tree": [
-        { "role": "group", "testId": "chart", "name": "EURUSD", "children": [ { "role": "button", "testId": "tf", "name": "h1" } ] },
-        { "role": "group", "testId": "chart", "name": "copy", "offscreen": true, "children": [ { "role": "button", "testId": "tf", "name": "h1", "offscreen": true } ] }
+        {
+          "role": "group",
+          "testId": "chart",
+          "name": "EURUSD",
+          "children": [
+            {
+              "role": "button",
+              "testId": "tf",
+              "name": "h1"
+            }
+          ]
+        },
+        {
+          "role": "group",
+          "testId": "chart",
+          "name": "copy",
+          "offscreen": true,
+          "children": [
+            {
+              "role": "button",
+              "testId": "tf",
+              "name": "h1",
+              "offscreen": true
+            }
+          ]
+        }
       ],
-      "expect": { "one": "tf", "name": "h1" }
+      "expect": {
+        "one": "tf",
+        "name": "h1"
+      }
     },
     {
       "name": "within: no parent yet is waited for",
-      "selector": { "testId": "tf", "within": { "testId": "chart" } },
+      "selector": {
+        "testId": "tf",
+        "within": {
+          "testId": "chart"
+        }
+      },
       "text": "{testId=\"tf\"} within {testId=\"chart\"}",
-      "tree": [ { "role": "button", "testId": "tf", "name": "h1" } ],
-      "expect": { "wait": true }
+      "tree": [
+        {
+          "role": "button",
+          "testId": "tf",
+          "name": "h1"
+        }
+      ],
+      "expect": {
+        "wait": true
+      }
     },
     {
       "name": "within looks at descendants, not the parent itself",
-      "selector": { "role": "group", "within": { "testId": "chart" } },
+      "selector": {
+        "role": "group",
+        "within": {
+          "testId": "chart"
+        }
+      },
       "text": "{role=group} within {testId=\"chart\"}",
-      "tree": [ { "role": "group", "testId": "chart", "children": [ { "role": "button", "testId": "tf" } ] } ],
-      "expect": { "wait": true }
+      "tree": [
+        {
+          "role": "group",
+          "testId": "chart",
+          "children": [
+            {
+              "role": "button",
+              "testId": "tf"
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "wait": true
+      }
     },
     {
       "name": "within chains",
-      "selector": { "testId": "ok", "within": { "testId": "dialog", "within": { "testId": "chart", "name": "GBPUSD" } } },
+      "selector": {
+        "testId": "ok",
+        "within": {
+          "testId": "dialog",
+          "within": {
+            "testId": "chart",
+            "name": "GBPUSD"
+          }
+        }
+      },
       "text": "{testId=\"ok\"} within {testId=\"dialog\"} within {name=\"GBPUSD\", testId=\"chart\"}",
       "tree": [
-        { "role": "group", "testId": "chart", "name": "EURUSD", "children": [ { "role": "group", "testId": "dialog", "children": [ { "role": "button", "testId": "ok", "name": "a" } ] } ] },
-        { "role": "group", "testId": "chart", "name": "GBPUSD", "children": [ { "role": "group", "testId": "dialog", "children": [ { "role": "button", "testId": "ok", "name": "b" } ] } ] }
+        {
+          "role": "group",
+          "testId": "chart",
+          "name": "EURUSD",
+          "children": [
+            {
+              "role": "group",
+              "testId": "dialog",
+              "children": [
+                {
+                  "role": "button",
+                  "testId": "ok",
+                  "name": "a"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "role": "group",
+          "testId": "chart",
+          "name": "GBPUSD",
+          "children": [
+            {
+              "role": "group",
+              "testId": "dialog",
+              "children": [
+                {
+                  "role": "button",
+                  "testId": "ok",
+                  "name": "b"
+                }
+              ]
+            }
+          ]
+        }
       ],
-      "expect": { "one": "ok", "name": "b" }
+      "expect": {
+        "one": "ok",
+        "name": "b"
+      }
+    },
+    {
+      "name": "has: the chart whose symbol is GBPUSD",
+      "selector": {
+        "testId": "tf",
+        "within": {
+          "name": "ChartContainerViewModel",
+          "has": {
+            "testId": "sym",
+            "name": "GBPUSD"
+          }
+        }
+      },
+      "text": "{testId=\"tf\"} within {name=\"ChartContainerViewModel\", has={name=\"GBPUSD\", testId=\"sym\"}}",
+      "tree": [
+        {
+          "role": "list",
+          "testId": "charts",
+          "children": [
+            {
+              "role": "row",
+              "name": "ChartContainerViewModel",
+              "children": [
+                {
+                  "role": "group",
+                  "testId": "sym-selector",
+                  "children": [
+                    {
+                      "role": "text",
+                      "testId": "sym",
+                      "name": "EURUSD"
+                    }
+                  ]
+                },
+                {
+                  "role": "button",
+                  "testId": "tf",
+                  "name": "h1"
+                }
+              ]
+            },
+            {
+              "role": "row",
+              "name": "ChartContainerViewModel",
+              "children": [
+                {
+                  "role": "group",
+                  "testId": "sym-selector",
+                  "children": [
+                    {
+                      "role": "text",
+                      "testId": "sym",
+                      "name": "GBPUSD"
+                    }
+                  ]
+                },
+                {
+                  "role": "button",
+                  "testId": "tf",
+                  "name": "m5"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "one": "tf",
+        "name": "m5"
+      }
+    },
+    {
+      "name": "has: without it the parent is strict",
+      "selector": {
+        "testId": "tf",
+        "within": {
+          "name": "ChartContainerViewModel"
+        }
+      },
+      "text": "{testId=\"tf\"} within {name=\"ChartContainerViewModel\"}",
+      "tree": [
+        {
+          "role": "list",
+          "testId": "charts",
+          "children": [
+            {
+              "role": "row",
+              "name": "ChartContainerViewModel",
+              "children": [
+                {
+                  "role": "group",
+                  "testId": "sym-selector",
+                  "children": [
+                    {
+                      "role": "text",
+                      "testId": "sym",
+                      "name": "EURUSD"
+                    }
+                  ]
+                },
+                {
+                  "role": "button",
+                  "testId": "tf",
+                  "name": "h1"
+                }
+              ]
+            },
+            {
+              "role": "row",
+              "name": "ChartContainerViewModel",
+              "children": [
+                {
+                  "role": "group",
+                  "testId": "sym-selector",
+                  "children": [
+                    {
+                      "role": "text",
+                      "testId": "sym",
+                      "name": "GBPUSD"
+                    }
+                  ]
+                },
+                {
+                  "role": "button",
+                  "testId": "tf",
+                  "name": "m5"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "strict": "{name=\"ChartContainerViewModel\"}",
+        "candidates": [
+          null,
+          null
+        ]
+      }
+    },
+    {
+      "name": "has: no element has the descendant yet",
+      "selector": {
+        "role": "button",
+        "has": {
+          "name": "nothing"
+        }
+      },
+      "text": "{role=button, has={name=\"nothing\"}}",
+      "tree": [
+        {
+          "role": "button",
+          "testId": "b",
+          "children": [
+            {
+              "role": "text",
+              "name": "label"
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "wait": true
+      }
+    },
+    {
+      "name": "has: an offscreen descendant still counts",
+      "selector": {
+        "role": "button",
+        "has": {
+          "name": "label"
+        }
+      },
+      "text": "{role=button, has={name=\"label\"}}",
+      "tree": [
+        {
+          "role": "button",
+          "testId": "b",
+          "children": [
+            {
+              "role": "text",
+              "name": "label",
+              "offscreen": true
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "one": "b"
+      }
+    },
+    {
+      "name": "has cannot have within",
+      "selector": {
+        "role": "button",
+        "has": {
+          "name": "x",
+          "within": {
+            "testId": "y"
+          }
+        }
+      },
+      "expect": {
+        "invalidParams": true
+      }
     }
   ]
 }

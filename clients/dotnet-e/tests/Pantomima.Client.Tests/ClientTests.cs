@@ -52,6 +52,8 @@ public sealed class ClientTests
         Assert.That(_app.Locator(new Selector(TestId: "chart", Name: "GBPUSD")).GetByTestId("dialog").GetByTestId("ok").Selector.ToString(),
             Is.EqualTo(Text("within chains")));
         Assert.That(_app.GetByRole(Role.Group).GetByTestId("x").Selector.Within, Is.EqualTo(new Selector(Role: Role.Group)));
+        Assert.That(_app.GetByName("ChartContainerViewModel").Has(new Selector(TestId: "sym", Name: "GBPUSD")).GetByTestId("tf").Selector.ToString(),
+            Is.EqualTo(Text("has: the chart whose symbol is GBPUSD")));
 
         var click = await _app.GetByRole(Role.Window).GetByTestId("wrap").ClickAsync();
         Assert.That(click, Is.EqualTo(new ActionResult(Route.Toggle, Effect.Confirmed)));
