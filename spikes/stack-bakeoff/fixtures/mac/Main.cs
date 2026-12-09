@@ -71,14 +71,23 @@ namespace PantomimaMacTestApp
             wrap.SetButtonType(NSButtonType.Switch);
             wrap.Identifier = "wrap";
 
-            var stack = NSStackView.FromViews([editor, save, cancel, publish, wrap, status]);
+            // Bake-off: the Catalog window opens and closes on demand, like the WPF Catalog tab, so
+            // ordinary reads do not crawl 1500 rows.
+            var catalog = Button("Catalog");
+            catalog.Identifier = "catalog-toggle";
+            catalog.Activated += (_, _) =>
+            {
+                _catalogWindow ??= CatalogWindow();
+                if (_catalogWindow.IsVisible) _catalogWindow.OrderOut(null);
+                else _catalogWindow.OrderFront(null);
+            };
+
+            var stack = NSStackView.FromViews([editor, save, cancel, publish, wrap, catalog, status]);
             stack.Orientation = NSUserInterfaceLayoutOrientation.Vertical;
             stack.Alignment = NSLayoutAttribute.Leading;
             stack.EdgeInsets = new NSEdgeInsets(16, 16, 16, 16);
             _window.ContentView = stack;
             _window.MakeKeyAndOrderFront(null);
-            _catalogWindow = CatalogWindow();
-            _catalogWindow.OrderFront(null);
             NSApplication.SharedApplication.ActivateIgnoringOtherApps(true);
         }
 

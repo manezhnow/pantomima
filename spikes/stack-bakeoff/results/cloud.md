@@ -44,3 +44,11 @@ Diffs: `agent-tasks/*.diff`. Windows/macOS parts of the feature are type-checked
 | win-arm64 artifact | built on the VM (needs MSVC linker) | 111.2 MB self-contained single file; NativeAOT blocked by COM interop |
 | osx-arm64 artifact | built on the VM | 29.9 MB (trimmed); AOT compiles, final link only on macOS |
 | Cold start (fake platform, Linux) | 3–7 ms | 86 ms plain, 45 ms trimmed, 7 ms AOT |
+
+## Driver and fixture fixes found by the real-OS runs (each logged, same fix window for both stacks)
+
+| # | Stack | Platform | Symptom | Cause | Fix |
+|---|---|---|---|---|---|
+| 1 | R | Windows | small calls ~14 ms slower than N | `FindAll(Children, ProcessId)` over every desktop child | `EnumWindows` + `ElementFromHandleBuildCache` (commit af4c8dc) |
+| 2 | N | macOS | 0/15, `the bundle's executable is missing` | `CFBundleCopyExecutableURL` answers relative to Contents/MacOS | anchor the relative path to the bundle |
+| 3 | harness | macOS | multi-second reads, timing tests fail (R 11/15) | Mac fixture kept the 1500-row Catalog window open, so every read crawled it (on Windows the catalog sits in an unselected tab) | Catalog window opens on demand (`catalog-toggle`), like the WPF tab |

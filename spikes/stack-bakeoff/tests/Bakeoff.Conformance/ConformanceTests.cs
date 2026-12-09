@@ -133,7 +133,7 @@ public sealed class ConformanceTests
     [Test]
     public async Task Count_reads_a_long_list()
     {
-        // Windows: the WPF Catalog tab (a non-virtualized ListBox). macOS: the Catalog window's NSTableView rows.
+        // Windows: the WPF Catalog tab (a non-virtualized ListBox). macOS: the Catalog window's NSTableView rows, opened on demand.
         // Most rows are offscreen, so wait on the count, not on the last row being visible.
         Selector rows;
         if (_platform == "windows")
@@ -141,7 +141,11 @@ public sealed class ConformanceTests
             await _app.Locator(new Selector(Role: "tabitem", Name: "Catalog")).ClickAsync();
             rows = new Selector(Role: "listitem", Text: "Part ");
         }
-        else rows = new Selector(Role: "row");
+        else
+        {
+            await _app.GetByTestId("catalog-toggle").ClickAsync();
+            rows = new Selector(Role: "row");
+        }
         await _app.Locator(rows).ToHaveCountAsync(1500, 15000);
         Assert.That(await _app.Locator(rows).CountAsync(), Is.EqualTo(1500));
     }

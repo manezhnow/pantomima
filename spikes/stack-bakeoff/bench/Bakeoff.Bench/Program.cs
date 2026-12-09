@@ -58,6 +58,7 @@ async Task Fixture()
     {
         var rows = platform == "windows" ? new Selector(Role: "listitem", Text: "Part ") : new Selector(Role: "row");
         if (platform == "windows") await app.Locator(new Selector(Role: "tabitem", Name: "Catalog")).ClickAsync();
+        else await app.GetByTestId("catalog-toggle").ClickAsync();
         await app.Locator(rows).ToHaveCountAsync(1500, 30000);
         ops["count_catalog_1500"] = await Time(15, () => app.Locator(rows).CountAsync());
         ops["expect_count_1500"] = await Time(15, () => app.Locator(rows).ToHaveCountAsync(1500));
@@ -66,6 +67,7 @@ async Task Fixture()
     }
     catch (Exception e) { ops["catalog_error"] = e.Message; }
     if (platform == "windows") await app.Locator(new Selector(Role: "tabitem", Name: "General")).ClickAsync(15000);
+    else await app.GetByTestId("catalog-toggle").ClickAsync(15000);
     result["latencyMs"] = ops;
 
     // Reliability: the scenario repeated; every failure kept with its error kind.

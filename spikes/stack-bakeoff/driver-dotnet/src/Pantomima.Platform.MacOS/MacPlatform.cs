@@ -70,7 +70,9 @@ public sealed class MacPlatform : IPlatform
             if (!exeUrl.IsInvalid)
             {
                 using var exePath = new CFRef(CF.CFURLCopyFileSystemPath(exeUrl.DangerousGetHandle(), CF.PosixPathStyle));
-                if (CF.ToStringOrNull(exePath.DangerousGetHandle()) is { Length: > 0 } s) return s;
+                if (CF.ToStringOrNull(exePath.DangerousGetHandle()) is { Length: > 0 } s)
+                    // CFBundleCopyExecutableURL may answer relative to Contents/MacOS: anchor it.
+                    return Path.IsPathRooted(s) ? s : Path.Combine(Path.GetFullPath(bundlePath), "Contents", "MacOS", s);
             }
         }
         return Path.Combine(bundlePath, "Contents", "MacOS", Path.GetFileNameWithoutExtension(bundlePath.TrimEnd('/')));
