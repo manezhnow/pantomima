@@ -1,0 +1,474 @@
+# probes/algo/macos/06-automate | 2026-12-09T15:25:48Z | <masked> cTrader 0.1 (227) | 473 nodes, 109 with AXIdentifier, 693 ms
+AXWindow[AXStandardWindow] #MainWindow title='<masked> cTrader 0.1.227' (274,30 1468x960) actions=Raise children=6  @
+  AXSplitGroup #_NS:49 (274,30 1468x960) children=16  @0
+    AXImage #MergedMenuItem_RootStackView desc='IconTrade' (295,106 26x26)  @0/0
+    AXStaticText #MergedMenuItem_HeaderTitle value='Trade' (341,110 306x18)  @0/1
+    AXImage #MergedMenuItem_RootStackView desc='IconCopy' (295,144 26x26)  @0/2
+    AXStaticText #MergedMenuItem_HeaderTitle value='Copy' (341,148 306x18)  @0/3
+    AXImage #MergedMenuItem_RootStackView desc='IconBot' (295,182 26x26)  @0/4
+    AXStaticText #MergedMenuItem_HeaderTitle value='Algo' (341,186 306x18)  @0/5
+    AXRadioGroup #Automate3Menu_MenuTabSegmentedControl value='<element AXRadioButton>' (281,221 366x26) children=4  @0/6
+      AXRadioButton[AXSegment] desc='cBots' value='1' (283,223 91x24) actions=Press  @0/6/0
+      AXRadioButton[AXSegment] desc='Indicators' value='0' (374,223 91x24) actions=Press  @0/6/1
+      AXRadioButton[AXSegment] desc='Plugins' value='0' (465,223 91x24) actions=Press  @0/6/2
+      AXRadioButton[AXSegment] desc='WebView plugins' value='0' (556,223 91x24) actions=Press  @0/6/3
+    AXGroup #Automate3Menu_TabView (282,254 372x612) children=1  @0/7
+      AXUnknown #Automate3Menu_CBotsPanelProxy (282,254 372x612) children=5  @0/7/0
+        AXTextField[AXSearchField] #AutomateTypePanelItem_SearchField (281,253 213x26) actions=ShowMenu,Confirm children=1  @0/7/0/0
+          AXButton desc='search' (285,254 21x24) actions=Press  @0/7/0/0/0
+        AXButton #AutomateTypePanelItem_CreateAutomateTypeButton title='New' (496,253 53x26) actions=Press  @0/7/0/1
+        AXButton #AutomateTypePanelItem_StopAllButton title='Stop all' (551,253 71x26) actions=Press  @0/7/0/2
+        AXButton help='Show all algos' (625,253 22x26) actions=Press  @0/7/0/3
+        AXUnknown #AutomateTypePanelItem_FilteredView (282,286 372x580) children=2  @0/7/0/4
+          AXButton #AutomateTypePanelFilteredItem_GetAlgosButton title='Get algos from Store' desc='Up-right arrow in a square' (281,293 366x34) actions=Press  @0/7/0/4/0
+          AXScrollArea #AutomateTypePanelFilteredItem_ScrollView (282,344 356x522) actions=ScrollLeftByPage,ScrollRightByPage,ScrollUpByPage,ScrollDownByPage children=1  @0/7/0/4/1
+            AXOutline #_NS:29 (281,343 374x524) RowsCount=3 VisibleRowsCount=3 SelectedRowsCount=1 ColumnsCount=1 children=4  @0/7/0/4/1/0
+              AXRow[AXOutlineRow] (282,344 372x44) actions=ShowDefaultUI,ShowAlternateUI selected VisibleChildrenCount=1 children=1  @0/7/0/4/1/0/0
+                AXCell (282,344 372x44) focused selected children=1  @0/7/0/4/1/0/0/0
+                  AXUnknown #AutomateRobotProxyCell_Content (282,344 372x44) children=7  @0/7/0/4/1/0/0/0/0
+                    AXGroup #AutomateRobot_BackgroundBox (282,344 372x36)  @0/7/0/4/1/0/0/0/0/0
+                    AXCheckBox[AXToggle] #AutomateRobot_PinButton desc='pin' value='0' help='Pin' (289,355 14x14) actions=Press  @0/7/0/4/1/0/0/0/0/1
+                    AXStaticText #AutomateRobot_TitleTextField value='Sample Trend cBot' help='Sample Trend cBot' (309,353 117x18) disabled  @0/7/0/4/1/0/0/0/0/2
+                    AXImage #AutomateRobot_CloudUnavailableImage desc='CloudUnavailableIcon' (541,351 22x22)  @0/7/0/4/1/0/0/0/0/3
+                    AXButton #AutomateRobot_ExportButton (569,351 22x22) actions=Press  @0/7/0/4/1/0/0/0/0/4
+                    AXButton #AutomateRobot_PublicSettingsButton help='Build the algorithm first to be able to work with it' (597,351 22x22) actions=Press  @0/7/0/4/1/0/0/0/0/5
+                    AXImage #AutomateRobot_AlgorithmLanguageImageView desc='IconCSharp' help='C# algorithm' (625,351 22x22)  @0/7/0/4/1/0/0/0/0/6
+              AXRow[AXOutlineRow] (282,388 372x72) actions=ShowDefaultUI,ShowAlternateUI VisibleChildrenCount=1 children=1  @0/7/0/4/1/0/1
+                AXCell (282,388 372x72) focused children=1  @0/7/0/4/1/0/1/0
+                  AXUnknown #AutomateLocalFakeAlgoInstanceProxyCell_Content (296,388 358x72) children=1  @0/7/0/4/1/0/1/0/0
+                    AXGroup #AutomateLocalFakeAlgoInstance_HeaderView (296,388 358x72) children=6  @0/7/0/4/1/0/1/0/0/0
+                      AXCheckBox[AXToggle] #AutomateLocalFakeAlgoInstance_IsRunningImageButton value='0' (303,413 22x22) actions=Press disabled  @0/7/0/4/1/0/1/0/0/0/0
+                      AXUnknown #AutomateLocalFakeAlgoInstance_AccountSelectorItemViewControllerProxy (332,400 209x20) children=5  @0/7/0/4/1/0/1/0/0/0/1
+                        AXStaticText #AccountSelectorItem_EnvironmentLabel value='Demo' (331,401 38x18) disabled  @0/7/0/4/1/0/1/0/0/0/1/0
+                        AXStaticText #AccountSelectorItem_EnvironmentSeparator value=' • ' (367,401 15x18) disabled  @0/7/0/4/1/0/1/0/0/0/1/1
+                        AXStaticText #AccountSelectorItem_AccountLabel value='#######' (380,401 54x18) disabled  @0/7/0/4/1/0/1/0/0/0/1/2
+                        AXStaticText #AccountSelectorItem_AccountSeparator value=' • ' (432,401 15x18) disabled  @0/7/0/4/1/0/1/0/0/0/1/3
+                        AXStaticText #AccountSelectorItem_BrokerNameLabel value='<masked>' (446,401 79x18) disabled  @0/7/0/4/1/0/1/0/0/0/1/4
+                      AXUnknown #AutomateLocalFakeAlgoInstance_SymbolSelectorMenuViewProxy (332,428 131x20) children=2  @0/7/0/4/1/0/1/0/0/0/2
+                        AXStaticText #SymbolSelectorMenu_SymbolNameLabel value='EURUSD' (335,429 105x18) disabled  @0/7/0/4/1/0/1/0/0/0/2/0
+                        AXDisclosureTriangle #SymbolSelectorMenu_TogglePopoverButton value='0' (442,427 22x22) actions=Press disabled  @0/7/0/4/1/0/1/0/0/0/2/1
+                      AXUnknown #AutomateLocalFakeAlgoInstance_ChartFrameMenuViewProxy (472,428 40x20) children=3  @0/7/0/4/1/0/1/0/0/0/3
+                        AXStaticText #ChartFrameMenu_BorderlessStyleTypeLabel value='h' (475,429 10x18)  @0/7/0/4/1/0/1/0/0/0/3/0
+                        AXStaticText #ChartFrameMenu_ChartFrameDurationLabel value='1' (483,438 6x12)  @0/7/0/4/1/0/1/0/0/0/3/1
+                        AXDisclosureTriangle #ChartFrameMenu_TogglePopoverButton value='0' (491,427 22x22) actions=Press disabled  @0/7/0/4/1/0/1/0/0/0/3/2
+                      AXButton #AutomateLocalFakeAlgoInstance_SettingsButton (520,427 22x22) actions=Press  @0/7/0/4/1/0/1/0/0/0/4
+                      AXButton #AutomateLocalFakeAlgoInstance_StartButton desc='play' (609,413 38x22) actions=Press disabled  @0/7/0/4/1/0/1/0/0/0/5
+              AXRow[AXOutlineRow] (282,460 372x52) actions=ShowDefaultUI,ShowAlternateUI VisibleChildrenCount=1 children=1  @0/7/0/4/1/0/2
+                AXCell (282,460 372x52) focused children=1  @0/7/0/4/1/0/2/0
+                  AXButton #AddRobotInstanceCell_AddButton title='New run' (296,467 358x30) actions=Press disabled  @0/7/0/4/1/0/2/0/0
+              AXColumn #AutomaticTableColumnIdentifier.0 (282,344 372x522) RowsCount=3 VisibleRowsCount=3  @0/7/0/4/1/0/3
+    AXUnknown #Automate3Menu_SyncStatusBar (274,866 380x44) children=3  @0/8
+      AXStaticText #CloudSyncStatusBar_MainLabel value='Synchronisation disabled' (281,879 154x18)  @0/8/0
+      AXButton #CloudSyncStatusBar_DisabledHelpButton desc='info' (441,877 22x22) actions=Press  @0/8/1
+      AXButton #CloudSyncStatusBar_EnableSyncButton title='Enable' (572,875 67x26) actions=Press  @0/8/2
+    AXImage #MergedMenuItem_RootStackView desc='InviteAppIcon' (295,916 26x26)  @0/9
+    AXStaticText #MergedMenuItem_HeaderTitle value='Invite' (341,920 306x18)  @0/10
+    AXImage #MergedMenuItem_RootStackView desc='IconAnalyze' (295,954 26x26)  @0/11
+    AXStaticText #MergedMenuItem_HeaderTitle value='Analyze' (341,958 306x18)  @0/12
+    AXSplitter value='379.5' (653,98 0x892) disabled collapsed  @0/13
+    AXGroup #AppController_TabView (654,98 1088x860) children=1  @0/14
+      AXUnknown #AppController_AutomateAppViewControllerProxy (654,98 1088x860) children=1  @0/14/0
+        AXSplitGroup #_NS:36 (654,98 1088x860) children=3  @0/14/0/0
+          AXSplitGroup #_NS:42 (654,98 827x860) children=3  @0/14/0/0/0
+            AXUnknown #AutomateApp_TopElementViewControllerProxy (654,98 827x709) children=1  @0/14/0/0/0/0
+              AXGroup #TopElement_MainStackView (654,98 826x709) children=1  @0/14/0/0/0/0/0
+                AXUnknown #TopElement_TopAutomateTypeViewControllerProxy (654,98 826x709) children=1  @0/14/0/0/0/0/0/0
+                  AXUnknown #TopAutomateType_CodeEditor (654,98 826x709) children=1  @0/14/0/0/0/0/0/0/0
+                    AXGroup #CodeEditor_WebView (654,98 826x709) children=1  @0/14/0/0/0/0/0/0/0/0
+                      AXGroup (654,98 826x709) children=1  @0/14/0/0/0/0/0/0/0/0/0
+                        AXScrollArea (654,98 826x709) actions=ShowMenu,ScrollToVisible focused collapsed children=1  @0/14/0/0/0/0/0/0/0/0/0/0
+                          AXWebArea (654,98 826x727) actions=ShowMenu,ScrollToVisible focused collapsed children=6  @0/14/0/0/0/0/0/0/0/0/0/0/0
+                            AXGroup[AXCodeStyleGroup] (654,98 826x709) actions=Press,ShowMenu,ScrollToVisible collapsed children=5  @0/14/0/0/0/0/0/0/0/0/0/0/0/0
+                              AXGroup[AXEmptyGroup] (716,98 1000000x10) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/0/0/0/0/0/0/0/0/0/0/0
+                              AXTextArea title='Editor content;Press Alt+F1 for Accessibility Options.' desc='Editor content;Press Alt+F1 for Accessibility Options.' value='// ----------------------------------------------------------------------------------------------------⏎//⏎//    This co…' (716,98 744x18) actions=Press,ShowMenu,ScrollToVisible,ShowWritingTools focused collapsed children=1  @0/14/0/0/0/0/0/0/0/0/0/0/0/0/1
+                                AXGroup (716,98 744x216) actions=ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/0/0/0/0/0/0/0/0/0/0/1/0
+                                  AXStaticText value='// ----------------------------------------------------------------------------------------------------⏎//⏎//    This co…' (716,100 737x194) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/0/0/0/0/0/0/0/0/0/0/1/0/0
+                              AXGroup[AXEmptyGroup] (654,98 826x10) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/0/0/0/0/0/0/0/0/0/0/2
+                              AXGroup[AXEmptyGroup] (654,98 826x10) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/0/0/0/0/0/0/0/0/0/0/3
+                              AXGroup[AXEmptyGroup] (654,98 826x10) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/0/0/0/0/0/0/0/0/0/0/4
+                            AXGroup dom#testToolsContainer (654,807 1x14) actions=ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/0/0/0/0/0/0/0/0/0/1
+                              AXTextArea dom#testToolsInputContent (654,819 2x2) actions=Press,ShowMenu,ScrollToVisible,ShowWritingTools collapsed  @0/14/0/0/0/0/0/0/0/0/0/0/0/1/0
+                            AXGroup[AXEmptyGroup] (-15331,97 1x1) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/0/0/0/0/0/0/0/0/0/2
+                            AXGroup[AXEmptyGroup] (-15331,97 1x1) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/0/0/0/0/0/0/0/0/0/3
+                            AXGroup[AXEmptyGroup] (-15331,97 1x1) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/0/0/0/0/0/0/0/0/0/4
+                            AXGroup[AXEmptyGroup] (-15331,97 1x1) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/0/0/0/0/0/0/0/0/0/5
+            AXSplitter value='709' (654,807 827x1) disabled collapsed  @0/14/0/0/0/1
+            AXUnknown #AutomateApp_BottomElementViewControllerProxy (654,808 827x150) children=1  @0/14/0/0/0/2
+              AXSplitGroup #BottomElementViewController title='BottomElementViewControllerProxy' desc='BottomElementViewControllerProxy' (654,808 827x150) children=2  @0/14/0/0/0/2/0
+                AXSplitter value='-1' (653,808 1x150) disabled collapsed  @0/14/0/0/0/2/0/0
+                AXGroup #BottomElement_BottomElementTabView (654,808 827x150) children=1  @0/14/0/0/0/2/0/1
+                  AXUnknown #BottomElement_BottomAutomateTypeViewControllerProxy (654,808 827x150) children=2  @0/14/0/0/0/2/0/1/0
+                    AXStaticText #BottomAutomateType_TitleTextField value='Build Result' (661,810 73x18)  @0/14/0/0/0/2/0/1/0/0
+                    AXUnknown #BottomAutomateType_AutomateTypeBuildOutputViewControllerProxy (654,831 827x127) children=2  @0/14/0/0/0/2/0/1/0/1
+                      AXStaticText #AutomateTypeBuildOutput_TitleTextField value='Build failed (1 errors)' (661,833 128x18)  @0/14/0/0/0/2/0/1/0/1/0
+                      AXScrollArea #AutomateTypeBuildOutput_CompileErrorsScrollView (654,854 827x104) actions=ScrollLeftByPage,ScrollRightByPage,ScrollUpByPage,ScrollDownByPage children=1  @0/14/0/0/0/2/0/1/0/1/1
+                        AXTable #_NS:38 (653,853 829x106) RowsCount=1 VisibleRowsCount=1 SelectedRowsCount=1 ColumnsCount=1 children=2  @0/14/0/0/0/2/0/1/0/1/1/0
+                          AXRow[AXTableRow] (654,854 827x22) selected VisibleChildrenCount=1 children=1  @0/14/0/0/0/2/0/1/0/1/1/0/0
+                            AXCell (660,854 815x22) focused selected children=1  @0/14/0/0/0/2/0/1/0/1/1/0/0/0
+                              AXGroup #AutomateTypeCompileErrorCell_BackgroundBox (660,856 815x18) actions=ShowMenu children=1  @0/14/0/0/0/2/0/1/0/1/1/0/0/0/0
+                                AXStaticText #AutomateTypeCompileErrorCell_TitleTextField value='Error: The build host process stopped unexpectedly before the build completed.' (667,857 801x16)  @0/14/0/0/0/2/0/1/0/1/1/0/0/0/0/0
+                          AXColumn #AutomaticTableColumnIdentifier.0 (654,854 827x104) RowsCount=1 VisibleRowsCount=1  @0/14/0/0/0/2/0/1/0/1/1/0/1
+          AXSplitter value='827' (1481,98 1x860) disabled collapsed  @0/14/0/0/1
+          AXUnknown #AutomateApp_AutomateHelpCenterViewControllerProxy (1482,98 260x860) children=4  @0/14/0/0/2
+            AXButton #AutomateHelpCenter_NavigateHomeButton desc='home' (1483,99 22x22) actions=Press  @0/14/0/0/2/0
+            AXButton #AutomateHelpCenter_NavigateBackButton desc='go back' (1511,99 22x22) actions=Press disabled  @0/14/0/0/2/1
+            AXButton #AutomateHelpCenter_NavigateForwardButton desc='go forward' (1531,99 22x22) actions=Press disabled  @0/14/0/0/2/2
+            AXGroup #AutomateHelpCenter_HelpCenterWebView (1482,122 260x836) children=1  @0/14/0/0/2/3
+              AXGroup (0,244 260x836) children=1  @0/14/0/0/2/3/0
+                AXScrollArea (1482,122 260x836) actions=ShowMenu,ScrollToVisible collapsed children=2  @0/14/0/0/2/3/0/0
+                  AXWebArea desc='Algorithmic trading using cTrader Algo - Python and C# algo trading with cTrader - cTrader Algo' (1482,122 252x2714) actions=ShowMenu,ScrollToVisible collapsed children=6  @0/14/0/0/2/3/0/0/0
+                    AXGroup[AXEmptyGroup] (1482,122 252x10) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/0
+                    AXLink title='Skip to content' (1490,137 90x24) actions=Press,ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/1
+                      AXStaticText value='Skip to content' (1499,142 73x14) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/1/0
+                    AXGroup[AXEmptyGroup] (1482,122 252x10) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/2
+                    AXGroup[AXLandmarkBanner] (1482,132 252x42) actions=ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/3
+                      AXGroup[AXLandmarkNavigation] title='Header' desc='Header' (1482,132 252x42) actions=ShowMenu,ScrollToVisible collapsed children=6  @0/14/0/0/2/3/0/0/0/3/0
+                        AXGroup[AXEmptyGroup] (1488,135 35x35) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/3/0/0
+                        AXStaticText value='cTrader Algo' (1543,143 92x19) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/3/0/1
+                        AXStaticText value='Algorithmic trading using cTrader Algo - Python and C# algo trading with cTrader' (1564,143 98x19) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/3/0/2
+                        AXGroup (1649,132 42x42) actions=ShowMenu,ScrollToVisible collapsed children=2  @0/14/0/0/2/3/0/0/0/3/0/3
+                          AXButton title='Select language' desc='Select language' (1652,135 35x35) actions=Press,ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/3/0/3/0
+                          AXList[AXContentList] (1649,132 42x10) actions=ShowMenu,ScrollToVisible collapsed VisibleChildrenCount=17 children=17  @0/14/0/0/2/3/0/0/0/3/0/3/1
+                            AXGroup (1608,178 115x28) actions=ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/3/0/3/1/0
+                              AXLink title='flags English' (1608,178 115x28) actions=Press,ShowMenu,ScrollToVisible collapsed children=2  @0/14/0/0/2/3/0/0/0/3/0/3/1/0/0
+                                AXImage desc='flags' (1618,182 18x18) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/3/0/3/1/0/0/0
+                                AXStaticText value=' English' (1636,183 49x17) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/3/0/3/1/0/0/1
+                            AXGroup (1608,205 115x28) actions=ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/3/0/3/1/1
+                              AXLink title='flags Español' (1608,205 115x28) actions=Press,ShowMenu,ScrollToVisible collapsed children=2  @0/14/0/0/2/3/0/0/0/3/0/3/1/1/0
+                                AXImage desc='flags' (1618,209 18x18) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/3/0/3/1/1/0/0
+                                AXStaticText value=' Español' (1636,210 53x17) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/3/0/3/1/1/0/1
+                            AXGroup (1608,232 115x28) actions=ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/3/0/3/1/2
+                              AXLink title='flags Português' (1608,232 115x28) actions=Press,ShowMenu,ScrollToVisible collapsed children=2  @0/14/0/0/2/3/0/0/0/3/0/3/1/2/0
+                                AXImage desc='flags' (1618,236 18x18) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/3/0/3/1/2/0/0
+                                AXStaticText value=' Português' (1636,238 67x16) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/3/0/3/1/2/0/1
+                            AXGroup (1608,259 115x28) actions=ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/3/0/3/1/3
+                              AXLink title='flags العربية' (1608,259 115x28) actions=Press,ShowMenu,ScrollToVisible collapsed children=2  @0/14/0/0/2/3/0/0/0/3/0/3/1/3/0
+                                AXImage desc='flags' (1618,264 18x18) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/3/0/3/1/3/0/0
+                                AXStaticText value=' العربية' (1636,265 40x17) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/3/0/3/1/3/0/1
+                            AXGroup (1608,286 115x28) actions=ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/3/0/3/1/4
+                              AXLink title='flags Indonesia' (1608,286 115x28) actions=Press,ShowMenu,ScrollToVisible collapsed children=2  @0/14/0/0/2/3/0/0/0/3/0/3/1/4/0
+                                AXImage desc='flags' (1618,291 18x18) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/3/0/3/1/4/0/0
+                                AXStaticText value=' Indonesia' (1636,292 64x17) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/3/0/3/1/4/0/1
+                            AXGroup (1608,313 115x28) actions=ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/3/0/3/1/5
+                              AXLink title='flags Melayu' (1608,313 115x28) actions=Press,ShowMenu,ScrollToVisible collapsed children=2  @0/14/0/0/2/3/0/0/0/3/0/3/1/5/0
+                                AXImage desc='flags' (1618,318 18x18) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/3/0/3/1/5/0/0
+                                AXStaticText value=' Melayu' (1636,319 48x17) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/3/0/3/1/5/0/1
+                            AXGroup (1608,341 115x28) actions=ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/3/0/3/1/6
+                              AXLink title='flags ไทย' (1608,341 115x28) actions=Press,ShowMenu,ScrollToVisible collapsed children=2  @0/14/0/0/2/3/0/0/0/3/0/3/1/6/0
+                                AXImage desc='flags' (1618,345 18x18) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/3/0/3/1/6/0/0
+                                AXStaticText value=' ไทย' (1636,346 28x17) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/3/0/3/1/6/0/1
+                            AXGroup (1608,368 115x28) actions=ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/3/0/3/1/7
+                              AXLink title='flags Tiếng Việt' (1608,368 115x28) actions=Press,ShowMenu,ScrollToVisible collapsed children=2  @0/14/0/0/2/3/0/0/0/3/0/3/1/7/0
+                                AXImage desc='flags' (1618,372 18x18) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/3/0/3/1/7/0/0
+                                AXStaticText value=' Tiếng Việt' (1636,373 65x17) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/3/0/3/1/7/0/1
+                            AXGroup (1608,395 115x28) actions=ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/3/0/3/1/8
+                              AXLink title='flags 한국어' (1608,395 115x28) actions=Press,ShowMenu,ScrollToVisible collapsed children=2  @0/14/0/0/2/3/0/0/0/3/0/3/1/8/0
+                                AXImage desc='flags' (1618,400 18x18) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/3/0/3/1/8/0/0
+                                AXStaticText value=' 한국어' (1636,401 40x17) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/3/0/3/1/8/0/1
+                            AXGroup (1608,422 115x28) actions=ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/3/0/3/1/9
+                              AXLink title='flags 中文' (1608,422 115x28) actions=Press,ShowMenu,ScrollToVisible collapsed children=2  @0/14/0/0/2/3/0/0/0/3/0/3/1/9/0
+                                AXImage desc='flags' (1618,427 18x18) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/3/0/3/1/9/0/0
+                                AXStaticText value=' 中文' (1636,428 32x17) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/3/0/3/1/9/0/1
+                            AXGroup (1608,449 115x28) actions=ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/3/0/3/1/10
+                              AXLink title='flags 日本語' (1608,449 115x28) actions=Press,ShowMenu,ScrollToVisible collapsed children=2  @0/14/0/0/2/3/0/0/0/3/0/3/1/10/0
+                                AXImage desc='flags' (1618,454 18x18) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/3/0/3/1/10/0/0
+                                AXStaticText value=' 日本語' (1636,455 45x17) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/3/0/3/1/10/0/1
+                            AXGroup (1608,477 115x28) actions=ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/3/0/3/1/11
+                              AXLink title='flags Deutsch' (1608,477 115x28) actions=Press,ShowMenu,ScrollToVisible collapsed children=2  @0/14/0/0/2/3/0/0/0/3/0/3/1/11/0
+                                AXImage desc='flags' (1618,481 18x18) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/3/0/3/1/11/0/0
+                                AXStaticText value=' Deutsch' (1636,482 54x17) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/3/0/3/1/11/0/1
+                            AXGroup (1608,504 115x28) actions=ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/3/0/3/1/12
+                              AXLink title='flags Français' (1608,504 115x28) actions=Press,ShowMenu,ScrollToVisible collapsed children=2  @0/14/0/0/2/3/0/0/0/3/0/3/1/12/0
+                                AXImage desc='flags' (1618,508 18x18) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/3/0/3/1/12/0/0
+                                AXStaticText value=' Français' (1636,509 56x17) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/3/0/3/1/12/0/1
+                            AXGroup (1608,531 115x28) actions=ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/3/0/3/1/13
+                              AXLink title='flags Italiano' (1608,531 115x28) actions=Press,ShowMenu,ScrollToVisible collapsed children=2  @0/14/0/0/2/3/0/0/0/3/0/3/1/13/0
+                                AXImage desc='flags' (1618,536 18x18) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/3/0/3/1/13/0/0
+                                AXStaticText value=' Italiano' (1636,537 49x17) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/3/0/3/1/13/0/1
+                            AXGroup (1608,558 115x28) actions=ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/3/0/3/1/14
+                              AXLink title='flags Polski' (1608,558 115x28) actions=Press,ShowMenu,ScrollToVisible collapsed children=2  @0/14/0/0/2/3/0/0/0/3/0/3/1/14/0
+                                AXImage desc='flags' (1618,563 18x18) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/3/0/3/1/14/0/0
+                                AXStaticText value=' Polski' (1636,564 41x17) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/3/0/3/1/14/0/1
+                            AXGroup (1608,585 115x28) actions=ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/3/0/3/1/15
+                              AXLink title='flags Русский' (1608,585 115x28) actions=Press,ShowMenu,ScrollToVisible collapsed children=2  @0/14/0/0/2/3/0/0/0/3/0/3/1/15/0
+                                AXImage desc='flags' (1618,590 18x18) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/3/0/3/1/15/0/0
+                                AXStaticText value=' Русский' (1636,591 57x17) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/3/0/3/1/15/0/1
+                            AXGroup (1608,613 115x28) actions=ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/3/0/3/1/16
+                              AXLink title='flags Türkçe' (1608,613 115x28) actions=Press,ShowMenu,ScrollToVisible collapsed children=2  @0/14/0/0/2/3/0/0/0/3/0/3/1/16/0
+                                AXImage desc='flags' (1618,617 18x18) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/3/0/3/1/16/0/0
+                                AXStaticText value=' Türkçe' (1636,618 45x17) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/3/0/3/1/16/0/1
+                        AXGroup[AXEmptyGroup] (1693,135 35x35) actions=Press,ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/3/0/4
+                        AXGroup[AXApplicationDialog] (1482,132 252x10) actions=Press,ShowMenu,ScrollToVisible collapsed children=2  @0/14/0/0/2/3/0/0/0/3/0/5
+                          AXGroup[AXEmptyGroup] (1693,135 35x35) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/3/0/5/0
+                          AXGroup[AXLandmarkSearch] (1482,132 252x10) actions=Press,ShowMenu,ScrollToVisible collapsed children=2  @0/14/0/0/2/3/0/0/0/3/0/5/1
+                            AXGroup[AXLandmarkForm] (1482,122 99x41) actions=ShowMenu,ScrollToVisible collapsed children=3  @0/14/0/0/2/3/0/0/0/3/0/5/1/0
+                              AXTextField[AXSearchField] title='Search' desc='Search' (1482,122 99x41) actions=Press,ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/3/0/5/1/0/0
+                                AXGroup[AXEmptyGroup] (1482,122 99x10) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/3/0/5/1/0/0/0
+                              AXGroup[AXEmptyGroup] (1495,132 22x21) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/3/0/5/1/0/1
+                              AXGroup[AXLandmarkNavigation] title='Search' desc='Search' (1444,132 28x46) actions=ShowMenu,ScrollToVisible collapsed children=2  @0/14/0/0/2/3/0/0/0/3/0/5/1/0/2
+                                AXLink title='Share' desc='Share' help='Share' (1450,134 16x17) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/3/0/5/1/0/2/0
+                                AXButton title='Clear' desc='Clear' help='Clear' (1450,157 16x16) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/3/0/5/1/0/2/1
+                            AXGroup (1482,132 252x10) actions=ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/3/0/5/1/1
+                              AXGroup (1482,162 27x613) actions=ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/3/0/5/1/1/0
+                                AXStaticText value='Type to start searching' (1495,171 8x595) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/3/0/5/1/1/0/0
+                    AXGroup[AXLandmarkMain] (1482,172 252x2551) actions=ShowMenu,ScrollToVisible collapsed children=3  @0/14/0/0/2/3/0/0/0/4
+                      AXGroup[AXLandmarkNavigation] title='Navigation' desc='Navigation' (1276,122 206x836) actions=ShowMenu,ScrollToVisible collapsed children=2  @0/14/0/0/2/3/0/0/0/4/0
+                        AXGroup (1276,122 206x95) actions=ShowMenu,ScrollToVisible collapsed children=2  @0/14/0/0/2/3/0/0/0/4/0/0
+                          AXLink title='cTrader Algo' desc='cTrader Algo' help='cTrader Algo' (1283,128 193x56) actions=Press,ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/4/0/0/0
+                            AXImage desc='logo' (1289,135 42x42) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/4/0/0/0/0
+                          AXStaticText value='cTrader Algo' (1289,185 83x17) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/4/0/0/1
+                        AXList[AXContentList] (1276,217 206x742) actions=ShowMenu,ScrollToVisible collapsed VisibleChildrenCount=5 children=5  @0/14/0/0/2/3/0/0/0/4/0/1
+                          AXGroup value='Documentation' (1276,217 206x42) actions=ShowMenu,ScrollToVisible collapsed children=3  @0/14/0/0/2/3/0/0/0/4/0/1/0
+                            AXLink title='Documentation' (1289,227 156x21) actions=Press,ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/4/0/1/0/0
+                              AXStaticText value='Documentation' (1289,229 94x17) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/4/0/1/0/0/0
+                            AXGroup[AXEmptyGroup] dom#__nav_1_label (1451,227 21x21) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/4/0/1/0/1
+                            AXGroup[AXLandmarkNavigation] (1276,122 206x836) actions=ShowMenu,ScrollToVisible collapsed children=2  @0/14/0/0/2/3/0/0/0/4/0/1/0/2
+                              AXStaticText value='Documentation' (1276,122 206x95) actions=ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/4/0/1/0/2/0
+                                AXStaticText value='Documentation' (1289,185 99x17) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/4/0/1/0/2/0/0
+                              AXList[AXContentList] (1276,217 206x742) actions=ShowMenu,ScrollToVisible collapsed VisibleChildrenCount=14 children=14  @0/14/0/0/2/3/0/0/0/4/0/1/0/2/1
+                                AXGroup (1276,217 206x42) actions=ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/4/0/1/0/2/1/0
+                                  AXLink title='UI basics' (1276,217 206x42) actions=Press,ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/4/0/1/0/2/1/0/0
+                                    AXStaticText value='UI basics' (1289,229 57x17) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/4/0/1/0/2/1/0/0/0
+                                AXGroup (1276,257 206x43) actions=ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/4/0/1/0/2/1/1
+                                  AXLink title='Cloud features' (1276,258 206x42) actions=Press,ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/4/0/1/0/2/1/1/0
+                                    AXStaticText value='Cloud features' (1289,270 90x17) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/4/0/1/0/2/1/1/0/0
+                                AXGroup (1276,299 206x42) actions=ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/4/0/1/0/2/1/2
+                                  AXLink title='C# and .NET basics' (1276,299 206x42) actions=Press,ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/4/0/1/0/2/1/2/0
+                                    AXStaticText value='C# and .NET basics' (1289,312 120x17) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/4/0/1/0/2/1/2/0/0
+                                AXGroup (1276,340 206x42) actions=ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/4/0/1/0/2/1/3
+                                  AXLink title='Python basics' (1276,340 206x42) actions=Press,ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/4/0/1/0/2/1/3/0
+                                    AXStaticText value='Python basics' (1289,353 87x17) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/4/0/1/0/2/1/3/0/0
+                                AXGroup (1276,381 206x43) actions=ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/4/0/1/0/2/1/4
+                                  AXLink title='Python parameters' (1276,382 206x42) actions=Press,ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/4/0/1/0/2/1/4/0
+                                    AXStaticText value='Python parameters' (1289,394 116x17) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/4/0/1/0/2/1/4/0/0
+                                AXGroup (1276,423 206x42) actions=ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/4/0/1/0/2/1/5
+                                  AXLink title='cBots' (1276,423 206x42) actions=Press,ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/4/0/1/0/2/1/5/0
+                                    AXStaticText value='cBots' (1289,435 36x17) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/4/0/1/0/2/1/5/0/0
+                                AXGroup (1276,464 206x42) actions=ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/4/0/1/0/2/1/6
+                                  AXLink title='Indicators' (1276,464 206x42) actions=Press,ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/4/0/1/0/2/1/6/0
+                                    AXStaticText value='Indicators' (1289,477 62x17) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/4/0/1/0/2/1/6/0/0
+                                AXGroup (1276,505 206x43) actions=ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/4/0/1/0/2/1/7
+                                  AXLink title='All algos' (1276,506 206x42) actions=Press,ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/4/0/1/0/2/1/7/0
+                                    AXStaticText value='All algos' (1289,518 53x17) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/4/0/1/0/2/1/7/0/0
+                                AXGroup (1276,546 206x43) actions=ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/4/0/1/0/2/1/8
+                                  AXLink title='Rate limits' (1276,547 206x42) actions=Press,ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/4/0/1/0/2/1/8/0
+                                    AXStaticText value='Rate limits' (1289,559 66x17) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/4/0/1/0/2/1/8/0/0
+                                AXGroup (1276,588 206x42) actions=ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/4/0/1/0/2/1/9
+                                  AXLink title='Fault tolerance' (1276,588 206x42) actions=Press,ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/4/0/1/0/2/1/9/0
+                                    AXStaticText value='Fault tolerance' (1289,600 91x17) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/4/0/1/0/2/1/9/0/0
+                                AXGroup (1276,629 206x42) actions=ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/4/0/1/0/2/1/10
+                                  AXLink title='Tools and packages' (1276,629 206x42) actions=Press,ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/4/0/1/0/2/1/10/0
+                                    AXStaticText value='Tools and packages' (1289,642 122x17) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/4/0/1/0/2/1/10/0/0
+                                AXGroup (1276,670 206x43) actions=ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/4/0/1/0/2/1/11
+                                  AXLink title='Algo security measures' (1276,671 206x42) actions=Press,ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/4/0/1/0/2/1/11/0
+                                    AXStaticText value='Algo security measures' (1289,683 143x17) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/4/0/1/0/2/1/11/0/0
+                                AXGroup (1276,711 206x43) actions=ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/4/0/1/0/2/1/12
+                                  AXLink title='Non-Latin characters' (1276,712 206x42) actions=Press,ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/4/0/1/0/2/1/12/0
+                                    AXStaticText value='Non-Latin characters' (1289,724 128x17) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/4/0/1/0/2/1/12/0/0
+                                AXGroup (1276,753 206x42) actions=ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/4/0/1/0/2/1/13
+                                  AXLink title='Changelog' (1276,753 206x42) actions=Press,ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/4/0/1/0/2/1/13/0
+                                    AXStaticText value='Changelog' (1289,766 66x16) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/4/0/1/0/2/1/13/0/0
+                          AXGroup (1276,257 206x43) actions=ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/4/0/1/1
+                            AXLink title='How-tos' (1276,258 206x42) actions=Press,ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/4/0/1/1/0
+                              AXStaticText value='How-tos' (1289,270 52x17) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/4/0/1/1/0/0
+                          AXGroup (1276,299 206x42) actions=ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/4/0/1/2
+                            AXLink title='API features' (1276,299 206x42) actions=Press,ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/4/0/1/2/0
+                              AXStaticText value='API features' (1289,312 76x17) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/4/0/1/2/0/0
+                          AXGroup (1276,340 206x42) actions=ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/4/0/1/3
+                            AXLink title='Algo API references' (1276,340 206x42) actions=Press,ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/4/0/1/3/0
+                              AXStaticText value='Algo API references' (1289,353 121x17) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/4/0/1/3/0/0
+                          AXGroup (1276,381 206x43) actions=ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/4/0/1/4
+                            AXLink title='FAQ' (1276,382 206x42) actions=Press,ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/4/0/1/4/0
+                              AXStaticText value='FAQ' (1289,394 26x17) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/4/0/1/4/0/0
+                      AXGroup[AXDocumentArticle] desc='Algorithms in cTrader' (1495,198 226x2505) actions=ShowMenu,ScrollToVisible collapsed children=28  @0/14/0/0/2/3/0/0/0/4/1
+                        AXGroup[AXLandmarkNavigation] title='Breadcrumbs' desc='Breadcrumbs' (1495,215 226x23) actions=ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/4/1/0
+                          AXList[AXContentList] (1495,215 226x23) actions=ShowMenu,ScrollToVisible collapsed VisibleChildrenCount=2 children=2  @0/14/0/0/2/3/0/0/0/4/1/0/0
+                            AXGroup (1495,216 19x21) actions=ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/4/1/0/0/0
+                              AXLink title='Help Centre' desc='Help Centre' help='Help Centre' (1495,216 19x21) actions=Press,ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/4/1/0/0/0/0
+                            AXGroup (1513,215 103x23) actions=ShowMenu,ScrollToVisible collapsed children=2  @0/14/0/0/2/3/0/0/0/4/1/0/0/1
+                              AXStaticText value='›' (1521,218 5x17) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/4/1/0/0/1/0
+                              AXGroup[AXApplicationGroup] (1532,215 84x23) actions=ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/4/1/0/0/1/1
+                                AXStaticText value='cTrader Algo' (1542,220 64x14) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/4/1/0/0/1/1/0
+                        AXButton title='Copy for AI' (1612,253 81x25) actions=Press,ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/4/1/1
+                        AXGroup[AXDetails] (1692,253 28x25) actions=Press,ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/4/1/2
+                          AXDisclosureTriangle[AXSummary] title='More page actions' desc='More page actions' value='false' (1692,253 28x25) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/4/1/2/0
+                        AXHeading dom#algorithms-in-ctrader title='Algorithms in cTrader' value='1' (1495,247 226x107) actions=ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/4/1/3
+                          AXStaticText value='Algorithms in cTrader' (1495,249 97x104) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/4/1/3/0
+                        AXGroup (1495,387 226x124) actions=ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/4/1/4
+                          AXStaticText value='cTrader Algo is the framework responsible for algorithmic trading and custom tools in cTrader. It allows you to develop …' (1495,390 226x118) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/4/1/4/0
+                        AXGroup (1496,528 224x35) actions=ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/4/1/5
+                          AXStaticText value='Note' (1530,537 30x16) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/4/1/5/0
+                        AXGroup (1506,575 204x61) actions=ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/4/1/6
+                          AXStaticText value='This section is for traders and developers who want to build their own algorithms.' (1506,577 195x57) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/4/1/6/0
+                        AXGroup (1496,665 224x35) actions=ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/4/1/7
+                          AXStaticText value='User guides' (1530,674 72x16) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/4/1/7/0
+                        AXGroup (1506,712 204x62) actions=ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/4/1/8
+                          AXStaticText value='Basic flows on using existing algorithm products are available in seperate sections:' (1506,714 197x57) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/4/1/8/0
+                        AXList[AXContentList] (1513,786 197x89) actions=ShowMenu,ScrollToVisible collapsed VisibleChildrenCount=2 children=2  @0/14/0/0/2/3/0/0/0/4/1/9
+                          AXGroup value='– learn how to .' (1529,786 181x42) actions=ShowMenu,ScrollToVisible collapsed children=5  @0/14/0/0/2/3/0/0/0/4/1/9/0
+                            AXListMarker value='•' (1513,788 7x16) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/4/1/9/0/0
+                            AXLink title='cBots' (1529,788 36x16) actions=Press,ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/4/1/9/0/1
+                              AXStaticText value='cBots' (1529,788 35x16) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/4/1/9/0/1/0
+                            AXStaticText value=' – learn how to ' (1563,788 89x16) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/4/1/9/0/2
+                            AXLink title='start a cBot' (1529,788 162x37) actions=Press,ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/4/1/9/0/3
+                              AXStaticText value='start a cBot' (1529,788 162x37) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/4/1/9/0/3/0
+                            AXStaticText value='.' (1556,809 5x16) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/4/1/9/0/4
+                          AXGroup value='– learn how to .' (1529,833 181x42) actions=ShowMenu,ScrollToVisible collapsed children=5  @0/14/0/0/2/3/0/0/0/4/1/9/1
+                            AXListMarker value='•' (1513,835 7x16) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/4/1/9/1/0
+                            AXLink title='Indicators' (1529,835 61x16) actions=Press,ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/4/1/9/1/1
+                              AXStaticText value='Indicators' (1529,835 61x16) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/4/1/9/1/1/0
+                            AXStaticText value=' – learn how to ' (1589,835 89x16) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/4/1/9/1/2
+                            AXLink title='use an indicator' (1529,835 170x37) actions=Press,ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/4/1/9/1/3
+                              AXStaticText value='use an indicator' (1529,835 170x37) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/4/1/9/1/3/0
+                            AXStaticText value='.' (1600,856 4x16) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/4/1/9/1/4
+                        AXHeading dom#algo-types title='Algo types' value='2' (1495,919 226x30) actions=ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/4/1/10
+                          AXStaticText value='Algo types' (1495,921 101x26) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/4/1/10/0
+                        AXList[AXContentList] (1504,962 217x203) actions=ShowMenu,ScrollToVisible collapsed VisibleChildrenCount=2 children=2  @0/14/0/0/2/3/0/0/0/4/1/11
+                          AXGroup value='– trading bots or automated programs that you can customise to perform trading operations and various tasks on your beha…' (1520,968 201x83) actions=ShowMenu,ScrollToVisible collapsed children=2  @0/14/0/0/2/3/0/0/0/4/1/11/0
+                            AXListMarker value='•' (1504,971 7x16) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/4/1/11/0/0
+                            AXGroup (1520,968 201x83) actions=ShowMenu,ScrollToVisible collapsed children=2  @0/14/0/0/2/3/0/0/0/4/1/11/0/1
+                              AXLink title='cBots' (1520,970 35x17) actions=Press,ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/4/1/11/0/1/0
+                                AXStaticText value='cBots' (1520,971 35x16) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/4/1/11/0/1/0/0
+                              AXStaticText value=' – trading bots or automated programs that you can customise to perform trading operations and various tasks on your beh…' (1520,971 197x77) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/4/1/11/0/1/1
+                          AXGroup value='– analytical tools that process market data, identify patterns, display computed values on charts and assist with tradin…' (1520,1056 201x103) actions=ShowMenu,ScrollToVisible collapsed children=2  @0/14/0/0/2/3/0/0/0/4/1/11/1
+                            AXListMarker value='•' (1504,1059 7x16) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/4/1/11/1/0
+                            AXGroup (1520,1056 201x103) actions=ShowMenu,ScrollToVisible collapsed children=2  @0/14/0/0/2/3/0/0/0/4/1/11/1/1
+                              AXLink title='Custom indicators' (1520,1058 111x17) actions=Press,ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/4/1/11/1/1/0
+                                AXStaticText value='Custom indicators' (1520,1059 110x16) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/4/1/11/1/1/0/0
+                              AXStaticText value=' – analytical tools that process market data, identify patterns, display computed values on charts and assist with tradi…' (1520,1059 199x98) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/4/1/11/1/1/1
+                        AXGroup (1496,1183 224x35) actions=ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/4/1/12
+                          AXStaticText value='Tip' (1530,1192 20x16) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/4/1/12/0
+                        AXGroup (1506,1229 204x103) actions=ShowMenu,ScrollToVisible collapsed children=5  @0/14/0/0/2/3/0/0/0/4/1/13
+                          AXStaticText value='cTrader Store features dedicated sections for ' (1506,1232 186x36) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/4/1/13/0
+                          AXLink title='cBots' (1576,1252 36x16) actions=Press,ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/4/1/13/1
+                            AXStaticText value='cBots' (1577,1252 35x16) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/4/1/13/1/0
+                          AXStaticText value=' and ' (1611,1252 29x16) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/4/1/13/2
+                          AXLink title='indicators' (1638,1252 61x16) actions=Press,ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/4/1/13/3
+                            AXStaticText value='indicators' (1639,1252 61x16) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/4/1/13/3/0
+                          AXStaticText value=', allowing you to get free or paid products, or sell your algos to millions of traders worldwide.' (1506,1252 196x78) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/4/1/13/4
+                        AXGroup (1495,1359 226x88) actions=ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/4/1/14
+                          AXLink title='Image title' (1495,1372 226x62) actions=Press,ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/4/1/14/0
+                            AXImage desc='Image title' (1495,1372 226x62) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/4/1/14/0/0
+                        AXHeading dom#requirements title='Requirements' value='2' (1495,1480 226x31) actions=ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/4/1/15
+                          AXStaticText value='Requirements' (1495,1483 132x25) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/4/1/15/0
+                        AXGroup (1495,1524 226x41) actions=ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/4/1/16
+                          AXStaticText value='cTrader supports algorithm development in:' (1495,1526 155x37) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/4/1/16/0
+                        AXList[AXContentList] (1504,1578 217x170) actions=ShowMenu,ScrollToVisible collapsed VisibleChildrenCount=2 children=2  @0/14/0/0/2/3/0/0/0/4/1/17
+                          AXGroup value='– a powerful object-oriented language widely used in web applications, game development and enterprise applications.' (1520,1578 201x82) actions=ShowMenu,ScrollToVisible collapsed children=3  @0/14/0/0/2/3/0/0/0/4/1/17/0
+                            AXListMarker value='•' (1504,1581 7x16) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/4/1/17/0/0
+                            AXLink title='C#' (1520,1580 18x16) actions=Press,ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/4/1/17/0/1
+                              AXStaticText value='C#' (1520,1581 17x16) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/4/1/17/0/1/0
+                            AXStaticText value=' – a powerful object-oriented language widely used in web applications, game development and enterprise applications.' (1520,1581 184x77) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/4/1/17/0/2
+                          AXGroup value='– a popular beginner-friendly language widely used in data science and analysis, automation and web development.' (1520,1666 201x82) actions=ShowMenu,ScrollToVisible collapsed children=3  @0/14/0/0/2/3/0/0/0/4/1/17/1
+                            AXListMarker value='•' (1504,1669 7x16) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/4/1/17/1/0
+                            AXLink title='Python' (1520,1668 43x16) actions=Press,ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/4/1/17/1/1
+                              AXStaticText value='Python' (1520,1669 42x15) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/4/1/17/1/1/0
+                            AXStaticText value=' – a popular beginner-friendly language widely used in data science and analysis, automation and web development.' (1520,1669 196x77) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/4/1/17/1/2
+                        AXGroup (1495,1761 226x123) actions=ShowMenu,ScrollToVisible collapsed children=9  @0/14/0/0/2/3/0/0/0/4/1/18
+                          AXStaticText value='To develop algos in cTrader, install' (1495,1764 195x16) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/4/1/18/0
+                          AXLink title='.NET SDK' (1495,1783 58x17) actions=Press,ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/4/1/18/1
+                            AXStaticText value='.NET SDK' (1495,1784 58x16) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/4/1/18/1/0
+                          AXStaticText value=' and ' (1552,1784 29x16) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/4/1/18/2
+                          AXLink title='cTrader Windows or Mac' (1495,1783 205x37) actions=Press,ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/4/1/18/3
+                            AXStaticText value='cTrader Windows or Mac' (1495,1784 205x36) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/4/1/18/3/0
+                          AXStaticText value=', then sign in with your ' (1521,1804 130x16) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/4/1/18/4
+                          AXLink title='cTrader ID' (1649,1804 64x16) actions=Press,ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/4/1/18/5
+                            AXStaticText value='cTrader ID' (1650,1804 62x16) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/4/1/18/5/0
+                          AXStaticText value='. If you want to write code and use algos in Python, you must install ' (1495,1804 222x57) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/4/1/18/6
+                          AXLink title='Python' (1646,1845 43x16) actions=Press,ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/4/1/18/7
+                            AXStaticText value='Python' (1646,1845 43x16) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/4/1/18/7/0
+                          AXStaticText value=' as well.' (1495,1845 211x37) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/4/1/18/8
+                        AXGroup (1496,1901 224x35) actions=ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/4/1/19
+                          AXStaticText value='Note' (1530,1911 30x16) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/4/1/19/0
+                        AXGroup (1506,1948 204x62) actions=ShowMenu,ScrollToVisible collapsed children=5  @0/14/0/0/2/3/0/0/0/4/1/20
+                          AXStaticText value='You can write, test and compile algorithms directly in the ' (1506,1951 178x36) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/4/1/20/0
+                          AXLink title='built-in code editor' (1505,1971 186x37) actions=Press,ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/4/1/20/1
+                            AXStaticText value='built-in code editor' (1506,1971 185x36) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/4/1/20/1/0
+                          AXStaticText value=' or an ' (1574,1992 36x15) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/4/1/20/2
+                          AXLink title='external IDE' (1608,1991 74x17) actions=Press,ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/4/1/20/3
+                            AXStaticText value='external IDE' (1609,1992 73x15) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/4/1/20/3/0
+                          AXStaticText value='.' (1681,1992 4x15) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/4/1/20/4
+                        AXHeading dom#help-structure title='Help structure' value='2' (1495,2054 226x31) actions=ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/4/1/21
+                          AXStaticText value='Help structure' (1495,2057 134x26) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/4/1/21/0
+                        AXGroup (1495,2098 226x62) actions=ShowMenu,ScrollToVisible collapsed children=2  @0/14/0/0/2/3/0/0/0/4/1/22
+                          AXLink title='Documentation' (1495,2100 93x16) actions=Press,ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/4/1/22/0
+                            AXStaticText value='Documentation' (1495,2100 93x16) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/4/1/22/0/0
+                          AXStaticText value=' – general information on cTrader Algo, UI navigation, cBots, indicators and their operations.' (1495,2100 218x57) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/4/1/22/1
+                        AXGroup (1495,2172 226x103) actions=ShowMenu,ScrollToVisible collapsed children=2  @0/14/0/0/2/3/0/0/0/4/1/23
+                          AXLink title='How-tos' (1495,2174 51x16) actions=Press,ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/4/1/23/0
+                            AXStaticText value='How-tos' (1495,2174 51x16) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/4/1/23/0/0
+                          AXStaticText value=' – step-by-step guides and videos on performing popular actions, such as creating a trading robot or indicator, handling…' (1495,2174 215x98) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/4/1/23/1
+                        AXGroup (1495,2286 226x83) actions=ShowMenu,ScrollToVisible collapsed children=2  @0/14/0/0/2/3/0/0/0/4/1/24
+                          AXLink title='API features' (1495,2288 75x17) actions=Press,ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/4/1/24/0
+                            AXStaticText value='API features' (1495,2289 75x16) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/4/1/24/0/0
+                          AXStaticText value=' – detailed articles on API features that allow you to achieve greater functionality within cBots, indicators and plugin…' (1495,2289 221x77) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/4/1/24/1
+                        AXGroup (1495,2381 226x82) actions=ShowMenu,ScrollToVisible collapsed children=2  @0/14/0/0/2/3/0/0/0/4/1/25
+                          AXLink title='Algo API references' (1495,2383 120x16) actions=Press,ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/4/1/25/0
+                            AXStaticText value='Algo API references' (1495,2383 120x16) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/4/1/25/0/0
+                          AXStaticText value=' – complete library of Algo API information with descriptions for classes, events, methods, properties and other types.' (1495,2383 226x78) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/4/1/25/1
+                        AXGroup (1495,2475 226x82) actions=ShowMenu,ScrollToVisible collapsed children=2  @0/14/0/0/2/3/0/0/0/4/1/26
+                          AXLink title='FAQ' (1495,2477 25x16) actions=Press,ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/4/1/26/0
+                            AXStaticText value='FAQ' (1495,2478 25x16) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/4/1/26/0/0
+                          AXStaticText value=' – answers to frequently asked questions about cTrader algorithms, popular algo features, related operations and more.' (1495,2478 205x77) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/4/1/26/1
+                        AXGroup[AXLandmarkNavigation] title='Article navigation' desc='Article navigation' (1495,2599 226x104) actions=ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/4/1/27
+                          AXLink title='Next UI basics' (1616,2599 105x104) actions=Press,ShowMenu,ScrollToVisible collapsed children=2  @0/14/0/0/2/3/0/0/0/4/1/27/0
+                            AXStaticText value='Next' (1646,2616 23x13) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/4/1/27/0/0
+                            AXStaticText value='UI basics' (1634,2632 35x55) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/4/1/27/0/1
+                      AXButton title='Back to top' (1552,179 112x35) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/4/2
+                    AXGroup[AXLandmarkContentInfo] (1482,2722 252x115) actions=ShowMenu,ScrollToVisible collapsed children=7  @0/14/0/0/2/3/0/0/0/5
+                      AXGroup (1495,2733 226x53) actions=ShowMenu,ScrollToVisible collapsed children=3  @0/14/0/0/2/3/0/0/0/5/0
+                        AXStaticText value='Copyright © 2026 ' (1495,2735 89x14) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/5/0/0
+                        AXLink title='Spotware Systems Ltd' (1583,2735 109x14) actions=Press,ShowMenu,ScrollToVisible collapsed children=1  @0/14/0/0/2/3/0/0/0/5/0/1
+                          AXStaticText value='Spotware Systems Ltd' (1583,2735 109x14) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/5/0/1/0
+                        AXStaticText value='. cTrader®, Traders First®, Open Trading Platform®. All rights reserved.' (1495,2735 200x48) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/5/0/2
+                      AXLink desc='cTrader Telegram channel' (1492,2795 28x28) actions=Press,ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/5/1
+                      AXLink desc='cTrader on Facebook' (1522,2795 28x28) actions=Press,ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/5/2
+                      AXLink desc='cTrader on X (formerly Twitter)' (1553,2795 28x28) actions=Press,ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/5/3
+                      AXLink desc='cTrader on Instagram' (1583,2795 28x28) actions=Press,ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/5/4
+                      AXLink desc='cTrader Discord server' (1614,2795 28x28) actions=Press,ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/5/5
+                      AXLink desc='cTrader YouTube channel' (1645,2795 28x28) actions=Press,ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/0/5/6
+                  AXScrollBar value='0' (1734,122 8x836) actions=ShowMenu,ScrollToVisible collapsed  @0/14/0/0/2/3/0/0/1
+    AXUnknown #AppController_StatusBarViewProxy (654,958 1088x32) children=6  @0/15
+      AXImage #StatusBar_TradingSessionImageView desc='Circle' (663,969 10x10)  @0/15/0
+      AXStaticText #StatusBar_TitleLabel value='Trading sessions: London, New York' (679,966 176x15)  @0/15/1
+      AXStaticText #StatusBar_CurrentTrendBarLabel (861,966 2x15)  @0/15/2
+      AXUnknown #StatusBar_UserTimeView (1402,967 170x13) children=2  @0/15/3
+        AXStaticText #UserTime_TitleLabel value='Current time:' help='Set your local time in cTrader by selecting your country's time shift' (1401,966 66x15)  @0/15/3/0
+        AXStaticText #UserTime_ValueLabel value='09/12/2026 19:55:48' (1470,966 103x15)  @0/15/3/1
+      AXUnknown #StatusBar_UserTimeOffsetView (1581,964 78x20) children=2  @0/15/4
+        AXStaticText #UserTimeOffset_SelectedItemLabel value='UTC+4:30' help='Set your local time in cTrader by selecting your country's time shift' (1580,966 52x15)  @0/15/4/0
+        AXImage #UserTimeOffset_ImageView desc='ChevronDownSquare' (1638,963 22x22)  @0/15/4/1
+      AXStaticText #StatusBar_ConnectionStatusLabel value='2 ms / 3 ms' (1675,966 58x15)  @0/15/5
+  AXToolbar (274,62 1468x36) actions=ShowMenu children=18  @1
+    AXButton #QuickTradeSettingsMergedMenuToolbarItemIdentifier desc='Quick Trade' help='Quick Trade' (398,62 36x36) actions=Press,Name:Move next Target:0x0 Selector:(null)  @1/0
+    AXButton #HotkeysSettingsMergedMenuToolbarItemIdentifier desc='Hotkeys' help='Hotkeys' (434,62 36x36) actions=Press,Name:Move next Target:0x0 Selector:(null)  @1/1
+    AXButton #SwitchThemeMergedMenuToolbarItemIdentifier desc='Switch colour theme' help='Switch colour theme' (470,62 36x36) actions=Press,Name:Move next Target:0x0 Selector:(null)  @1/2
+    AXCheckBox #SwitchSoundMergedMenuToolbarItemIdentifier desc='Sound is on' value='1' help='Sound is on' (506,62 36x36) actions=Press,Name:Move next Target:0x0 Selector:(null)  @1/3
+    AXButton #RunningPluginsMergedMenuToolbarItemIdentifier desc='Running plugins: 0' help='Running plugins: 0' (542,62 36x36) actions=Press,Name:Move next Target:0x0 Selector:(null)  @1/4
+    AXMenuButton #LanguageSelectorMergedMenuToolbarItemIdentifier (578,62 36x36) actions=ShowMenu,Press,Name:Move next Target:0x0 Selector:(null)  @1/5
+    AXButton #PartnerCenterButton_AId desc='Partner Centre' help='Partner Centre' (614,62 36x36) actions=Press,Name:Move next Target:0x0 Selector:(null)  @1/6
+    AXButton #BackToAutomateHomePageCommandChartGroupToolbarMenuItemIdentifier desc='Back' (658,62 71x36) actions=Press,Name:Move next Target:0x0 Selector:(null),Name:Remove from toolbar Target:0x0 Selector:(null)  @1/7
+    AXMenuButton #CodeEditorLayoutModeSwitcherChartGroupToolbarMenuItemIdentifier desc='Switch layout mode' help='Switch layout mode' (729,62 36x36) actions=ShowMenu,Press,Name:Move previous Target:0x0 Selector:(null),Name:Move next Target:0x0 Selector:(null),Name:Remove from toolbar Target:0x0 Selector:(null)  @1/8
+    AXButton #SaveCommandWithHeaderChartGroupToolbarMenuItemIdentifier desc='Save' help='Save Source Code' (765,62 36x36) actions=Press,Name:Move previous Target:0x0 Selector:(null),Name:Move next Target:0x0 Selector:(null),Name:Remove from toolbar Target:0x0 Selector:(null) disabled  @1/9
+    AXButton #CopyToClipboardCommandWithHeaderChartGroupMenuItemIdentifier desc='Copy' help='Copy code' (801,62 36x36) actions=Press,Name:Move previous Target:0x0 Selector:(null),Name:Move next Target:0x0 Selector:(null),Name:Remove from toolbar Target:0x0 Selector:(null)  @1/10
+    AXButton #BuildCommandWithHeaderChartGroupToolbarMenuItemIdentifier desc='Build' help='Build cBot (updated since the last build)' (837,62 36x36) actions=Press,Name:Move previous Target:0x0 Selector:(null),Name:Move next Target:0x0 Selector:(null),Name:Remove from toolbar Target:0x0 Selector:(null)  @1/11
+    AXButton #ProjectSettingsCommandWithHeaderChartGroupToolbarMenuItemIdentifier desc='Project settings' (873,62 36x36) actions=Press,Name:Move previous Target:0x0 Selector:(null),Name:Move next Target:0x0 Selector:(null),Name:Remove from toolbar Target:0x0 Selector:(null)  @1/12
+    AXButton #OpenWithIdeChartGroupToolbarMenuItemIdentifier desc='Edit in Visual Studio Code' (909,62 74x36) actions=ShowMenu,Press,Name:Move previous Target:0x0 Selector:(null),Name:Move next Target:0x0 Selector:(null),Name:Remove from toolbar Target:0x0 Selector:(null)  @1/13
+    AXButton #PublicSettingsTopToolbarMenuItemIdentifier desc='Public settings' (983,62 136x36) actions=Press,Name:Move previous Target:0x0 Selector:(null),Name:Move next Target:0x0 Selector:(null),Name:Remove from toolbar Target:0x0 Selector:(null)  @1/14
+    AXButton #DepositToolbarMenuItemIdentifier desc='Deposit' help='Deposit' (1349,62 36x36) actions=Press,Name:Move previous Target:0x0 Selector:(null),Name:Move next Target:0x0 Selector:(null),Name:Remove from toolbar Target:0x0 Selector:(null)  @1/15
+    AXButton #WithdrawalToolbarMenuItemIdentifier desc='Withdrawal' help='Withdrawal' (1385,62 36x36) actions=Press,Name:Move previous Target:0x0 Selector:(null),Name:Move next Target:0x0 Selector:(null),Name:Remove from toolbar Target:0x0 Selector:(null)  @1/16
+    AXGroup (1421,62 317x36) actions=Name:Move previous Target:0x0 Selector:(null),Name:Remove from toolbar Target:0x0 Selector:(null) children=8  @1/17
+      AXStaticText desc='Trading accounts' value='<masked>' (1434,68 69x16)  @1/17/0
+      AXStaticText desc='Trading accounts' value=' • ' (1501,68 14x16)  @1/17/1
+      AXStaticText desc='Trading accounts' value='Demo' (1513,68 33x16)  @1/17/2
+      AXStaticText desc='Trading accounts' value=' • ' (1544,68 14x16)  @1/17/3
+      AXStaticText desc='Trading accounts' value='#######' (1556,68 47x16)  @1/17/4
+      AXStaticText desc='Trading accounts' value=' • ' (1601,68 14x16)  @1/17/5
+      AXStaticText desc='Trading accounts' value='€ 90 847.83 • 1:10' (1613,68 98x16)  @1/17/6
+      AXDisclosureTriangle #AccountSelectorControl_RootView desc='Trading accounts' value='0' (1713,65 22x22) actions=Press  @1/17/7
+  AXButton[AXCloseButton] (282,38 16x16) actions=Press  @2
+  AXButton[AXFullScreenButton] help='this button also has an action to zoom the window' (328,38 16x16) actions=Press,ZoomWindow,ShowMenu children=1  @3
+    AXGroup (329,39 14x14) children=1  @3/0
+      AXGroup (329,39 14x14)  @3/0/0
+  AXButton[AXMinimizeButton] (305,38 16x16) actions=Press  @4
+  AXStaticText value='<masked> cTrader 0.1.227' (667,38 191x16)  @5

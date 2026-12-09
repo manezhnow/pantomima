@@ -1,0 +1,543 @@
+# probes/algo/macos/tmp | 2026-12-09T15:23:30Z | <masked> cTrader 0.1 (227) | 542 nodes, 276 with AXIdentifier, 1839 ms
+AXScrollArea #NewAlgorithmWizardPage_RootScrollView (820,322 480x467) actions=ScrollLeftByPage,ScrollRightByPage,ScrollUpByPage,ScrollDownByPage children=11  @0/2/1
+  AXStaticText #NewAlgorithmWizardPage_AutomateKindDescriptionLabel value='An automated trading strategy' (835,42 433x18)  @0/2/1/0
+  AXStaticText #NewAlgorithmWizardPage_NameLabel value='Name' (835,74 433x18)  @0/2/1/1
+  AXTextField #NewAlgorithmWizardPage_NameInput (835,98 433x26) actions=ShowMenu,Confirm  @0/2/1/2
+  AXStaticText #NewAlgorithmWizardPage_SelectedLanguageLabel value='Select the language for coding the algorithm:' (835,138 433x18)  @0/2/1/3
+  AXGroup #NewAlgorithmWizardPage_SelectLanguageBox (836,163 431x143) children=4  @0/2/1/4
+    AXRadioButton #NewAlgorithmWizardPage_CSharpCheckbox title='C# (.NET)' value='1' (848,175 407x18) actions=Press  @0/2/1/4/0
+    AXStaticText #NewAlgorithmWizardPage_CSharpDescriptionLabel value='High-performance and ideal for complex trading algorithms with extensive library support' (868,198 387x34)  @0/2/1/4/1
+    AXRadioButton #NewAlgorithmWizardPage_PythonCheckbox title='Python' value='0' (848,237 407x18) actions=Press  @0/2/1/4/2
+    AXStaticText #NewAlgorithmWizardPage_PythonDescriptionLabel value='Simple, readable and perfect for the rapid development of trading plugins' (866,260 389x34)  @0/2/1/4/3
+  AXStaticText #NewAlgorithmWizardPage_SelectMethodOfCreationLabel value='Select the method of creation:' (835,321 433x18)  @0/2/1/5
+  AXGroup #NewAlgorithmWizardPage_SelectMethodOfCreationBox (836,346 431x109) children=5  @0/2/1/6
+    AXRadioButton #NewAlgorithmWizardPage_FromScratchCheckbox title='From scratch' value='0' (847,357 409x18) actions=Press  @0/2/1/6/0
+    AXStaticText #NewAlgorithmWizardPage_FromScratchDescriptionLabel value='Create a blank algorithm.' (867,380 389x18)  @0/2/1/6/1
+    AXRadioButton #NewAlgorithmWizardPage_UsingTemplateCheckbox title='Using template' value='1' (847,403 116x18) actions=Press  @0/2/1/6/2
+    AXButton #NewAlgorithmWizardPage_GithubButton (969,403 17x17) actions=Press  @0/2/1/6/3
+    AXStaticText #NewAlgorithmWizardPage_UsingTemplateDescriptionLabel value='Use a ready-made template and customise it to your needs.' (867,426 389x18)  @0/2/1/6/4
+  AXTextField[AXSearchField] #NewAlgorithmWizardPage_SearchField (835,470 433x26) actions=ShowMenu,Confirm focused children=1  @0/2/1/7
+    AXButton desc='search' (839,471 21x24) actions=Press  @0/2/1/7/0
+  AXGroup #NewAlgorithmWizardPage_ListBackgroundBox (836,511 431x276) children=1  @0/2/1/8
+    AXScrollArea #NewAlgorithmWizardPage_ScrollView (837,512 413x274) actions=ScrollLeftByPage,ScrollRightByPage,ScrollUpByPage,ScrollDownByPage children=2  @0/2/1/8/0
+      AXTable (836,511 414x3782) RowsCount=126 VisibleRowsCount=10 SelectedRowsCount=0 ColumnsCount=1 children=128  @0/2/1/8/0/0
+        AXRow[AXTableRow] (837,512 412x30) VisibleChildrenCount=1 children=1  @0/2/1/8/0/0/0
+          AXCell (837,514 412x26) focused children=1  @0/2/1/8/0/0/0/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,514 412x26) children=1  @0/2/1/8/0/0/0/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='Accelerator Oscillator Sample' (847,518 402x18)  @0/2/1/8/0/0/0/0/0/0
+        AXRow[AXTableRow] (837,542 412x30) VisibleChildrenCount=1 children=1  @0/2/1/8/0/0/1
+          AXCell (837,544 412x26) focused children=1  @0/2/1/8/0/0/1/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,544 412x26) children=1  @0/2/1/8/0/0/1/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='Accumulative Swing Index Sample' (847,548 402x18)  @0/2/1/8/0/0/1/0/0/0
+        AXRow[AXTableRow] (837,572 412x30) VisibleChildrenCount=1 children=1  @0/2/1/8/0/0/2
+          AXCell (837,574 412x26) focused children=1  @0/2/1/8/0/0/2/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,574 412x26) children=1  @0/2/1/8/0/0/2/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='Add Indicator Sample' (847,578 402x18)  @0/2/1/8/0/0/2/0/0/0
+        AXRow[AXTableRow] (837,602 412x30) VisibleChildrenCount=1 children=1  @0/2/1/8/0/0/3
+          AXCell (837,604 412x26) focused children=1  @0/2/1/8/0/0/3/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,604 412x26) children=1  @0/2/1/8/0/0/3/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='AddToChart Sample' (847,608 402x18)  @0/2/1/8/0/0/3/0/0/0
+        AXRow[AXTableRow] (837,632 412x30) VisibleChildrenCount=1 children=1  @0/2/1/8/0/0/4
+          AXCell (837,634 412x26) focused children=1  @0/2/1/8/0/0/4/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,634 412x26) children=1  @0/2/1/8/0/0/4/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='AlgoRegistry Sample' (847,638 402x18)  @0/2/1/8/0/0/4/0/0/0
+        AXRow[AXTableRow] (837,662 412x30) VisibleChildrenCount=1 children=1  @0/2/1/8/0/0/5
+          AXCell (837,664 412x26) focused children=1  @0/2/1/8/0/0/5/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,664 412x26) children=1  @0/2/1/8/0/0/5/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='Alligator Sample' (847,668 402x18)  @0/2/1/8/0/0/5/0/0/0
+        AXRow[AXTableRow] (837,692 412x30) VisibleChildrenCount=1 children=1  @0/2/1/8/0/0/6
+          AXCell (837,694 412x26) focused children=1  @0/2/1/8/0/0/6/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,694 412x26) children=1  @0/2/1/8/0/0/6/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='Aroon Sample' (847,698 402x18)  @0/2/1/8/0/0/6/0/0/0
+        AXRow[AXTableRow] (837,722 412x30) VisibleChildrenCount=1 children=1  @0/2/1/8/0/0/7
+          AXCell (837,724 412x26) focused children=1  @0/2/1/8/0/0/7/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,724 412x26) children=1  @0/2/1/8/0/0/7/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='Average Directional Movement Index Rating Sample' (847,728 402x18)  @0/2/1/8/0/0/7/0/0/0
+        AXRow[AXTableRow] (837,752 412x30) VisibleChildrenCount=1 children=1  @0/2/1/8/0/0/8
+          AXCell (837,754 412x26) focused children=1  @0/2/1/8/0/0/8/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,754 412x26) children=1  @0/2/1/8/0/0/8/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='Average True Range Sample' (847,758 402x18)  @0/2/1/8/0/0/8/0/0/0
+        AXRow[AXTableRow] (837,782 412x30) VisibleChildrenCount=1 children=1  @0/2/1/8/0/0/9
+          AXCell (837,784 412x26) focused children=1  @0/2/1/8/0/0/9/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,784 412x26) children=1  @0/2/1/8/0/0/9/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='Awesome Oscillator Sample' (847,788 402x18)  @0/2/1/8/0/0/9/0/0/0
+        AXRow[AXTableRow] (837,812 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/10
+          AXCell (837,814 412x26) focused children=1  @0/2/1/8/0/0/10/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,814 412x26) children=1  @0/2/1/8/0/0/10/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='BarClosed Example' (847,818 402x18)  @0/2/1/8/0/0/10/0/0/0
+        AXRow[AXTableRow] (837,842 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/11
+          AXCell (837,844 412x26) focused children=1  @0/2/1/8/0/0/11/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,844 412x26) children=1  @0/2/1/8/0/0/11/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='BarOpened Example' (847,848 402x18)  @0/2/1/8/0/0/11/0/0/0
+        AXRow[AXTableRow] (837,872 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/12
+          AXCell (837,874 412x26) focused children=1  @0/2/1/8/0/0/12/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,874 412x26) children=1  @0/2/1/8/0/0/12/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='BarsHistoryLoadedEventArgs Sample' (847,878 402x18)  @0/2/1/8/0/0/12/0/0/0
+        AXRow[AXTableRow] (837,902 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/13
+          AXCell (837,904 412x26) focused children=1  @0/2/1/8/0/0/13/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,904 412x26) children=1  @0/2/1/8/0/0/13/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='Bollinger Bands Sample' (847,908 402x18)  @0/2/1/8/0/0/13/0/0/0
+        AXRow[AXTableRow] (837,932 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/14
+          AXCell (837,934 412x26) focused children=1  @0/2/1/8/0/0/14/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,934 412x26) children=1  @0/2/1/8/0/0/14/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='Center Of Gravity Sample' (847,938 402x18)  @0/2/1/8/0/0/14/0/0/0
+        AXRow[AXTableRow] (837,962 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/15
+          AXCell (837,964 412x26) focused children=1  @0/2/1/8/0/0/15/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,964 412x26) children=1  @0/2/1/8/0/0/15/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='Chaikin Money Flow Sample' (847,968 402x18)  @0/2/1/8/0/0/15/0/0/0
+        AXRow[AXTableRow] (837,992 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/16
+          AXCell (837,994 412x26) focused children=1  @0/2/1/8/0/0/16/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,994 412x26) children=1  @0/2/1/8/0/0/16/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='Chaikin Volatility Sample' (847,998 402x18)  @0/2/1/8/0/0/16/0/0/0
+        AXRow[AXTableRow] (837,1022 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/17
+          AXCell (837,1024 412x26) focused children=1  @0/2/1/8/0/0/17/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,1024 412x26) children=1  @0/2/1/8/0/0/17/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='ChartId Sample' (847,1028 402x18)  @0/2/1/8/0/0/17/0/0/0
+        AXRow[AXTableRow] (837,1052 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/18
+          AXCell (837,1054 412x26) focused children=1  @0/2/1/8/0/0/18/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,1054 412x26) children=1  @0/2/1/8/0/0/18/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='ChartIndicators Sample' (847,1058 402x18)  @0/2/1/8/0/0/18/0/0/0
+        AXRow[AXTableRow] (837,1082 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/19
+          AXCell (837,1084 412x26) focused children=1  @0/2/1/8/0/0/19/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,1084 412x26) children=1  @0/2/1/8/0/0/19/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='Close All On Market Close Sample' (847,1088 402x18)  @0/2/1/8/0/0/19/0/0/0
+        AXRow[AXTableRow] (837,1112 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/20
+          AXCell (837,1114 412x26) focused children=1  @0/2/1/8/0/0/20/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,1114 412x26) children=1  @0/2/1/8/0/0/20/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='Commodity Channel Index Sample' (847,1118 402x18)  @0/2/1/8/0/0/20/0/0/0
+        AXRow[AXTableRow] (837,1142 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/21
+          AXCell (837,1144 412x26) focused children=1  @0/2/1/8/0/0/21/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,1144 412x26) children=1  @0/2/1/8/0/0/21/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='Compilation Robot' (847,1148 402x18)  @0/2/1/8/0/0/21/0/0/0
+        AXRow[AXTableRow] (837,1172 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/22
+          AXCell (837,1174 412x26) focused children=1  @0/2/1/8/0/0/22/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,1174 412x26) children=1  @0/2/1/8/0/0/22/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='CoordinatesConversion Sample' (847,1178 402x18)  @0/2/1/8/0/0/22/0/0/0
+        AXRow[AXTableRow] (837,1202 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/23
+          AXCell (837,1204 412x26) focused children=1  @0/2/1/8/0/0/23/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,1204 412x26) children=1  @0/2/1/8/0/0/23/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='Custom Fitness Functions' (847,1208 402x18)  @0/2/1/8/0/0/23/0/0/0
+        AXRow[AXTableRow] (837,1232 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/24
+          AXCell (837,1234 412x26) focused children=1  @0/2/1/8/0/0/24/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,1234 412x26) children=1  @0/2/1/8/0/0/24/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='CustomHandlers Example' (847,1238 402x18)  @0/2/1/8/0/0/24/0/0/0
+        AXRow[AXTableRow] (837,1262 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/25
+          AXCell (837,1264 412x26) focused children=1  @0/2/1/8/0/0/25/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,1264 412x26) children=1  @0/2/1/8/0/0/25/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='Cyber Cycle Sample' (847,1268 402x18)  @0/2/1/8/0/0/25/0/0/0
+        AXRow[AXTableRow] (837,1292 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/26
+          AXCell (837,1294 412x26) focused children=1  @0/2/1/8/0/0/26/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,1294 412x26) children=1  @0/2/1/8/0/0/26/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='Detrended Price Oscillator Sample' (847,1298 402x18)  @0/2/1/8/0/0/26/0/0/0
+        AXRow[AXTableRow] (837,1322 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/27
+          AXCell (837,1324 412x26) focused children=1  @0/2/1/8/0/0/27/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,1324 412x26) children=1  @0/2/1/8/0/0/27/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='Directional Movement System Sample' (847,1328 402x18)  @0/2/1/8/0/0/27/0/0/0
+        AXRow[AXTableRow] (837,1352 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/28
+          AXCell (837,1354 412x26) focused children=1  @0/2/1/8/0/0/28/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,1354 412x26) children=1  @0/2/1/8/0/0/28/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='Discord Message Example' (847,1358 402x18)  @0/2/1/8/0/0/28/0/0/0
+        AXRow[AXTableRow] (837,1382 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/29
+          AXCell (837,1384 412x26) focused children=1  @0/2/1/8/0/0/29/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,1384 412x26) children=1  @0/2/1/8/0/0/29/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='Donchian Channel Sample' (847,1388 402x18)  @0/2/1/8/0/0/29/0/0/0
+        AXRow[AXTableRow] (837,1412 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/30
+          AXCell (837,1414 412x26) focused children=1  @0/2/1/8/0/0/30/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,1414 412x26) children=1  @0/2/1/8/0/0/30/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='Ease Of Movement Sample' (847,1418 402x18)  @0/2/1/8/0/0/30/0/0/0
+        AXRow[AXTableRow] (837,1442 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/31
+          AXCell (837,1444 412x26) focused children=1  @0/2/1/8/0/0/31/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,1444 412x26) children=1  @0/2/1/8/0/0/31/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='Error Sample' (847,1448 402x18)  @0/2/1/8/0/0/31/0/0/0
+        AXRow[AXTableRow] (837,1472 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/32
+          AXCell (837,1474 412x26) focused children=1  @0/2/1/8/0/0/32/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,1474 412x26) children=1  @0/2/1/8/0/0/32/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='Exponential Moving Average Sample' (847,1478 402x18)  @0/2/1/8/0/0/32/0/0/0
+        AXRow[AXTableRow] (837,1502 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/33
+          AXCell (837,1504 412x26) focused children=1  @0/2/1/8/0/0/33/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,1504 412x26) children=1  @0/2/1/8/0/0/33/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='Fractal Chaos Bands Sample' (847,1508 402x18)  @0/2/1/8/0/0/33/0/0/0
+        AXRow[AXTableRow] (837,1532 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/34
+          AXCell (837,1534 412x26) focused children=1  @0/2/1/8/0/0/34/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,1534 412x26) children=1  @0/2/1/8/0/0/34/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='Fractals Sample' (847,1538 402x18)  @0/2/1/8/0/0/34/0/0/0
+        AXRow[AXTableRow] (837,1562 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/35
+          AXCell (837,1564 412x26) focused children=1  @0/2/1/8/0/0/35/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,1564 412x26) children=1  @0/2/1/8/0/0/35/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='GetFitnessArgs Sample' (847,1568 402x18)  @0/2/1/8/0/0/35/0/0/0
+        AXRow[AXTableRow] (837,1592 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/36
+          AXCell (837,1594 412x26) focused children=1  @0/2/1/8/0/0/36/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,1594 412x26) children=1  @0/2/1/8/0/0/36/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='Grid' (847,1598 402x18)  @0/2/1/8/0/0/36/0/0/0
+        AXRow[AXTableRow] (837,1622 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/37
+          AXCell (837,1624 412x26) focused children=1  @0/2/1/8/0/0/37/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,1624 412x26) children=1  @0/2/1/8/0/0/37/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='High Minus Low Sample' (847,1628 402x18)  @0/2/1/8/0/0/37/0/0/0
+        AXRow[AXTableRow] (837,1652 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/38
+          AXCell (837,1654 412x26) focused children=1  @0/2/1/8/0/0/38/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,1654 412x26) children=1  @0/2/1/8/0/0/38/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='Historical Volatility Sample' (847,1658 402x18)  @0/2/1/8/0/0/38/0/0/0
+        AXRow[AXTableRow] (837,1682 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/39
+          AXCell (837,1684 412x26) focused children=1  @0/2/1/8/0/0/39/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,1684 412x26) children=1  @0/2/1/8/0/0/39/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='Hull Moving Average Sample' (847,1688 402x18)  @0/2/1/8/0/0/39/0/0/0
+        AXRow[AXTableRow] (837,1712 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/40
+          AXCell (837,1714 412x26) focused children=1  @0/2/1/8/0/0/40/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,1714 412x26) children=1  @0/2/1/8/0/0/40/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='Ichimoku Kinko Hyo Sample' (847,1718 402x18)  @0/2/1/8/0/0/40/0/0/0
+        AXRow[AXTableRow] (837,1742 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/41
+          AXCell (837,1744 412x26) focused children=1  @0/2/1/8/0/0/41/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,1744 412x26) children=1  @0/2/1/8/0/0/41/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='IndicatorTitles Sample' (847,1748 402x18)  @0/2/1/8/0/0/41/0/0/0
+        AXRow[AXTableRow] (837,1772 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/42
+          AXCell (837,1774 412x26) focused children=1  @0/2/1/8/0/0/42/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,1774 412x26) children=1  @0/2/1/8/0/0/42/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='Keltner Channels Sample' (847,1778 402x18)  @0/2/1/8/0/0/42/0/0/0
+        AXRow[AXTableRow] (837,1802 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/43
+          AXCell (837,1804 412x26) focused children=1  @0/2/1/8/0/0/43/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,1804 412x26) children=1  @0/2/1/8/0/0/43/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='Linear Regression Forecast Sample' (847,1808 402x18)  @0/2/1/8/0/0/43/0/0/0
+        AXRow[AXTableRow] (837,1832 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/44
+          AXCell (837,1834 412x26) focused children=1  @0/2/1/8/0/0/44/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,1834 412x26) children=1  @0/2/1/8/0/0/44/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='Linear Regression Intercept Sample' (847,1838 402x18)  @0/2/1/8/0/0/44/0/0/0
+        AXRow[AXTableRow] (837,1862 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/45
+          AXCell (837,1864 412x26) focused children=1  @0/2/1/8/0/0/45/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,1864 412x26) children=1  @0/2/1/8/0/0/45/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='Linear Regression R Squared Sample' (847,1868 402x18)  @0/2/1/8/0/0/45/0/0/0
+        AXRow[AXTableRow] (837,1892 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/46
+          AXCell (837,1894 412x26) focused children=1  @0/2/1/8/0/0/46/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,1894 412x26) children=1  @0/2/1/8/0/0/46/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='Linear Regression Slope Sample' (847,1898 402x18)  @0/2/1/8/0/0/46/0/0/0
+        AXRow[AXTableRow] (837,1922 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/47
+          AXCell (837,1924 412x26) focused children=1  @0/2/1/8/0/0/47/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,1924 412x26) children=1  @0/2/1/8/0/0/47/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='Macd Cross Over Sample' (847,1928 402x18)  @0/2/1/8/0/0/47/0/0/0
+        AXRow[AXTableRow] (837,1952 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/48
+          AXCell (837,1954 412x26) focused children=1  @0/2/1/8/0/0/48/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,1954 412x26) children=1  @0/2/1/8/0/0/48/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='Macd Histogram Sample' (847,1958 402x18)  @0/2/1/8/0/0/48/0/0/0
+        AXRow[AXTableRow] (837,1982 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/49
+          AXCell (837,1984 412x26) focused children=1  @0/2/1/8/0/0/49/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,1984 412x26) children=1  @0/2/1/8/0/0/49/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='Mass Index Sample' (847,1988 402x18)  @0/2/1/8/0/0/49/0/0/0
+        AXRow[AXTableRow] (837,2012 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/50
+          AXCell (837,2014 412x26) focused children=1  @0/2/1/8/0/0/50/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,2014 412x26) children=1  @0/2/1/8/0/0/50/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='Median Price Sample' (847,2018 402x18)  @0/2/1/8/0/0/50/0/0/0
+        AXRow[AXTableRow] (837,2042 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/51
+          AXCell (837,2044 412x26) focused children=1  @0/2/1/8/0/0/51/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,2044 412x26) children=1  @0/2/1/8/0/0/51/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='Momentum Oscillator Sample' (847,2048 402x18)  @0/2/1/8/0/0/51/0/0/0
+        AXRow[AXTableRow] (837,2072 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/52
+          AXCell (837,2074 412x26) focused children=1  @0/2/1/8/0/0/52/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,2074 412x26) children=1  @0/2/1/8/0/0/52/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='Money Flow Index Sample' (847,2078 402x18)  @0/2/1/8/0/0/52/0/0/0
+        AXRow[AXTableRow] (837,2102 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/53
+          AXCell (837,2104 412x26) focused children=1  @0/2/1/8/0/0/53/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,2104 412x26) children=1  @0/2/1/8/0/0/53/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='Moving Average Sample' (847,2108 402x18)  @0/2/1/8/0/0/53/0/0/0
+        AXRow[AXTableRow] (837,2132 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/54
+          AXCell (837,2134 412x26) focused children=1  @0/2/1/8/0/0/54/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,2134 412x26) children=1  @0/2/1/8/0/0/54/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='On Balance Volume Sample' (847,2138 402x18)  @0/2/1/8/0/0/54/0/0/0
+        AXRow[AXTableRow] (837,2162 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/55
+          AXCell (837,2164 412x26) focused children=1  @0/2/1/8/0/0/55/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,2164 412x26) children=1  @0/2/1/8/0/0/55/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='Parabolic SAR Sample' (847,2168 402x18)  @0/2/1/8/0/0/55/0/0/0
+        AXRow[AXTableRow] (837,2192 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/56
+          AXCell (837,2194 412x26) focused children=1  @0/2/1/8/0/0/56/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,2194 412x26) children=1  @0/2/1/8/0/0/56/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='Partial Close Sample' (847,2198 402x18)  @0/2/1/8/0/0/56/0/0/0
+        AXRow[AXTableRow] (837,2222 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/57
+          AXCell (837,2224 412x26) focused children=1  @0/2/1/8/0/0/57/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,2224 412x26) children=1  @0/2/1/8/0/0/57/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='Patterns Strategy Sample' (847,2228 402x18)  @0/2/1/8/0/0/57/0/0/0
+        AXRow[AXTableRow] (837,2252 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/58
+          AXCell (837,2254 412x26) focused children=1  @0/2/1/8/0/0/58/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,2254 412x26) children=1  @0/2/1/8/0/0/58/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='Pending Order Cancelation Sample' (847,2258 402x18)  @0/2/1/8/0/0/58/0/0/0
+        AXRow[AXTableRow] (837,2282 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/59
+          AXCell (837,2284 412x26) focused children=1  @0/2/1/8/0/0/59/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,2284 412x26) children=1  @0/2/1/8/0/0/59/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='Pending Order Events' (847,2288 402x18)  @0/2/1/8/0/0/59/0/0/0
+        AXRow[AXTableRow] (837,2312 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/60
+          AXCell (837,2314 412x26) focused children=1  @0/2/1/8/0/0/60/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,2314 412x26) children=1  @0/2/1/8/0/0/60/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='Pending Order Modification Sample' (847,2318 402x18)  @0/2/1/8/0/0/60/0/0/0
+        AXRow[AXTableRow] (837,2342 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/61
+          AXCell (837,2344 412x26) focused children=1  @0/2/1/8/0/0/61/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,2344 412x26) children=1  @0/2/1/8/0/0/61/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='Pending Order Placing Sample' (847,2348 402x18)  @0/2/1/8/0/0/61/0/0/0
+        AXRow[AXTableRow] (837,2372 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/62
+          AXCell (837,2374 412x26) focused children=1  @0/2/1/8/0/0/62/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,2374 412x26) children=1  @0/2/1/8/0/0/62/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='PendingOrderCancellationReason Sample' (847,2378 402x18)  @0/2/1/8/0/0/62/0/0/0
+        AXRow[AXTableRow] (837,2402 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/63
+          AXCell (837,2404 412x26) focused children=1  @0/2/1/8/0/0/63/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,2404 412x26) children=1  @0/2/1/8/0/0/63/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='PendingOrders Sample' (847,2408 402x18)  @0/2/1/8/0/0/63/0/0/0
+        AXRow[AXTableRow] (837,2432 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/64
+          AXCell (837,2434 412x26) focused children=1  @0/2/1/8/0/0/64/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,2434 412x26) children=1  @0/2/1/8/0/0/64/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='Polynomial Regression Channels Sample' (847,2438 402x18)  @0/2/1/8/0/0/64/0/0/0
+        AXRow[AXTableRow] (837,2462 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/65
+          AXCell (837,2464 412x26) focused children=1  @0/2/1/8/0/0/65/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,2464 412x26) children=1  @0/2/1/8/0/0/65/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='Position Bars Passed Sample' (847,2468 402x18)  @0/2/1/8/0/0/65/0/0/0
+        AXRow[AXTableRow] (837,2492 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/66
+          AXCell (837,2494 412x26) focused children=1  @0/2/1/8/0/0/66/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,2494 412x26) children=1  @0/2/1/8/0/0/66/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='Position Closing Sample' (847,2498 402x18)  @0/2/1/8/0/0/66/0/0/0
+        AXRow[AXTableRow] (837,2522 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/67
+          AXCell (837,2524 412x26) focused children=1  @0/2/1/8/0/0/67/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,2524 412x26) children=1  @0/2/1/8/0/0/67/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='Position Events Sample' (847,2528 402x18)  @0/2/1/8/0/0/67/0/0/0
+        AXRow[AXTableRow] (837,2552 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/68
+          AXCell (837,2554 412x26) focused children=1  @0/2/1/8/0/0/68/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,2554 412x26) children=1  @0/2/1/8/0/0/68/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='Position Execution Sample' (847,2558 402x18)  @0/2/1/8/0/0/68/0/0/0
+        AXRow[AXTableRow] (837,2582 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/69
+          AXCell (837,2584 412x26) focused children=1  @0/2/1/8/0/0/69/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,2584 412x26) children=1  @0/2/1/8/0/0/69/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='Position Modification Sample' (847,2588 402x18)  @0/2/1/8/0/0/69/0/0/0
+        AXRow[AXTableRow] (837,2612 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/70
+          AXCell (837,2614 412x26) focused children=1  @0/2/1/8/0/0/70/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,2614 412x26) children=1  @0/2/1/8/0/0/70/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='PositionCloseReason Sample' (847,2618 402x18)  @0/2/1/8/0/0/70/0/0/0
+        AXRow[AXTableRow] (837,2642 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/71
+          AXCell (837,2644 412x26) focused children=1  @0/2/1/8/0/0/71/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,2644 412x26) children=1  @0/2/1/8/0/0/71/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='PositionCurrentPrice Sample' (847,2648 402x18)  @0/2/1/8/0/0/71/0/0/0
+        AXRow[AXTableRow] (837,2672 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/72
+          AXCell (837,2674 412x26) focused children=1  @0/2/1/8/0/0/72/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,2674 412x26) children=1  @0/2/1/8/0/0/72/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='PositionModifiedEventArgs Sample' (847,2678 402x18)  @0/2/1/8/0/0/72/0/0/0
+        AXRow[AXTableRow] (837,2702 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/73
+          AXCell (837,2704 412x26) focused children=1  @0/2/1/8/0/0/73/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,2704 412x26) children=1  @0/2/1/8/0/0/73/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='Price Oscillator Sample' (847,2708 402x18)  @0/2/1/8/0/0/73/0/0/0
+        AXRow[AXTableRow] (837,2732 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/74
+          AXCell (837,2734 412x26) focused children=1  @0/2/1/8/0/0/74/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,2734 412x26) children=1  @0/2/1/8/0/0/74/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='Price ROC Sample' (847,2738 402x18)  @0/2/1/8/0/0/74/0/0/0
+        AXRow[AXTableRow] (837,2762 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/75
+          AXCell (837,2764 412x26) focused children=1  @0/2/1/8/0/0/75/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,2764 412x26) children=1  @0/2/1/8/0/0/75/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='Price Volume Trend Sample' (847,2768 402x18)  @0/2/1/8/0/0/75/0/0/0
+        AXRow[AXTableRow] (837,2792 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/76
+          AXCell (837,2794 412x26) focused children=1  @0/2/1/8/0/0/76/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,2794 412x26) children=1  @0/2/1/8/0/0/76/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='Rainbow Oscillator Sample' (847,2798 402x18)  @0/2/1/8/0/0/76/0/0/0
+        AXRow[AXTableRow] (837,2822 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/77
+          AXCell (837,2824 412x26) focused children=1  @0/2/1/8/0/0/77/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,2824 412x26) children=1  @0/2/1/8/0/0/77/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='Range Strategy Example' (847,2828 402x18)  @0/2/1/8/0/0/77/0/0/0
+        AXRow[AXTableRow] (837,2852 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/78
+          AXCell (837,2854 412x26) focused children=1  @0/2/1/8/0/0/78/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,2854 412x26) children=1  @0/2/1/8/0/0/78/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='RefreshData Sample' (847,2858 402x18)  @0/2/1/8/0/0/78/0/0/0
+        AXRow[AXTableRow] (837,2882 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/79
+          AXCell (837,2884 412x26) focused children=1  @0/2/1/8/0/0/79/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,2884 412x26) children=1  @0/2/1/8/0/0/79/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='Relative Strength Index Sample' (847,2888 402x18)  @0/2/1/8/0/0/79/0/0/0
+        AXRow[AXTableRow] (837,2912 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/80
+          AXCell (837,2914 412x26) focused children=1  @0/2/1/8/0/0/80/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,2914 412x26) children=1  @0/2/1/8/0/0/80/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='RSI Reversal Strategy Sample' (847,2918 402x18)  @0/2/1/8/0/0/80/0/0/0
+        AXRow[AXTableRow] (837,2942 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/81
+          AXCell (837,2944 412x26) focused children=1  @0/2/1/8/0/0/81/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,2944 412x26) children=1  @0/2/1/8/0/0/81/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='Running Mode Sample' (847,2948 402x18)  @0/2/1/8/0/0/81/0/0/0
+        AXRow[AXTableRow] (837,2972 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/82
+          AXCell (837,2974 412x26) focused children=1  @0/2/1/8/0/0/82/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,2974 412x26) children=1  @0/2/1/8/0/0/82/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='Sample Advanced Take Profit' (847,2978 402x18)  @0/2/1/8/0/0/82/0/0/0
+        AXRow[AXTableRow] (837,3002 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/83
+          AXCell (837,3004 412x26) focused children=1  @0/2/1/8/0/0/83/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,3004 412x26) children=1  @0/2/1/8/0/0/83/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='Sample Break Even' (847,3008 402x18)  @0/2/1/8/0/0/83/0/0/0
+        AXRow[AXTableRow] (837,3032 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/84
+          AXCell (837,3034 412x26) focused children=1  @0/2/1/8/0/0/84/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,3034 412x26) children=1  @0/2/1/8/0/0/84/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='Sample Breakout cBot' (847,3038 402x18)  @0/2/1/8/0/0/84/0/0/0
+        AXRow[AXTableRow] (837,3062 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/85
+          AXCell (837,3064 412x26) focused children=1  @0/2/1/8/0/0/85/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,3064 412x26) children=1  @0/2/1/8/0/0/85/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='Sample cBot Reference SMA' (847,3068 402x18)  @0/2/1/8/0/0/85/0/0/0
+        AXRow[AXTableRow] (837,3092 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/86
+          AXCell (837,3094 412x26) focused children=1  @0/2/1/8/0/0/86/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,3094 412x26) children=1  @0/2/1/8/0/0/86/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='Sample Close Profitable Positions cBot' (847,3098 402x18)  @0/2/1/8/0/0/86/0/0/0
+        AXRow[AXTableRow] (837,3122 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/87
+          AXCell (837,3124 412x26) focused children=1  @0/2/1/8/0/0/87/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,3124 412x26) children=1  @0/2/1/8/0/0/87/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='Sample Grid cBot' (847,3128 402x18)  @0/2/1/8/0/0/87/0/0/0
+        AXRow[AXTableRow] (837,3152 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/88
+          AXCell (837,3154 412x26) focused children=1  @0/2/1/8/0/0/88/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,3154 412x26) children=1  @0/2/1/8/0/0/88/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='Sample Hotkey Trading' (847,3158 402x18)  @0/2/1/8/0/0/88/0/0/0
+        AXRow[AXTableRow] (837,3182 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/89
+          AXCell (837,3184 412x26) focused children=1  @0/2/1/8/0/0/89/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,3184 412x26) children=1  @0/2/1/8/0/0/89/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='Sample Lines Trader' (847,3188 402x18)  @0/2/1/8/0/0/89/0/0/0
+        AXRow[AXTableRow] (837,3212 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/90
+          AXCell (837,3214 412x26) focused children=1  @0/2/1/8/0/0/90/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,3214 412x26) children=1  @0/2/1/8/0/0/90/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='Sample Martingale cBot' (847,3218 402x18)  @0/2/1/8/0/0/90/0/0/0
+        AXRow[AXTableRow] (837,3242 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/91
+          AXCell (837,3244 412x26) focused children=1  @0/2/1/8/0/0/91/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,3244 412x26) children=1  @0/2/1/8/0/0/91/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='Sample RSI cBot' (847,3248 402x18)  @0/2/1/8/0/0/91/0/0/0
+        AXRow[AXTableRow] (837,3272 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/92
+          AXCell (837,3274 412x26) focused children=1  @0/2/1/8/0/0/92/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,3274 412x26) children=1  @0/2/1/8/0/0/92/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='Sample SAR Trailing Stop' (847,3278 402x18)  @0/2/1/8/0/0/92/0/0/0
+        AXRow[AXTableRow] (837,3302 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/93
+          AXCell (837,3304 412x26) focused children=1  @0/2/1/8/0/0/93/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,3304 412x26) children=1  @0/2/1/8/0/0/93/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='Sample Trading Panel' (847,3308 402x18)  @0/2/1/8/0/0/93/0/0/0
+        AXRow[AXTableRow] (837,3332 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/94
+          AXCell (837,3334 412x26) focused children=1  @0/2/1/8/0/0/94/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,3334 412x26) children=1  @0/2/1/8/0/0/94/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='Sample Trend cBot' (847,3338 402x18)  @0/2/1/8/0/0/94/0/0/0
+        AXRow[AXTableRow] (837,3362 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/95
+          AXCell (837,3364 412x26) focused children=1  @0/2/1/8/0/0/95/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,3364 412x26) children=1  @0/2/1/8/0/0/95/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='Simple Moving Average Sample' (847,3368 402x18)  @0/2/1/8/0/0/95/0/0/0
+        AXRow[AXTableRow] (837,3392 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/96
+          AXCell (837,3394 412x26) focused children=1  @0/2/1/8/0/0/96/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,3394 412x26) children=1  @0/2/1/8/0/0/96/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='SmoothMouseMove Sample' (847,3398 402x18)  @0/2/1/8/0/0/96/0/0/0
+        AXRow[AXTableRow] (837,3422 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/97
+          AXCell (837,3424 412x26) focused children=1  @0/2/1/8/0/0/97/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,3424 412x26) children=1  @0/2/1/8/0/0/97/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='Standard Deviation Sample' (847,3428 402x18)  @0/2/1/8/0/0/97/0/0/0
+        AXRow[AXTableRow] (837,3452 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/98
+          AXCell (837,3454 412x26) focused children=1  @0/2/1/8/0/0/98/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,3454 412x26) children=1  @0/2/1/8/0/0/98/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='Start cBot Sample' (847,3458 402x18)  @0/2/1/8/0/0/98/0/0/0
+        AXRow[AXTableRow] (837,3482 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/99
+          AXCell (837,3484 412x26) focused children=1  @0/2/1/8/0/0/99/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,3484 412x26) children=1  @0/2/1/8/0/0/99/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='Stochastic Oscillator Sample' (847,3488 402x18)  @0/2/1/8/0/0/99/0/0/0
+        AXRow[AXTableRow] (837,3512 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/100
+          AXCell (837,3514 412x26) focused children=1  @0/2/1/8/0/0/100/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,3514 412x26) children=1  @0/2/1/8/0/0/100/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='StopTriggerMethod Sample' (847,3518 402x18)  @0/2/1/8/0/0/100/0/0/0
+        AXRow[AXTableRow] (837,3542 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/101
+          AXCell (837,3544 412x26) focused children=1  @0/2/1/8/0/0/101/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,3544 412x26) children=1  @0/2/1/8/0/0/101/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='Supertrend Sample' (847,3548 402x18)  @0/2/1/8/0/0/101/0/0/0
+        AXRow[AXTableRow] (837,3572 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/102
+          AXCell (837,3574 412x26) focused children=1  @0/2/1/8/0/0/102/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,3574 412x26) children=1  @0/2/1/8/0/0/102/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='Swing Index Sample' (847,3578 402x18)  @0/2/1/8/0/0/102/0/0/0
+        AXRow[AXTableRow] (837,3602 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/103
+          AXCell (837,3604 412x26) focused children=1  @0/2/1/8/0/0/103/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,3604 412x26) children=1  @0/2/1/8/0/0/103/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='Time Series Moving Average Sample' (847,3608 402x18)  @0/2/1/8/0/0/103/0/0/0
+        AXRow[AXTableRow] (837,3632 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/104
+          AXCell (837,3634 412x26) focused children=1  @0/2/1/8/0/0/104/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,3634 412x26) children=1  @0/2/1/8/0/0/104/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='Timer Sample' (847,3638 402x18)  @0/2/1/8/0/0/104/0/0/0
+        AXRow[AXTableRow] (837,3662 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/105
+          AXCell (837,3664 412x26) focused children=1  @0/2/1/8/0/0/105/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,3664 412x26) children=1  @0/2/1/8/0/0/105/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='Trade Volume Index Sample' (847,3668 402x18)  @0/2/1/8/0/0/105/0/0/0
+        AXRow[AXTableRow] (837,3692 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/106
+          AXCell (837,3694 412x26) focused children=1  @0/2/1/8/0/0/106/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,3694 412x26) children=1  @0/2/1/8/0/0/106/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='TradeOperation Sample' (847,3698 402x18)  @0/2/1/8/0/0/106/0/0/0
+        AXRow[AXTableRow] (837,3722 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/107
+          AXCell (837,3724 412x26) focused children=1  @0/2/1/8/0/0/107/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,3724 412x26) children=1  @0/2/1/8/0/0/107/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='TradeResult Sample' (847,3728 402x18)  @0/2/1/8/0/0/107/0/0/0
+        AXRow[AXTableRow] (837,3752 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/108
+          AXCell (837,3754 412x26) focused children=1  @0/2/1/8/0/0/108/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,3754 412x26) children=1  @0/2/1/8/0/0/108/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='TradeType Sample' (847,3758 402x18)  @0/2/1/8/0/0/108/0/0/0
+        AXRow[AXTableRow] (837,3782 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/109
+          AXCell (837,3784 412x26) focused children=1  @0/2/1/8/0/0/109/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,3784 412x26) children=1  @0/2/1/8/0/0/109/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='Triangular Moving Average Sample' (847,3788 402x18)  @0/2/1/8/0/0/109/0/0/0
+        AXRow[AXTableRow] (837,3812 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/110
+          AXCell (837,3814 412x26) focused children=1  @0/2/1/8/0/0/110/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,3814 412x26) children=1  @0/2/1/8/0/0/110/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='Trix Sample' (847,3818 402x18)  @0/2/1/8/0/0/110/0/0/0
+        AXRow[AXTableRow] (837,3842 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/111
+          AXCell (837,3844 412x26) focused children=1  @0/2/1/8/0/0/111/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,3844 412x26) children=1  @0/2/1/8/0/0/111/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='True Range Sample' (847,3848 402x18)  @0/2/1/8/0/0/111/0/0/0
+        AXRow[AXTableRow] (837,3872 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/112
+          AXCell (837,3874 412x26) focused children=1  @0/2/1/8/0/0/112/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,3874 412x26) children=1  @0/2/1/8/0/0/112/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='Typical Price Sample' (847,3878 402x18)  @0/2/1/8/0/0/112/0/0/0
+        AXRow[AXTableRow] (837,3902 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/113
+          AXCell (837,3904 412x26) focused children=1  @0/2/1/8/0/0/113/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,3904 412x26) children=1  @0/2/1/8/0/0/113/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='Ultimate Oscillator Sample' (847,3908 402x18)  @0/2/1/8/0/0/113/0/0/0
+        AXRow[AXTableRow] (837,3932 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/114
+          AXCell (837,3934 412x26) focused children=1  @0/2/1/8/0/0/114/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,3934 412x26) children=1  @0/2/1/8/0/0/114/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='Vertical Horizontal Filter Sample' (847,3938 402x18)  @0/2/1/8/0/0/114/0/0/0
+        AXRow[AXTableRow] (837,3962 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/115
+          AXCell (837,3964 412x26) focused children=1  @0/2/1/8/0/0/115/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,3964 412x26) children=1  @0/2/1/8/0/0/115/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='Vidya Sample' (847,3968 402x18)  @0/2/1/8/0/0/115/0/0/0
+        AXRow[AXTableRow] (837,3992 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/116
+          AXCell (837,3994 412x26) focused children=1  @0/2/1/8/0/0/116/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,3994 412x26) children=1  @0/2/1/8/0/0/116/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='Volume Index Sample' (847,3998 402x18)  @0/2/1/8/0/0/116/0/0/0
+        AXRow[AXTableRow] (837,4022 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/117
+          AXCell (837,4024 412x26) focused children=1  @0/2/1/8/0/0/117/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,4024 412x26) children=1  @0/2/1/8/0/0/117/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='Volume Oscillator Sample' (847,4028 402x18)  @0/2/1/8/0/0/117/0/0/0
+        AXRow[AXTableRow] (837,4052 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/118
+          AXCell (837,4054 412x26) focused children=1  @0/2/1/8/0/0/118/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,4054 412x26) children=1  @0/2/1/8/0/0/118/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='Volume ROC Sample' (847,4058 402x18)  @0/2/1/8/0/0/118/0/0/0
+        AXRow[AXTableRow] (837,4082 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/119
+          AXCell (837,4084 412x26) focused children=1  @0/2/1/8/0/0/119/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,4084 412x26) children=1  @0/2/1/8/0/0/119/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='Web Sockets Sample' (847,4088 402x18)  @0/2/1/8/0/0/119/0/0/0
+        AXRow[AXTableRow] (837,4112 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/120
+          AXCell (837,4114 412x26) focused children=1  @0/2/1/8/0/0/120/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,4114 412x26) children=1  @0/2/1/8/0/0/120/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='WebSocket Sample' (847,4118 402x18)  @0/2/1/8/0/0/120/0/0/0
+        AXRow[AXTableRow] (837,4142 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/121
+          AXCell (837,4144 412x26) focused children=1  @0/2/1/8/0/0/121/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,4144 412x26) children=1  @0/2/1/8/0/0/121/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='Weighted Close Sample' (847,4148 402x18)  @0/2/1/8/0/0/121/0/0/0
+        AXRow[AXTableRow] (837,4172 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/122
+          AXCell (837,4174 412x26) focused children=1  @0/2/1/8/0/0/122/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,4174 412x26) children=1  @0/2/1/8/0/0/122/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='Weighted Moving Average Sample' (847,4178 402x18)  @0/2/1/8/0/0/122/0/0/0
+        AXRow[AXTableRow] (837,4202 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/123
+          AXCell (837,4204 412x26) focused children=1  @0/2/1/8/0/0/123/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,4204 412x26) children=1  @0/2/1/8/0/0/123/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='Welles Wilder Smoothing Sample' (847,4208 402x18)  @0/2/1/8/0/0/123/0/0/0
+        AXRow[AXTableRow] (837,4232 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/124
+          AXCell (837,4234 412x26) focused children=1  @0/2/1/8/0/0/124/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,4234 412x26) children=1  @0/2/1/8/0/0/124/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='Williams Accumulation Distribution Sample' (847,4238 402x18)  @0/2/1/8/0/0/124/0/0/0
+        AXRow[AXTableRow] (837,4262 412x30) VisibleChildrenCount=0 children=1  @0/2/1/8/0/0/125
+          AXCell (837,4264 412x26) focused children=1  @0/2/1/8/0/0/125/0
+            AXGroup #GithubAlgorithmViewController title='GithubAlgorithmViewController' desc='GithubAlgorithmViewController' (837,4264 412x26) children=1  @0/2/1/8/0/0/125/0/0
+              AXStaticText #GithubAlgorithm_TitleLabel value='WilliamsPctR Sample' (847,4268 402x18)  @0/2/1/8/0/0/125/0/0/0
+        AXColumn #VirtualizingPanelCell (837,512 412x3780) RowsCount=126 VisibleRowsCount=10  @0/2/1/8/0/0/126
+        AXGroup (0,1052 412x28)  @0/2/1/8/0/0/127
+      AXScrollBar #_NS:248 value='0' (1248,511 19x276) children=5  @0/2/1/8/0/1
+        AXValueIndicator value='0' (1252,515 11x20)  @0/2/1/8/0/1/0
+        AXButton[AXIncrementArrow] (1249,512 0x0) actions=Press  @0/2/1/8/0/1/1
+        AXButton[AXDecrementArrow] (1249,512 0x0) actions=Press  @0/2/1/8/0/1/2
+        AXButton[AXIncrementPage] (1252,535 11x248) actions=Press  @0/2/1/8/0/1/3
+        AXButton[AXDecrementPage] (1252,515 11x0) actions=Press  @0/2/1/8/0/1/4
+  AXStaticText #NewAlgorithmWizardPage_FindOutMoreLabel value='Find out more about algorithm types in our Help Centre.' (835,802 433x16) children=1  @0/2/1/9
+    AXLink[AXTextLink] title='Help Centre' (1131,802 62x14) actions=Press  @0/2/1/9/0
+  AXScrollBar #_NS:329 value='0.8637770897832817' (1282,321 19x469) children=5  @0/2/1/10
+    AXValueIndicator value='0.8637770897832817' (1286,487 11x272)  @0/2/1/10/0
+    AXButton[AXIncrementArrow] (1283,322 0x0) actions=Press  @0/2/1/10/1
+    AXButton[AXDecrementArrow] (1283,322 0x0) actions=Press  @0/2/1/10/2
+    AXButton[AXIncrementPage] (1286,760 11x25) actions=Press  @0/2/1/10/3
+    AXButton[AXDecrementPage] (1286,325 11x162) actions=Press  @0/2/1/10/4

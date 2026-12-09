@@ -1,0 +1,49 @@
+# probes/algo/macos/04-instance-selected | 2026-12-09T15:26:26Z | <masked> cTrader 0.1 (227) | 48 nodes, 39 with AXIdentifier, 61 ms
+AXGroup #Automate3Menu_TabView (282,254 372x612) children=1  @0/7
+  AXUnknown #Automate3Menu_CBotsPanelProxy (282,254 372x612) children=5  @0/7/0
+    AXTextField[AXSearchField] #AutomateTypePanelItem_SearchField (281,253 213x26) actions=ShowMenu,Confirm children=1  @0/7/0/0
+      AXButton desc='search' (285,254 21x24) actions=Press  @0/7/0/0/0
+    AXButton #AutomateTypePanelItem_CreateAutomateTypeButton title='New' (496,253 53x26) actions=Press  @0/7/0/1
+    AXButton #AutomateTypePanelItem_StopAllButton title='Stop all' (551,253 71x26) actions=Press  @0/7/0/2
+    AXButton help='Show all algos' (625,253 22x26) actions=Press  @0/7/0/3
+    AXUnknown #AutomateTypePanelItem_FilteredView (282,286 372x580) children=2  @0/7/0/4
+      AXButton #AutomateTypePanelFilteredItem_GetAlgosButton title='Get algos from Store' desc='Up-right arrow in a square' (281,293 366x34) actions=Press  @0/7/0/4/0
+      AXScrollArea #AutomateTypePanelFilteredItem_ScrollView (282,344 356x522) actions=ScrollLeftByPage,ScrollRightByPage,ScrollUpByPage,ScrollDownByPage children=1  @0/7/0/4/1
+        AXOutline #_NS:29 (281,343 374x524) focused RowsCount=3 VisibleRowsCount=3 SelectedRowsCount=1 ColumnsCount=1 children=4  @0/7/0/4/1/0
+          AXRow[AXOutlineRow] (282,344 372x44) actions=ShowDefaultUI,ShowAlternateUI selected VisibleChildrenCount=1 children=1  @0/7/0/4/1/0/0
+            AXCell (282,344 372x44) focused selected children=1  @0/7/0/4/1/0/0/0
+              AXUnknown #AutomateRobotProxyCell_Content (282,344 372x44) children=7  @0/7/0/4/1/0/0/0/0
+                AXGroup #AutomateRobot_BackgroundBox (282,344 372x36)  @0/7/0/4/1/0/0/0/0/0
+                AXCheckBox[AXToggle] #AutomateRobot_PinButton desc='pin' value='0' help='Pin' (289,355 14x14) actions=Press  @0/7/0/4/1/0/0/0/0/1
+                AXStaticText #AutomateRobot_TitleTextField value='Sample Trend cBot' help='Sample Trend cBot' (309,353 117x18) disabled  @0/7/0/4/1/0/0/0/0/2
+                AXImage #AutomateRobot_CloudUnavailableImage desc='CloudUnavailableIcon' (541,351 22x22)  @0/7/0/4/1/0/0/0/0/3
+                AXButton #AutomateRobot_ExportButton (569,351 22x22) actions=Press  @0/7/0/4/1/0/0/0/0/4
+                AXButton #AutomateRobot_PublicSettingsButton help='Build the algorithm first to be able to work with it' (597,351 22x22) actions=Press  @0/7/0/4/1/0/0/0/0/5
+                AXImage #AutomateRobot_AlgorithmLanguageImageView desc='IconCSharp' help='C# algorithm' (625,351 22x22)  @0/7/0/4/1/0/0/0/0/6
+          AXRow[AXOutlineRow] (282,388 372x72) actions=ShowDefaultUI,ShowAlternateUI VisibleChildrenCount=1 children=1  @0/7/0/4/1/0/1
+            AXCell (282,388 372x72) focused children=1  @0/7/0/4/1/0/1/0
+              AXUnknown #AutomateLocalFakeAlgoInstanceProxyCell_Content (296,388 358x72) children=1  @0/7/0/4/1/0/1/0/0
+                AXGroup #AutomateLocalFakeAlgoInstance_HeaderView (296,388 358x72) children=6  @0/7/0/4/1/0/1/0/0/0
+                  AXCheckBox[AXToggle] #AutomateLocalFakeAlgoInstance_IsRunningImageButton value='0' (303,413 22x22) actions=Press disabled  @0/7/0/4/1/0/1/0/0/0/0
+                  AXUnknown #AutomateLocalFakeAlgoInstance_AccountSelectorItemViewControllerProxy (332,400 209x20) children=5  @0/7/0/4/1/0/1/0/0/0/1
+                    AXStaticText #AccountSelectorItem_EnvironmentLabel value='Demo' (331,401 38x18) disabled  @0/7/0/4/1/0/1/0/0/0/1/0
+                    AXStaticText #AccountSelectorItem_EnvironmentSeparator value=' • ' (367,401 15x18) disabled  @0/7/0/4/1/0/1/0/0/0/1/1
+                    AXStaticText #AccountSelectorItem_AccountLabel value='#######' (380,401 54x18) disabled  @0/7/0/4/1/0/1/0/0/0/1/2
+                    AXStaticText #AccountSelectorItem_AccountSeparator value=' • ' (432,401 15x18) disabled  @0/7/0/4/1/0/1/0/0/0/1/3
+                    AXStaticText #AccountSelectorItem_BrokerNameLabel value='<masked>' (446,401 79x18) disabled  @0/7/0/4/1/0/1/0/0/0/1/4
+                  AXUnknown #AutomateLocalFakeAlgoInstance_SymbolSelectorMenuViewProxy (332,428 131x20) children=2  @0/7/0/4/1/0/1/0/0/0/2
+                    AXStaticText #SymbolSelectorMenu_SymbolNameLabel value='EURUSD' (335,429 105x18) disabled  @0/7/0/4/1/0/1/0/0/0/2/0
+                    AXDisclosureTriangle #SymbolSelectorMenu_TogglePopoverButton value='0' (442,427 22x22) actions=Press disabled  @0/7/0/4/1/0/1/0/0/0/2/1
+                  AXUnknown #AutomateLocalFakeAlgoInstance_ChartFrameMenuViewProxy (472,428 40x20) children=3  @0/7/0/4/1/0/1/0/0/0/3
+                    AXStaticText #ChartFrameMenu_BorderlessStyleTypeLabel value='h' (475,429 10x18)  @0/7/0/4/1/0/1/0/0/0/3/0
+                    AXStaticText #ChartFrameMenu_ChartFrameDurationLabel value='1' (483,438 6x12)  @0/7/0/4/1/0/1/0/0/0/3/1
+                    AXDisclosureTriangle #ChartFrameMenu_TogglePopoverButton value='0' (491,427 22x22) actions=Press disabled  @0/7/0/4/1/0/1/0/0/0/3/2
+                  AXButton #AutomateLocalFakeAlgoInstance_SettingsButton (520,427 22x22) actions=Press children=1  @0/7/0/4/1/0/1/0/0/0/4
+                    AXPopover (358,448 346x78) actions=Cancel children=1  @0/7/0/4/1/0/1/0/0/0/4/0
+                      AXScrollArea #RobotParametersPopup_ScrollView (391,473 300x20) actions=ScrollLeftByPage,ScrollRightByPage,ScrollUpByPage,ScrollDownByPage children=1  @0/7/0/4/1/0/1/0/0/0/4/0/0
+                        AXStaticText #RobotParametersPopup_NoParametersLabel value='No parameters defined' (390,472 282x18)  @0/7/0/4/1/0/1/0/0/0/4/0/0/0
+                  AXButton #AutomateLocalFakeAlgoInstance_StartButton desc='play' (609,413 38x22) actions=Press disabled  @0/7/0/4/1/0/1/0/0/0/5
+          AXRow[AXOutlineRow] (282,460 372x52) actions=ShowDefaultUI,ShowAlternateUI VisibleChildrenCount=1 children=1  @0/7/0/4/1/0/2
+            AXCell (282,460 372x52) focused children=1  @0/7/0/4/1/0/2/0
+              AXButton #AddRobotInstanceCell_AddButton title='New run' (296,467 358x30) actions=Press disabled  @0/7/0/4/1/0/2/0/0
+          AXColumn #AutomaticTableColumnIdentifier.0 (282,344 372x522) RowsCount=3 VisibleRowsCount=3  @0/7/0/4/1/0/3

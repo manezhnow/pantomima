@@ -1,0 +1,968 @@
+{
+  "meta" : {
+    "app" : {
+      "build" : "227",
+      "bundleId" : "com.dev.mac.stage",
+      "name" : "<masked> cTrader",
+      "version" : "0.1"
+    },
+    "axErrors" : {
+
+    },
+    "frontmostAfter" : "<masked> cTrader pid=378 focusedWindow='<masked> cTrader 0.1.227' focusedElement=AXTextArea#",
+    "frontmostBefore" : "<masked> cTrader pid=378 focusedWindow='<masked> cTrader 0.1.227' focusedElement=AXTextArea#",
+    "macOS" : "Version 27.2 (Build 26B123)",
+    "nodes" : 45,
+    "nodesWithIdentifier" : 37,
+    "redacted" : true,
+    "roles" : {
+      "AXButton" : 10,
+      "AXCell" : 3,
+      "AXCheckBox" : 2,
+      "AXColumn" : 1,
+      "AXDisclosureTriangle" : 2,
+      "AXGroup" : 3,
+      "AXImage" : 2,
+      "AXOutline" : 1,
+      "AXRow" : 3,
+      "AXScrollArea" : 1,
+      "AXStaticText" : 9,
+      "AXTextField" : 1,
+      "AXUnknown" : 7
+    },
+    "root" : "AXGroup #Automate3Menu_TabView (282,254 372x612)",
+    "rootPath" : "0/7",
+    "slowestNodeMs" : 3,
+    "slowestNodePath" : "0/7/0/4/1/0/1/0/0/0/1/4",
+    "takenAtUtc" : "2026-12-09T15:24:22Z",
+    "tool" : "scripts/probes/ax-dump.swift (AXUIElement, AXChildren walk)",
+    "totalMs" : 60,
+    "truncated" : false,
+    "windowCount" : 1
+  },
+  "tree" : {
+    "childCount" : 1,
+    "children" : [
+      {
+        "childCount" : 5,
+        "children" : [
+          {
+            "actions" : [
+              "AXShowMenu",
+              "AXConfirm"
+            ],
+            "childCount" : 1,
+            "children" : [
+              {
+                "actions" : [
+                  "AXPress"
+                ],
+                "childCount" : 0,
+                "Description" : "search",
+                "Enabled" : true,
+                "Focused" : false,
+                "path" : "0/7/0/0/0",
+                "Position" : {
+                  "x" : 285,
+                  "y" : 254.5
+                },
+                "Role" : "AXButton",
+                "RoleDescription" : "button",
+                "Size" : {
+                  "h" : 24,
+                  "w" : 21
+                },
+                "Title" : ""
+              }
+            ],
+            "Enabled" : true,
+            "Focused" : false,
+            "Identifier" : "AutomateTypePanelItem_SearchField",
+            "NumberOfCharacters" : 0,
+            "path" : "0/7/0/0",
+            "PlaceholderValue" : "Search",
+            "Position" : {
+              "x" : 281,
+              "y" : 253
+            },
+            "Role" : "AXTextField",
+            "RoleDescription" : "search text field",
+            "Size" : {
+              "h" : 26,
+              "w" : 213.5
+            },
+            "Subrole" : "AXSearchField",
+            "Value" : ""
+          },
+          {
+            "actions" : [
+              "AXPress"
+            ],
+            "childCount" : 0,
+            "Enabled" : true,
+            "Focused" : false,
+            "Identifier" : "AutomateTypePanelItem_CreateAutomateTypeButton",
+            "path" : "0/7/0/1",
+            "Position" : {
+              "x" : 496.5,
+              "y" : 253
+            },
+            "Role" : "AXButton",
+            "RoleDescription" : "button",
+            "Size" : {
+              "h" : 26,
+              "w" : 53
+            },
+            "Title" : "New"
+          },
+          {
+            "actions" : [
+              "AXPress"
+            ],
+            "childCount" : 0,
+            "Enabled" : true,
+            "Focused" : false,
+            "Identifier" : "AutomateTypePanelItem_StopAllButton",
+            "path" : "0/7/0/2",
+            "Position" : {
+              "x" : 551.5,
+              "y" : 253
+            },
+            "Role" : "AXButton",
+            "RoleDescription" : "button",
+            "Size" : {
+              "h" : 26,
+              "w" : 71.5
+            },
+            "Title" : "Stop all"
+          },
+          {
+            "actions" : [
+              "AXPress"
+            ],
+            "childCount" : 0,
+            "Enabled" : true,
+            "Focused" : false,
+            "Help" : "Show all algos",
+            "path" : "0/7/0/3",
+            "Position" : {
+              "x" : 625,
+              "y" : 253
+            },
+            "Role" : "AXButton",
+            "RoleDescription" : "button",
+            "Size" : {
+              "h" : 26,
+              "w" : 22
+            },
+            "Title" : ""
+          },
+          {
+            "childCount" : 2,
+            "children" : [
+              {
+                "actions" : [
+                  "AXPress"
+                ],
+                "childCount" : 0,
+                "Description" : "Up-right arrow in a square",
+                "Enabled" : true,
+                "Focused" : false,
+                "Identifier" : "AutomateTypePanelFilteredItem_GetAlgosButton",
+                "path" : "0/7/0/4/0",
+                "Position" : {
+                  "x" : 281,
+                  "y" : 293
+                },
+                "Role" : "AXButton",
+                "RoleDescription" : "button",
+                "Size" : {
+                  "h" : 34,
+                  "w" : 366
+                },
+                "Title" : "Get algos from Store"
+              },
+              {
+                "actions" : [
+                  "AXScrollLeftByPage",
+                  "AXScrollRightByPage",
+                  "AXScrollUpByPage",
+                  "AXScrollDownByPage"
+                ],
+                "childCount" : 1,
+                "children" : [
+                  {
+                    "childCount" : 4,
+                    "children" : [
+                      {
+                        "actions" : [
+                          "AXShowDefaultUI",
+                          "AXShowAlternateUI"
+                        ],
+                        "childCount" : 1,
+                        "children" : [
+                          {
+                            "childCount" : 1,
+                            "children" : [
+                              {
+                                "childCount" : 7,
+                                "children" : [
+                                  {
+                                    "childCount" : 0,
+                                    "ContentsCount" : 0,
+                                    "Focused" : false,
+                                    "Identifier" : "AutomateRobot_BackgroundBox",
+                                    "path" : "0/7/0/4/1/0/0/0/0/0",
+                                    "Position" : {
+                                      "x" : 282,
+                                      "y" : 344
+                                    },
+                                    "Role" : "AXGroup",
+                                    "RoleDescription" : "group",
+                                    "Size" : {
+                                      "h" : 36,
+                                      "w" : 372
+                                    }
+                                  },
+                                  {
+                                    "actions" : [
+                                      "AXPress"
+                                    ],
+                                    "childCount" : 0,
+                                    "Description" : "pin",
+                                    "Enabled" : true,
+                                    "Focused" : false,
+                                    "Help" : "Pin",
+                                    "Identifier" : "AutomateRobot_PinButton",
+                                    "path" : "0/7/0/4/1/0/0/0/0/1",
+                                    "Position" : {
+                                      "x" : 289,
+                                      "y" : 355
+                                    },
+                                    "Role" : "AXCheckBox",
+                                    "RoleDescription" : "toggle button",
+                                    "Size" : {
+                                      "h" : 14,
+                                      "w" : 14
+                                    },
+                                    "Subrole" : "AXToggle",
+                                    "Title" : "",
+                                    "Value" : 0
+                                  },
+                                  {
+                                    "childCount" : 0,
+                                    "Enabled" : false,
+                                    "Focused" : false,
+                                    "Help" : "Sample Trend cBot",
+                                    "Identifier" : "AutomateRobot_TitleTextField",
+                                    "NumberOfCharacters" : 17,
+                                    "path" : "0/7/0/4/1/0/0/0/0/2",
+                                    "Position" : {
+                                      "x" : 309,
+                                      "y" : 353
+                                    },
+                                    "Role" : "AXStaticText",
+                                    "RoleDescription" : "text",
+                                    "Size" : {
+                                      "h" : 18,
+                                      "w" : 117
+                                    },
+                                    "Value" : "Sample Trend cBot"
+                                  },
+                                  {
+                                    "childCount" : 0,
+                                    "Description" : "CloudUnavailableIcon",
+                                    "Enabled" : true,
+                                    "Focused" : false,
+                                    "Help" : "",
+                                    "Identifier" : "AutomateRobot_CloudUnavailableImage",
+                                    "path" : "0/7/0/4/1/0/0/0/0/3",
+                                    "Position" : {
+                                      "x" : 541,
+                                      "y" : 351
+                                    },
+                                    "Role" : "AXImage",
+                                    "RoleDescription" : "image",
+                                    "Size" : {
+                                      "h" : 22,
+                                      "w" : 22
+                                    }
+                                  },
+                                  {
+                                    "actions" : [
+                                      "AXPress"
+                                    ],
+                                    "childCount" : 0,
+                                    "Enabled" : true,
+                                    "Focused" : false,
+                                    "Identifier" : "AutomateRobot_ExportButton",
+                                    "path" : "0/7/0/4/1/0/0/0/0/4",
+                                    "Position" : {
+                                      "x" : 569,
+                                      "y" : 351
+                                    },
+                                    "Role" : "AXButton",
+                                    "RoleDescription" : "button",
+                                    "Size" : {
+                                      "h" : 22,
+                                      "w" : 22
+                                    },
+                                    "Title" : ""
+                                  },
+                                  {
+                                    "actions" : [
+                                      "AXPress"
+                                    ],
+                                    "childCount" : 0,
+                                    "Enabled" : true,
+                                    "Focused" : false,
+                                    "Help" : "Build the algorithm first to be able to work with it",
+                                    "Identifier" : "AutomateRobot_PublicSettingsButton",
+                                    "path" : "0/7/0/4/1/0/0/0/0/5",
+                                    "Position" : {
+                                      "x" : 597,
+                                      "y" : 351
+                                    },
+                                    "Role" : "AXButton",
+                                    "RoleDescription" : "button",
+                                    "Size" : {
+                                      "h" : 22,
+                                      "w" : 22
+                                    },
+                                    "Title" : ""
+                                  },
+                                  {
+                                    "childCount" : 0,
+                                    "Description" : "IconCSharp",
+                                    "Enabled" : true,
+                                    "Focused" : false,
+                                    "Help" : "C# algorithm",
+                                    "Identifier" : "AutomateRobot_AlgorithmLanguageImageView",
+                                    "path" : "0/7/0/4/1/0/0/0/0/6",
+                                    "Position" : {
+                                      "x" : 625,
+                                      "y" : 351
+                                    },
+                                    "Role" : "AXImage",
+                                    "RoleDescription" : "image",
+                                    "Size" : {
+                                      "h" : 22,
+                                      "w" : 22
+                                    }
+                                  }
+                                ],
+                                "Focused" : false,
+                                "Identifier" : "AutomateRobotProxyCell_Content",
+                                "path" : "0/7/0/4/1/0/0/0/0",
+                                "Position" : {
+                                  "x" : 282,
+                                  "y" : 344
+                                },
+                                "Role" : "AXUnknown",
+                                "RoleDescription" : "unknown",
+                                "Size" : {
+                                  "h" : 44,
+                                  "w" : 372
+                                }
+                              }
+                            ],
+                            "Enabled" : true,
+                            "Focused" : true,
+                            "path" : "0/7/0/4/1/0/0/0",
+                            "Position" : {
+                              "x" : 282,
+                              "y" : 344
+                            },
+                            "Role" : "AXCell",
+                            "RoleDescription" : "cell",
+                            "Selected" : true,
+                            "Size" : {
+                              "h" : 44,
+                              "w" : 372
+                            }
+                          }
+                        ],
+                        "Disclosing" : true,
+                        "DisclosureLevel" : 0,
+                        "Index" : 0,
+                        "path" : "0/7/0/4/1/0/0",
+                        "Position" : {
+                          "x" : 282,
+                          "y" : 344
+                        },
+                        "Role" : "AXRow",
+                        "RoleDescription" : "outline row",
+                        "Selected" : true,
+                        "Size" : {
+                          "h" : 44,
+                          "w" : 372
+                        },
+                        "Subrole" : "AXOutlineRow",
+                        "VisibleChildrenCount" : 1
+                      },
+                      {
+                        "actions" : [
+                          "AXShowDefaultUI",
+                          "AXShowAlternateUI"
+                        ],
+                        "childCount" : 1,
+                        "children" : [
+                          {
+                            "childCount" : 1,
+                            "children" : [
+                              {
+                                "childCount" : 1,
+                                "children" : [
+                                  {
+                                    "childCount" : 6,
+                                    "children" : [
+                                      {
+                                        "actions" : [
+                                          "AXPress"
+                                        ],
+                                        "childCount" : 0,
+                                        "Enabled" : false,
+                                        "Focused" : false,
+                                        "Identifier" : "AutomateLocalFakeAlgoInstance_IsRunningImageButton",
+                                        "path" : "0/7/0/4/1/0/1/0/0/0/0",
+                                        "Position" : {
+                                          "x" : 303,
+                                          "y" : 413
+                                        },
+                                        "Role" : "AXCheckBox",
+                                        "RoleDescription" : "toggle button",
+                                        "Size" : {
+                                          "h" : 22,
+                                          "w" : 22
+                                        },
+                                        "Subrole" : "AXToggle",
+                                        "Title" : "",
+                                        "Value" : 0
+                                      },
+                                      {
+                                        "childCount" : 5,
+                                        "children" : [
+                                          {
+                                            "childCount" : 0,
+                                            "Enabled" : false,
+                                            "Focused" : false,
+                                            "Identifier" : "AccountSelectorItem_EnvironmentLabel",
+                                            "NumberOfCharacters" : 4,
+                                            "path" : "0/7/0/4/1/0/1/0/0/0/1/0",
+                                            "Position" : {
+                                              "x" : 331,
+                                              "y" : 401
+                                            },
+                                            "Role" : "AXStaticText",
+                                            "RoleDescription" : "text",
+                                            "Size" : {
+                                              "h" : 18,
+                                              "w" : 38
+                                            },
+                                            "Value" : "Demo"
+                                          },
+                                          {
+                                            "childCount" : 0,
+                                            "Enabled" : false,
+                                            "Focused" : false,
+                                            "Identifier" : "AccountSelectorItem_EnvironmentSeparator",
+                                            "NumberOfCharacters" : 3,
+                                            "path" : "0/7/0/4/1/0/1/0/0/0/1/1",
+                                            "Position" : {
+                                              "x" : 367,
+                                              "y" : 401
+                                            },
+                                            "Role" : "AXStaticText",
+                                            "RoleDescription" : "text",
+                                            "Size" : {
+                                              "h" : 18,
+                                              "w" : 15.5
+                                            },
+                                            "Value" : " • "
+                                          },
+                                          {
+                                            "childCount" : 0,
+                                            "Enabled" : false,
+                                            "Focused" : false,
+                                            "Identifier" : "AccountSelectorItem_AccountLabel",
+                                            "NumberOfCharacters" : 7,
+                                            "path" : "0/7/0/4/1/0/1/0/0/0/1/2",
+                                            "Position" : {
+                                              "x" : 380.5,
+                                              "y" : 401
+                                            },
+                                            "Role" : "AXStaticText",
+                                            "RoleDescription" : "text",
+                                            "Size" : {
+                                              "h" : 18,
+                                              "w" : 54
+                                            },
+                                            "Value" : "#######"
+                                          },
+                                          {
+                                            "childCount" : 0,
+                                            "Enabled" : false,
+                                            "Focused" : false,
+                                            "Identifier" : "AccountSelectorItem_AccountSeparator",
+                                            "NumberOfCharacters" : 3,
+                                            "path" : "0/7/0/4/1/0/1/0/0/0/1/3",
+                                            "Position" : {
+                                              "x" : 432.5,
+                                              "y" : 401
+                                            },
+                                            "Role" : "AXStaticText",
+                                            "RoleDescription" : "text",
+                                            "Size" : {
+                                              "h" : 18,
+                                              "w" : 15.5
+                                            },
+                                            "Value" : " • "
+                                          },
+                                          {
+                                            "childCount" : 0,
+                                            "Enabled" : false,
+                                            "Focused" : false,
+                                            "Identifier" : "AccountSelectorItem_BrokerNameLabel",
+                                            "NumberOfCharacters" : 12,
+                                            "path" : "0/7/0/4/1/0/1/0/0/0/1/4",
+                                            "Position" : {
+                                              "x" : 446,
+                                              "y" : 401
+                                            },
+                                            "Role" : "AXStaticText",
+                                            "RoleDescription" : "text",
+                                            "Size" : {
+                                              "h" : 18,
+                                              "w" : 79.5
+                                            },
+                                            "Value" : "<masked>"
+                                          }
+                                        ],
+                                        "Focused" : false,
+                                        "Identifier" : "AutomateLocalFakeAlgoInstance_AccountSelectorItemViewControllerProxy",
+                                        "path" : "0/7/0/4/1/0/1/0/0/0/1",
+                                        "Position" : {
+                                          "x" : 332,
+                                          "y" : 400
+                                        },
+                                        "Role" : "AXUnknown",
+                                        "RoleDescription" : "unknown",
+                                        "Size" : {
+                                          "h" : 20,
+                                          "w" : 209
+                                        }
+                                      },
+                                      {
+                                        "childCount" : 2,
+                                        "children" : [
+                                          {
+                                            "childCount" : 0,
+                                            "Enabled" : false,
+                                            "Focused" : false,
+                                            "Identifier" : "SymbolSelectorMenu_SymbolNameLabel",
+                                            "NumberOfCharacters" : 6,
+                                            "path" : "0/7/0/4/1/0/1/0/0/0/2/0",
+                                            "Position" : {
+                                              "x" : 335,
+                                              "y" : 429
+                                            },
+                                            "Role" : "AXStaticText",
+                                            "RoleDescription" : "text",
+                                            "Size" : {
+                                              "h" : 18,
+                                              "w" : 105
+                                            },
+                                            "Value" : "EURUSD"
+                                          },
+                                          {
+                                            "actions" : [
+                                              "AXPress"
+                                            ],
+                                            "childCount" : 0,
+                                            "Enabled" : false,
+                                            "Focused" : false,
+                                            "Identifier" : "SymbolSelectorMenu_TogglePopoverButton",
+                                            "path" : "0/7/0/4/1/0/1/0/0/0/2/1",
+                                            "Position" : {
+                                              "x" : 442,
+                                              "y" : 427
+                                            },
+                                            "Role" : "AXDisclosureTriangle",
+                                            "RoleDescription" : "disclosure triangle",
+                                            "Size" : {
+                                              "h" : 22,
+                                              "w" : 22
+                                            },
+                                            "Value" : 0
+                                          }
+                                        ],
+                                        "Focused" : false,
+                                        "Identifier" : "AutomateLocalFakeAlgoInstance_SymbolSelectorMenuViewProxy",
+                                        "path" : "0/7/0/4/1/0/1/0/0/0/2",
+                                        "Position" : {
+                                          "x" : 332,
+                                          "y" : 428
+                                        },
+                                        "Role" : "AXUnknown",
+                                        "RoleDescription" : "unknown",
+                                        "Size" : {
+                                          "h" : 20,
+                                          "w" : 131
+                                        }
+                                      },
+                                      {
+                                        "childCount" : 3,
+                                        "children" : [
+                                          {
+                                            "childCount" : 0,
+                                            "Enabled" : true,
+                                            "Focused" : false,
+                                            "Identifier" : "ChartFrameMenu_BorderlessStyleTypeLabel",
+                                            "NumberOfCharacters" : 1,
+                                            "path" : "0/7/0/4/1/0/1/0/0/0/3/0",
+                                            "Position" : {
+                                              "x" : 475,
+                                              "y" : 429
+                                            },
+                                            "Role" : "AXStaticText",
+                                            "RoleDescription" : "text",
+                                            "Size" : {
+                                              "h" : 18,
+                                              "w" : 10
+                                            },
+                                            "Value" : "h"
+                                          },
+                                          {
+                                            "childCount" : 0,
+                                            "Enabled" : true,
+                                            "Focused" : false,
+                                            "Identifier" : "ChartFrameMenu_ChartFrameDurationLabel",
+                                            "NumberOfCharacters" : 1,
+                                            "path" : "0/7/0/4/1/0/1/0/0/0/3/1",
+                                            "Position" : {
+                                              "x" : 483,
+                                              "y" : 438
+                                            },
+                                            "Role" : "AXStaticText",
+                                            "RoleDescription" : "text",
+                                            "Size" : {
+                                              "h" : 12,
+                                              "w" : 6
+                                            },
+                                            "Value" : "1"
+                                          },
+                                          {
+                                            "actions" : [
+                                              "AXPress"
+                                            ],
+                                            "childCount" : 0,
+                                            "Enabled" : false,
+                                            "Focused" : false,
+                                            "Identifier" : "ChartFrameMenu_TogglePopoverButton",
+                                            "path" : "0/7/0/4/1/0/1/0/0/0/3/2",
+                                            "Position" : {
+                                              "x" : 491,
+                                              "y" : 427
+                                            },
+                                            "Role" : "AXDisclosureTriangle",
+                                            "RoleDescription" : "disclosure triangle",
+                                            "Size" : {
+                                              "h" : 22,
+                                              "w" : 22
+                                            },
+                                            "Value" : 0
+                                          }
+                                        ],
+                                        "Focused" : false,
+                                        "Identifier" : "AutomateLocalFakeAlgoInstance_ChartFrameMenuViewProxy",
+                                        "path" : "0/7/0/4/1/0/1/0/0/0/3",
+                                        "Position" : {
+                                          "x" : 472,
+                                          "y" : 428
+                                        },
+                                        "Role" : "AXUnknown",
+                                        "RoleDescription" : "unknown",
+                                        "Size" : {
+                                          "h" : 20,
+                                          "w" : 40
+                                        }
+                                      },
+                                      {
+                                        "actions" : [
+                                          "AXPress"
+                                        ],
+                                        "childCount" : 0,
+                                        "Enabled" : true,
+                                        "Focused" : false,
+                                        "Identifier" : "AutomateLocalFakeAlgoInstance_SettingsButton",
+                                        "path" : "0/7/0/4/1/0/1/0/0/0/4",
+                                        "Position" : {
+                                          "x" : 520,
+                                          "y" : 427
+                                        },
+                                        "Role" : "AXButton",
+                                        "RoleDescription" : "button",
+                                        "Size" : {
+                                          "h" : 22,
+                                          "w" : 22
+                                        },
+                                        "Title" : ""
+                                      },
+                                      {
+                                        "actions" : [
+                                          "AXPress"
+                                        ],
+                                        "childCount" : 0,
+                                        "Description" : "play",
+                                        "Enabled" : false,
+                                        "Focused" : false,
+                                        "Help" : "",
+                                        "Identifier" : "AutomateLocalFakeAlgoInstance_StartButton",
+                                        "path" : "0/7/0/4/1/0/1/0/0/0/5",
+                                        "Position" : {
+                                          "x" : 609,
+                                          "y" : 413
+                                        },
+                                        "Role" : "AXButton",
+                                        "RoleDescription" : "button",
+                                        "Size" : {
+                                          "h" : 22,
+                                          "w" : 38
+                                        },
+                                        "Title" : ""
+                                      }
+                                    ],
+                                    "ContentsCount" : 6,
+                                    "Focused" : false,
+                                    "Identifier" : "AutomateLocalFakeAlgoInstance_HeaderView",
+                                    "path" : "0/7/0/4/1/0/1/0/0/0",
+                                    "Position" : {
+                                      "x" : 296,
+                                      "y" : 388
+                                    },
+                                    "Role" : "AXGroup",
+                                    "RoleDescription" : "group",
+                                    "Size" : {
+                                      "h" : 72,
+                                      "w" : 358
+                                    }
+                                  }
+                                ],
+                                "Focused" : false,
+                                "Identifier" : "AutomateLocalFakeAlgoInstanceProxyCell_Content",
+                                "path" : "0/7/0/4/1/0/1/0/0",
+                                "Position" : {
+                                  "x" : 296,
+                                  "y" : 388
+                                },
+                                "Role" : "AXUnknown",
+                                "RoleDescription" : "unknown",
+                                "Size" : {
+                                  "h" : 72,
+                                  "w" : 358
+                                }
+                              }
+                            ],
+                            "Enabled" : true,
+                            "Focused" : true,
+                            "path" : "0/7/0/4/1/0/1/0",
+                            "Position" : {
+                              "x" : 282,
+                              "y" : 388
+                            },
+                            "Role" : "AXCell",
+                            "RoleDescription" : "cell",
+                            "Selected" : false,
+                            "Size" : {
+                              "h" : 72,
+                              "w" : 372
+                            }
+                          }
+                        ],
+                        "Disclosing" : false,
+                        "DisclosureLevel" : 1,
+                        "Index" : 1,
+                        "path" : "0/7/0/4/1/0/1",
+                        "Position" : {
+                          "x" : 282,
+                          "y" : 388
+                        },
+                        "Role" : "AXRow",
+                        "RoleDescription" : "outline row",
+                        "Selected" : false,
+                        "Size" : {
+                          "h" : 72,
+                          "w" : 372
+                        },
+                        "Subrole" : "AXOutlineRow",
+                        "VisibleChildrenCount" : 1
+                      },
+                      {
+                        "actions" : [
+                          "AXShowDefaultUI",
+                          "AXShowAlternateUI"
+                        ],
+                        "childCount" : 1,
+                        "children" : [
+                          {
+                            "childCount" : 1,
+                            "children" : [
+                              {
+                                "actions" : [
+                                  "AXPress"
+                                ],
+                                "childCount" : 0,
+                                "Enabled" : false,
+                                "Focused" : false,
+                                "Help" : "",
+                                "Identifier" : "AddRobotInstanceCell_AddButton",
+                                "path" : "0/7/0/4/1/0/2/0/0",
+                                "Position" : {
+                                  "x" : 296,
+                                  "y" : 467
+                                },
+                                "Role" : "AXButton",
+                                "RoleDescription" : "button",
+                                "Size" : {
+                                  "h" : 30,
+                                  "w" : 358
+                                },
+                                "Title" : "New run"
+                              }
+                            ],
+                            "Enabled" : true,
+                            "Focused" : true,
+                            "path" : "0/7/0/4/1/0/2/0",
+                            "Position" : {
+                              "x" : 282,
+                              "y" : 460
+                            },
+                            "Role" : "AXCell",
+                            "RoleDescription" : "cell",
+                            "Selected" : false,
+                            "Size" : {
+                              "h" : 52,
+                              "w" : 372
+                            }
+                          }
+                        ],
+                        "Disclosing" : false,
+                        "DisclosureLevel" : 1,
+                        "Index" : 2,
+                        "path" : "0/7/0/4/1/0/2",
+                        "Position" : {
+                          "x" : 282,
+                          "y" : 460
+                        },
+                        "Role" : "AXRow",
+                        "RoleDescription" : "outline row",
+                        "Selected" : false,
+                        "Size" : {
+                          "h" : 52,
+                          "w" : 372
+                        },
+                        "Subrole" : "AXOutlineRow",
+                        "VisibleChildrenCount" : 1
+                      },
+                      {
+                        "childCount" : 0,
+                        "Identifier" : "AutomaticTableColumnIdentifier.0",
+                        "Index" : 0,
+                        "path" : "0/7/0/4/1/0/3",
+                        "Position" : {
+                          "x" : 282,
+                          "y" : 344
+                        },
+                        "Role" : "AXColumn",
+                        "RoleDescription" : "column",
+                        "RowsCount" : 3,
+                        "Selected" : false,
+                        "Size" : {
+                          "h" : 522,
+                          "w" : 372
+                        },
+                        "VisibleRowsCount" : 3
+                      }
+                    ],
+                    "ColumnsCount" : 1,
+                    "Enabled" : true,
+                    "Focused" : false,
+                    "Identifier" : "_NS:29",
+                    "path" : "0/7/0/4/1/0",
+                    "Position" : {
+                      "x" : 281,
+                      "y" : 343
+                    },
+                    "Role" : "AXOutline",
+                    "RoleDescription" : "outline",
+                    "RowsCount" : 3,
+                    "SelectedRowsCount" : 1,
+                    "Size" : {
+                      "h" : 524,
+                      "w" : 374
+                    },
+                    "VisibleColumnsCount" : 1,
+                    "VisibleRowsCount" : 3
+                  }
+                ],
+                "ContentsCount" : 1,
+                "Focused" : false,
+                "Identifier" : "AutomateTypePanelFilteredItem_ScrollView",
+                "path" : "0/7/0/4/1",
+                "Position" : {
+                  "x" : 282,
+                  "y" : 344
+                },
+                "Role" : "AXScrollArea",
+                "RoleDescription" : "scroll area",
+                "Size" : {
+                  "h" : 522,
+                  "w" : 356
+                }
+              }
+            ],
+            "Focused" : false,
+            "Identifier" : "AutomateTypePanelItem_FilteredView",
+            "path" : "0/7/0/4",
+            "Position" : {
+              "x" : 282,
+              "y" : 286
+            },
+            "Role" : "AXUnknown",
+            "RoleDescription" : "unknown",
+            "Size" : {
+              "h" : 580,
+              "w" : 372
+            }
+          }
+        ],
+        "Focused" : false,
+        "Identifier" : "Automate3Menu_CBotsPanelProxy",
+        "path" : "0/7/0",
+        "Position" : {
+          "x" : 282,
+          "y" : 254
+        },
+        "Role" : "AXUnknown",
+        "RoleDescription" : "unknown",
+        "Size" : {
+          "h" : 612,
+          "w" : 372
+        }
+      }
+    ],
+    "Focused" : false,
+    "Identifier" : "Automate3Menu_TabView",
+    "path" : "0/7",
+    "Position" : {
+      "x" : 282,
+      "y" : 254
+    },
+    "Role" : "AXGroup",
+    "RoleDescription" : "group",
+    "Size" : {
+      "h" : 612,
+      "w" : 372
+    }
+  }
+}

@@ -18,8 +18,10 @@
 //   action     same selectors, --name AXShowMenu|AXIncrement|...: any AX action (use with care)
 //   scrollto   same selectors: AXScrollToVisible
 //   focus      same selectors: set AXFocused = true
+//   setvalue   same selectors, --text T: set AXValue of a text field
 //   set        same selectors, --attr AXDisclosing --bool true|false: set a boolean view attribute (expand/collapse a row)
 //   click      same selectors: a real CGEvent mouse click at the centre (last resort; --activate brings the app to front)
+//   rclick     same selectors: a real CGEvent right click at the centre (context menus)
 //   virt       same selectors, a list/table/outline: AXChildren vs AXRows vs AXVisibleRows/AXVisibleChildren; with
 //              --scroll-last AXScrollToVisible on the last row, re-reads, then scrolls back to the first row
 //   shot       --out x.png                              screencapture of the main window (keep screenshots out of git)
@@ -388,13 +390,14 @@ func dump() -> Int32 {
 func report(_ m: Match) { print("target: \(short(m.element))  @\(m.path)") }
 func settle() { Thread.sleep(forTimeInterval: Double(optInt("settle-ms", 800)) / 1000) }
 
-func clickAt(_ p: CGPoint) {
+func clickAt(_ p: CGPoint, right: Bool = false) {
     let src = CGEventSource(stateID: .hidSystemState)
-    CGEvent(mouseEventSource: src, mouseType: .mouseMoved, mouseCursorPosition: p, mouseButton: .left)?.post(tap: .cghidEventTap)
+    let (down, up, button): (CGEventType, CGEventType, CGMouseButton) = right ? (.rightMouseDown, .rightMouseUp, .right) : (.leftMouseDown, .leftMouseUp, .left)
+    CGEvent(mouseEventSource: src, mouseType: .mouseMoved, mouseCursorPosition: p, mouseButton: button)?.post(tap: .cghidEventTap)
     Thread.sleep(forTimeInterval: 0.08)
-    CGEvent(mouseEventSource: src, mouseType: .leftMouseDown, mouseCursorPosition: p, mouseButton: .left)?.post(tap: .cghidEventTap)
+    CGEvent(mouseEventSource: src, mouseType: down, mouseCursorPosition: p, mouseButton: button)?.post(tap: .cghidEventTap)
     Thread.sleep(forTimeInterval: 0.05)
-    CGEvent(mouseEventSource: src, mouseType: .leftMouseUp, mouseCursorPosition: p, mouseButton: .left)?.post(tap: .cghidEventTap)
+    CGEvent(mouseEventSource: src, mouseType: up, mouseCursorPosition: p, mouseButton: button)?.post(tap: .cghidEventTap)
 }
 
 func act() -> Int32 {
@@ -419,14 +422,17 @@ func act() -> Int32 {
         var settable: DarwinBoolean = false
         AXUIElementIsAttributeSettable(m.element, name as CFString, &settable)
         result = "set \(name)=\(opt("bool") ?? "true") (settable=\(settable.boolValue)) -> \(AXUIElementSetAttributeValue(m.element, name as CFString, value).rawValue)"
+    case "setvalue":
+        // setvalue --text "..." : set AXValue of a text field (only for the probe's own new algo name)
+        result = "set AXValue -> \(AXUIElementSetAttributeValue(m.element, kAXValueAttribute as CFString, (opt("text") ?? "") as CFString).rawValue)"
     case "focus":
         result = "set AXFocused=true -> \(AXUIElementSetAttributeValue(m.element, kAXFocusedAttribute as CFString, kCFBooleanTrue).rawValue)"
-    case "click":
+    case "click", "rclick":
         guard let p = point(m.element), let z = size(m.element) else { eprint("no frame"); return 1 }
         if flag("activate") { app.activate(); Thread.sleep(forTimeInterval: 0.5) }
         let c = CGPoint(x: p.x + z.width / 2 + CGFloat(optInt("dx", 0)), y: p.y + z.height / 2 + CGFloat(optInt("dy", 0)))
-        clickAt(c)
-        result = "CGEvent click at \(Int(c.x)),\(Int(c.y))"
+        clickAt(c, right: command == "rclick")
+        result = "CGEvent \(command) at \(Int(c.x)),\(Int(c.y))"
     default: return 2
     }
     settle()
@@ -472,7 +478,7 @@ case "find":
     for m in ms { print("\(short(m.element))  @\(m.path)") }
     print("# \(ms.count) match(es) in \(Int(Date().timeIntervalSince(t0) * 1000)) ms")
     exit(ms.isEmpty ? 1 : 0)
-case "press", "select", "set", "action", "scrollto", "focus", "click": exit(act())
+case "press", "select", "set", "setvalue", "action", "scrollto", "focus", "click", "rclick": exit(act())
 case "virt": exit(virt())
 case "shot":
     guard let out = opt("out") else { eprint("--out required"); exit(2) }

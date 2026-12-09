@@ -1,0 +1,44 @@
+# probes/algo/macos/07-new-algo-dialog | 2026-12-09T15:23:14Z | <masked> cTrader 0.1 (227) | 43 nodes, 30 with AXIdentifier, 181 ms
+AXWindow[AXStandardWindow] title='New algorithm — <masked> cTrader' (620,237 680x607) actions=Raise children=5  @
+  AXSplitGroup (620,269 680x575) children=3  @0
+    AXScrollArea #SettingsSideBar_ScrollView (620,283 200x561) actions=ScrollLeftByPage,ScrollRightByPage,ScrollUpByPage,ScrollDownByPage focused children=3  @0/0
+      AXGroup #SettingsCategory_Box (630,283 180x24) children=1  @0/0/0
+        AXStaticText #SettingsCategory_Label value='Action type' (635,287 170x16)  @0/0/0/0
+      AXGroup #SettingsItem_Box (630,311 180x28) children=1  @0/0/1
+        AXStaticText #SettingsItem_Label value='Build a new algorithm' help='Build a new algorithm' (635,316 170x18)  @0/0/1/0
+      AXGroup #SettingsItem_Box (630,343 180x28) children=1  @0/0/2
+        AXStaticText #SettingsItem_Label value='Add an existing algorithm' help='Add an existing algorithm' (635,348 170x18)  @0/0/2/0
+    AXSplitter value='199.5' (819,269 0x575) disabled collapsed  @0/1
+    AXGroup #CreateAlgorithmWizardContent_TabView (820,269 480x575) children=4  @0/2
+      AXRadioGroup #NewAlgorithmWizardPage_AutomateKindSelector value='<element AXRadioButton>' (851,284 417x26) children=3  @0/2/0
+        AXRadioButton[AXSegment] desc='cBot' value='1' (852,286 139x24) actions=Press  @0/2/0/0
+        AXRadioButton[AXSegment] desc='Indicator' value='0' (991,286 139x24) actions=Press  @0/2/0/1
+        AXRadioButton[AXSegment] desc='Plugin' value='0' (1130,286 139x24) actions=Press  @0/2/0/2
+      AXScrollArea #NewAlgorithmWizardPage_RootScrollView (820,322 480x467) actions=ScrollLeftByPage,ScrollRightByPage,ScrollUpByPage,ScrollDownByPage children=9  @0/2/1
+        AXStaticText #NewAlgorithmWizardPage_AutomateKindDescriptionLabel value='An automated trading strategy' (835,321 433x18)  @0/2/1/0
+        AXStaticText #NewAlgorithmWizardPage_NameLabel value='Name' (835,353 433x18)  @0/2/1/1
+        AXTextField #NewAlgorithmWizardPage_NameInput (835,377 433x26) actions=ShowMenu,Confirm  @0/2/1/2
+        AXStaticText #NewAlgorithmWizardPage_SelectedLanguageLabel value='Select the language for coding the algorithm:' (835,417 433x18)  @0/2/1/3
+        AXGroup #NewAlgorithmWizardPage_SelectLanguageBox (836,442 431x143) children=4  @0/2/1/4
+          AXRadioButton #NewAlgorithmWizardPage_CSharpCheckbox title='C# (.NET)' value='1' (848,454 407x18) actions=Press  @0/2/1/4/0
+          AXStaticText #NewAlgorithmWizardPage_CSharpDescriptionLabel value='High-performance and ideal for complex trading algorithms with extensive library support' (868,477 387x34)  @0/2/1/4/1
+          AXRadioButton #NewAlgorithmWizardPage_PythonCheckbox title='Python' value='0' (848,516 407x18) actions=Press  @0/2/1/4/2
+          AXStaticText #NewAlgorithmWizardPage_PythonDescriptionLabel value='Simple, readable and perfect for the rapid development of trading plugins' (866,539 389x34)  @0/2/1/4/3
+        AXStaticText #NewAlgorithmWizardPage_SelectMethodOfCreationLabel value='Select the method of creation:' (835,600 433x18)  @0/2/1/5
+        AXGroup #NewAlgorithmWizardPage_SelectMethodOfCreationBox (836,625 431x109) children=5  @0/2/1/6
+          AXRadioButton #NewAlgorithmWizardPage_FromScratchCheckbox title='From scratch' value='1' (847,636 409x18) actions=Press  @0/2/1/6/0
+          AXStaticText #NewAlgorithmWizardPage_FromScratchDescriptionLabel value='Create a blank algorithm.' (867,659 389x18)  @0/2/1/6/1
+          AXRadioButton #NewAlgorithmWizardPage_UsingTemplateCheckbox title='Using template' value='0' (847,682 116x18) actions=Press  @0/2/1/6/2
+          AXButton #NewAlgorithmWizardPage_GithubButton (969,682 17x17) actions=Press  @0/2/1/6/3
+          AXStaticText #NewAlgorithmWizardPage_UsingTemplateDescriptionLabel value='Use a ready-made template and customise it to your needs.' (867,705 389x18)  @0/2/1/6/4
+        AXStaticText #NewAlgorithmWizardPage_FindOutMoreLabel value='Find out more about algorithm types in our Help Centre.' (835,749 433x16) children=1  @0/2/1/7
+          AXLink[AXTextLink] title='Help Centre' (1131,749 62x14) actions=Press  @0/2/1/7/0
+        AXScrollBar #_NS:329 value='0' (1282,321 19x469) disabled  @0/2/1/8
+      AXButton #NewAlgorithmWizardPage_CancelButton title='Cancel' (1049,804 113x26) actions=Press  @0/2/2
+      AXButton #NewAlgorithmWizardPage_CreateButton title='Create' (1168,804 113x26) actions=Press disabled  @0/2/3
+  AXButton[AXCloseButton] (628,245 16x16) actions=Press  @1
+  AXButton[AXZoomButton] (674,245 16x16) actions=Press,ShowMenu disabled children=1  @2
+    AXGroup (675,246 14x14) children=1  @2/0
+      AXGroup (675,246 14x14)  @2/0/0
+  AXButton[AXMinimizeButton] (651,245 16x16) actions=Press  @3
+  AXStaticText value='New algorithm — <masked> cTrader' (702,245 254x16)  @4
