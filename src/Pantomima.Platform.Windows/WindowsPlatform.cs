@@ -62,6 +62,11 @@ public sealed class WindowsPlatform : IPlatform, ICapture, IItemLookup
         return Ole32.CoCreateInstance(clsid, 0, Ole32.CLSCTX_INPROC_SERVER, iid, out var p) < 0 || p == 0 ? null : Ole32.Wrap<IUIAutomation>(p);
     }
 
+    /// The UIA client and the raw view condition, for tests that read a property the adapter never asks for.
+    internal IUIAutomation Client => _uia;
+
+    internal IUIAutomationCondition RawView => _rawView;
+
     public Conventions Conventions { get; } = new("windows", ModifierKey.Control, CoordinateUnits.PhysicalPixels);
 
     public ICapture? Capture => this;
@@ -88,22 +93,31 @@ public sealed class WindowsPlatform : IPlatform, ICapture, IItemLookup
         if (_requests.TryGetValue(key, out var r)) return r;
         if (_requests.Count >= MaxCachedRequests) _requests.Clear();
         r = _uia.CreateCacheRequest();
-        r.AddProperty(Ids.ControlType);
-        if ((fields & (ReadField.Name | ReadField.Value)) != 0) r.AddProperty(Ids.Name); // a Text's value is its name
-        if ((fields & ReadField.TestId) != 0) r.AddProperty(Ids.AutomationId);
-        if ((fields & ReadField.Value) != 0) r.AddProperty(Ids.ValueValue);
-        if ((fields & ReadField.Enabled) != 0) r.AddProperty(Ids.IsEnabled);
-        if ((fields & ReadField.Checked) != 0) r.AddProperty(Ids.ToggleState);
-        // Offscreen is computed from bounds; so is which rows a contentUnread read leaves unread.
-        if ((fields & (ReadField.Bounds | ReadField.Offscreen)) != 0 || spec.ContentUnread) r.AddProperty(Ids.BoundingRectangle);
-        if ((fields & ReadField.Focused) != 0) r.AddProperty(Ids.HasKeyboardFocus);
-        if ((fields & ReadField.Selected) != 0) r.AddProperty(Ids.SelectionItemIsSelected);
-        if ((fields & ReadField.Expanded) != 0) r.AddProperty(Ids.ExpandCollapseState);
-        if ((fields & ReadField.ItemContainer) != 0) r.AddProperty(Ids.IsItemContainerPatternAvailable);
+        foreach (var property in Properties(fields, spec.ContentUnread)) r.AddProperty(property);
         r.SetTreeScope(scope);
         r.SetTreeFilter(spec.Filter is { } f && scope != TreeScope.Element ? Filter(f, spec.ContentUnread, spec.Has(ReadField.ItemContainer)) : _rawView);
         _requests[key] = r;
         return r;
+    }
+
+    /// The UIA properties a read of `fields` caches. Each one costs a cross-process message per element
+    /// under an MSAA proxy, so only what the ReadSpec asks for; never LocalizedControlType, and
+    /// HasKeyboardFocus only for Focused (fact win.uia.property-cost).
+    internal static List<int> Properties(ReadField fields, bool contentUnread = false)
+    {
+        var p = new List<int> { Ids.ControlType };
+        if ((fields & (ReadField.Name | ReadField.Value)) != 0) p.Add(Ids.Name); // a Text's value is its name
+        if ((fields & ReadField.TestId) != 0) p.Add(Ids.AutomationId);
+        if ((fields & ReadField.Value) != 0) p.Add(Ids.ValueValue);
+        if ((fields & ReadField.Enabled) != 0) p.Add(Ids.IsEnabled);
+        if ((fields & ReadField.Checked) != 0) p.Add(Ids.ToggleState);
+        // Offscreen is computed from bounds; so is which rows a contentUnread read leaves unread.
+        if ((fields & (ReadField.Bounds | ReadField.Offscreen)) != 0 || contentUnread) p.Add(Ids.BoundingRectangle);
+        if ((fields & ReadField.Focused) != 0) p.Add(Ids.HasKeyboardFocus);
+        if ((fields & ReadField.Selected) != 0) p.Add(Ids.SelectionItemIsSelected);
+        if ((fields & ReadField.Expanded) != 0) p.Add(Ids.ExpandCollapseState);
+        if ((fields & ReadField.ItemContainer) != 0) p.Add(Ids.IsItemContainerPatternAvailable);
+        return p;
     }
 
     /// Raw view AND (the selector's role, name and testId OR an element the read needs for its own
@@ -269,7 +283,7 @@ public sealed class WindowsPlatform : IPlatform, ICapture, IItemLookup
 
     /// A cached property, or null when the element does not support it (UIA answers with its
     /// ReservedNotSupportedValue, an IUnknown) or it was not cached.
-    private static object? CachedObject(IUIAutomationElement e, int property)
+    internal static object? CachedObject(IUIAutomationElement e, int property)
     {
         ComVariant v;
         try
@@ -297,7 +311,7 @@ public sealed class WindowsPlatform : IPlatform, ICapture, IItemLookup
     private static T? CachedRef<T>(IUIAutomationElement e, int property) where T : class => CachedObject(e, property) as T;
 
     /// The cached bounding rectangle in physical pixels, or null when it was not cached.
-    private static UiaRect? CachedRect(IUIAutomationElement e)
+    internal static UiaRect? CachedRect(IUIAutomationElement e)
     {
         try
         {

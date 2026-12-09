@@ -10,9 +10,11 @@ internal static class Ids
     public const int BoundingRectangle = 30001;
     public const int ControlType = 30003;
     public const int Name = 30005;
+    public const int LocalizedControlType = 30004;
     public const int HasKeyboardFocus = 30008;
     public const int IsEnabled = 30010;
     public const int AutomationId = 30011;
+    public const int IsOffscreen = 30022;
     public const int IsExpandCollapsePatternAvailable = 30028;
     public const int IsInvokePatternAvailable = 30031;
     public const int IsSelectionItemPatternAvailable = 30036;
@@ -53,8 +55,15 @@ internal static class Ids
 /// retried by the engine; a vanished element or process is Gone.
 internal static class Uia
 {
+    private static long _calls;
+
+    /// UIA calls made through <see cref="Call{T}"/> so far, by every thread: each is at least one
+    /// cross-process round trip, so tests count them (fact win.uia.cache-request).
+    public static long Calls => Interlocked.Read(ref _calls);
+
     public static T Call<T>(string what, Func<T> f)
     {
+        Interlocked.Increment(ref _calls);
         try
         {
             return f();

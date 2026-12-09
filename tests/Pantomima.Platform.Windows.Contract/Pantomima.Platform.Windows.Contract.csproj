@@ -9,9 +9,12 @@
     <TargetFramework>net10.0-windows</TargetFramework>
     <IsPackable>false</IsPackable>
     <NoWarn>$(NoWarn);CA1707;CA1515;CA1861;CA2201;CA1001</NoWarn>
+    <!-- A WPF window in this process for fact win.wpf.borderless-window-name. -->
+    <UseWPF>true</UseWPF>
   </PropertyGroup>
   <ItemGroup>
     <Using Include="NUnit.Framework" />
+    <Using Include="System.IO" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
     <PackageReference Include="NUnit" Version="4.3.2" />
     <PackageReference Include="NUnit3TestAdapter" Version="5.0.0" />
