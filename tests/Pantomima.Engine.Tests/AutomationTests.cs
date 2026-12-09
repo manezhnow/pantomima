@@ -292,6 +292,32 @@ public sealed class AutomationTests
         Assert.That(_clock.Sleeps, Is.GreaterThan(0));
     }
 
+    /// Fact win.uia.raw-view-only-content: hidden copies of other tabs sit next to the visible element.
+    private static FakeElement HiddenCopy(string name, string testId) =>
+        new(Role.Button, name, testId) { Offscreen = true, Bounds = new Bounds(0, 0, 0, 0), OnClick = _ => throw new InvalidOperationException("clicked a hidden copy") };
+
+    [Test]
+    public void Hidden_copies_do_not_make_a_selector_strict()
+    {
+        _platform.Window.Add(HiddenCopy("Save", "save"), HiddenCopy("Save", "save"));
+        Assert.That(_engine.Click(_app, new Selector(TestId: "save"), 5000).Route, Is.EqualTo(Route.Invoke));
+        Assert.That(_status.Name, Is.EqualTo("Saved: "));
+        _engine.Expect(_app, new Selector(TestId: "save"), Condition.Enabled, null, 1000);
+        _engine.Expect(_app, new Selector(Role: Role.Button, Name: "Save"), Condition.Visible, null, 1000);
+        Assert.That(_engine.Count(_app, new Selector(TestId: "save")).Count, Is.EqualTo(3), "count counts every match");
+    }
+
+    [Test]
+    public void Two_visible_matches_stay_strict_and_only_hidden_ones_are_waited_for()
+    {
+        _platform.Window.Add(new FakeElement(Role.Button, "Save", "save"));
+        Assert.That(Fails(() => _engine.Click(_app, new Selector(TestId: "save"), 5000)).Kind, Is.EqualTo(ErrorKind.Strict));
+        _platform.Window.Add(HiddenCopy("Copy", "copy"), HiddenCopy("Copy", "copy"));
+        var e = Fails(() => _engine.Click(_app, new Selector(TestId: "copy"), 300));
+        Assert.That(e.Kind, Is.EqualTo(ErrorKind.Timeout));
+        Assert.That(e.Last!.Reason, Does.Contain("2 matches, none on screen"));
+    }
+
     [Test]
     public void A_target_without_visible_bounds_is_refused_not_guessed()
     {
