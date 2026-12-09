@@ -4,15 +4,12 @@ using Pantomima.Ports;
 
 namespace Pantomima.Testkit;
 
-/// One simulated copy of the scene's `form` screen (fixtures/scene/scene.json): the editor,
-/// Save/Cancel/Publish, Word wrap, Size, Volume and the status line. Publish turns on 800 ms after
-/// launch and the window shows after 100 ms, as in the real scene. Time comes from the clock the
-/// engine uses, so a fake clock makes it deterministic.
+/// Screen "form" of the scene (fixtures/scene/scene.json): the editor, Save/Cancel/Publish, Word
+/// wrap, Size, Volume and the status line. Publish turns on 800 ms after launch, as in the real scene.
 internal sealed class SceneForm(int pid, IClock clock) : SceneScreen(pid, clock)
 {
-    public const string Title = "Pantomima Scene: form";
+    public const string FormTitle = "Pantomima Scene: form";
 
-    public override string WindowTitle => Title;
     public string Text { get; set; } = "";
     public string Status { get; set; } = "Ready";
     public bool WordWrap { get; set; }
@@ -20,27 +17,50 @@ internal sealed class SceneForm(int pid, IClock clock) : SceneScreen(pid, clock)
     public int Volume { get; set; } = 20;
     public bool CanPublish => Age >= TimeSpan.FromMilliseconds(800);
 
-    public override El Build()
+    public override string Title => FormTitle;
+
+    public override SceneEl Build()
     {
-        var window = new El("window", Role.Window, Title, "") { Bounds = new Bounds(100, 100, 480, 360) };
+        var window = new SceneEl("window", Role.Window, Title, "") { Bounds = new Bounds(100, 100, 480, 360) };
         var y = 140;
-        El Add(El e)
+        void Add(SceneEl e)
         {
-            var placed = e with { Bounds = new Bounds(120, y, 200, 24) };
+            window.Children.Add(e with { Bounds = new Bounds(120, y, 200, 24) });
             y += 32;
-            window.Children.Add(placed);
-            return placed;
         }
-        Add(new El("editor", Role.Textbox, "Text editor", "editor") { Value = Text });
-        Add(new El("save", Role.Button, "Save", "save"));
-        Add(new El("cancel", Role.Button, "Cancel", "cancel") { Enabled = false });
-        Add(new El("publish", Role.Button, "Publish", "publish") { Enabled = CanPublish });
-        Add(new El("wrap", Role.Checkbox, "Word wrap", "wrap") { Checked = WordWrap });
-        Add(new El("size", Role.Combobox, "Size", "size") { Value = Size });
-        Add(new El("volume", Role.Slider, "Volume", "volume") { Value = Volume.ToString(CultureInfo.InvariantCulture) });
-        Add(new El("status", Role.Text, Status, "status") { Value = Status });
+        Add(new SceneEl("editor", Role.Textbox, "Text editor", "editor") { Value = Text });
+        Add(new SceneEl("save", Role.Button, "Save", "save"));
+        Add(new SceneEl("cancel", Role.Button, "Cancel", "cancel") { Enabled = false });
+        Add(new SceneEl("publish", Role.Button, "Publish", "publish") { Enabled = CanPublish });
+        Add(new SceneEl("wrap", Role.Checkbox, "Word wrap", "wrap") { Checked = WordWrap });
+        Add(new SceneEl("size", Role.Combobox, "Size", "size") { Value = Size });
+        Add(new SceneEl("volume", Role.Slider, "Volume", "volume") { Value = Volume.ToString(CultureInfo.InvariantCulture) });
+        Add(new SceneEl("status", Role.Text, Status, "status") { Value = Status });
         return window;
     }
 
-    public override El? Find(string key) => key == "window" ? Build() : Build().Children.FirstOrDefault(c => c.Key == key);
+    public override Delivered Activate(NodeId node, SceneEl el)
+    {
+        if (!el.Enabled) throw new PlatformException(PlatformFailure.NotActionable, $"{el.Name} is disabled");
+        switch (el.Role)
+        {
+            case Role.Button:
+                if (el.Key == "save") Status = "Saved: " + Text;
+                if (el.Key == "publish") Status = "Published";
+                return Delivered.Unprovable(Route.Invoke);
+            case Role.Checkbox:
+                WordWrap = !WordWrap;
+                Status = WordWrap ? "Word wrap: on" : "Word wrap: off";
+                return Delivered.Proven(Route.Toggle, new Proof(node, ProofField.Checked, WordWrap ? "true" : "false"));
+            default:
+                return base.Activate(node, el);
+        }
+    }
+
+    public override Delivered SetValue(NodeId node, SceneEl el, string value)
+    {
+        if (el.Role != Role.Textbox) return base.SetValue(node, el, value);
+        Text = value;
+        return Delivered.Proven(Route.Value, new Proof(node, ProofField.Value, value));
+    }
 }

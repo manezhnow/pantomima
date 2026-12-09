@@ -196,6 +196,31 @@ public sealed class AutomationTests
     }
 
     [Test]
+    public void Locators_filter_in_the_os_on_role_name_and_test_id_but_not_text()
+    {
+        _engine.Count(_app, new Selector(Role: Role.Button, Text: "Sa"));
+        Assert.That(_platform.Reads[^1].Filter, Is.EqualTo(new Selector(Role: Role.Button)));
+        _engine.Click(_app, new Selector(TestId: "save"), 1000);
+        Assert.That(_platform.Reads[^1].Filter, Is.EqualTo(new Selector(TestId: "save")));
+        _engine.Expect(_app, new Selector(Text: "Saved"), Condition.Visible, null, 1000);
+        Assert.That(_platform.Reads[^1].Filter, Is.Null, "nothing an OS can filter on");
+        Assert.That(_platform.Reads.All(r => r.ContentUnread), Is.True, "locators leave off-screen rows unread");
+    }
+
+    [Test]
+    public void Snapshot_marks_off_screen_rows_whose_cells_were_not_read()
+    {
+        var row = new FakeElement(Role.Row, "Row 00030") { Offscreen = true }.Add(new FakeElement(Role.Cell, "Row 00030") { Offscreen = true });
+        _platform.Window.Add(new FakeElement(Role.Table, "Rows").Add(row));
+        var tree = _engine.Snapshot(_app).Tree;
+        Assert.That(_platform.Reads[^1].ContentUnread, Is.True);
+        var table = tree.Children[0].Children.Single(n => n.Role == Role.Table);
+        Assert.That(table.Children.Single().ContentUnread, Is.True);
+        Assert.That(table.Children.Single().Children, Is.Empty);
+        Assert.That(table.ContentUnread, Is.Null, "only rows are left unread");
+    }
+
+    [Test]
     public void Expect_hidden_passes_at_once_and_visible_times_out()
     {
         Assert.That(Elapsed(() => _engine.Expect(_app, new Selector(TestId: "nothing"), Condition.Hidden, null, 2000)), Is.LessThan(TimeSpan.FromMilliseconds(50)));

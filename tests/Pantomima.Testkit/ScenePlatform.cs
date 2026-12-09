@@ -11,9 +11,10 @@ internal sealed class SceneNodeId(int pid, string key) : NodeId
     public override string Describe() => $"{Pid}:{Key}";
 }
 
-/// An in-memory platform that simulates the scene's `form` and `rows` screens (no processes, no OS), so the
-/// engine, the protocol and the contract suite run on any machine. Test-only: the release driver
-/// never references it (rule 1). It is its own process table too.
+/// An in-memory platform that simulates the scene's screens (no processes, no OS), so the engine, the
+/// protocol and the contract suite run on any machine. Test-only: the release driver never references
+/// it (rule 1). It is its own process table too. It does what the real adapters do and no more
+/// (rule 20): it filters reads like a UIA CacheRequest TreeFilter and leaves off-screen rows unread.
 public sealed class ScenePlatform(IClock clock, bool capture = true) : IPlatform, IProcesses, ICapture
 {
     /// The launch path this platform recognizes; any other path is "app not found".
@@ -33,26 +34,16 @@ public sealed class ScenePlatform(IClock clock, bool capture = true) : IPlatform
     /// Pids of apps that are running now.
     public IReadOnlyCollection<int> Running => _apps.Keys;
 
+    /// Nodes the last Read returned, the root included.
+    public int LastReadNodes { get; private set; }
+
     public int Start(string path, IReadOnlyList<string> args)
     {
         if (path != ScenePath) throw new PlatformException(PlatformFailure.AppNotFound, $"no such file: {path}");
         var pid = ++_nextPid;
-        _apps[pid] = Screen(args) switch
-        {
-            "form" => new SceneForm(pid, clock),
-            "rows" => new SceneRows(pid, clock),
-            var other => throw new PlatformException(PlatformFailure.Other, $"the fake scene has no screen '{other}' (it has form and rows)"),
-        };
+        _apps[pid] = SceneScreen.Open(pid, clock, args);
         _front = pid;
         return pid;
-    }
-
-    /// `--screen <id>`, as the real scene takes it; form by default.
-    private static string Screen(IReadOnlyList<string> args)
-    {
-        for (var i = 0; i < args.Count - 1; i++)
-            if (args[i] == "--screen") return args[i + 1];
-        return "form";
     }
 
     public bool IsRunning(int pid) => _apps.ContainsKey(pid);
@@ -73,45 +64,23 @@ public sealed class ScenePlatform(IClock clock, bool capture = true) : IPlatform
         var (app, el) = Resolve(at);
         var count = 0;
         var truncated = false;
-        var root = ToRaw(app.Pid, el, spec, 0, ref count, ref truncated);
+        var root = Node(app.Pid, el, spec);
+        Fill(root, app.Pid, el, spec, 0, ref count, ref truncated);
+        LastReadNodes = count + 1;
         return new ReadResult(root) { Truncated = truncated };
     }
 
     public void Release(Epoch olderThan) => ReleasedBelow = olderThan;
 
-    public Delivered Invoke(NodeId n, SemanticOp op, Budget b) => op switch
+    public Delivered Invoke(NodeId n, SemanticOp op, Budget b)
     {
-        ActivateOp => Activate(n),
-        SetValueOp v => SetValue(n, v.Value),
-        _ => throw new PlatformException(PlatformFailure.Unsupported, $"{op} is not a semantic operation of this platform"),
-    };
-
-    private Delivered Activate(NodeId node)
-    {
-        var (screen, el) = Resolve(node);
-        if (screen is not SceneForm app) throw new PlatformException(PlatformFailure.NoSemanticRoute, $"{el.Role.WireName()} \"{el.Name}\" has no Invoke pattern");
-        if (!el.Enabled) throw new PlatformException(PlatformFailure.NotActionable, $"{el.Name} is disabled");
-        switch (el.Role)
+        var (app, el) = Resolve(n);
+        return op switch
         {
-            case Role.Button:
-                if (el.Key == "save") app.Status = "Saved: " + app.Text;
-                if (el.Key == "publish") app.Status = "Published";
-                return Delivered.Unprovable(Route.Invoke);
-            case Role.Checkbox:
-                app.WordWrap = !app.WordWrap;
-                app.Status = app.WordWrap ? "Word wrap: on" : "Word wrap: off";
-                return Delivered.Proven(Route.Toggle, new Proof(node, ProofField.Checked, app.WordWrap ? "true" : "false"));
-            default:
-                throw new PlatformException(PlatformFailure.NoSemanticRoute, $"{el.Role.WireName()} \"{el.Name}\" has no Invoke or Toggle pattern");
-        }
-    }
-
-    private Delivered SetValue(NodeId node, string value)
-    {
-        var (screen, el) = Resolve(node);
-        if (screen is not SceneForm app || el.Role != Role.Textbox) throw new PlatformException(PlatformFailure.NoSemanticRoute, $"{el.Role.WireName()} \"{el.Name}\" has no Value pattern");
-        app.Text = value;
-        return Delivered.Proven(Route.Value, new Proof(node, ProofField.Value, value));
+            ActivateOp => app.Activate(n, el),
+            SetValueOp v => app.SetValue(n, el, v.Value),
+            _ => throw new PlatformException(PlatformFailure.Unsupported, $"{op} is not a semantic operation of this platform"),
+        };
     }
 
     public Png Window(int pid, Budget b)
@@ -124,12 +93,12 @@ public sealed class ScenePlatform(IClock clock, bool capture = true) : IPlatform
     }
 
     /// No desktop here: the last launched app is "in front" and the cursor never moves.
-    public ForegroundInfo Foreground() => new(_front, _apps.TryGetValue(_front, out var app) ? app.WindowTitle : "", 0, 0);
+    public ForegroundInfo Foreground() => new(_front, _apps.TryGetValue(_front, out var a) ? a.Title : "", 0, 0);
 
     private SceneScreen App(int pid) =>
         _apps.TryGetValue(pid, out var app) ? app : throw new PlatformException(PlatformFailure.AppNotFound, $"pid {pid} is not running");
 
-    private (SceneScreen App, SceneScreen.El El) Resolve(NodeId node)
+    private (SceneScreen App, SceneEl El) Resolve(NodeId node)
     {
         var id = (SceneNodeId)node;
         if (!_apps.TryGetValue(id.Pid, out var app)) throw new PlatformException(PlatformFailure.Gone, "the app is gone");
@@ -137,9 +106,8 @@ public sealed class ScenePlatform(IClock clock, bool capture = true) : IPlatform
         return (app, el);
     }
 
-    private static RawNode ToRaw(int pid, SceneScreen.El e, ReadSpec spec, int depth, ref int count, ref bool truncated)
+    private static RawNode Node(int pid, SceneEl e, ReadSpec spec)
     {
-        count++;
         var n = new RawNode { Id = new SceneNodeId(pid, e.Key), Role = e.Role };
         if (spec.Has(ReadField.Name)) n.Name = e.Name;
         if (spec.Has(ReadField.TestId)) n.TestId = e.TestId;
@@ -148,18 +116,47 @@ public sealed class ScenePlatform(IClock clock, bool capture = true) : IPlatform
         if (spec.Has(ReadField.Checked)) n.Checked = e.Checked;
         if (spec.Has(ReadField.Bounds)) n.Bounds = e.Bounds;
         if (spec.Has(ReadField.Focused)) n.Focused = false;
-        if (spec.Has(ReadField.Offscreen)) n.Offscreen = false;
+        if (spec.Has(ReadField.Offscreen)) n.Offscreen = e.Offscreen;
         if (spec.Has(ReadField.Selected)) n.Selected = null;
-        if (spec.MaxDepth is { } d && depth >= d) return n;
+        return n;
+    }
+
+    /// Like a UIA TreeFilter: an element the filter drops is left out, and its matching descendants
+    /// come up to the nearest kept ancestor.
+    private static bool Kept(SceneEl e, ReadSpec spec) =>
+        spec.Filter is not { } f
+        || ((f.Role is not { } r || e.Role == r)
+            && (f.Name is not { } name || e.Name == name)
+            && (f.TestId is not { } id || e.TestId == id));
+
+    private static bool Unread(SceneEl e, ReadSpec spec) => spec.ContentUnread && ReadSpec.IsRow(e.Role) && e.Offscreen;
+
+    private static void Fill(RawNode into, int pid, SceneEl e, ReadSpec spec, int depth, ref int count, ref bool truncated)
+    {
+        if (spec.MaxDepth is { } d && depth >= d) return;
+        if (depth == 0 && Unread(e, spec))
+        {
+            into.ContentUnread = true;
+            return;
+        }
         foreach (var c in e.Children)
         {
+            var kept = Kept(c, spec);
+            if (!kept)
+            {
+                if (!Unread(c, spec)) Fill(into, pid, c, spec, depth, ref count, ref truncated);
+                continue;
+            }
             if (spec.MaxNodes is { } max && count >= max)
             {
                 truncated = true;
-                break;
+                return;
             }
-            n.Children.Add(ToRaw(pid, c, spec, depth + 1, ref count, ref truncated));
+            count++;
+            var n = Node(pid, c, spec);
+            into.Children.Add(n);
+            if (Unread(c, spec)) n.ContentUnread = true;
+            else Fill(n, pid, c, spec, depth + 1, ref count, ref truncated);
         }
-        return n;
     }
 }

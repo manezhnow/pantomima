@@ -25,10 +25,8 @@
 | win.input.dpi | Ввода указателем; стенда с масштабом 150% | Фаза 2, чтения и действия UIA |
 | win.window.transparent-overlay | Hit-test указателя | Фаза 2, чтения и действия UIA |
 | win.uia.invoke-silent-noop | `SuspectedNoop` и запасного пути указателем | Фаза 2, чтения и действия UIA |
-| win.uia.tree-filter | Условия селектора в `ReadSpec` (фильтр на стороне ОС) | Фаза 2, чтения и действия UIA |
 | win.uia.subtree-e-fail | Запасного пути чтения и отрицательного кэша | Фаза 2, чтения и действия UIA |
 | win.uia.offscreen-win32-rows | `contentUnread`; Win32-списка в сцене нет, проверяет dogfood | Фаза 2, чтения и действия UIA |
-| win.wpf.virtualized-rows | Поиска строки вне экрана (`IItemLookup`, `GridPattern.RowCount`) | Фаза 2, чтения и действия UIA |
 | win.uia.timeouts | Контракт-теста правила 21 на зависшей сцене | Фаза 2, чтения и действия UIA |
 | common.wait.effect-latency | `SuspectedNoop` и задержанного эффекта в fake (правило 14) | Фаза 2, чтения и действия UIA |
 | common.actionability | Hit-test, проверки фокуса и правила 16 | Фаза 2, чтения и действия UIA |

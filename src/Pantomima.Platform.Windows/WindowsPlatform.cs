@@ -21,7 +21,11 @@ public sealed class WindowsPlatform : IPlatform, ICapture
     private readonly IUIAutomation _uia;
     private readonly IUIAutomation2? _uia2;
     private readonly IUIAutomationCondition _rawView;
-    private readonly Dictionary<(ReadField, TreeScope), IUIAutomationCacheRequest> _requests = [];
+    private readonly Dictionary<(ReadField, TreeScope, Selector?, bool), IUIAutomationCacheRequest> _requests = [];
+
+    /// Distinct filters a session asks for are few (one per selector in a test); the cap only keeps a
+    /// long session from growing the table without bound.
+    private const int MaxCachedRequests = 128;
     private readonly WindowsProcesses _processes;
     private IUIAutomationCacheRequest? _clickProbe;
     private IUIAutomationCacheRequest? _fillProbe;
@@ -76,22 +80,26 @@ public sealed class WindowsPlatform : IPlatform, ICapture
         _uia2.SetTransactionTimeout(ms);
     }
 
-    /// One cached CacheRequest per (fields, scope): only the asked properties, in the raw view.
-    private IUIAutomationCacheRequest Request(ReadField fields, TreeScope scope)
+    /// One cached CacheRequest per (fields, scope, filter, contentUnread): only the asked properties, in
+    /// the raw view, filtered in the app's process when the spec has a filter (fact win.uia.tree-filter).
+    private IUIAutomationCacheRequest Request(ReadSpec spec, TreeScope scope)
     {
-        if (_requests.TryGetValue((fields, scope), out var r)) return r;
+        var fields = spec.Fields;
+        var key = (fields, scope, spec.Filter, spec.ContentUnread);
+        if (_requests.TryGetValue(key, out var r)) return r;
+        if (_requests.Count >= MaxCachedRequests) _requests.Clear();
         r = _uia.CreateCacheRequest();
-        foreach (var property in Properties(fields)) r.AddProperty(property);
+        foreach (var property in Properties(fields, spec.ContentUnread)) r.AddProperty(property);
         r.SetTreeScope(scope);
-        r.SetTreeFilter(_rawView);
-        _requests[(fields, scope)] = r;
+        r.SetTreeFilter(spec.Filter is { } f && scope != TreeScope.Element ? Filter(f, spec.ContentUnread) : _rawView);
+        _requests[key] = r;
         return r;
     }
 
     /// The UIA properties a read of `fields` caches. Each one costs a cross-process message per element
     /// under an MSAA proxy, so only what the ReadSpec asks for; never LocalizedControlType, and
     /// HasKeyboardFocus only for Focused (fact win.uia.property-cost).
-    internal static List<int> Properties(ReadField fields)
+    internal static List<int> Properties(ReadField fields, bool contentUnread = false)
     {
         var p = new List<int> { Ids.ControlType };
         if ((fields & (ReadField.Name | ReadField.Value)) != 0) p.Add(Ids.Name); // a Text's value is its name
@@ -99,11 +107,66 @@ public sealed class WindowsPlatform : IPlatform, ICapture
         if ((fields & ReadField.Value) != 0) p.Add(Ids.ValueValue);
         if ((fields & ReadField.Enabled) != 0) p.Add(Ids.IsEnabled);
         if ((fields & ReadField.Checked) != 0) p.Add(Ids.ToggleState);
-        if ((fields & (ReadField.Bounds | ReadField.Offscreen)) != 0) p.Add(Ids.BoundingRectangle); // offscreen is computed from bounds
+        // Offscreen is computed from bounds; so is which rows a contentUnread read leaves unread.
+        if ((fields & (ReadField.Bounds | ReadField.Offscreen)) != 0 || contentUnread) p.Add(Ids.BoundingRectangle);
         if ((fields & ReadField.Focused) != 0) p.Add(Ids.HasKeyboardFocus);
         if ((fields & ReadField.Selected) != 0) p.Add(Ids.SelectionItemIsSelected);
         if ((fields & ReadField.Expanded) != 0) p.Add(Ids.ExpandCollapseState);
         return p;
+    }
+
+    /// Raw view AND (the selector's role, name and testId OR an element the read needs for its own
+    /// rules). The title bar and the slider stay in the filtered tree so their parts still nest under
+    /// them and are left out (facts win.uia.titlebar-chrome, win.wpf.slider-parts); with contentUnread
+    /// the rows stay so an off-screen row's cells still nest under it and are left unread.
+    private IUIAutomationCondition Filter(Selector selector, bool keepRows)
+    {
+        IUIAutomationCondition? match = null;
+        void And(IUIAutomationCondition c) => match = match is null ? c : _uia.CreateAndCondition(match, c);
+        if (selector.Role is { } role && UiaRoles.ControlTypes(role) is { Count: > 0 } types) And(AnyControlType(types));
+        if (selector.Name is { } name) And(StringCondition(Ids.Name, name));
+        if (selector.TestId is { } id) And(StringCondition(Ids.AutomationId, id));
+        if (match is null) return _rawView;
+        var structure = new List<int> { UiaRoles.TitleBar, UiaRoles.Slider };
+        if (keepRows) structure.AddRange(UiaRoles.Rows);
+        return _uia.CreateAndCondition(_rawView, _uia.CreateOrCondition(match, AnyControlType(structure)));
+    }
+
+    private IUIAutomationCondition AnyControlType(IReadOnlyList<int> types)
+    {
+        IUIAutomationCondition? any = null;
+        foreach (var t in types)
+        {
+            var c = IntCondition(Ids.ControlType, t);
+            any = any is null ? c : _uia.CreateOrCondition(any, c);
+        }
+        return any ?? throw new ArgumentException("no control types", nameof(types));
+    }
+
+    private IUIAutomationCondition IntCondition(int property, int value)
+    {
+        var v = ComVariant.Create(value);
+        try
+        {
+            return _uia.CreatePropertyCondition(property, v);
+        }
+        finally
+        {
+            v.Dispose();
+        }
+    }
+
+    private IUIAutomationCondition StringCondition(int property, string value)
+    {
+        var v = ComVariant.Create(value);
+        try
+        {
+            return _uia.CreatePropertyCondition(property, v);
+        }
+        finally
+        {
+            v.Dispose();
+        }
     }
 
     /// The app's visible unowned top-level windows, frontmost first (EnumWindows order). No UIA call:
@@ -117,7 +180,7 @@ public sealed class WindowsPlatform : IPlatform, ICapture
     public ReadResult Read(NodeId at, ReadSpec spec, Epoch e, Budget b)
     {
         SetTimeouts(b);
-        var request = Request(spec.Fields, spec.MaxDepth == 0 ? TreeScope.Element : TreeScope.Subtree);
+        var request = Request(spec, spec.MaxDepth == 0 ? TreeScope.Element : TreeScope.Subtree);
         var (pid, element) = at switch
         {
             // One cross-process call for the whole window.
@@ -159,12 +222,19 @@ public sealed class WindowsPlatform : IPlatform, ICapture
 
         if (spec.Has(ReadField.Selected)) n.Selected = Cached<bool>(e, Ids.SelectionItemIsSelected);
         if (spec.Has(ReadField.Expanded)) n.Expanded = Cached<int>(e, Ids.ExpandCollapseState) switch { 0 => false, 1 or 2 => true, _ => null };
-        var rect = spec.Has(ReadField.Bounds) || spec.Has(ReadField.Offscreen) ? CachedRect(e) : null;
+        var rect = spec.Has(ReadField.Bounds) || spec.Has(ReadField.Offscreen) || spec.ContentUnread ? CachedRect(e) : null;
         if (spec.Has(ReadField.Bounds) && rect is { } r) n.Bounds = new Bounds(r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top);
         if (depth == 0 && window is null) window = rect;
-        if (spec.Has(ReadField.Offscreen)) n.Offscreen = Visibility.IsOffscreen(rect, window);
+        var offscreen = Visibility.IsOffscreen(rect, window);
+        if (spec.Has(ReadField.Offscreen)) n.Offscreen = offscreen;
 
         if (spec.MaxDepth is { } max && depth >= max) return n;
+        if (spec.ContentUnread && ReadSpec.IsRow(role) && offscreen == true)
+        {
+            // An off-screen row: its own fields only (fact win.uia.offscreen-win32-rows).
+            n.ContentUnread = true;
+            return n;
+        }
         if (controlType == UiaRoles.Slider) return n; // its Track parts are not the app's UI
         IUIAutomationElementArray? kids;
         try

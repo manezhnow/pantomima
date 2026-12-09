@@ -14,7 +14,8 @@ public sealed class FakeBudgetTests : PerfBudgets
 
     protected override string BudgetKey => "fake";
 
-    protected override int? ExpectedRowCount => 10_000;
+    /// The fake virtualizes like WPF (rule 20): count sees the realized rows only.
+    protected override int? ExpectedRowCount => null;
 
     /// Everything runs in this process: the managed heap after a full collection is what the engine
     /// and the protocol keep between calls.

@@ -25,6 +25,10 @@ public sealed class Node
     public Bounds? Bounds { get; init; }
     public bool? Focused { get; init; }
     public bool? Offscreen { get; init; }
+
+    /// True for an off-screen row whose children were not read (its cells are not in `children`).
+    public bool? ContentUnread { get; init; }
+
     public List<Node> Children { get; init; } = [];
 }
 
