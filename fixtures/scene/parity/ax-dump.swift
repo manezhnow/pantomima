@@ -41,9 +41,16 @@ struct Failure: Error, CustomStringConvertible { let description: String }
 
 func now() -> Double { Date().timeIntervalSince1970 * 1000 }
 
+/// One read. An app that is busy (the slow button keeps the main thread for --slow-ms per read) can
+/// answer kAXErrorCannotComplete; that is retried twice, the way an AX client would.
 func attr(_ e: AXUIElement, _ name: String) -> AnyObject? {
-    var v: AnyObject?
-    return AXUIElementCopyAttributeValue(e, name as CFString, &v) == .success ? v : nil
+    for _ in 0..<3 {
+        var v: AnyObject?
+        let err = AXUIElementCopyAttributeValue(e, name as CFString, &v)
+        if err == .success { return v }
+        if err != .cannotComplete { return nil }
+    }
+    return nil
 }
 
 func string(_ e: AXUIElement, _ name: String) -> String? {
@@ -265,6 +272,7 @@ do {
     let app = AXUIElementCreateApplication(pid)
     // A hung app answers after the hang, not after AX's default 6 s.
     AXUIElementSetMessagingTimeout(app, 10)
+    AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), 10)
     guard let window = waitForWindow(app, "Pantomima Scene: \(opts.screen)", timeoutMs: 60000) else {
         throw Failure(description: "no window 'Pantomima Scene: \(opts.screen)' from process \(pid) in 60 s")
     }
