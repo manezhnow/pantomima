@@ -27,7 +27,7 @@ public sealed record Ring(string Name, string Project, string[] MayReference, st
     public static string SrcDir => Meta("SrcDir");
     private static string Configuration => Meta("Configuration");
 
-    private static string Meta(string key) => typeof(Ring).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().Single(a => a.Key == key).Value!;
+    internal static string Meta(string key) => typeof(Ring).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().Single(a => a.Key == key).Value!;
 
     public string ProjectDir => Path.GetFullPath(Path.Combine(SrcDir, Project));
     public string ProjectFile => Path.Combine(ProjectDir, Project + ".csproj");

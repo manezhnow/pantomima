@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The client against the test host (tests/Pantomima.Testkit.Host): a real driver process on stdio,
+       every ring of E behind it, on the in-memory scene and the fake clock. Runs on any OS. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <NoWarn>$(NoWarn);CA1707;CA1515;CA1861;CA2007</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Using Include="NUnit.Framework" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="NUnit" Version="4.3.2" />
+    <PackageReference Include="NUnit3TestAdapter" Version="5.0.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Pantomima.Client/Pantomima.Client.csproj" />
+    <ProjectReference Include="../../../../src/Pantomima.Model/Pantomima.Model.csproj" />
+    <ProjectReference Include="../../../../src/Pantomima.Protocol/Pantomima.Protocol.csproj" />
+    <!-- Built first, started as a process; not linked. -->
+    <ProjectReference Include="../../../../tests/Pantomima.Testkit.Host/Pantomima.Testkit.Host.csproj" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+  <ItemGroup>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>TestHost</_Parameter1>
+      <_Parameter2>$(MSBuildThisFileDirectory)../../../../tests/Pantomima.Testkit.Host/bin/$(Configuration)/net10.0/pantomima-testkit-host.dll</_Parameter2>
+    </AssemblyAttribute>
+  </ItemGroup>
+</Project>

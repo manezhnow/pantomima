@@ -45,4 +45,4 @@ public sealed record ScreenshotResult(string PngBase64, int Width, int Height);
 
 public sealed record ForegroundResult(int Pid, string Title, int CursorX, int CursorY);
 
-public sealed record StatsResult(long RssBytes, int? HandleCount);
+public sealed record StatsResult(long RssBytes, int? HandleCount = null);

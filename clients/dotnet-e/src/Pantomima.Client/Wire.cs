@@ -1,0 +1,28 @@
+using Pantomima.Protocol;
+
+namespace Pantomima.Client;
+
+/// The methods the client calls, taken from the registry (ADR 0001-E): their names, params and result
+/// shapes come from Pantomima.Protocol, so the client cannot drift from the driver. A test checks that
+/// every registry method is here.
+internal static class Wire
+{
+    public static readonly MethodSpec Hello = Get("hello");
+    public static readonly MethodSpec Launch = Get("app.launch");
+    public static readonly MethodSpec Attach = Get("app.attach");
+    public static readonly MethodSpec Close = Get("app.close");
+    public static readonly MethodSpec Snapshot = Get("snapshot");
+    public static readonly MethodSpec Count = Get("locator.count");
+    public static readonly MethodSpec Click = Get("locator.click");
+    public static readonly MethodSpec Fill = Get("locator.fill");
+    public static readonly MethodSpec Expect = Get("locator.expect");
+    public static readonly MethodSpec Screenshot = Get("window.screenshot");
+    public static readonly MethodSpec Foreground = Get("system.foreground");
+    public static readonly MethodSpec Stats = Get("driver.stats");
+
+    public static IReadOnlyList<MethodSpec> All { get; } =
+        [Hello, Launch, Attach, Close, Snapshot, Count, Click, Fill, Expect, Screenshot, Foreground, Stats];
+
+    private static MethodSpec Get(string name) =>
+        Registry.Find(name) ?? throw new InvalidOperationException($"the protocol registry has no method {name}");
+}

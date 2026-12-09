@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Test-only driver host: every ring of E (JSON-RPC server, engine) on the in-memory scene platform
+       and the fake clock, served on stdio like the release driver. Client tests start it as a process,
+       so a call goes through the client, the stdio transport and every ring with no OS and no real
+       waiting. Never shipped (rule 1): the release driver is src/Pantomima.Driver. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>pantomima-testkit-host</AssemblyName>
+    <RootNamespace>Pantomima.Testkit.Host</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>false</IsTestProject>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Pantomima.Engine/Pantomima.Engine.csproj" />
+    <ProjectReference Include="../../src/Pantomima.Ports/Pantomima.Ports.csproj" />
+    <ProjectReference Include="../../src/Pantomima.Rpc/Pantomima.Rpc.csproj" />
+    <ProjectReference Include="../Pantomima.Testkit/Pantomima.Testkit.csproj" />
+  </ItemGroup>
+</Project>
