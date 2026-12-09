@@ -23,6 +23,7 @@ public static class Program
             "form" => new FormWindow(),
             "rows" => new RowsWindow(),
             "faults" => new FaultsWindow(options),
+            "effects" => new EffectsWindow(),
             _ => throw new InvalidOperationException("unreachable"),
         };
         return new Application().Run(window);
@@ -32,7 +33,7 @@ public static class Program
 /// Command line of every scene implementation; scene.json documents it under app.launch.
 public sealed record SceneOptions(string Screen, int HangMs, int SlowMs, int OverlayDelayMs, string Layout)
 {
-    public static readonly string[] Screens = ["form", "rows", "faults"];
+    public static readonly string[] Screens = ["form", "rows", "faults", "effects"];
 
     public static SceneOptions Parse(string[] args)
     {

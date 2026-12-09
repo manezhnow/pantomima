@@ -20,7 +20,8 @@ public enum Route
 /// How `locator.click` reaches the element.
 public enum ClickVia
 {
-    /// A semantic route; the pointer only when the element has none.
+    /// A semantic route; the pointer when the element has none, or to repeat a select or expand that
+    /// succeeded without its effect (rule 14).
     Auto,
 
     /// A semantic route only: no route is an error.

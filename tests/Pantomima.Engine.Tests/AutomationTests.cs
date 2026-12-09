@@ -213,6 +213,85 @@ public sealed class AutomationTests
         Assert.That(pointer.Clicks, Has.Count.EqualTo(1));
     }
 
+    /// A list item whose Select answers yes and changes nothing (fact win.uia.invoke-silent-noop);
+    /// a real click selects it.
+    private FakeElement SilentItem(FakePointer pointer)
+    {
+        var item = new FakeElement(Role.Listitem, "Beta", "pick-beta")
+        {
+            OnClick = e => Delivered.Proven(Route.Select, new Proof(new FakeId(e), ProofField.Selected, "true")),
+        };
+        _platform.Window.Add(item);
+        pointer.OnClick = (_, _) => item.Selected = true;
+        return item;
+    }
+
+    [Test]
+    public void A_select_without_effect_is_repeated_by_the_pointer_and_proven()
+    {
+        var pointer = _platform.PointerInput = new FakePointer();
+        var item = SilentItem(pointer);
+        var r = _engine.Click(_app, new Selector(TestId: "pick-beta"), 5000);
+        Assert.That(r, Is.EqualTo(new ActionResult(Route.Pointer, Effect.Confirmed)));
+        Assert.That((item.Selected, pointer.Clicks.Count), Is.EqualTo((true, 1)));
+    }
+
+    [Test]
+    public void A_select_without_effect_stays_unverified_via_semantic_or_without_pointer_input()
+    {
+        var pointer = new FakePointer();
+        SilentItem(pointer);
+        Assert.That(_engine.Click(_app, new Selector(TestId: "pick-beta"), 5000), Is.EqualTo(new ActionResult(Route.Select, Effect.Unverified)));
+        _platform.PointerInput = pointer;
+        Assert.That(_engine.Click(_app, new Selector(TestId: "pick-beta"), 5000, ClickVia.Semantic), Is.EqualTo(new ActionResult(Route.Select, Effect.Unverified)));
+        Assert.That(pointer.Clicks, Is.Empty);
+    }
+
+    [Test]
+    public void A_toggle_or_invoke_without_effect_is_never_repeated()
+    {
+        var pointer = _platform.PointerInput = new FakePointer();
+        _wrap.OnClick = e => Delivered.Proven(Route.Toggle, new Proof(new FakeId(e), ProofField.Checked, "true"));
+        Assert.That(_engine.Click(_app, new Selector(TestId: "wrap"), 5000), Is.EqualTo(new ActionResult(Route.Toggle, Effect.Unverified)));
+        Assert.That(_engine.Click(_app, new Selector(TestId: "save"), 5000), Is.EqualTo(new ActionResult(Route.Invoke, Effect.Unverified)));
+        Assert.That(pointer.Clicks, Is.Empty);
+    }
+
+    [Test]
+    public void A_covered_repeat_leaves_the_semantic_answer()
+    {
+        var pointer = _platform.PointerInput = new FakePointer { OnHit = _ => new Hit(HitKind.Other, "toast") };
+        SilentItem(pointer);
+        Assert.That(_engine.Click(_app, new Selector(TestId: "pick-beta"), 5000), Is.EqualTo(new ActionResult(Route.Select, Effect.Unverified)));
+        Assert.That(pointer.Clicks, Is.Empty, "never a click into the cover (rule 16)");
+    }
+
+    [Test]
+    public void A_ref_click_takes_the_selector_path_fallback_and_repeat_included()
+    {
+        var pointer = _platform.PointerInput = new FakePointer();
+        var item = SilentItem(pointer);
+        var refs = _engine.Snapshot(_app).Tree.Children[0].Children;
+        Assert.That(_engine.ClickRef(_app, refs.Single(c => c.TestId == "pick-beta").Ref), Is.EqualTo(new ActionResult(Route.Pointer, Effect.Confirmed)));
+        Assert.That(item.Selected, Is.True);
+        Assert.That(_engine.ClickRef(_app, refs.Single(c => c.TestId == "status").Ref), Is.EqualTo(new ActionResult(Route.Pointer, Effect.Unverified)),
+            "no semantic route: the pointer");
+        Assert.That(_engine.ClickRef(_app, refs.Single(c => c.TestId == "save").Ref, ClickVia.Pointer).Route, Is.EqualTo(Route.Pointer));
+        Assert.That(_status.Name, Is.EqualTo("Ready"), "via pointer never takes the semantic route");
+        Assert.That(pointer.Clicks, Has.Count.EqualTo(3));
+    }
+
+    [Test]
+    public void A_ref_click_waits_for_its_element_to_be_enabled()
+    {
+        var refs = _engine.Snapshot(_app).Tree.Children[0].Children;
+        var publish = refs.Single(c => c.TestId == "publish").Ref;
+        var t0 = _clock.Now;
+        _platform.BeforeRead = now => _publish.Enabled = now - t0 >= TimeSpan.FromMilliseconds(300);
+        Assert.That(_engine.ClickRef(_app, publish).Route, Is.EqualTo(Route.Invoke));
+        Assert.That(_clock.Sleeps, Is.GreaterThan(0));
+    }
+
     [Test]
     public void A_target_without_visible_bounds_is_refused_not_guessed()
     {

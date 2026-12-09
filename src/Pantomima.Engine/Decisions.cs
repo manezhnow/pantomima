@@ -112,6 +112,17 @@ public static class Decisions
     public static (int X, int Y)? ClickPoint(Bounds? bounds) =>
         bounds is { IsEmpty: false } b ? ((int)Math.Floor(b.X + b.W / 2), (int)Math.Floor(b.Y + b.H / 2)) : null;
 
+    /// Whether a delivered route whose proof did not hold may be repeated by a pointer click (rule
+    /// 14, "success without effect"): only a route a second try cannot overdo. Select is idempotent;
+    /// Expand carries the state it wants in its proof, and the repeat runs only while that state is
+    /// still not there. Invoke and Toggle are not idempotent (a late effect plus the repeat would act
+    /// twice), and a click cannot type a value.
+    public static bool RepeatsByPointer(Delivered delivered)
+    {
+        ArgumentNullException.ThrowIfNull(delivered);
+        return delivered.Proofs.Count > 0 && delivered.Route is Route.Select or Route.Expand;
+    }
+
     // --- virtualizing containers (IItemLookup) ---------------------------------------------------
 
     /// An item lookup needs something an item is found by: its name or testId.

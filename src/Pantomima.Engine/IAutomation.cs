@@ -25,8 +25,9 @@ public interface IAutomation
 
     ExpectResult Expect(string appId, Selector selector, Condition condition, string? expected, int? timeoutMs);
 
-    /// Click the element behind a ref of the app's latest snapshot (MCP).
-    ActionResult ClickRef(string appId, string reference);
+    /// Click the element behind a ref of the app's latest snapshot (MCP): the same path as
+    /// <see cref="Click"/>, the pointer fallback and repeat included.
+    ActionResult ClickRef(string appId, string reference, ClickVia via = ClickVia.Auto);
 
     /// Fill the element behind a ref of the app's latest snapshot (MCP).
     ActionResult FillRef(string appId, string reference, string value);
