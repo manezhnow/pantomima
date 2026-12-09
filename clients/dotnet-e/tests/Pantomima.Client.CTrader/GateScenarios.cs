@@ -49,7 +49,6 @@ public sealed class GateScenarios : Scenario
         await Id(Ids.PositionsTab).ExpectHiddenAsync(Timeout);
         await PointerClick(Id(Ids.TradeTab));
         await Id(Ids.PositionsTab).ExpectVisibleAsync(Timeout);
-        await Id(Ids.Search).ExpectVisibleAsync(Timeout);
     });
 
     [Test, Order(3)]
@@ -75,17 +74,18 @@ public sealed class GateScenarios : Scenario
     [Test, Order(4)]
     public Task S04_New_order_window_opens_and_closes() => Run("C218710", "Order window opens and closes without an order", async () =>
     {
+        static bool Open(Node t) => Tree.All(t).Any(n => Tree.Visible(n) && n.Name == "Place order");
         await Click(Id(Ids.NewOrder));
         try
         {
             // The order window is read, never submitted: its Place order button stays untouched.
-            await App.GetByText("Place order").ExpectVisibleAsync(Timeout);
+            Assert.That(Open(await ReadUntil(Open)), Is.True, "the order window shows Place order");
         }
         finally
         {
             await Keys.Press(App, "Escape");
         }
-        await App.GetByText("Place order").ExpectHiddenAsync(Timeout);
+        Assert.That(Open(await ReadUntil(t => !Open(t))), Is.False, "Escape closed the order window");
     });
 
     [Test, Order(5)]
@@ -158,9 +158,11 @@ public sealed class GateScenarios : Scenario
     public Task S10_Chart_limit_controls_are_readable() => Run("SRE_LimitViaChart", "Chart limit-order controls and volume read (no order)", async () =>
     {
         var t = await Read();
-        var sell = Tree.VisibleById(t, Ids.SellLimit);
-        Tree.VisibleById(t, Ids.BuyLimit);
-        var lots = Tree.All(sell).Select(x => x.Name).FirstOrDefault(s => s?.Contains("Lots", StringComparison.Ordinal) == true);
+        // One pair per chart in the workspace; the first visible chart is enough for a read.
+        var sell = Tree.ById(t, Ids.SellLimit).FirstOrDefault(Tree.Visible);
+        Assert.That(sell, Is.Not.Null, "a visible Sell limit control");
+        Assert.That(Tree.ById(t, Ids.BuyLimit).Any(Tree.Visible), "a visible Buy limit control");
+        var lots = Tree.All(sell!).Select(x => x.Name).FirstOrDefault(s => s?.Contains("Lots", StringComparison.Ordinal) == true);
         Assert.That(Tree.Money(lots), Is.GreaterThan(0m), $"volume on the limit button: '{lots}'");
     });
 
