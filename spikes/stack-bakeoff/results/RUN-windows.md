@@ -10,7 +10,7 @@ Raw files: `windows-real/` and `ctrader-windows-<stack>-<n>.json`.
 .NET SDK 10.0.301 was already installed. Installed for this run (Roman asked for local builds):
 Visual Studio Build Tools 2022 17.14 (C++ workload, Windows SDK 10.0.26100) through winget, and rustup into
 the user profile with the MSVC host, rustc 1.100.1 (PATH not changed). A CI-built R binary
-(`prebuilt/win-x64`, run 48269021825) was used for one conformance run and a partial bench before the local
+(GitHub Actions run 48269021825; the binary is not kept in the repository) was used for one conformance run and a partial bench before the local
 build existed; those files are in `windows-real/partial-prebuilt-r/` and are not part of the results.
 
 ## Build (times in `windows-real/build-times.jsonl`)

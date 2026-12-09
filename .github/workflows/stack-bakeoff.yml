@@ -1,10 +1,8 @@
 name: Stack bake-off
 
 # Runs spikes/stack-bakeoff on real Windows and macOS runners: both stacks, same fixture, alternating.
+# The bake-off is finished (ADR 0006), so it runs only on demand.
 on:
-  push:
-    branches: ["claude/**"]
-    paths: ["spikes/stack-bakeoff/**", ".github/workflows/stack-bakeoff.yml"]
   workflow_dispatch:
 
 permissions:

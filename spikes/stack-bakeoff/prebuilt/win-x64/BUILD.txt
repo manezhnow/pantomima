@@ -1,3 +1,0 @@
-built by GitHub Actions run 48269021825 from 691e0fc133cf19859cdfcf32e741f8e55770ca47
-rustc 1.100.1 (20ddd0171 2026-11-25)
-f946fac20169e66c19a69198c02ab96d2d001d042d7bf8666a495ddeeb5d16fa *spikes/stack-bakeoff/prebuilt/win-x64/pantomima-spike.exe
