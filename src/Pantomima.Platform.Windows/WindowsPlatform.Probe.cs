@@ -26,10 +26,11 @@ public sealed partial class WindowsPlatform
                 if (selection is null) return Observed.None;
                 _nameProbe ??= Probe(Ids.Name);
                 var names = new List<string>();
-                var length = selection.GetLength();
+                var length = Uia.Local("GetLength", selection.GetLength);
                 for (var i = 0; i < length; i++)
                 {
-                    var item = selection.GetElement(i);
+                    var index = i;
+                    var item = Uia.Local("GetElement", () => selection.GetElement(index));
                     var cached = Uia.Call("BuildUpdatedCache", () => item.BuildUpdatedCache(_nameProbe));
                     names.Add(CachedRef<string>(cached, Ids.Name) ?? "");
                 }

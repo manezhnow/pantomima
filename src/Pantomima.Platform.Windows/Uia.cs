@@ -70,6 +70,15 @@ internal static class Uia
     public static T Call<T>(string what, Func<T> f)
     {
         Interlocked.Increment(ref _calls);
+        return Local(what, f);
+    }
+
+    /// A UIA call that stays in this process (building a cache request or a condition, reading what a
+    /// read already cached): not counted as a round trip, but its failures become port failures just
+    /// the same. Every call on a UIA COM interface goes through Call or Local, or sits in a method
+    /// marked <see cref="HandlesComFailuresAttribute"/> (ArchTests, rule 4).
+    public static T Local<T>(string what, Func<T> f)
+    {
         try
         {
             return f();
@@ -102,6 +111,15 @@ internal static class Uia
         f();
         return 0;
     });
+
+    public static void Local(string what, Action f) => Local(what, () =>
+    {
+        f();
+        return 0;
+    });
+
+    /// A COM failure (an HRESULT), whatever .NET exception type source-generated COM gave it.
+    public static bool IsComFailure(Exception e) => e is COMException || (e is not PlatformException && e.HResult < 0);
 
     private static PlatformException Busy(string what, Exception e) =>
         new(PlatformFailure.Busy, $"{what}: UI Automation timed out; the app's UI thread did not answer in time", null, e);
@@ -137,4 +155,12 @@ internal sealed class WindowNodeId(int pid, nint handle) : NodeId
     public nint Handle { get; } = handle;
 
     public override string Describe() => $"window 0x{Handle:x}@{Pid}";
+}
+
+/// The method calls UIA COM interfaces directly and handles every COM failure itself (it catches
+/// <see cref="Exception"/> filtered by <see cref="Uia.IsComFailure"/>). ArchTests check the handler.
+[AttributeUsage(AttributeTargets.Method | AttributeTargets.Constructor)]
+internal sealed class HandlesComFailuresAttribute(string why) : Attribute
+{
+    public string Why { get; } = why;
 }
