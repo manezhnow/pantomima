@@ -32,7 +32,28 @@ public sealed partial class WindowsPlatform
                 return new Hit(depth == 0 ? HitKind.Target : HitKind.Inside);
             e = Uia.Call("GetParentElement", () => _rawWalker.GetParentElement(at));
         }
+        // UIA's hit test inside one WPF window is not where the click lands: ElementFromPoint can
+        // answer a sibling, a template part or a hidden copy (fact win.uia.raw-view-only-content). A
+        // cover that takes the click is another top-level window (fact win.window.transparent-overlay),
+        // so the window under the point decides.
+        if (InTopWindowAt(t.Element, x, y)) return new Hit(HitKind.Inside);
         return new Hit(HitKind.Other, $"{Describe(hit)} in {TopWindowAt(x, y)}");
+    }
+
+    /// Whether the target is inside the top-level window that Win32 says is under the point.
+    private bool InTopWindowAt(IUIAutomationElement target, int x, int y)
+    {
+        var root = User32.GetAncestor(User32.WindowFromPoint(new User32.POINT { X = x, Y = y }), User32.GA_ROOT);
+        if (root == IntPtr.Zero) return false;
+        var window = Uia.Call("ElementFromHandle", () => _uia.ElementFromHandle(root));
+        var e = target;
+        for (var depth = 0; e is not null && depth < MaxHitDepth; depth++)
+        {
+            var at = e;
+            if (Uia.Call("CompareElements", () => _uia.CompareElements(at, window)) != 0) return true;
+            e = Uia.Call("GetParentElement", () => _rawWalker!.GetParentElement(at));
+        }
+        return false;
     }
 
     /// The top-level window under the point, by title, class and pid: which window covers the target.

@@ -112,6 +112,17 @@ public static class Decisions
     public static (int X, int Y)? ClickPoint(Bounds? bounds) =>
         bounds is { IsEmpty: false } b ? ((int)Math.Floor(b.X + b.W / 2), (int)Math.Floor(b.Y + b.H / 2)) : null;
 
+    /// Whether a delivered route whose proof did not hold may be repeated by a pointer click (rule
+    /// 14, "success without effect"): only a route a second try cannot overdo. Select is idempotent;
+    /// Expand carries the state it wants in its proof, and the repeat runs only while that state is
+    /// still not there. Invoke and Toggle are not idempotent (a late effect plus the repeat would act
+    /// twice), and a click cannot type a value.
+    public static bool RepeatsByPointer(Delivered delivered)
+    {
+        ArgumentNullException.ThrowIfNull(delivered);
+        return delivered.Proofs.Count > 0 && delivered.Route is Route.Select or Route.Expand;
+    }
+
     // --- virtualizing containers (IItemLookup) ---------------------------------------------------
 
     /// An item lookup needs something an item is found by: its name or testId.
@@ -183,8 +194,8 @@ public static class Decisions
     public static ReadField ExpectNeeds(Selector selector, Condition condition) => condition switch
     {
         Condition.Visible or Condition.Hidden => Needs(selector) | ReadField.Offscreen | ReadField.Name | ReadField.TestId,
-        Condition.Enabled => Needs(selector) | ReadField.Enabled | ReadField.Name | ReadField.TestId,
-        Condition.Text => Needs(selector) | ReadField.Name | ReadField.Value | ReadField.TestId,
+        Condition.Enabled => Needs(selector) | ReadField.Enabled | ReadField.Offscreen | ReadField.Name | ReadField.TestId,
+        Condition.Text => Needs(selector) | ReadField.Name | ReadField.Value | ReadField.Offscreen | ReadField.TestId,
         _ => Needs(selector),
     };
 
@@ -193,9 +204,21 @@ public static class Decisions
 
     public static bool IsOnScreen(RawNode n) => !(n.Offscreen ?? false);
 
-    public static ActionDecision DecideAction(IReadOnlyList<RawNode> matches)
+    /// The matches that strictness and actions look at. Several matches: only those on screen. WPF
+    /// apps keep hidden copies of other tabs and charts next to the visible element, offscreen with
+    /// empty bounds (fact win.uia.raw-view-only-content); a user sees one element, so the selector
+    /// means that one. One match stays as it is, on screen or not (an item to realize, a wait).
+    public static IReadOnlyList<RawNode> Visible(IReadOnlyList<RawNode> matches)
     {
         ArgumentNullException.ThrowIfNull(matches);
+        return matches.Count > 1 ? matches.Where(IsOnScreen).ToList() : matches;
+    }
+
+    public static ActionDecision DecideAction(IReadOnlyList<RawNode> all)
+    {
+        ArgumentNullException.ThrowIfNull(all);
+        var matches = Visible(all);
+        if (matches.Count == 0 && all.Count > 1) return new ActionDecision.Wait(Observe(all, $"{all.Count} matches, none on screen"));
         if (matches.Count > 1) return new ActionDecision.Strict(Candidates(matches));
         if (matches.Count == 0) return new ActionDecision.Wait(Observe(matches, "no element matches the selector"));
         var only = matches[0];
@@ -220,7 +243,10 @@ public static class Decisions
                     : new ExpectDecision.Wait(Observe(matches, $"count is {matches.Count}, expected {want}"));
         }
 
-        // visible, enabled, text: about the single match.
+        // visible, enabled, text: about the single match, on screen when there are several.
+        var all = matches;
+        matches = Visible(all);
+        if (matches.Count == 0 && all.Count > 1) return new ExpectDecision.Wait(Observe(all, $"{all.Count} matches, none on screen"));
         if (matches.Count > 1) return new ExpectDecision.Strict(Candidates(matches));
         if (matches.Count == 0) return new ExpectDecision.Wait(Observe(matches, "no element matches the selector"));
         var n = matches[0];

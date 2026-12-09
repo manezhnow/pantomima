@@ -356,6 +356,28 @@ public abstract class PlatformContract
         Assert.That(r.GetProperty("effect").GetString(), Is.EqualTo("unverified"), "a pointer click has no proof");
     }
 
+    /// Rule 14, success without effect (fact win.uia.invoke-silent-noop): the item's Select answers
+    /// yes and selects nothing. `auto` repeats the idempotent route by the pointer and proves it by
+    /// the same proof; `semantic` never clicks and says the effect is unverified.
+    [Test]
+    public void A_select_without_effect_is_repeated_by_the_pointer_and_proven()
+    {
+        var app = Launch("effects");
+        var semantic = _s.Call("locator.click", $$$"""{"appId":"{{{app}}}","selector":{"testId":"pick-alpha"},"via":"semantic","timeoutMs":5000}""");
+        Assert.That(semantic.GetProperty("route").GetString(), Is.EqualTo("select"));
+        Assert.That(semantic.GetProperty("effect").GetString(), Is.EqualTo("unverified"), "the route said yes and nothing changed");
+        _s.Call("locator.expect", $$$"""{"appId":"{{{app}}}","selector":{"testId":"status"},"condition":"text","expected":"Ready","timeoutMs":1000}""");
+        var auto = _s.Call("locator.click", $$$"""{"appId":"{{{app}}}","selector":{"testId":"pick-beta"},"timeoutMs":5000}""");
+        if (!HasPointer)
+        {
+            Assert.That((auto.GetProperty("route").GetString(), auto.GetProperty("effect").GetString()), Is.EqualTo(("select", "unverified")));
+            return;
+        }
+        Assert.That(auto.GetProperty("route").GetString(), Is.EqualTo("pointer"));
+        Assert.That(auto.GetProperty("effect").GetString(), Is.EqualTo("confirmed"), "the select proof holds after the click");
+        _s.Call("locator.expect", $$$"""{"appId":"{{{app}}}","selector":{"testId":"status"},"condition":"text","expected":"Picked: Beta","timeoutMs":3000}""");
+    }
+
     /// The click is real input: the app's own input log sees the press and the release.
     [Test]
     public void Pointer_click_reaches_the_app_as_mouse_input()

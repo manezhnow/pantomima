@@ -16,6 +16,7 @@ namespace Pantomima.Platform.Windows.Contract;
 [Fact("win.window.transparent-overlay")]
 [Fact("win.input.dpi")]
 [Fact("win.uia.timeouts")]
+[Fact("win.uia.invoke-silent-noop")]
 public sealed class WindowsContractTests : PlatformContract
 {
     private string _scene = "";
