@@ -12,6 +12,9 @@ namespace Pantomima.Platform.Windows.Contract;
 [Fact("win.input.semantic-no-cursor")]
 [Fact("win.uia.titlebar-chrome")]
 [Fact("win.wpf.slider-parts")]
+[Fact("win.wpf.virtualized-rows")]
+[Fact("win.window.transparent-overlay")]
+[Fact("win.input.dpi")]
 public sealed class WindowsContractTests : PlatformContract
 {
     private string _scene = "";
@@ -22,8 +25,8 @@ public sealed class WindowsContractTests : PlatformContract
         return new ProcessSession(E2E.Driver);
     }
 
-    protected override string LaunchSceneParams =>
-        $$"""{"path":{{JsonSerializer.Serialize(_scene)}},"args":["--screen","form"]}""";
+    protected override string LaunchParams(string screen) =>
+        $$"""{"path":{{JsonSerializer.Serialize(_scene)}},"args":["--screen",{{JsonSerializer.Serialize(screen)}}]}""";
 
     protected override string ExpectedPlatform => "windows";
 }

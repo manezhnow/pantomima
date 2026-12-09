@@ -78,6 +78,82 @@ public static class Decisions
         return f;
     }
 
+    /// The part of a selector the OS can filter on in the app's process (role, name, testId), or null
+    /// when nothing is left. `text` stays with the engine: no OS filters substrings.
+    public static Selector? FilterOf(Selector selector)
+    {
+        ArgumentNullException.ThrowIfNull(selector);
+        var f = selector with { Text = null };
+        return f.IsEmpty ? null : f;
+    }
+
+    /// The read of a locator (count, click, fill, expect): the fields it needs, filtered in the app's
+    /// process, with off-screen rows left unread.
+    public static ReadSpec LocatorSpec(Selector selector, ReadField fields) =>
+        new(fields) { Filter = FilterOf(selector), ContentUnread = true };
+
+    // --- the pointer -----------------------------------------------------------------------------
+
+    /// Where a pointer click goes: the centre of the element's bounds, or null when it has no visible
+    /// bounds (not read, or empty: a hidden copy). Never a guess (rule 16).
+    public static (int X, int Y)? ClickPoint(Bounds? bounds) =>
+        bounds is { IsEmpty: false } b ? ((int)Math.Floor(b.X + b.W / 2), (int)Math.Floor(b.Y + b.H / 2)) : null;
+
+    // --- virtualizing containers (IItemLookup) ---------------------------------------------------
+
+    /// An item lookup needs something an item is found by: its name or testId.
+    public static bool CanLookUp(Selector selector)
+    {
+        ArgumentNullException.ThrowIfNull(selector);
+        return selector.Name is not null || selector.TestId is not null;
+    }
+
+    /// `{role: row}` or `{role: listitem}` and nothing else: what a container's item count answers.
+    public static bool CountsItems(Selector selector)
+    {
+        ArgumentNullException.ThrowIfNull(selector);
+        return selector.Role is { } r && ReadSpec.IsRow(r) && selector.Name is null && selector.TestId is null && selector.Text is null;
+    }
+
+    /// The virtualizing containers of a read, in document order.
+    public static List<RawNode> Containers(RawTree tree)
+    {
+        ArgumentNullException.ThrowIfNull(tree);
+        var found = new List<RawNode>();
+        var stack = new Stack<RawNode>();
+        for (var i = tree.Windows.Count - 1; i >= 0; i--) stack.Push(tree.Windows[i]);
+        while (stack.Count > 0)
+        {
+            var n = stack.Pop();
+            if (n.ItemContainer == true) found.Add(n);
+            for (var i = n.Children.Count - 1; i >= 0; i--) stack.Push(n.Children[i]);
+        }
+        return found;
+    }
+
+    /// Whether an action should look in the containers: nothing matches yet, or the one match is off
+    /// screen (realized but scrolled away).
+    public static bool ShouldLookUp(IReadOnlyList<RawNode> matches)
+    {
+        ArgumentNullException.ThrowIfNull(matches);
+        return matches.Count == 0 || (matches.Count == 1 && !IsOnScreen(matches[0]));
+    }
+
+    /// `count` over a read with virtualizing containers: the realized matches inside a container whose
+    /// items match (they are of the selector's role) are replaced by the container's item count.
+    public static int CountWithItems(Selector selector, RawTree tree, IReadOnlyDictionary<RawNode, int> itemCounts)
+    {
+        ArgumentNullException.ThrowIfNull(tree);
+        ArgumentNullException.ThrowIfNull(itemCounts);
+        var total = FindAll(selector, tree).Count;
+        foreach (var (container, count) in itemCounts)
+        {
+            var inside = FindAll(selector, new RawTree("", container.Children)).Count;
+            if (inside > 0) total += count - inside;
+        }
+        return total;
+    }
+
     /// What an action reads: the selector's needs, actionability, and name/testId for candidates.
     public static ReadField ActionNeeds(Selector selector) =>
         Needs(selector) | ReadField.Enabled | ReadField.Offscreen | ReadField.Name | ReadField.TestId;

@@ -65,6 +65,49 @@ internal static unsafe partial class User32
     [LibraryImport(Lib)]
     [return: MarshalAs(UnmanagedType.Bool)]
     internal static partial bool SetProcessDpiAwarenessContext(IntPtr value);
+
+    internal const uint GA_ROOT = 2;
+
+    [LibraryImport(Lib)] internal static partial IntPtr WindowFromPoint(POINT point);
+    [LibraryImport(Lib)] internal static partial IntPtr GetAncestor(IntPtr hwnd, uint flags);
+    [LibraryImport(Lib)] internal static partial int GetClassNameW(IntPtr hwnd, char* name, int max);
+
+    internal const uint SWP_NOSIZE = 0x0001;
+    internal const uint SWP_NOMOVE = 0x0002;
+    internal const uint SWP_NOACTIVATE = 0x0010;
+    internal static readonly IntPtr HWND_TOPMOST = -1;
+    internal static readonly IntPtr HWND_NOTOPMOST = -2;
+
+    [LibraryImport(Lib, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool SetWindowPos(IntPtr hwnd, IntPtr insertAfter, int x, int y, int cx, int cy, uint flags);
+
+    [LibraryImport(Lib, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool SetCursorPos(int x, int y);
+
+    internal const uint INPUT_MOUSE = 0;
+    internal const uint MOUSEEVENTF_LEFTDOWN = 0x0002;
+    internal const uint MOUSEEVENTF_LEFTUP = 0x0004;
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct MOUSEINPUT
+    {
+        public int Dx, Dy;
+        public uint MouseData, Flags, Time;
+        public nuint ExtraInfo;
+    }
+
+    /// INPUT with the mouse member of its union; the union's largest member, so the size is right.
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct MOUSE_INPUT
+    {
+        public uint Type;
+        public MOUSEINPUT Mi;
+    }
+
+    [LibraryImport(Lib, SetLastError = true)]
+    internal static partial uint SendInput(uint count, MOUSE_INPUT* inputs, int size);
 }
 
 internal static unsafe partial class Gdi32

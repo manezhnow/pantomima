@@ -43,20 +43,20 @@
 ### win.uia.cache-request
 - **Факт:** одно чтение поддерева окна через `CacheRequest` (TreeScope Subtree, control view, только нужные свойства) в десятки раз дешевле поэлементного чтения: на WPF-фикстуре полный снимок около 26 мс (N и R), на 7-Zip System32 2,6 с на runner после перехода с 2–4 чтений на одно.
 - **Источник:** D `uia.rs` (`read_subtree`), PR #8 и #60; perf-заметка 3 декабря (`perf/windows-2026-12-03.md`); бейк-офф `RUN-windows.md` (snapshot_full p50 26 мс).
-- **Проверка:** бюджет правила 11 на сцене со списком 10 000 строк и счётчик межпроцессных вызовов на чтение в тесте адаптера.
+- **Проверка:** бюджет правила 11 на сцене со списком 10 000 строк и счётчик межпроцессных вызовов на чтение в тесте адаптера. **Тест:** `AdapterFactTests.A_read_of_a_whole_window_is_one_uia_call` (окно rows целиком и поддерево элемента — по одному вызову UIA) и бюджеты `WindowsBudgetTests`.
 - **Статус:** подтверждён 3 и 9 декабря.
 
 ### win.uia.property-cost
 - **Факт:** у MSAA-прокси SysListView32 каждое свойство стоит отдельного межпроцессного сообщения на строку: 2 свойства на 4669 строк 732 мс, все 23 — 2092 мс. Дороже всех `LocalizedControlType` (+260 мс) и `HasKeyboardFocus` (+172 мс). Фокус дешевле читать одним `GetFocusedElement`.
 - **Источник:** perf-заметка 3 декабря, раздел «Почему большой Win32-список читается долго»; D `uia.rs:84` (`PROPERTIES`).
-- **Проверка:** тест адаптера: `ReadSpec` без `LocalizedControlType` и `HasKeyboardFocus`; на сцене со списком время чтения с полным и узким набором свойств различается, порог из бюджета.
+- **Проверка:** тест адаптера: `ReadSpec` без `LocalizedControlType` и `HasKeyboardFocus`; на сцене со списком время чтения с полным и узким набором свойств различается, порог из бюджета. **Тест:** `AdapterFactTests.Reads_cache_only_the_properties_the_spec_asks_for`: набор свойств CacheRequest по `ReadSpec`, без `LocalizedControlType`, `HasKeyboardFocus` только для Focused. Сравнение времени на SysListView32 остаётся за dogfood: в WPF-сцене Win32-списка нет.
 - **Статус:** подтверждён 3 декабря (windows-latest).
 
 ### win.uia.tree-filter
 - **Факт:** условие `CacheRequest.TreeFilter` (например `IsControlElement AND (условие селектора OR NativeWindowHandle != 0)`) у WPF и UWP исполняется в процессе приложения, и через границу процессов идут только совпадения. У Win32-прокси выигрыш небольшой: на 7-Zip `FindFirst` с фильтром 3,1 с против 2,2 с у полного чтения.
 - **Источник:** A `FlaUiDriver.cs:872-889`, B `WindowsDriver.cs:933-946`; эксперимент E5 (`experiments/results/README.md`).
 - **Проверка:** тест на WPF-сцене со списком 10 000 строк: `ReadSpec` с условием возвращает только совпадения, время в бюджете `findByName`.
-- **Статус:** из истории (A, B), частично подтверждён E5.
+- **Статус:** из истории (A, B), частично подтверждён E5. В E: `ReadSpec.Filter` → `TreeFilter` в адаптере, тест `AdapterTests.A_filtered_read_returns_the_matches_and_not_the_rest`.
 
 ### win.uia.subtree-e-fail
 - **Факт:** некоторые окна отвечают E_FAIL на запрос поддерева с `CacheRequest`; для них нужен запасной путь (`FindAll` с областью Element) и отрицательный кэш, чтобы не повторять неудачный запрос.
@@ -68,6 +68,7 @@
 - **Факт:** ячейки строки Win32-списка (SysListView32) прокси строит по сообщению на свойство; чтение ячеек всех строк папки 7-Zip на 4665 файлов стоило около 80 с на запрос. Строка вне экрана (`IsOffscreen`) читается без детей, сама строка с именем доступна селекторам.
 - **Источник:** D `uia.rs:376-384` (`is_offscreen_win32_row`); dogfood 3 декабря, блокер 2 (`count()` 75–84 с).
 - **Проверка:** e2e на 7-Zip в dogfood и тест `contentUnread` на сцене (Win32-список в WPF-сцене не воспроизводится, поэтому факт проверяет dogfood).
+- **В E:** `ReadSpec.ContentUnread`; адаптер не спускается в строку вне экрана (видимость по границам). Тесты: `AdapterTests.A_content_unread_read_leaves_the_cells_of_off_screen_rows_out` и контракт `Snapshot_leaves_the_cells_of_off_screen_rows_unread`. Экономия на Win32-списке (чтение ячеек всё ещё идёт в одном CacheRequest) не замерена.
 - **Статус:** подтверждён 3 декабря.
 
 ### win.wpf.virtualized-rows
@@ -75,17 +76,18 @@
 - **Источник:** эксперименты E5 и E6, PR #69 (поиск строки 4000 за 156 мс холодным, выбор 180 мс); A `docs/mvp-windows-run.md:490` (763 мс на 10 000 строк); B `WindowsDriver.cs:405-525`.
 - **Проверка:** e2e на WPF-сцене со списком 10 000 строк: `getByRole('row', {name})` для строки вне экрана находится и выбирается в бюджете; `count` строк возвращает 10 000, а не число реализованных.
 - **Статус:** подтверждён 3 декабря (E5, E6).
+- **В E:** `IItemLookup` (`Find` = FindItemByProperty, `Realize` = Realize + ScrollIntoView, `Count` = Grid.RowCount). Контракт-тесты `Count_of_rows_is_every_row_of_the_virtualized_table` и `Click_on_a_row_far_below_brings_it_into_view_and_selects_it`. У строки DataGrid только для чтения Invoke (начать правку) падает, поэтому активация строки идёт через SelectionItem.
 
 ### win.wpf.isoffscreen
-- **Факт:** у WPF `IsOffscreen` по умолчанию равен `!IsVisible`, поэтому реализованный элемент списка, прокрученный из видимой области, не считается offscreen.
-- **Источник:** спайк N, NOTES «How I read the spec», п. 5; бенч бейк-оффа требует `ToBeVisible("Part 1500")`.
-- **Проверка:** e2e на WPF-сцене: прокрутить список, проверить `IsOffscreen` элемента вне видимой области и то, как его видит `expect.visible`.
-- **Статус:** подтверждён 9 декабря (бенч бейк-оффа проходит на обоих стеках).
+- **Факт:** у `DataGrid` WPF (.NET 10) реализованная строка за нижним краем видимой области сообщает `IsOffscreen = true`, строки внутри неё — `false`. Виртуализация реализует только видимые строки и одну частично видимую (20 строк на гриде высотой 385 px), запаса строк вне экрана нет. Прежняя формулировка из спайка N («`IsOffscreen` равен `!IsVisible`, прокрученная строка не offscreen») для `DataGrid` не подтвердилась; для других списков WPF не проверялась.
+- **Источник:** спайк N, NOTES «How I read the spec», п. 5 (прежняя формулировка); прогон CI PR 93 9 декабря (`E windows e2e`, job 148496303498): строки 1–19 `offscreen=False`, строка 20 с границами (377,552)–(630,571) при нижнем крае грида 552 — `offscreen=True`.
+- **Проверка:** e2e на экране rows. **Тест:** `AdapterFactTests.Wpf_datagrid_rows_below_the_viewport_are_offscreen`: читает `IsOffscreen` и границы всех реализованных строк; строки в видимой области не offscreen, строки целиком под ней — offscreen.
+- **Статус:** подтверждён в новой формулировке 9 декабря (CI windows-latest); прежняя формулировка опровергнута для `DataGrid`.
 
 ### win.uia.document-role
 - **Факт:** текстовая область Блокнота Windows 11 — UIA `Document` (в D роль `pane`), поэтому `getByRole('textbox')` её не находит без сопоставления Document с textbox.
 - **Источник:** dogfood 3 декабря, проблема 7; ADR 0008 (один словарь ролей).
-- **Проверка:** таблица ролей адаптера: юнит-тест `Document → textbox` и e2e на Блокноте в dogfood.
+- **Проверка:** таблица ролей адаптера: юнит-тест `Document → textbox` и e2e на Блокноте в dogfood. **Тест:** `AdapterFactTests.Document_reads_as_a_textbox`.
 - **Статус:** подтверждён 3 декабря.
 
 ### win.uia.raw-view-only-content
@@ -101,9 +103,9 @@
 - **Статус:** подтверждён 9 декабря.
 
 ### win.wpf.borderless-window-name
-- **Факт:** WPF называет окно без рамки (`WindowStyle=None`) по содержимому, а не по `Title`, поэтому `window=<заголовок>` такое окно не находит.
-- **Источник:** сцена фикстур E, PR 75 (`fixtures/scene/`).
-- **Проверка:** WPF-сцена с окном без рамки: имя UIA окна сравнивается со спекой сцены; адаптер ищет окно и по заголовку HWND (`GetWindowText`).
+- **Факт:** WPF называет окно в UIA по его содержимому, если у содержимого есть имя (например, кнопка с текстом), и по `Title`, только если у содержимого имени нет. Рамка на это не влияет: окно с `WindowStyle=None` и окно с рамкой с кнопкой «Close overlay» внутри оба называются «Close overlay». Поэтому `window=<заголовок>` такое окно не находит.
+- **Источник:** сцена фикстур E, PR 75 (`fixtures/scene/`, оверлей без рамки); прогон CI PR 93 9 декабря: окно с рамкой и кнопкой тоже назвалось «Close overlay», а не заголовком (первая формулировка связывала это с отсутствием рамки).
+- **Проверка:** окно WPF в процессе теста. **Тест:** `AdapterFactTests.A_wpf_window_is_named_after_its_content`: без рамки и с рамкой с кнопкой — имя кнопки, с рамкой и безымянной панелью — `Title`. Поиск окна по заголовку HWND (`GetWindowText`) — отдельная работа адаптера.
 - **Статус:** подтверждён 9 декабря (CI windows-latest).
 
 ### win.uia.titlebar-chrome
@@ -135,7 +137,7 @@
 ### win.uia.error-codes
 - **Факт:** элемент пропал: `UIA_E_ELEMENTNOTAVAILABLE` 0x80040201, `ERROR_INVALID_WINDOW_HANDLE` 0x80070578, `RPC_E_DISCONNECTED` 0x80010108, `RPC_S_SERVER_UNAVAILABLE` 0x800706BA и `E_UNEXPECTED` 0x8000FFFF после выхода процесса (Store-Блокнот). `UIA_E_ELEMENTNOTENABLED` 0x80040200 значит «элемент недоступен», а не пропал. Двусмысленный код при `IsWindow(root) == false` — тоже пропал.
 - **Источник:** D `uia.rs:160-163`; B `UiaCallFailures.cs:11, 25-40`; dogfood 3 декабря (сырая ошибка 0x80040200).
-- **Проверка:** юнит-тест классификатора ошибок адаптера по таблице кодов и e2e: действие на закрытом окне сцены даёт `Gone`, на отключённой кнопке — `NotActionable`.
+- **Проверка:** юнит-тест классификатора ошибок адаптера по таблице кодов и e2e: действие на закрытом окне сцены даёт `Gone`, на отключённой кнопке — `NotActionable`. **Тест:** `AdapterFactTests.Uia_error_codes_map_to_port_failures` (таблица кодов); e2e на закрытом окне — вместе с правилом 21.
 - **Статус:** из истории (B, D), 0x80040200 и E_UNEXPECTED подтверждены 3 декабря.
 
 ## Ввод
@@ -169,18 +171,21 @@
 - **Источник:** D `uia.rs:394-397`; A проверял 100/125/150% (`docs/mvp-windows-run.md:133-176`).
 - **Проверка:** e2e на сцене при масштабе 150%: клик указателем по центру кнопки попадает в неё.
 - **Статус:** из истории (A, D); в D нет теста на нескольких DPI.
+- **В E:** клик указателем: SetCursorPos + SendInput в физических пикселях, как границы UIA. Контракт-тест `Pointer_click_reaches_the_app_as_mouse_input` (лог ввода сцены видит mouse-down и mouse-up); при 100 % на windows-latest, 150 % не проверены.
 
 ### win.uia.invoke-silent-noop
 - **Факт:** `Invoke` и `LegacyIAccessible.DoDefaultAction` могут вернуть успех и ничего не сделать (пункт Algo в боковом меню cTrader), `SelectionItem.Select` — тоже (строки экземпляров). Такие элементы достижимы только кликом указателем по центру видимых границ.
 - **Источник:** проба Algo 9 декабря, условия 1 и 3.
 - **Проверка:** WPF-сцена с кнопкой, у которой Invoke — no-op, а клик работает (инъекция сбоя): движок видит отсутствие эффекта, возвращает `SuspectedNoop` и, если указатель разрешён, кликает и подтверждает эффект.
 - **Статус:** подтверждён 9 декабря (cTrader).
+- **В E:** `locator.click` с `via: "pointer"` (в клиенте `ClickAsync(ClickVia.Pointer)`) кликает указателем в центр видимых границ; `via: "auto"` переходит на указатель только при `NoSemanticRoute`. Распознавание «успех без эффекта» без proof ещё не сделано: для Invoke движку нечего перечитать.
 
 ### win.window.transparent-overlay
 - **Факт:** прозрачное окно уведомлений поверх приложения (`PopupNotificationWindow` в cTrader) перехватывает клик указателем по цели под ним, хотя визуально цель свободна.
 - **Источник:** проба Algo 9 декабря, «Находки».
 - **Проверка:** сцена «окно поверх цели» с прозрачным окном: hit-test перед кликом находит чужое окно, действие возвращает `NotActionable` с подсказкой, а не клик в перекрытие.
 - **Статус:** подтверждён 9 декабря (cTrader).
+- **В E:** перед кликом указателем движок спрашивает `IPointerInput.HitTest` (ElementFromPoint и подъём по raw view до цели); если сверху другое, поднимает окна приложения без активации и проверяет снова, а потом ждёт до дедлайна и отказывает `not_actionable` с описанием того, что сверху (правило 16). Контракт-тест `Pointer_click_on_a_covered_target_is_refused_with_what_covers_it` на экране faults.
 
 ## Окна и процессы
 
@@ -225,17 +230,17 @@
 ### win.capture.printwindow
 - **Факт:** `PrintWindow(PW_RENDERFULLCONTENT)` снимает окно даже за другими окнами, включая содержимое DirectComposition; если не сработал, запасной путь — `BitBlt` с экрана (только видимая часть).
 - **Источник:** D `capture.rs:1-67`; спайк N (тот же способ).
-- **Проверка:** e2e на сцене: снимок окна, перекрытого другим окном, совпадает со снимком без перекрытия по контрольным пикселям сцены.
+- **Проверка:** e2e на сцене: снимок окна, перекрытого другим окном, совпадает со снимком без перекрытия по контрольным пикселям сцены. **Тест:** `DriverFactTests.A_covered_window_is_captured_as_if_uncovered`: клиентская область перекрытой сцены совпадает со снимком до перекрытия (меньше 3% пикселей).
 - **Статус:** из истории (D).
 
 ### win.dotnet.builtin-com-not-aot
 - **Факт:** встроенный COM-интероп .NET (`Interop.UIAutomationClient`, `ComImport`) несовместим с trimming и NativeAOT. Trimmed-сборка собирается без предупреждений, но выключает `BuiltInComInterop.IsSupported` и падает при первом `new CUIAutomation8()`. Анализаторы AOT этого не ловят. Работает source-generated COM (`[GeneratedComInterface]`).
 - **Источник:** спайк N, NOTES («AOT and trim findings», «UIA through source-generated COM»); PR 71 (NativeAOT 10 МБ, холодный старт 14,6 мс, контракт 15/15).
-- **Проверка:** CI собирает драйвер Windows через NativeAOT и гоняет контракт-сьют на AOT-сборке; ArchTests запрещают `ComImport` в проектах E.
+- **Проверка:** CI собирает драйвер Windows через NativeAOT и гоняет контракт-сьют на AOT-сборке; ArchTests запрещают `ComImport` в проектах E. **Тест:** `ArchitectureTests.Rule4_no_ring_uses_built_in_com_interop` и `DriverFactTests.The_driver_is_a_NativeAOT_binary_that_reads_uia`.
 - **Статус:** подтверждён 9 декабря.
 
 ### win.dotnet.aot-toolchain
 - **Факт:** с .NET SDK 10.0.301 restore NativeAOT падает на NU1903 (уязвимость в `Microsoft.DotNet.ILCompiler` 10.0.9, GHSA-p3jp-9v83-76w9), если предупреждения — ошибки; шаг линковки требует `vswhere.exe` в PATH (`C:\Program Files (x86)\Microsoft Visual Studio\Installer`).
 - **Источник:** `spikes/stack-bakeoff/results/windows-real/aot-focus-2026-12-09.md`.
-- **Проверка:** CI-сборка NativeAOT на windows-latest с закреплённой версией SDK; факт закрывается, когда обход больше не нужен.
+- **Проверка:** CI-сборка NativeAOT на windows-latest с закреплённой версией SDK; факт закрывается, когда обход больше не нужен. **Тест:** `DriverFactTests.The_driver_is_a_NativeAOT_binary_that_reads_uia`: драйвер в e2e — нативный бинарник без CLI-заголовка, собранный шагом CI с обходами.
 - **Статус:** подтверждён 9 декабря.

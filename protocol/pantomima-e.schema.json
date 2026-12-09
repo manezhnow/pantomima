@@ -415,6 +415,12 @@
                   "null"
                 ]
               },
+              "contentUnread": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
               "children": {
                 "type": "array",
                 "items": {
@@ -489,6 +495,12 @@
                       ]
                     },
                     "offscreen": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "contentUnread": {
                       "type": [
                         "boolean",
                         "null"
@@ -633,6 +645,13 @@
               "null"
             ],
             "default": null
+          },
+          "via": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
           }
         },
         "required": [
@@ -650,7 +669,8 @@
               "select",
               "expand",
               "press",
-              "value"
+              "value",
+              "pointer"
             ]
           },
           "effect": {
@@ -734,7 +754,8 @@
               "select",
               "expand",
               "press",
-              "value"
+              "value",
+              "pointer"
             ]
           },
           "effect": {
@@ -914,5 +935,8 @@
         ]
       }
     }
-  }
+  },
+  "features": [
+    "pointer"
+  ]
 }

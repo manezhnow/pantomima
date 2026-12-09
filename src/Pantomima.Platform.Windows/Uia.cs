@@ -8,11 +8,14 @@ namespace Pantomima.Platform.Windows;
 internal static class Ids
 {
     public const int BoundingRectangle = 30001;
+    public const int ProcessId = 30002;
     public const int ControlType = 30003;
     public const int Name = 30005;
+    public const int LocalizedControlType = 30004;
     public const int HasKeyboardFocus = 30008;
     public const int IsEnabled = 30010;
     public const int AutomationId = 30011;
+    public const int IsOffscreen = 30022;
     public const int IsExpandCollapsePatternAvailable = 30028;
     public const int IsInvokePatternAvailable = 30031;
     public const int IsSelectionItemPatternAvailable = 30036;
@@ -20,7 +23,11 @@ internal static class Ids
     public const int IsValuePatternAvailable = 30043;
     public const int ValueValue = 30045;
     public const int ValueIsReadOnly = 30046;
+    public const int GridRowCount = 30062;
     public const int ExpandCollapseState = 30070;
+    public const int IsItemContainerPatternAvailable = 30108;
+    public const int IsVirtualizedItemPatternAvailable = 30109;
+    public const int IsScrollItemPatternAvailable = 30035;
     public const int SelectionItemIsSelected = 30079;
     public const int ToggleState = 30086;
 
@@ -29,6 +36,9 @@ internal static class Ids
     public const int ExpandCollapsePattern = 10005;
     public const int SelectionItemPattern = 10010;
     public const int TogglePattern = 10015;
+    public const int ScrollItemPattern = 10017;
+    public const int ItemContainerPattern = 10019;
+    public const int VirtualizedItemPattern = 10020;
 
     public const int UIA_E_ELEMENTNOTENABLED = unchecked((int)0x80040200);
     public const int UIA_E_ELEMENTNOTAVAILABLE = unchecked((int)0x80040201);
@@ -46,8 +56,15 @@ internal static class Ids
 /// retried by the engine; a vanished element or process is Gone.
 internal static class Uia
 {
+    private static long _calls;
+
+    /// UIA calls made through <see cref="Call{T}"/> so far, by every thread: each is at least one
+    /// cross-process round trip, so tests count them (fact win.uia.cache-request).
+    public static long Calls => Interlocked.Read(ref _calls);
+
     public static T Call<T>(string what, Func<T> f)
     {
+        Interlocked.Increment(ref _calls);
         try
         {
             return f();

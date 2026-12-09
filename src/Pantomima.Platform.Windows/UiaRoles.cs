@@ -49,5 +49,12 @@ internal static class UiaRoles
     /// them: the adapter reads a slider as a leaf (fact win.wpf.slider-parts).
     public const int Slider = 50015;
 
+    /// Rows whose cells a ReadSpec.ContentUnread read leaves out when they are off screen.
+    public static readonly int[] Rows = [50029 /* DataItem */, 50007 /* ListItem */];
+
+    /// The control types of a role, for a TreeFilter; empty for `other`, which no condition can name.
+    public static IReadOnlyList<int> ControlTypes(Role role) =>
+        role == Role.Other ? [] : ByControlType.Where(kv => kv.Value == role).Select(kv => kv.Key).ToList();
+
     public static Role Map(int controlType) => ByControlType.TryGetValue(controlType, out var r) ? r : Role.Other;
 }
