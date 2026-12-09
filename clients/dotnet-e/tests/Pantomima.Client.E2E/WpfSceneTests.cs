@@ -48,7 +48,8 @@ public sealed class WpfSceneTests
     [Test]
     public async Task Click_waits_until_publish_is_enabled()
     {
-        await _app.GetByName("Publish").ClickAsync(TimeSpan.FromSeconds(5));
+        // By role too: on WPF the button's caption is a text element with the same name (fact win.uia.raw-view-only-content).
+        await _app.GetByRole(Role.Button, "Publish").ClickAsync(TimeSpan.FromSeconds(5));
         await _app.GetByTestId("status").ExpectTextAsync("Published");
     }
 
