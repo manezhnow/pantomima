@@ -24,7 +24,7 @@ public static class Registry
         new("app.attach", J.AttachParams, J.AttachResult, null, "Drive a running process without owning it."),
         new("app.close", J.CloseParams, J.EmptyResult, null, "Close an app this driver launched."),
         new("snapshot", J.SnapshotParams, J.SnapshotResult, null, "The app's accessibility tree."),
-        new("locator.count", J.CountParams, J.CountResult, null, "How many elements match now."),
+        new("locator.count", J.CountParams, J.CountResult, null, "How many elements match right now."),
         new("locator.click", J.ClickParams, J.ActionResult, null, "Wait for one actionable match and click it."),
         new("locator.fill", J.FillParams, J.ActionResult, null, "Wait for one editable match and set its value."),
         new("locator.expect", J.ExpectParams, J.ExpectResult, null, "Wait in the engine until a condition holds."),
