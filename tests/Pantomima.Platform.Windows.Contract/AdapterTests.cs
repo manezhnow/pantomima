@@ -10,21 +10,32 @@ namespace Pantomima.Platform.Windows.Contract;
 [NonParallelizable]
 public sealed class AdapterTests
 {
-    private static readonly TimeSpan Budget = TimeSpan.FromSeconds(5);
-    private readonly List<(IPlatform Platform, int Pid)> _started = [];
+    private static readonly Budget Budget = new(TimeSpan.FromSeconds(5));
+    private readonly WindowsProcesses _processes = new();
+    private readonly List<int> _started = [];
+    private Epoch _epoch = Epoch.First;
 
     [TearDown]
     public void TearDown()
     {
-        foreach (var (platform, pid) in _started) platform.Kill(pid);
+        foreach (var pid in _started) _processes.Kill(pid);
         _started.Clear();
+    }
+
+    private WindowsPlatform NewPlatform(bool autoSetFocus = false) => new(_processes, autoSetFocus);
+
+    /// Every window of the app, as the engine reads it: roots, then one read per root.
+    private List<RawNode> ReadAll(WindowsPlatform platform, int pid, ReadSpec spec)
+    {
+        _epoch = _epoch.Next();
+        return platform.Roots(pid, _epoch, Budget).Select(r => platform.Read(r, spec, _epoch, Budget).Root).ToList();
     }
 
     [Test]
     [Fact("win.uia.raw-view-only-content")]
     public void Reads_the_raw_view_where_template_text_lives()
     {
-        var platform = new WindowsPlatform();
+        var platform = NewPlatform();
         var pid = Launch(platform);
         var save = Find(platform, pid, "save", ReadField.TestId | ReadField.Name);
         // A button's caption is a TextBlock of its template: in the raw view only (IsControlElement = false).
@@ -36,11 +47,10 @@ public sealed class AdapterTests
     [Fact("win.wpf.slider-parts")]
     public void Reads_leave_out_the_title_bar_and_the_slider_parts()
     {
-        var platform = new WindowsPlatform();
+        var platform = NewPlatform();
         var pid = Launch(platform);
         _ = Find(platform, pid, "save", ReadField.TestId);
-        var tree = platform.ReadTree(pid, new ReadSpec(ReadField.Name), Budget);
-        var names = tree.Windows.SelectMany(Flatten).Where(n => n.Role == Role.Button).Select(n => n.Name).ToList();
+        var names = ReadAll(platform, pid, new ReadSpec(ReadField.Name)).SelectMany(Flatten).Where(n => n.Role == Role.Button).Select(n => n.Name).ToList();
         Assert.That(names, Is.EquivalentTo(new[] { "Save", "Cancel", "Publish" }), "only the app's own buttons");
     }
 
@@ -48,7 +58,7 @@ public sealed class AdapterTests
     [Fact("win.uia.raw-view-only-content")]
     public void Elements_of_the_form_are_on_screen_by_their_bounds()
     {
-        var platform = new WindowsPlatform();
+        var platform = NewPlatform();
         var pid = Launch(platform);
         var save = Find(platform, pid, "save", ReadField.TestId | ReadField.Offscreen | ReadField.Bounds);
         Assert.That(save.Offscreen, Is.False);
@@ -62,12 +72,12 @@ public sealed class AdapterTests
     [Fact("win.uia.auto-set-focus")]
     public void Uia_default_AutoSetFocus_takes_the_foreground()
     {
-        var platform = new WindowsPlatform(autoSetFocus: true);
+        var platform = NewPlatform(autoSetFocus: true);
         var driven = Launch(platform);
         _ = Launch(platform); // the cover copy
         var before = NotInFront(platform, driven);
         var editor = Find(platform, driven, "editor", ReadField.TestId).Id;
-        platform.Fill(editor, "background", Budget);
+        platform.Invoke(editor, SemanticOp.SetValue("background"), Budget);
         var after = platform.Foreground();
         Assert.That(after.Pid, Is.EqualTo(driven), $"with AutoSetFocus on, fill should have activated the driven app (was {before.Pid})");
         Assert.That((after.CursorX, after.CursorY), Is.EqualTo((before.CursorX, before.CursorY)), "semantic actions never move the cursor");
@@ -75,10 +85,11 @@ public sealed class AdapterTests
 
     private int Launch(WindowsPlatform platform)
     {
-        var pid = platform.Start(E2E.Scene, ["--screen", "form"]);
-        _started.Add((platform, pid));
-        for (var i = 0; i < 100 && !platform.HasWindow(pid, Budget); i++) Thread.Sleep(100);
-        Assert.That(platform.HasWindow(pid, Budget), Is.True, "the scene showed no window in 10 s");
+        var pid = _processes.Start(E2E.Scene, ["--screen", "form"]);
+        _started.Add(pid);
+        bool HasWindow() => platform.Roots(pid, _epoch, Budget).Count > 0;
+        for (var i = 0; i < 100 && !HasWindow(); i++) Thread.Sleep(100);
+        Assert.That(HasWindow(), Is.True, "the scene showed no window in 10 s");
         return pid;
     }
 
@@ -94,12 +105,11 @@ public sealed class AdapterTests
         return null!;
     }
 
-    private static RawNode Find(WindowsPlatform platform, int pid, string testId, ReadField fields)
+    private RawNode Find(WindowsPlatform platform, int pid, string testId, ReadField fields)
     {
         for (var i = 0; i < 50; i++)
         {
-            var tree = platform.ReadTree(pid, new ReadSpec(fields | ReadField.TestId), Budget);
-            if (tree.Windows.SelectMany(Flatten).FirstOrDefault(n => n.TestId == testId) is { } node) return node;
+            if (ReadAll(platform, pid, new ReadSpec(fields | ReadField.TestId)).SelectMany(Flatten).FirstOrDefault(n => n.TestId == testId) is { } node) return node;
             Thread.Sleep(100);
         }
         Assert.Fail($"no element with testId {testId}");

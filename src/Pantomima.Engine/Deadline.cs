@@ -24,11 +24,11 @@ internal readonly record struct Deadline(IClock Clock, TimeSpan Start, TimeSpan 
 
     public TimeSpan Elapsed => Clock.Now - Start;
 
-    /// Budget for one OS call: what is left, but never less than `floor`.
-    public TimeSpan Budget(TimeSpan floor)
+    /// Budget for one port call: what is left, but never less than `floor`.
+    public Budget Budget(TimeSpan floor)
     {
         var left = Remaining;
-        return left > floor ? left : floor;
+        return new Budget(left > floor ? left : floor);
     }
 
     /// Sleep one poll interval, or less when the deadline is closer.

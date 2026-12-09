@@ -12,7 +12,8 @@ if (args is ["exit"])
 }
 
 var clock = new FakeClock();
-var automation = new Automation(new ScenePlatform(clock), clock, EngineOptions.Default);
+var scene = new ScenePlatform(clock);
+var automation = new Automation(scene, scene, clock, EngineOptions.Default);
 using var stdin = Console.OpenStandardInput();
 using var stdout = Console.OpenStandardOutput();
 new JsonRpcServer(automation, stdin, stdout, Console.Error).Run();

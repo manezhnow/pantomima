@@ -16,6 +16,9 @@ internal sealed class AppEntry(string id, int pid, bool owned)
     /// Refs of the latest snapshot. Replaced as a whole by the next one.
     public Dictionary<string, NodeId> Refs { get; set; } = new(StringComparer.Ordinal);
 
+    /// The read generation the refs come from: the adapter keeps its handles until no app holds it.
+    public Epoch RefsEpoch { get; set; } = Epoch.First;
+
     /// Refs keep counting across snapshots ("e1".."e40", then "e41".."e80"), so a ref from an
     /// older snapshot is recognisably stale instead of silently naming another element.
     public string NextRef() => "e" + (++_refCounter).ToString(CultureInfo.InvariantCulture);
@@ -56,4 +59,7 @@ internal sealed class AppRegistry
     public void Remove(string appId) => _apps.Remove(appId);
 
     public IReadOnlyList<AppEntry> Owned() => _apps.Values.Where(a => a.Owned).ToList();
+
+    /// The oldest read generation an app's refs still hold, or null when no app holds refs.
+    public Epoch? OldestHeld() => _apps.Values.Where(a => a.Refs.Count > 0).Select(a => (Epoch?)a.RefsEpoch).Min();
 }

@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Runtime.InteropServices.Marshalling;
 using Pantomima.Model;
@@ -17,23 +16,24 @@ namespace Pantomima.Platform.Windows;
 /// Raw view, not control view: some WPF UIs (cTrader's Algo view) show their content only there
 /// (fact win.uia.raw-view-only-content). Visibility therefore comes from bounds, not IsOffscreen
 /// (<see cref="Visibility"/>).
-public sealed class WindowsPlatform : IPlatform
+public sealed class WindowsPlatform : IPlatform, ICapture
 {
     private readonly IUIAutomation _uia;
     private readonly IUIAutomation2? _uia2;
     private readonly IUIAutomationCondition _rawView;
     private readonly Dictionary<(ReadField, TreeScope), IUIAutomationCacheRequest> _requests = [];
-    private readonly ConcurrentDictionary<int, Process> _children = new();
+    private readonly WindowsProcesses _processes;
     private IUIAutomationCacheRequest? _clickProbe;
     private IUIAutomationCacheRequest? _fillProbe;
 
-    public WindowsPlatform() : this(autoSetFocus: false)
+    public WindowsPlatform(WindowsProcesses processes) : this(processes, autoSetFocus: false)
     {
     }
 
     /// autoSetFocus: true only in the test that proves UIA's default steals the foreground.
-    internal WindowsPlatform(bool autoSetFocus)
+    internal WindowsPlatform(WindowsProcesses processes, bool autoSetFocus)
     {
+        _processes = processes ?? throw new ArgumentNullException(nameof(processes));
         // Physical pixels everywhere: UIA bounds, GetWindowRect and PrintWindow then agree.
         User32.SetProcessDpiAwarenessContext(User32.DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
         // The adapter's calls run on whatever thread the engine uses: join (or create) the
@@ -56,95 +56,17 @@ public sealed class WindowsPlatform : IPlatform
         return Ole32.CoCreateInstance(clsid, 0, Ole32.CLSCTX_INPROC_SERVER, iid, out var p) < 0 || p == 0 ? null : Ole32.Wrap<IUIAutomation>(p);
     }
 
-    public string Name => "windows";
+    public Conventions Conventions { get; } = new("windows", ModifierKey.Control, CoordinateUnits.PhysicalPixels);
 
-    public IReadOnlyList<string> Capabilities { get; } =
-    [
-        "hello", "app.launch", "app.attach", "app.close", "snapshot", "locator.count", "locator.click", "locator.fill",
-        "locator.expect", "window.screenshot", "system.foreground", "driver.stats",
-    ];
-
-    // --- processes -------------------------------------------------------------------------------
-
-    public int Start(string path, IReadOnlyList<string> args)
-    {
-        if (!File.Exists(path)) throw new PlatformException(PlatformFailure.AppNotFound, $"no such file: {path}");
-        var psi = new ProcessStartInfo(path)
-        {
-            UseShellExecute = false,
-            // The driver's stdin/stdout carry the protocol: the app must not inherit them (anything
-            // it printed would corrupt the stream). Its stdout is drained and dropped; stderr is shared.
-            RedirectStandardInput = true,
-            RedirectStandardOutput = true,
-            WorkingDirectory = Path.GetDirectoryName(Path.GetFullPath(path)),
-        };
-        foreach (var a in args) psi.ArgumentList.Add(a);
-        try
-        {
-            var p = Process.Start(psi) ?? throw new PlatformException(PlatformFailure.Other, $"could not start {path}");
-            p.OutputDataReceived += static (_, _) => { };
-            p.BeginOutputReadLine();
-            _children[p.Id] = p;
-            return p.Id;
-        }
-        catch (System.ComponentModel.Win32Exception e)
-        {
-            throw new PlatformException(PlatformFailure.Other, $"could not start {path}: {e.Message}", null, e);
-        }
-    }
-
-    public bool IsRunning(int pid)
-    {
-        try
-        {
-            if (_children.TryGetValue(pid, out var child)) return !child.HasExited;
-            using var p = Process.GetProcessById(pid);
-            return !p.HasExited;
-        }
-        catch (ArgumentException)
-        {
-            return false;
-        }
-        catch (InvalidOperationException)
-        {
-            return false;
-        }
-        catch (System.ComponentModel.Win32Exception)
-        {
-            return true; // exists, but we may not query it
-        }
-    }
-
-    public bool HasWindow(int pid, TimeSpan budget) => TopLevel.VisibleUnownedWindows(pid).Count > 0;
-
-    public void RequestClose(int pid)
-    {
-        foreach (var hwnd in TopLevel.VisibleUnownedWindows(pid)) User32.PostMessageW(hwnd, User32.WM_CLOSE, 0, 0);
-    }
-
-    public void Kill(int pid)
-    {
-        try
-        {
-            if (_children.TryRemove(pid, out var child)) child.Kill();
-            else
-            {
-                using var p = Process.GetProcessById(pid);
-                p.Kill();
-            }
-        }
-        catch (ArgumentException) { /* gone */ }
-        catch (InvalidOperationException) { /* gone */ }
-        catch (System.ComponentModel.Win32Exception) { /* exiting */ }
-    }
+    public ICapture? Capture => this;
 
     // --- reading ---------------------------------------------------------------------------------
 
     /// UIA's connection and transaction timeouts follow the caller's remaining deadline.
-    private void SetTimeouts(TimeSpan budget)
+    private void SetTimeouts(Budget budget)
     {
         if (_uia2 is null) return;
-        var ms = (uint)Math.Clamp(budget.TotalMilliseconds, 100, 60_000);
+        var ms = (uint)Math.Clamp(budget.Remaining.TotalMilliseconds, 100, 60_000);
         _uia2.SetConnectionTimeout(ms);
         _uia2.SetTransactionTimeout(ms);
     }
@@ -170,58 +92,37 @@ public sealed class WindowsPlatform : IPlatform
         return r;
     }
 
-    public RawTree ReadTree(int pid, ReadSpec spec, TimeSpan budget)
+    /// The app's visible unowned top-level windows, frontmost first (EnumWindows order). No UIA call:
+    /// the window is resolved in the read, in the same cross-process call that caches its subtree.
+    public IReadOnlyList<NodeId> Roots(int pid, Epoch e, Budget b)
     {
-        if (!IsRunning(pid)) throw new PlatformException(PlatformFailure.AppNotFound, $"pid {pid} is not running");
-        SetTimeouts(budget);
-        var scope = spec.MaxDepth == 0 ? TreeScope.Element : TreeScope.Subtree;
-        var request = Request(spec.Fields, scope);
-        var windows = new List<RawNode>();
-        var count = 0;
-        var truncated = false;
-        foreach (var hwnd in TopLevel.VisibleUnownedWindows(pid))
-        {
-            IUIAutomationElement window;
-            try
-            {
-                // One cross-process call for the whole window.
-                window = Uia.Call("ElementFromHandleBuildCache", () => _uia.ElementFromHandleBuildCache(hwnd, request));
-            }
-            catch (PlatformException e) when (e.Failure == PlatformFailure.Gone)
-            {
-                continue; // the window closed between EnumWindows and the read
-            }
-            if (Build(pid, window, null, spec, 0, ref count, ref truncated) is { } node) windows.Add(node);
-            if (truncated) break;
-        }
-        return new RawTree(ProcessName(pid), windows) { Truncated = truncated };
+        if (!_processes.IsRunning(pid)) throw new PlatformException(PlatformFailure.AppNotFound, $"pid {pid} is not running");
+        return TopLevel.VisibleUnownedWindows(pid).Select(h => (NodeId)new WindowNodeId(pid, h)).ToList();
     }
 
-    public RawNode ReadNode(NodeId node, ReadSpec spec, TimeSpan budget)
+    public ReadResult Read(NodeId at, ReadSpec spec, Epoch e, Budget b)
     {
-        SetTimeouts(budget);
-        var id = Node(node);
-        var fresh = Uia.Call("BuildUpdatedCache", () => id.Element.BuildUpdatedCache(Request(spec.Fields, TreeScope.Element)));
+        SetTimeouts(b);
+        var request = Request(spec.Fields, spec.MaxDepth == 0 ? TreeScope.Element : TreeScope.Subtree);
+        var (pid, element) = at switch
+        {
+            // One cross-process call for the whole window.
+            WindowNodeId w => (w.Pid, Uia.Call("ElementFromHandleBuildCache", () => _uia.ElementFromHandleBuildCache(w.Handle, request))),
+            UiaNodeId u => (u.Pid, Uia.Call("BuildUpdatedCache", () => u.Element.BuildUpdatedCache(request))),
+            _ => throw new ArgumentException("not a Windows node", nameof(at)),
+        };
         var count = 0;
         var truncated = false;
-        // No window rect here: offscreen only says whether the bounds are empty.
-        var raw = Build(id.Pid, fresh, null, spec with { MaxDepth = 0 }, 0, ref count, ref truncated)
+        // A window passes its own rect down for visibility; a single element read has no window
+        // rect, so offscreen only says whether its bounds are empty.
+        var root = Build(pid, element, null, spec, 0, ref count, ref truncated)
             ?? throw new PlatformException(PlatformFailure.Gone, "the element is a title bar, which reads leave out");
-        return new RawNode
-        {
-            Id = node,
-            Role = raw.Role,
-            Name = raw.Name,
-            TestId = raw.TestId,
-            Value = raw.Value,
-            Enabled = raw.Enabled,
-            Checked = raw.Checked,
-            Bounds = raw.Bounds,
-            Focused = raw.Focused,
-            Offscreen = raw.Offscreen,
-            Selected = raw.Selected,
-            Expanded = raw.Expanded,
-        };
+        return new ReadResult(root) { Truncated = truncated };
+    }
+
+    /// Native handles are RCWs whose lifetime the GC owns; nothing is cached per epoch yet.
+    public void Release(Epoch olderThan)
+    {
     }
 
     /// A node and its subtree from an element whose subtree is already cached: no cross-process
@@ -316,25 +217,25 @@ public sealed class WindowsPlatform : IPlatform
         }
     }
 
-    private static UiaNodeId Node(NodeId node) => node as UiaNodeId ?? throw new ArgumentException("not a Windows node", nameof(node));
-
-    private static string ProcessName(int pid)
+    /// The element behind a node; a window node is resolved with one call.
+    private UiaNodeId Node(NodeId node) => node switch
     {
-        try
-        {
-            using var p = Process.GetProcessById(pid);
-            return p.ProcessName;
-        }
-        catch (ArgumentException)
-        {
-            throw new PlatformException(PlatformFailure.AppNotFound, $"pid {pid} is not running");
-        }
-    }
+        UiaNodeId u => u,
+        WindowNodeId w => new UiaNodeId(w.Pid, Uia.Call("ElementFromHandle", () => _uia.ElementFromHandle(w.Handle)), 50032 /* Window */),
+        _ => throw new ArgumentException("not a Windows node", nameof(node)),
+    };
 
     // --- actions ---------------------------------------------------------------------------------
 
-    /// Semantic routes only, in SPEC order: Invoke, Toggle, SelectionItem.Select, ExpandCollapse.
-    public Delivered Click(NodeId node, TimeSpan budget)
+    public Delivered Invoke(NodeId n, SemanticOp op, Budget b) => op switch
+    {
+        ActivateOp => Activate(n, b),
+        SetValueOp v => SetValue(n, v.Value, b),
+        _ => throw new PlatformException(PlatformFailure.Unsupported, $"{op} is not a semantic operation of this adapter"),
+    };
+
+    /// Semantic routes only, in this order: Invoke, Toggle, SelectionItem.Select, ExpandCollapse.
+    private Delivered Activate(NodeId node, Budget budget)
     {
         SetTimeouts(budget);
         var id = Node(node);
@@ -347,7 +248,7 @@ public sealed class WindowsPlatform : IPlatform
         if (Has(Ids.IsInvokePatternAvailable))
         {
             Uia.Call("Invoke", () => Pattern<IUIAutomationInvokePattern>(e, Ids.InvokePattern).Invoke());
-            return new Delivered(Route.Invoke, null);
+            return Delivered.Unprovable(Route.Invoke);
         }
         if (Has(Ids.IsTogglePatternAvailable))
         {
@@ -359,23 +260,23 @@ public sealed class WindowsPlatform : IPlatform
                 1 => new Proof(node, ProofField.Checked, "false"),
                 _ => null, // from indeterminate the next state is the provider's choice
             };
-            return new Delivered(Route.Toggle, proof);
+            return proof is null ? Delivered.Unprovable(Route.Toggle) : Delivered.Proven(Route.Toggle, proof);
         }
         if (Has(Ids.IsSelectionItemPatternAvailable))
         {
             Uia.Call("Select", () => Pattern<IUIAutomationSelectionItemPattern>(e, Ids.SelectionItemPattern).Select());
-            return new Delivered(Route.Select, new Proof(node, ProofField.Selected, "true"));
+            return Delivered.Proven(Route.Select, new Proof(node, ProofField.Selected, "true"));
         }
         if (Has(Ids.IsExpandCollapsePatternAvailable))
         {
             var state = Cached<int>(e, Ids.ExpandCollapseState);
-            if (state == 3) throw new PlatformException(PlatformFailure.NoRoute, "a leaf node: ExpandCollapse has nothing to do");
+            if (state == 3) throw new PlatformException(PlatformFailure.NoSemanticRoute, "a leaf node: ExpandCollapse has nothing to do");
             var pattern = Pattern<IUIAutomationExpandCollapsePattern>(e, Ids.ExpandCollapsePattern);
             var expand = state == 0;
             Uia.Call(expand ? "Expand" : "Collapse", () => { if (expand) pattern.Expand(); else pattern.Collapse(); });
-            return new Delivered(Route.Expand, new Proof(node, ProofField.Expanded, expand ? "true" : "false"));
+            return Delivered.Proven(Route.Expand, new Proof(node, ProofField.Expanded, expand ? "true" : "false"));
         }
-        throw new PlatformException(PlatformFailure.NoRoute,
+        throw new PlatformException(PlatformFailure.NoSemanticRoute,
             $"control type {id.ControlType} has none of the Invoke, Toggle, SelectionItem or ExpandCollapse patterns",
             "this element has no semantic route; pointer input is not in this adapter yet");
     }
@@ -389,31 +290,31 @@ public sealed class WindowsPlatform : IPlatform
         return r;
     }
 
-    public Delivered Fill(NodeId node, string value, TimeSpan budget)
+    private Delivered SetValue(NodeId node, string value, Budget budget)
     {
         SetTimeouts(budget);
         var id = Node(node);
         _fillProbe ??= Probe(Ids.IsValuePatternAvailable, Ids.ValueIsReadOnly);
         var e = Uia.Call("BuildUpdatedCache", () => id.Element.BuildUpdatedCache(_fillProbe));
         if (Cached<bool>(e, Ids.IsValuePatternAvailable) != true)
-            throw new PlatformException(PlatformFailure.NoRoute, $"control type {id.ControlType} has no Value pattern");
+            throw new PlatformException(PlatformFailure.NoSemanticRoute, $"control type {id.ControlType} has no Value pattern");
         if (Cached<bool>(e, Ids.ValueIsReadOnly) == true)
             throw new PlatformException(PlatformFailure.NotActionable, "the element's value is read-only");
         Uia.Call("SetValue", () => Pattern<IUIAutomationValuePattern>(e, Ids.ValuePattern).SetValue(value));
-        return new Delivered(Route.Value, new Proof(node, ProofField.Value, value));
+        return Delivered.Proven(Route.Value, new Proof(node, ProofField.Value, value));
     }
 
     private static T Pattern<T>(IUIAutomationElement e, int patternId) where T : class
     {
         var iid = typeof(T).GUID;
         var p = Uia.Call("GetCurrentPatternAs", () => e.GetCurrentPatternAs(patternId, iid));
-        if (p == 0) throw new PlatformException(PlatformFailure.NoRoute, $"pattern {patternId} is not available");
+        if (p == 0) throw new PlatformException(PlatformFailure.NoSemanticRoute, $"pattern {patternId} is not available");
         return Ole32.Wrap<T>(p);
     }
 
-    // --- screenshot, foreground, stats --------------------------------------------------------------
+    // --- capture and foreground --------------------------------------------------------------
 
-    public Png Screenshot(int pid, TimeSpan budget)
+    public Png Window(int pid, Budget b)
     {
         var windows = TopLevel.VisibleUnownedWindows(pid);
         if (windows.Count == 0) throw new PlatformException(PlatformFailure.Other, $"pid {pid} has no visible window");
@@ -429,9 +330,4 @@ public sealed class WindowsPlatform : IPlatform
         return new ForegroundInfo((int)pid, hwnd == IntPtr.Zero ? "" : TopLevel.Title(hwnd), at.X, at.Y);
     }
 
-    public SelfStats Stats()
-    {
-        using var me = Process.GetCurrentProcess();
-        return new SelfStats(me.WorkingSet64, me.HandleCount);
-    }
 }

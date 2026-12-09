@@ -21,19 +21,19 @@ public sealed class AutomationTests
         _editor = new FakeElement(Role.Textbox, "Text editor", "editor") { Value = "" };
         _save = new FakeElement(Role.Button, "Save", "save")
         {
-            OnClick = _ => { _status.Name = "Saved: " + _editor.Value; return new Delivered(Route.Invoke, null); },
+            OnClick = _ => { _status.Name = "Saved: " + _editor.Value; return Delivered.Unprovable(Route.Invoke); },
         };
-        _cancel = new FakeElement(Role.Button, "Cancel", "cancel") { Enabled = false, OnClick = _ => new Delivered(Route.Invoke, null) };
-        _publish = new FakeElement(Role.Button, "Publish", "publish") { Enabled = false, OnClick = _ => new Delivered(Route.Invoke, null) };
+        _cancel = new FakeElement(Role.Button, "Cancel", "cancel") { Enabled = false, OnClick = _ => Delivered.Unprovable(Route.Invoke) };
+        _publish = new FakeElement(Role.Button, "Publish", "publish") { Enabled = false, OnClick = _ => Delivered.Unprovable(Route.Invoke) };
         _wrap = new FakeElement(Role.Checkbox, "Word wrap", "wrap") { Checked = false };
         _wrap.OnClick = e =>
         {
             var before = e.Checked ?? false;
             e.Checked = !before;
-            return new Delivered(Route.Toggle, new Proof(new FakeId(e), ProofField.Checked, Decisions.Bool(!before)));
+            return Delivered.Proven(Route.Toggle, new Proof(new FakeId(e), ProofField.Checked, Decisions.Bool(!before)));
         };
         _platform.Window = new FakeElement(Role.Window, "Pantomima Test App").Add(_editor, _save, _cancel, _publish, _wrap, _status);
-        _engine = new Automation(_platform, _clock);
+        _engine = new Automation(_platform, _platform, _clock);
         _app = _engine.Launch("fixture", [], null).AppId;
     }
 
@@ -120,7 +120,7 @@ public sealed class AutomationTests
         {
             var at = _clock.Now + TimeSpan.FromMilliseconds(300);
             _platform.BeforeRead = now => { if (now >= at) e.Checked = true; };
-            return new Delivered(Route.Toggle, new Proof(new FakeId(e), ProofField.Checked, "true"));
+            return Delivered.Proven(Route.Toggle, new Proof(new FakeId(e), ProofField.Checked, "true"));
         };
         Assert.That(_engine.Click(_app, new Selector(TestId: "wrap"), 5000).Effect, Is.EqualTo(Effect.Confirmed));
     }
@@ -128,7 +128,7 @@ public sealed class AutomationTests
     [Test]
     public void Proof_not_confirmed_is_unverified_after_the_effect_window()
     {
-        _wrap.OnClick = e => new Delivered(Route.Toggle, new Proof(new FakeId(e), ProofField.Checked, "true")); // never flips
+        _wrap.OnClick = e => Delivered.Proven(Route.Toggle, new Proof(new FakeId(e), ProofField.Checked, "true")); // never flips
         var t0 = _clock.Now;
         var r = _engine.Click(_app, new Selector(TestId: "wrap"), 5000);
         Assert.That(r.Effect, Is.EqualTo(Effect.Unverified));
@@ -138,7 +138,7 @@ public sealed class AutomationTests
     [Test]
     public void Effect_window_is_cut_to_the_remaining_deadline()
     {
-        _wrap.OnClick = e => new Delivered(Route.Toggle, new Proof(new FakeId(e), ProofField.Checked, "true"));
+        _wrap.OnClick = e => Delivered.Proven(Route.Toggle, new Proof(new FakeId(e), ProofField.Checked, "true"));
         var t0 = _clock.Now;
         _engine.Click(_app, new Selector(TestId: "wrap"), 300);
         Assert.That((_clock.Now - t0).TotalMilliseconds, Is.LessThan(300 + 50));
@@ -259,7 +259,7 @@ public sealed class AutomationTests
     [Test]
     public void Launch_waits_for_a_window()
     {
-        var engine = new Automation(_platform, _clock);
+        var engine = new Automation(_platform, _platform, _clock);
         _platform.HasAnyWindow = false;
         var at = _clock.Now + TimeSpan.FromMilliseconds(600);
         _platform.BeforeRead = now => { if (now >= at) _platform.HasAnyWindow = true; };
@@ -271,7 +271,7 @@ public sealed class AutomationTests
     [Test]
     public void Launch_without_a_window_times_out_and_kills_the_process()
     {
-        var engine = new Automation(_platform, _clock);
+        var engine = new Automation(_platform, _platform, _clock);
         _platform.HasAnyWindow = false;
         var e = Fails(() => engine.Launch("x", [], 300));
         Assert.That(e.Kind, Is.EqualTo(ErrorKind.Timeout));
@@ -280,7 +280,7 @@ public sealed class AutomationTests
 
     [Test]
     public void Launch_of_a_missing_file_is_app_not_found() =>
-        Assert.That(Fails(() => new Automation(_platform, _clock).Launch("missing", [], 300)).Kind, Is.EqualTo(ErrorKind.AppNotFound));
+        Assert.That(Fails(() => new Automation(_platform, _platform, _clock).Launch("missing", [], 300)).Kind, Is.EqualTo(ErrorKind.AppNotFound));
 
     [Test]
     public void Close_is_graceful_then_kills_after_the_timeout()
@@ -311,4 +311,25 @@ public sealed class AutomationTests
     [Test]
     public void Empty_selector_is_invalid_params() =>
         Assert.Throws<InvalidParamsException>(() => _engine.Count(_app, new Selector()));
+
+    [Test]
+    public void Release_keeps_the_generation_of_the_latest_snapshot_refs()
+    {
+        _engine.Count(_app, new Selector(null, null, "save", null));
+        var before = _platform.Releases.Count;
+        _engine.Snapshot(_app);
+        var held = _platform.Releases[^1];
+        _engine.Count(_app, new Selector(null, null, "save", null));
+        _engine.Count(_app, new Selector(null, null, "save", null));
+        Assert.Multiple(() =>
+        {
+            Assert.That(_platform.Releases.Count, Is.EqualTo(before + 3));
+            Assert.That(_platform.Releases[^1], Is.EqualTo(held), "the snapshot's generation is still held");
+        });
+        var refs = _engine.Snapshot(_app).Tree;
+        Assert.That(_engine.ClickRef(_app, FindRef(refs, "save")).Route, Is.EqualTo(Route.Invoke), "refs of the held generation still act");
+    }
+
+    private static string FindRef(Node n, string testId) =>
+        n.TestId == testId ? n.Ref : n.Children?.Select(c => FindRef(c, testId)).FirstOrDefault(r => r is not null)!;
 }

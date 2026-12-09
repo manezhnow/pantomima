@@ -1,52 +1,65 @@
+using Pantomima.Model;
+
 namespace Pantomima.Ports;
 
-/// The platform port: everything the engine needs from an OS accessibility API, and nothing that
-/// waits. Every call does one bounded piece of work and returns; the engine owns all waiting.
-/// `budget` is the time left until the caller's deadline: adapters set their IPC timeouts (UIA
-/// connection/transaction timeout, AX messaging timeout) from it.
+/// The platform port (ADR 0006): everything the engine needs from an OS accessibility API, and
+/// nothing that waits. Every call does one bounded piece of work within its <see cref="Budget"/> and
+/// returns; the engine owns all waiting, retries and the judgement of effects.
 ///
 /// Failures are <see cref="PlatformException"/>s whose <see cref="PlatformFailure"/> tells the
 /// engine whether to retry (Busy, Gone) or give up.
 public interface IPlatform
 {
-    /// "windows" or "macos".
-    string Name { get; }
+    Conventions Conventions { get; }
 
-    /// Wire methods that work on this platform.
-    IReadOnlyList<string> Capabilities { get; }
+    /// The app's visible top-level windows, frontmost first.
+    IReadOnlyList<NodeId> Roots(int pid, Epoch e, Budget b);
 
-    /// Starts the app as a child process and returns its pid. Does not wait for a window.
-    int Start(string path, IReadOnlyList<string> args);
-
-    bool IsRunning(int pid);
-
-    /// True when the process shows at least one top-level window (Windows: visible; macOS: AX
-    /// reports one).
-    bool HasWindow(int pid, TimeSpan budget);
-
-    /// Asks the app to close (Windows: WM_CLOSE to its top-level windows; macOS: SIGTERM).
-    void RequestClose(int pid);
-
-    /// Ends the process now.
-    void Kill(int pid);
-
-    /// Reads every top-level window of the app, with the fields of `spec`, in as few OS calls as the
+    /// One read of the subtree at `at`, with only the fields of `spec`, in as few OS calls as the
     /// platform allows.
-    RawTree ReadTree(int pid, ReadSpec spec, TimeSpan budget);
+    ReadResult Read(NodeId at, ReadSpec spec, Epoch e, Budget b);
 
-    /// Re-reads one element (for proofs).
-    RawNode ReadNode(NodeId node, ReadSpec spec, TimeSpan budget);
+    /// A semantic action only. No route: <see cref="PlatformFailure.NoSemanticRoute"/>; the engine,
+    /// not the adapter, decides on a pointer fallback.
+    Delivered Invoke(NodeId n, SemanticOp op, Budget b);
 
-    /// Clicks through the first semantic route the element offers.
-    Delivered Click(NodeId node, TimeSpan budget);
+    /// Drops caches and native handles of reads older than `olderThan`; the engine decides when.
+    void Release(Epoch olderThan);
 
-    /// Sets the element's value through its value route.
-    Delivered Fill(NodeId node, string value, TimeSpan budget);
-
-    /// The app's frontmost window, captured without bringing it forward.
-    Png Screenshot(int pid, TimeSpan budget);
-
+    /// The foreground window and the cursor (`system.foreground`, rule 22).
     ForegroundInfo Foreground();
 
-    SelfStats Stats();
+    // Optional capabilities: null means "unsupported", in hello.capabilities and at once on a call,
+    // before any waiting (rule 7).
+
+    /// Window capture without raising the window.
+    ICapture? Capture => null;
+}
+
+/// The subtree a read returned.
+public sealed record ReadResult(RawNode Root)
+{
+    /// The adapter stopped at <see cref="ReadSpec.MaxNodes"/>.
+    public bool Truncated { get; init; }
+}
+
+/// A semantic action.
+public abstract record SemanticOp
+{
+    /// The element's primary action: Invoke, else Toggle, else SelectionItem.Select, else
+    /// ExpandCollapse (Windows); AXPress and friends (macOS). The route taken is reported back.
+    public static SemanticOp Activate { get; } = new ActivateOp();
+
+    public static SemanticOp SetValue(string value) => new SetValueOp(value);
+}
+
+public sealed record ActivateOp : SemanticOp;
+
+public sealed record SetValueOp(string Value) : SemanticOp;
+
+/// Captures an app's window.
+public interface ICapture
+{
+    /// The app's frontmost window, captured without bringing it forward.
+    Png Window(int pid, Budget b);
 }

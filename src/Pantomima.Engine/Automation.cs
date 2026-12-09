@@ -8,35 +8,49 @@ namespace Pantomima.Engine;
 public sealed class Automation : IAutomation
 {
     private readonly IPlatform _platform;
+    private readonly IProcesses _processes;
     private readonly IClock _clock;
     private readonly EngineOptions _options;
     private readonly AppRegistry _apps = new();
+    private Epoch _epoch = Epoch.First;
 
-    public Automation(IPlatform platform, IClock clock, EngineOptions? options = null)
+    public Automation(IPlatform platform, IProcesses processes, IClock clock, EngineOptions? options = null)
     {
         _platform = platform ?? throw new ArgumentNullException(nameof(platform));
+        _processes = processes ?? throw new ArgumentNullException(nameof(processes));
         _clock = clock ?? throw new ArgumentNullException(nameof(clock));
         _options = options ?? EngineOptions.Default;
     }
 
     public HelloResult Hello() =>
-        new(_options.Name, _options.Version, "dotnet", _platform.Name, _platform.Capabilities);
+        new(_options.Name, _options.Version, "dotnet", _platform.Conventions.Name, Capabilities.Of(_platform));
+
+    /// Starts a new read generation for one call and releases the generations nobody holds: older
+    /// than this call and than every app's latest snapshot refs.
+    private Epoch Begin()
+    {
+        _epoch = _epoch.Next();
+        var keep = _apps.OldestHeld() is { } held && held < _epoch ? held : _epoch;
+        Ignore(() => _platform.Release(keep));
+        return _epoch;
+    }
 
     public LaunchResult Launch(string path, IReadOnlyList<string> args, int? timeoutMs)
     {
         var deadline = StartDeadline(timeoutMs);
-        var pid = Call(() => _platform.Start(path, args));
+        var epoch = Begin();
+        var pid = Call(() => _processes.Start(path, args));
         var app = _apps.Add(pid, owned: true);
         try
         {
             var lastBusy = false;
             while (true)
             {
-                if (!_platform.IsRunning(pid))
+                if (!_processes.IsRunning(pid))
                     throw new DriverException(ErrorKind.Platform, $"{path} exited before it showed a window");
                 try
                 {
-                    if (_platform.HasWindow(pid, deadline.Budget(_options.MinCallBudget))) return new LaunchResult(app.Id, pid);
+                    if (_platform.Roots(pid, epoch, deadline.Budget(_options.MinCallBudget)).Count > 0) return new LaunchResult(app.Id, pid);
                     lastBusy = false;
                 }
                 catch (PlatformException e) when (e.Failure is PlatformFailure.Busy or PlatformFailure.Gone)
@@ -63,14 +77,14 @@ public sealed class Automation : IAutomation
         {
             // The caller never got an appId for it: do not leave it running.
             _apps.Remove(app.Id);
-            Ignore(() => _platform.Kill(pid));
+            Ignore(() => _processes.Kill(pid));
             throw;
         }
     }
 
     public AttachResult Attach(int pid)
     {
-        if (pid <= 0 || !_platform.IsRunning(pid))
+        if (pid <= 0 || !_processes.IsRunning(pid))
             throw new DriverException(ErrorKind.AppNotFound, $"no running process with pid {pid}");
         return new AttachResult(_apps.Add(pid, owned: false).Id);
     }
@@ -95,14 +109,14 @@ public sealed class Automation : IAutomation
 
     private void CloseGracefullyThenKill(IReadOnlyList<AppEntry> apps, Deadline deadline)
     {
-        foreach (var a in apps) Ignore(() => _platform.RequestClose(a.Pid));
-        while (apps.Any(a => _platform.IsRunning(a.Pid)) && !deadline.Passed) deadline.SleepPoll(_options.PollInterval);
+        foreach (var a in apps) Ignore(() => _processes.RequestClose(a.Pid));
+        while (apps.Any(a => _processes.IsRunning(a.Pid)) && !deadline.Passed) deadline.SleepPoll(_options.PollInterval);
 
-        var survivors = apps.Where(a => _platform.IsRunning(a.Pid)).ToList();
+        var survivors = apps.Where(a => _processes.IsRunning(a.Pid)).ToList();
         if (survivors.Count == 0) return;
-        foreach (var a in survivors) Ignore(() => _platform.Kill(a.Pid));
+        foreach (var a in survivors) Ignore(() => _processes.Kill(a.Pid));
         var killWait = Deadline.After(_clock, _options.KillWait);
-        while (survivors.Any(a => _platform.IsRunning(a.Pid)) && !killWait.Passed) killWait.SleepPoll(_options.PollInterval);
+        while (survivors.Any(a => _processes.IsRunning(a.Pid)) && !killWait.Passed) killWait.SleepPoll(_options.PollInterval);
     }
 
     public SnapshotResult Snapshot(string appId, int? depth = null, Prop props = Prop.All, int? maxNodes = null)
@@ -112,9 +126,11 @@ public sealed class Automation : IAutomation
         var app = _apps.Get(appId);
         var deadline = StartDeadline(null);
         var spec = new ReadSpec(ReadSpec.FromProps(props), depth is { } d ? Math.Max(0, d - 1) : null, maxNodes is { } m ? m - 1 : null);
-        var raw = ReadRetryingBusy(app, spec, deadline);
+        var epoch = Begin();
+        var raw = ReadRetryingBusy(app, spec, epoch, deadline);
         var built = SnapshotBuilder.Build(raw, props, depth, maxNodes, app.NextRef);
         app.Refs = built.Refs;
+        app.RefsEpoch = epoch;
         return new SnapshotResult(built.Tree, built.NodeCount, deadline.Elapsed.TotalMilliseconds) { Truncated = built.Truncated };
     }
 
@@ -122,26 +138,26 @@ public sealed class Automation : IAutomation
     {
         RequireSelector(selector);
         var app = _apps.Get(appId);
-        var raw = ReadRetryingBusy(app, new ReadSpec(Decisions.Needs(selector)), StartDeadline(null));
+        var raw = ReadRetryingBusy(app, new ReadSpec(Decisions.Needs(selector)), Begin(), StartDeadline(null));
         return new CountResult(Decisions.FindAll(selector, raw).Count);
     }
 
     public ActionResult Click(string appId, Selector selector, int? timeoutMs) =>
-        Act(appId, selector, timeoutMs, (node, budget) => _platform.Click(node, budget));
+        Act(appId, selector, timeoutMs, SemanticOp.Activate);
 
     public ActionResult Fill(string appId, Selector selector, string value, int? timeoutMs)
     {
         ArgumentNullException.ThrowIfNull(value);
-        return Act(appId, selector, timeoutMs, (node, budget) => _platform.Fill(node, value, budget));
+        return Act(appId, selector, timeoutMs, SemanticOp.SetValue(value));
     }
 
     public ActionResult ClickRef(string appId, string reference) =>
-        ActOnRef(appId, reference, (node, budget) => _platform.Click(node, budget));
+        ActOnRef(appId, reference, SemanticOp.Activate);
 
     public ActionResult FillRef(string appId, string reference, string value)
     {
         ArgumentNullException.ThrowIfNull(value);
-        return ActOnRef(appId, reference, (node, budget) => _platform.Fill(node, value, budget));
+        return ActOnRef(appId, reference, SemanticOp.SetValue(value));
     }
 
     public ExpectResult Expect(string appId, Selector selector, Condition condition, string? expected, int? timeoutMs)
@@ -156,7 +172,7 @@ public sealed class Automation : IAutomation
         {
             try
             {
-                var raw = _platform.ReadTree(app.Pid, spec, deadline.Budget(_options.MinCallBudget));
+                var raw = ReadApp(app, spec, Begin(), deadline);
                 switch (Decisions.DecideExpect(condition, expected, Decisions.FindAll(selector, raw)))
                 {
                     case ExpectDecision.Pass:
@@ -187,7 +203,9 @@ public sealed class Automation : IAutomation
     {
         var app = _apps.Get(appId);
         var deadline = StartDeadline(null);
-        var png = CallFor(app, () => _platform.Screenshot(app.Pid, deadline.Budget(_options.MinCallBudget)));
+        var capture = _platform.Capture
+            ?? throw new DriverException(ErrorKind.Unsupported, $"{_platform.Conventions.Name} cannot capture windows in this build");
+        var png = CallFor(app, () => capture.Window(app.Pid, deadline.Budget(_options.MinCallBudget)));
         return new ScreenshotResult(Convert.ToBase64String(png.Bytes), png.Width, png.Height);
     }
 
@@ -199,13 +217,13 @@ public sealed class Automation : IAutomation
 
     public StatsResult Stats()
     {
-        var s = Call(_platform.Stats);
+        var s = Call(_processes.Self);
         return new StatsResult(s.RssBytes, s.HandleCount);
     }
 
     // --- the wait loop of actions ---------------------------------------------------------------
 
-    private ActionResult Act(string appId, Selector selector, int? timeoutMs, Func<NodeId, TimeSpan, Delivered> deliver)
+    private ActionResult Act(string appId, Selector selector, int? timeoutMs, SemanticOp op)
     {
         RequireSelector(selector);
         var app = _apps.Get(appId);
@@ -216,13 +234,15 @@ public sealed class Automation : IAutomation
         {
             try
             {
-                // Every iteration reads afresh: no cache survives from one iteration to the next.
-                var raw = _platform.ReadTree(app.Pid, spec, deadline.Budget(_options.MinCallBudget));
+                // Every iteration reads afresh, in a new generation: no cache survives from one
+                // iteration to the next.
+                var epoch = Begin();
+                var raw = ReadApp(app, spec, epoch, deadline);
                 switch (Decisions.DecideAction(Decisions.FindAll(selector, raw)))
                 {
                     case ActionDecision.Act a:
-                        var delivered = deliver(a.Target.Id, deadline.Budget(_options.MinCallBudget));
-                        return new ActionResult(delivered.Route, CheckEffect(delivered, deadline));
+                        var delivered = _platform.Invoke(a.Target.Id, op, deadline.Budget(_options.MinCallBudget));
+                        return new ActionResult(delivered.Route, CheckEffect(delivered, epoch, deadline));
                     case ActionDecision.Strict s:
                         throw StrictError(selector, s.Candidates);
                     case ActionDecision.Wait w:
@@ -246,15 +266,16 @@ public sealed class Automation : IAutomation
         }
     }
 
-    private ActionResult ActOnRef(string appId, string reference, Func<NodeId, TimeSpan, Delivered> deliver)
+    private ActionResult ActOnRef(string appId, string reference, SemanticOp op)
     {
         var app = _apps.Get(appId);
         var node = app.Resolve(reference);
         var deadline = StartDeadline(null);
+        var epoch = Begin();
         try
         {
-            var delivered = deliver(node, deadline.Budget(_options.MinCallBudget));
-            return new ActionResult(delivered.Route, CheckEffect(delivered, deadline));
+            var delivered = _platform.Invoke(node, op, deadline.Budget(_options.MinCallBudget));
+            return new ActionResult(delivered.Route, CheckEffect(delivered, epoch, deadline));
         }
         catch (PlatformException e) when (e.Failure == PlatformFailure.Gone)
         {
@@ -266,19 +287,19 @@ public sealed class Automation : IAutomation
         }
     }
 
-    /// Re-reads the proof's target until the proof holds or the effect window (min(1 s, what is left
-    /// of the deadline)) ends.
-    private Effect CheckEffect(Delivered delivered, Deadline deadline)
+    /// Re-reads the proofs' targets until every proof holds or the effect window (min(1 s, what is
+    /// left of the deadline)) ends. No proof: the effect stays unverified (never trust a return code).
+    private Effect CheckEffect(Delivered delivered, Epoch epoch, Deadline deadline)
     {
-        if (delivered.Proof is not { } proof) return Effect.Unverified;
+        if (delivered.Proofs.Count == 0) return Effect.Unverified;
         var window = deadline.Remaining < _options.EffectWindow ? deadline.Remaining : _options.EffectWindow;
         var effectDeadline = Deadline.After(_clock, window);
-        var spec = Decisions.ProofSpec(proof);
         while (true)
         {
             try
             {
-                if (Decisions.ProofHolds(proof, _platform.ReadNode(proof.Target, spec, effectDeadline.Budget(_options.MinCallBudget))))
+                if (delivered.Proofs.All(p =>
+                        Decisions.ProofHolds(p, _platform.Read(p.Target, Decisions.ProofSpec(p) with { MaxDepth = 0 }, epoch, effectDeadline.Budget(_options.MinCallBudget)).Root)))
                     return Effect.Confirmed;
             }
             catch (PlatformException e) when (e.Failure is PlatformFailure.Busy or PlatformFailure.Gone)
@@ -292,13 +313,47 @@ public sealed class Automation : IAutomation
 
     // --- helpers ---------------------------------------------------------------------------------
 
-    private RawTree ReadRetryingBusy(AppEntry app, ReadSpec spec, Deadline deadline)
+    /// Every top-level window of the app, read one root at a time; `spec.MaxNodes` counts across
+    /// windows. A window that closed between Roots and Read is left out.
+    private RawTree ReadApp(AppEntry app, ReadSpec spec, Epoch epoch, Deadline deadline)
+    {
+        if (!_processes.IsRunning(app.Pid)) throw new PlatformException(PlatformFailure.AppNotFound, $"pid {app.Pid} is not running");
+        var windows = new List<RawNode>();
+        var left = spec.MaxNodes;
+        var truncated = false;
+        var roots = _platform.Roots(app.Pid, epoch, deadline.Budget(_options.MinCallBudget));
+        for (var i = 0; i < roots.Count; i++)
+        {
+            var root = roots[i];
+            ReadResult read;
+            try
+            {
+                read = _platform.Read(root, spec with { MaxNodes = left }, epoch, deadline.Budget(_options.MinCallBudget));
+            }
+            catch (PlatformException e) when (e.Failure == PlatformFailure.Gone)
+            {
+                continue;
+            }
+            windows.Add(read.Root);
+            if (left is { } l) left = l - CountNodes(read.Root);
+            if (read.Truncated || left <= 0)
+            {
+                truncated = read.Truncated || i < roots.Count - 1;
+                break;
+            }
+        }
+        return new RawTree(_processes.Name(app.Pid), windows) { Truncated = truncated };
+    }
+
+    private static int CountNodes(RawNode n) => 1 + n.Children.Sum(CountNodes);
+
+    private RawTree ReadRetryingBusy(AppEntry app, ReadSpec spec, Epoch epoch, Deadline deadline)
     {
         while (true)
         {
             try
             {
-                return _platform.ReadTree(app.Pid, spec, deadline.Budget(_options.MinCallBudget));
+                return ReadApp(app, spec, epoch, deadline);
             }
             catch (PlatformException e) when (e.Failure is PlatformFailure.Busy or PlatformFailure.Gone)
             {
@@ -346,8 +401,9 @@ public sealed class Automation : IAutomation
     {
         var kind = e.Failure switch
         {
-            PlatformFailure.NoRoute => ErrorKind.NoSemanticRoute,
-            PlatformFailure.NotActionable => ErrorKind.NotActionable,
+            PlatformFailure.NoSemanticRoute => ErrorKind.NoSemanticRoute,
+            PlatformFailure.NotActionable or PlatformFailure.OffScreen => ErrorKind.NotActionable,
+            PlatformFailure.NoSuchOption => ErrorKind.NotFound,
             PlatformFailure.AppNotFound => ErrorKind.AppNotFound,
             PlatformFailure.Unsupported => ErrorKind.Unsupported,
             PlatformFailure.Gone => ErrorKind.StaleRef,
@@ -355,7 +411,7 @@ public sealed class Automation : IAutomation
             _ => ErrorKind.Platform,
         };
         var message = e.Message;
-        if (kind == ErrorKind.Platform && app is not null && !_platform.IsRunning(app.Pid))
+        if (kind == ErrorKind.Platform && app is not null && !_processes.IsRunning(app.Pid))
         {
             kind = ErrorKind.AppNotFound;
             message = $"{app.Id} (pid {app.Pid}) is no longer running: {e.Message}";

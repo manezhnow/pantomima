@@ -9,7 +9,7 @@ public sealed class FakeContractTests : PlatformContract
     protected override DriverSession Open()
     {
         var clock = new FakeClock();
-        return new InProcessSession(new ScenePlatform(clock), clock);
+        return InProcessSession.OnScene(clock);
     }
 
     protected override string LaunchSceneParams => $$$"""{"path":"{{{ScenePlatform.ScenePath}}}"}""";

@@ -51,10 +51,17 @@ public sealed class InProcessSession : DriverSession
     private readonly Automation _automation;
     private readonly JsonRpcServer _server;
 
-    public InProcessSession(IPlatform platform, IClock clock)
+    public InProcessSession(IPlatform platform, IProcesses processes, IClock clock)
     {
-        _automation = new Automation(platform, clock, EngineOptions.Default);
+        _automation = new Automation(platform, processes, clock, EngineOptions.Default);
         _server = new JsonRpcServer(_automation, Stream.Null, Stream.Null, TextWriter.Null);
+    }
+
+    /// Every ring over the in-memory scene.
+    public static InProcessSession OnScene(FakeClock clock, bool capture = true)
+    {
+        var scene = new ScenePlatform(clock, capture);
+        return new InProcessSession(scene, scene, clock);
     }
 
     protected override string Exchange(string requestLine) =>

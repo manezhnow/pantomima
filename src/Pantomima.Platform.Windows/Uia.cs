@@ -83,7 +83,7 @@ internal static class Uia
             new PlatformException(PlatformFailure.Gone, $"{what}: the element is gone (0x{e.HResult:X8})", null, e),
         Ids.UIA_E_ELEMENTNOTENABLED => new PlatformException(PlatformFailure.NotActionable, $"{what}: the element is not enabled", null, e),
         Ids.UIA_E_INVALIDOPERATION => new PlatformException(PlatformFailure.NotActionable, $"{what}: invalid operation (0x{e.HResult:X8})", null, e),
-        Ids.UIA_E_NOTSUPPORTED => new PlatformException(PlatformFailure.NoRoute, $"{what}: not supported (0x{e.HResult:X8})", null, e),
+        Ids.UIA_E_NOTSUPPORTED => new PlatformException(PlatformFailure.NoSemanticRoute, $"{what}: not supported (0x{e.HResult:X8})", null, e),
         _ => new PlatformException(PlatformFailure.Other, $"{what}: UI Automation error 0x{e.HResult:X8}: {e.Message}", null, e),
     };
 }
@@ -96,4 +96,14 @@ internal sealed class UiaNodeId(int pid, IUIAutomationElement element, int contr
     public int ControlType { get; } = controlType;
 
     public override string Describe() => $"controlType {ControlType}@{Pid}";
+}
+
+/// A top-level window, before UIA has been asked about it: a read resolves it and caches its subtree
+/// in one cross-process call.
+internal sealed class WindowNodeId(int pid, nint handle) : NodeId
+{
+    public int Pid { get; } = pid;
+    public nint Handle { get; } = handle;
+
+    public override string Describe() => $"window 0x{Handle:x}@{Pid}";
 }
