@@ -51,6 +51,9 @@ public abstract class Scenario
 
     protected static Task<ActionResult> Click(Locator l) => Safety.Click(l);
 
+    /// For controls whose Invoke succeeds and does nothing (fact: the Algo item of the side menu).
+    protected static Task<ActionResult> PointerClick(Locator l) => Safety.Click(l, ClickVia.Pointer);
+
     protected static async Task<Node> Read() => (await App.SnapshotAsync()).Tree;
 
     /// Mean luminance of the window, 0..255: the theme has no text in the tree, so the theme scenario compares pixels.

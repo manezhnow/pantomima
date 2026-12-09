@@ -74,7 +74,7 @@ public static class Safety
         "ChartAddBotButton_AId", "AlgoApplicationCreateAlgoButton_AId", "Apps_Automate2App_AutomateMenu__Button_AlgoMainWindowStopAll_AId",
     };
 
-    public static async Task<ActionResult> Click(Locator locator, TimeSpan? timeout = null)
+    public static async Task<ActionResult> Click(Locator locator, ClickVia via = ClickVia.Semantic, TimeSpan? timeout = null)
     {
         if (!Armed) Assert.Fail("not on a demo account: no clicks");
         var id = locator.Selector.TestId;
@@ -82,7 +82,7 @@ public static class Safety
             Assert.Fail($"{locator}: scenarios click only by AutomationId, so the deny-list can see the target");
         if (Forbidden.Contains(id!))
             Assert.Fail($"{locator}: this control trades; the cTrader scenarios are read-only");
-        return await locator.ClickAsync(timeout ?? Scenario.Timeout);
+        return await locator.ClickAsync(via, timeout ?? Scenario.Timeout);
     }
 
     /// Market Watch categories have no AutomationId; their headers are clicked by their exact name only.

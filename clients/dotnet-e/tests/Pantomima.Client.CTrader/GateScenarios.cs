@@ -43,7 +43,7 @@ public sealed class GateScenarios : Scenario
     [Test, Order(2)]
     public Task S02_Trade_to_Algo_and_back() => Run("C289876", "Trade → Algo → Trade", async () =>
     {
-        await Click(Id(Ids.AlgoTab));
+        await PointerClick(Id(Ids.AlgoTab));
         await Id(Ids.CBotsTab).ExpectVisibleAsync(Timeout);
         await Click(Id(Ids.TradeTab));
         await Id(Ids.Search).ExpectVisibleAsync(Timeout);
@@ -201,7 +201,7 @@ public sealed class GateScenarios : Scenario
     [Test, Order(13)]
     public Task S13_cBot_list_offers_add_instance() => Run("C219044", "Algo cBots list shows Add instance (not added)", async () =>
     {
-        await Click(Id(Ids.AlgoTab));
+        await PointerClick(Id(Ids.AlgoTab));
         await Click(Id(Ids.CBotsTab));
         await Id(Ids.AlgoSearch).ExpectVisibleAsync(Timeout);
         await Id(Ids.AddInstance).ExpectVisibleAsync(Timeout);
