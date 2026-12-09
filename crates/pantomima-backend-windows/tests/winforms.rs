@@ -63,6 +63,16 @@ fn subtree_reads_match_the_node_by_node_default() {
         .into_iter()
         .find(|r| b.info(r).is_ok_and(|i| i.name == "Pantomima Test App"))
         .expect("the test app's window is a root");
+    // The app enables "Publish" on a timer; wait for it so the two reads below see the same tree.
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while !pantomima_core::read_subtree(&mut *b, &window, None)
+        .unwrap()
+        .iter()
+        .any(|n| n.info.name == "Publish" && n.info.states.enabled)
+    {
+        assert!(Instant::now() < deadline, "Publish becomes enabled");
+        std::thread::sleep(Duration::from_millis(50));
+    }
     for depth in [None, Some(2)] {
         let native = b.subtree(&window, depth).unwrap();
         let default = pantomima_core::read_subtree(&mut *b, &window, depth).unwrap();

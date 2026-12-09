@@ -1,0 +1,1 @@
+{"launch": "timeout: launch /System/Applications/Calculator.app: still waiting for a visible top-level window after 20000 ms", "stderr": "", "probe_pid": 2797, "driver_pid": 2799, "ppid": 2745}

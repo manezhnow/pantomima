@@ -1,0 +1,19 @@
+{
+    "name":  "ctrader-cpu-dotnet-2",
+    "mode":  "ctrader",
+    "stack":  "dotnet",
+    "benchExit":  null,
+    "wallSec":  251.7,
+    "logicalCpus":  16,
+    "samples":  248,
+    "driverProcesses":  1,
+    "driverCpuSec":  8.64,
+    "driverAvgPctOneCore":  3.4,
+    "driverPeakPctOneCore":  15.5,
+    "driverAvgWorkingSetMB":  85.6,
+    "driverPeakWorkingSetMB":  112.6,
+    "driverPeakPrivateMB":  82.7,
+    "ctraderCpuSec":  263.83,
+    "ctraderAvgPctOneCore":  104.8,
+    "systemAvgCpuPct":  11.9
+}

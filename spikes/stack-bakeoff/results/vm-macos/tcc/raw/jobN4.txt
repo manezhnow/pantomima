@@ -1,0 +1,2 @@
+{"jsonrpc":"2.0","id":1,"result":{"appId":"app-1"}}
+{"jsonrpc":"2.0","id":2,"error":{"code":-32000,"message":"AXWindows: this process is not trusted for Accessibility.","data":{"kind":"unsupported","message":"AXWindows: this process is not trusted for Accessibility.","hint":"allow the app that runs pantomima-spike (Terminal, the IDE, or the binary) in System Settings > Privacy & Security > Accessibility"}}}

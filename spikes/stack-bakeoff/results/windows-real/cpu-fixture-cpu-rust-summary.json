@@ -1,0 +1,19 @@
+{
+    "name":  "fixture-cpu-rust",
+    "mode":  "fixture",
+    "stack":  "rust",
+    "benchExit":  null,
+    "wallSec":  59.4,
+    "logicalCpus":  16,
+    "samples":  58,
+    "driverProcesses":  1,
+    "driverCpuSec":  4.78,
+    "driverAvgPctOneCore":  8.1,
+    "driverPeakPctOneCore":  23.4,
+    "driverAvgWorkingSetMB":  18.9,
+    "driverPeakWorkingSetMB":  22.4,
+    "driverPeakPrivateMB":  9.6,
+    "ctraderCpuSec":  0,
+    "ctraderAvgPctOneCore":  0,
+    "systemAvgCpuPct":  14.1
+}

@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The OS-independent parts of the adapters (role tables, PNG encoding), tested on any OS.
+       The test host does not discover tests in a net10.0-windows assembly on Linux, so the Windows
+       role table (a pure file) is compiled in by link instead of referencing that adapter. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <NoWarn>$(NoWarn);CA1707;CA1515;CA1861</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Using Include="NUnit.Framework" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="NUnit" Version="4.3.2" />
+    <PackageReference Include="NUnit3TestAdapter" Version="5.0.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Pantomima.Model/Pantomima.Model.csproj" />
+    <ProjectReference Include="../../src/Pantomima.Ports/Pantomima.Ports.csproj" />
+    <ProjectReference Include="../../src/Pantomima.Platform.MacOS/Pantomima.Platform.MacOS.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../../src/Pantomima.Platform.Windows/UiaRoles.cs" Link="Linked/UiaRoles.cs" />
+  </ItemGroup>
+</Project>

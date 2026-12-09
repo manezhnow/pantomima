@@ -1,0 +1,153 @@
+{
+ "mode": "fixture",
+ "startedAt": "2026-12-08T23:47:14.1755401Z",
+ "machine": "runnervmadfh8",
+ "stack": "dotnet",
+ "platform": "windows",
+ "driverVersion": "0.1.0",
+ "coldStartMs": {
+  "n": 5,
+  "p50": 102.91,
+  "p95": 118.76,
+  "min": 101.4,
+  "max": 118.76,
+  "mean": 105.84
+ },
+ "driverBytes": 96079628,
+ "launchMs": 668.8854,
+ "latencyMs": {
+  "snapshot_full": {
+   "n": 30,
+   "p50": 68.03,
+   "p95": 95.06,
+   "min": 52.99,
+   "max": 106.5,
+   "mean": 70.97,
+   "errors": 0
+  },
+  "snapshot_roles_only": {
+   "n": 30,
+   "p50": 32.39,
+   "p95": 47.2,
+   "min": 31.31,
+   "max": 55.79,
+   "mean": 36.01,
+   "errors": 0
+  },
+  "fill": {
+   "n": 50,
+   "p50": 52.13,
+   "p95": 77.32,
+   "min": 49.65,
+   "max": 96.15,
+   "mean": 59.8,
+   "errors": 0
+  },
+  "click_save": {
+   "n": 50,
+   "p50": 46.07,
+   "p95": 68.66,
+   "min": 44.45,
+   "max": 81.27,
+   "mean": 51.97,
+   "errors": 0
+  },
+  "toggle_wrap": {
+   "n": 50,
+   "p50": 47.35,
+   "p95": 56.16,
+   "min": 46.08,
+   "max": 66.97,
+   "mean": 48.56,
+   "errors": 0
+  },
+  "expect_visible": {
+   "n": 50,
+   "p50": 36.87,
+   "p95": 39.4,
+   "min": 36.26,
+   "max": 43.2,
+   "mean": 37.23,
+   "errors": 0
+  },
+  "count_buttons": {
+   "n": 50,
+   "p50": 31.78,
+   "p95": 35.44,
+   "min": 31.31,
+   "max": 35.96,
+   "mean": 32.11,
+   "errors": 0
+  },
+  "count_catalog_1500": {
+   "n": 15,
+   "p50": 3070.26,
+   "p95": 3135.47,
+   "min": 3049.29,
+   "max": 3135.47,
+   "mean": 3075.29,
+   "errors": 0
+  },
+  "expect_count_1500": {
+   "n": 15,
+   "p50": 3063.17,
+   "p95": 3131.7,
+   "min": 3053,
+   "max": 3131.7,
+   "mean": 3072.29,
+   "errors": 0
+  },
+  "snapshot_full_with_catalog": {
+   "n": 10,
+   "p50": 4585.54,
+   "p95": 4610.05,
+   "min": 4566.7,
+   "max": 4610.05,
+   "mean": 4587,
+   "errors": 0
+  },
+  "screenshot": {
+   "n": 10,
+   "p50": 32.2,
+   "p95": 46.66,
+   "min": 28.07,
+   "max": 46.66,
+   "mean": 33.38,
+   "errors": 0
+  }
+ },
+ "reliability": {
+  "reps": 50,
+  "passed": 50,
+  "failures": []
+ },
+ "relaunch": {
+  "ok": 10,
+  "of": 10,
+  "ms": {
+   "n": 10,
+   "p50": 753.81,
+   "p95": 764.49,
+   "min": 744.9,
+   "max": 764.49,
+   "mean": 754.37
+  }
+ },
+ "background": {
+  "foregroundPid": 8884,
+  "otherPid": 8884,
+  "checks": 20,
+  "actions": 60,
+  "focusStolenChecks": 20,
+  "cursorMovedChecks": 0,
+  "effectsLanded": true
+ },
+ "leak": {
+  "snapshots": 1000,
+  "rssBeforeBytes": 112496640,
+  "rssAfterBytes": 99852288,
+  "seconds": 49.9864958
+ },
+ "failuresTotal": 0,
+ "finishedAt": "2026-12-08T23:51:15.9799689Z"
+}

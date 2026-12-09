@@ -1,0 +1,16 @@
+{
+  "about": "Read-only cTrader steps (demo account). Built from snapshots of cTrader 0.1.227 for Mac (demo account; build flavour and server not recorded) in a Tart macOS 27.2 VM, 2026-12-09. Same file for both stacks. Setting the search field through AXValue does not make cTrader filter the watchlist (both stacks; the count step records it), so search_row checks the EURUSD row is there, not that the list was filtered. The app section items (Trade, Algo) and the TradeWatch and symbol panel tab headers offer no AX action on Mac, so the tab switch uses the Market Watch segments (Watchlists, All symbols).",
+  "steps": [
+    { "label": "search_fill", "op": "fill", "selector": { "testId": "MarketWatch_SearchField" }, "value": "EURUSD" },
+    { "label": "search_value", "op": "expect", "selector": { "testId": "MarketWatch_SearchField" }, "condition": "text", "expected": "EURUSD" },
+    { "label": "search_row", "op": "expect", "selector": { "testId": "DynamicWatchlistSymbolCell_textField", "text": "EURUSD" }, "condition": "visible" },
+    { "label": "search_rows_count", "op": "count", "selector": { "testId": "DynamicWatchlistSymbolCell_textField" } },
+    { "label": "search_clear", "op": "fill", "selector": { "testId": "MarketWatch_SearchField" }, "value": "" },
+    { "label": "all_symbols_tab", "op": "click", "selector": { "name": "All symbols" } },
+    { "label": "all_symbols_list", "op": "expect", "selector": { "testId": "MarketWatch_GroupedView" }, "condition": "visible" },
+    { "label": "all_symbols_count", "op": "count", "selector": { "testId": "MarketWatchAssetClassCell_BackgroundBox" } },
+    { "label": "watchlists_tab", "op": "click", "selector": { "name": "Watchlists" } },
+    { "label": "watchlists_list", "op": "expect", "selector": { "testId": "DynamicWatchlistCell_TitleLabel", "text": "Popular markets" }, "condition": "visible" },
+    { "label": "main_snapshot", "op": "snapshot" }
+  ]
+}

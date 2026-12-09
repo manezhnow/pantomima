@@ -1,0 +1,46 @@
+{
+  "mode": "ctrader",
+  "startedAt": "2026-12-09T07:46:28.4842800Z",
+  "machine": "Manageds-Virtual-Machine",
+  "stack": "rust",
+  "platform": "macos",
+  "driverVersion": "0.1.0",
+  "coldStartMs": {
+    "n": 5,
+    "p50": 17.67,
+    "p95": 30.51,
+    "min": 15.35,
+    "max": 30.51,
+    "mean": 19.96
+  },
+  "driverBytes": 2752928,
+  "reliability": {
+    "reps": 2,
+    "passed": 2,
+    "failures": []
+  },
+  "latencyMs": {
+    "00_snapshot_snap": {
+      "n": 2,
+      "p50": 0.94,
+      "p95": 24.43,
+      "min": 0.94,
+      "max": 24.43,
+      "mean": 12.69
+    }
+  },
+  "snapshotMs": {
+    "n": 20,
+    "p50": 0.77,
+    "p95": 1.06,
+    "min": 0.69,
+    "max": 1.91,
+    "mean": 0.85
+  },
+  "leak": {
+    "snapshots": 200,
+    "rssBeforeBytes": 11943936,
+    "rssAfterBytes": 11993088
+  },
+  "finishedAt": "2026-12-09T07:46:28.8402120Z"
+}

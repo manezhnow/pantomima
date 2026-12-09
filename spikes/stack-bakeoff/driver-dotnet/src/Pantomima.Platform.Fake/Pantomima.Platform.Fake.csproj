@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- An in-memory platform adapter that simulates the WPF fixture, so the whole driver (rpc + mcp +
+       engine) runs end to end on Linux. Selected only by PANTOMIMA_SPIKE_PLATFORM=fake. Same ring as
+       platform-windows/macos: depends on model and ports. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Pantomima.Model/Pantomima.Model.csproj" />
+    <ProjectReference Include="../Pantomima.Ports/Pantomima.Ports.csproj" />
+  </ItemGroup>
+</Project>

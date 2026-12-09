@@ -1,0 +1,117 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TestRun id="5949a968-c19a-4dec-a26c-89d5bfa700fb" name="rmanezhnov@XTR20220809 2026-12-09 11:31:19" runUser="CTRADER\rmanezhnov" xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
+  <Times creation="2026-12-09T11:31:19.6968276+02:00" queuing="2026-12-09T11:31:19.6968277+02:00" start="2026-12-09T11:31:17.8792587+02:00" finish="2026-12-09T11:31:36.8258957+02:00" />
+  <TestSettings name="default" id="49fa95ae-081e-4cee-addc-d68402c349d6">
+    <Deployment runDeploymentRoot="rmanezhnov_XTR20220809_2026-12-09_11_31_19" />
+  </TestSettings>
+  <Results>
+    <UnitTestResult executionId="4f74e815-5248-459b-901e-7144e234aa89" testId="95f76d91-b9d9-cfcd-7efd-ded2268011fd" testName="Click_on_a_disabled_button_times_out_at_the_deadline" computerName="XTR20220809" duration="00:00:01.5457540" startTime="2026-12-09T11:31:20.2452433+02:00" endTime="2026-12-09T11:31:21.7910355+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="4f74e815-5248-459b-901e-7144e234aa89" />
+    <UnitTestResult executionId="0d544297-4b23-406c-bc38-9c97df19c1ff" testId="48cb67c5-6f4b-c202-a98d-19aea29f9d0e" testName="Snapshot_reads_only_the_asked_properties" computerName="XTR20220809" duration="00:00:00.6207970" startTime="2026-12-09T11:31:35.5218959+02:00" endTime="2026-12-09T11:31:36.1427078+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="0d544297-4b23-406c-bc38-9c97df19c1ff" />
+    <UnitTestResult executionId="ebda3db3-0060-418a-8224-b2c41ef6f1a9" testId="11eed6db-5254-7ea9-3fab-d1f3f856c249" testName="Count_reads_a_long_list" computerName="XTR20220809" duration="00:00:03.3961420" startTime="2026-12-09T11:31:28.4915406+02:00" endTime="2026-12-09T11:31:31.8877673+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="ebda3db3-0060-418a-8224-b2c41ef6f1a9" />
+    <UnitTestResult executionId="16077292-d6f5-40c5-8714-6ca1b096bf63" testId="8ee0eed8-6d7c-ef53-35d8-7f50df0a16c9" testName="Screenshot_is_a_png" computerName="XTR20220809" duration="00:00:00.5674580" startTime="2026-12-09T11:31:34.3276526+02:00" endTime="2026-12-09T11:31:34.8951246+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="16077292-d6f5-40c5-8714-6ca1b096bf63" />
+    <UnitTestResult executionId="521f832b-e427-41b7-a705-f759d79e7c49" testId="f54a150d-6bc4-5538-b0d2-893b0b648230" testName="Click_on_a_checkbox_toggles_and_confirms" computerName="XTR20220809" duration="00:00:00.6469030" startTime="2026-12-09T11:31:19.5982939+02:00" endTime="2026-12-09T11:31:20.2452127+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="521f832b-e427-41b7-a705-f759d79e7c49" />
+    <UnitTestResult executionId="85a108db-30dc-47b6-9cc3-78ade365fba4" testId="c460dcf5-755f-6612-d1aa-40bfbca02617" testName="Strict_violation_fails_at_once_with_candidates" computerName="XTR20220809" duration="00:00:00.6394470" startTime="2026-12-09T11:31:36.1427392+02:00" endTime="2026-12-09T11:31:36.7822020+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="85a108db-30dc-47b6-9cc3-78ade365fba4" />
+    <UnitTestResult executionId="6f03ce8c-84ac-443f-be28-ce7f968fc8ad" testId="651a4cdd-4ad6-9ac8-487c-dec7828d0f26" testName="Actions_do_not_move_the_cursor" computerName="XTR20220809" duration="00:00:00.7518899" startTime="2026-12-09T11:31:18.2634695+02:00" endTime="2026-12-09T11:31:19.0153362+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="6f03ce8c-84ac-443f-be28-ce7f968fc8ad" />
+    <UnitTestResult executionId="731ebb6a-2af1-48ad-b967-0d424c5de389" testId="66adfc99-abae-23bf-4ce9-5057412313cd" testName="Snapshot_has_the_window_and_the_editor" computerName="XTR20220809" duration="00:00:00.6266980" startTime="2026-12-09T11:31:34.8951527+02:00" endTime="2026-12-09T11:31:35.5218659+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="731ebb6a-2af1-48ad-b967-0d424c5de389" />
+    <UnitTestResult executionId="45a7333f-8271-492a-9a0a-555210f5808e" testId="1e6da7a9-26ce-5ea2-f493-53f9ffb7997b" testName="Hello_names_the_stack_and_platform" computerName="XTR20220809" duration="00:00:00.5816750" startTime="2026-12-09T11:31:33.7459359+02:00" endTime="2026-12-09T11:31:34.3276250+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="45a7333f-8271-492a-9a0a-555210f5808e" />
+    <UnitTestResult executionId="0d30c38b-5641-41e5-b3f1-74003952a7d7" testId="0ee1dfef-cc62-9c53-9439-7e6d593cd511" testName="Closing_stdin_closes_launched_apps" computerName="XTR20220809" duration="00:00:02.1108390" startTime="2026-12-09T11:31:26.3806194+02:00" endTime="2026-12-09T11:31:28.4915112+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="0d30c38b-5641-41e5-b3f1-74003952a7d7" />
+    <UnitTestResult executionId="64e433c1-3f47-41cf-b1e9-60968b592880" testId="3675611f-b345-9e18-fa7c-742e7d19b07f" testName="Close_ends_the_app_and_attach_does_not_own_it" computerName="XTR20220809" duration="00:00:03.1478050" startTime="2026-12-09T11:31:23.2326358+02:00" endTime="2026-12-09T11:31:26.3805198+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="64e433c1-3f47-41cf-b1e9-60968b592880" />
+    <UnitTestResult executionId="049a62e4-7145-4214-a482-8ea290f9f221" testId="be588c49-fd8f-8218-0bb7-59f2e3c7cb25" testName="Click_waits_for_a_button_that_turns_on_later" computerName="XTR20220809" duration="00:00:01.4414870" startTime="2026-12-09T11:31:21.7910817+02:00" endTime="2026-12-09T11:31:23.2326044+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="049a62e4-7145-4214-a482-8ea290f9f221" />
+    <UnitTestResult executionId="e9a9ff4b-b213-4ad2-8a1a-adc48ea2bb9d" testId="661667b8-fb01-1121-cd0b-9e09fd431b84" testName="Bad_input_is_a_protocol_error_not_a_crash" computerName="XTR20220809" duration="00:00:00.5820780" startTime="2026-12-09T11:31:19.0161577+02:00" endTime="2026-12-09T11:31:19.5982503+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="e9a9ff4b-b213-4ad2-8a1a-adc48ea2bb9d" />
+    <UnitTestResult executionId="f072bb5e-8ac1-4d57-bda2-f819a43db714" testId="5639adb0-69a5-683b-34f0-94180e307a69" testName="Expect_hidden_and_visible" computerName="XTR20220809" duration="00:00:01.1549020" startTime="2026-12-09T11:31:31.8878176+02:00" endTime="2026-12-09T11:31:33.0427481+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="f072bb5e-8ac1-4d57-bda2-f819a43db714" />
+    <UnitTestResult executionId="208cab19-a158-461a-b077-50fa0cec4784" testId="c6fa3728-5a35-e4b3-8dec-cd3859f035bf" testName="Fill_then_click_save_updates_the_status" computerName="XTR20220809" duration="00:00:00.7031050" startTime="2026-12-09T11:31:33.0427798+02:00" endTime="2026-12-09T11:31:33.7459022+02:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="208cab19-a158-461a-b077-50fa0cec4784" />
+  </Results>
+  <TestDefinitions>
+    <UnitTest name="Actions_do_not_move_the_cursor" storage="c:\users\rmanezhnov\repos\pantomima-bakeoff\spikes\stack-bakeoff\tests\bakeoff.conformance\bin\release\net10.0\bakeoff.conformance.dll" id="651a4cdd-4ad6-9ac8-487c-dec7828d0f26">
+      <Execution id="6f03ce8c-84ac-443f-be28-ce7f968fc8ad" />
+      <TestMethod codeBase="C:\Users\rmanezhnov\Repos\pantomima-bakeoff\spikes\stack-bakeoff\tests\Bakeoff.Conformance\bin\Release\net10.0\Bakeoff.Conformance.dll" adapterTypeName="executor://nunit3testexecutor/" className="Bakeoff.Conformance.ConformanceTests" name="Actions_do_not_move_the_cursor" />
+    </UnitTest>
+    <UnitTest name="Count_reads_a_long_list" storage="c:\users\rmanezhnov\repos\pantomima-bakeoff\spikes\stack-bakeoff\tests\bakeoff.conformance\bin\release\net10.0\bakeoff.conformance.dll" id="11eed6db-5254-7ea9-3fab-d1f3f856c249">
+      <Execution id="ebda3db3-0060-418a-8224-b2c41ef6f1a9" />
+      <TestMethod codeBase="C:\Users\rmanezhnov\Repos\pantomima-bakeoff\spikes\stack-bakeoff\tests\Bakeoff.Conformance\bin\Release\net10.0\Bakeoff.Conformance.dll" adapterTypeName="executor://nunit3testexecutor/" className="Bakeoff.Conformance.ConformanceTests" name="Count_reads_a_long_list" />
+    </UnitTest>
+    <UnitTest name="Hello_names_the_stack_and_platform" storage="c:\users\rmanezhnov\repos\pantomima-bakeoff\spikes\stack-bakeoff\tests\bakeoff.conformance\bin\release\net10.0\bakeoff.conformance.dll" id="1e6da7a9-26ce-5ea2-f493-53f9ffb7997b">
+      <Execution id="45a7333f-8271-492a-9a0a-555210f5808e" />
+      <TestMethod codeBase="C:\Users\rmanezhnov\Repos\pantomima-bakeoff\spikes\stack-bakeoff\tests\Bakeoff.Conformance\bin\Release\net10.0\Bakeoff.Conformance.dll" adapterTypeName="executor://nunit3testexecutor/" className="Bakeoff.Conformance.ConformanceTests" name="Hello_names_the_stack_and_platform" />
+    </UnitTest>
+    <UnitTest name="Closing_stdin_closes_launched_apps" storage="c:\users\rmanezhnov\repos\pantomima-bakeoff\spikes\stack-bakeoff\tests\bakeoff.conformance\bin\release\net10.0\bakeoff.conformance.dll" id="0ee1dfef-cc62-9c53-9439-7e6d593cd511">
+      <Execution id="0d30c38b-5641-41e5-b3f1-74003952a7d7" />
+      <TestMethod codeBase="C:\Users\rmanezhnov\Repos\pantomima-bakeoff\spikes\stack-bakeoff\tests\Bakeoff.Conformance\bin\Release\net10.0\Bakeoff.Conformance.dll" adapterTypeName="executor://nunit3testexecutor/" className="Bakeoff.Conformance.ConformanceTests" name="Closing_stdin_closes_launched_apps" />
+    </UnitTest>
+    <UnitTest name="Bad_input_is_a_protocol_error_not_a_crash" storage="c:\users\rmanezhnov\repos\pantomima-bakeoff\spikes\stack-bakeoff\tests\bakeoff.conformance\bin\release\net10.0\bakeoff.conformance.dll" id="661667b8-fb01-1121-cd0b-9e09fd431b84">
+      <Execution id="e9a9ff4b-b213-4ad2-8a1a-adc48ea2bb9d" />
+      <TestMethod codeBase="C:\Users\rmanezhnov\Repos\pantomima-bakeoff\spikes\stack-bakeoff\tests\Bakeoff.Conformance\bin\Release\net10.0\Bakeoff.Conformance.dll" adapterTypeName="executor://nunit3testexecutor/" className="Bakeoff.Conformance.ConformanceTests" name="Bad_input_is_a_protocol_error_not_a_crash" />
+    </UnitTest>
+    <UnitTest name="Click_on_a_checkbox_toggles_and_confirms" storage="c:\users\rmanezhnov\repos\pantomima-bakeoff\spikes\stack-bakeoff\tests\bakeoff.conformance\bin\release\net10.0\bakeoff.conformance.dll" id="f54a150d-6bc4-5538-b0d2-893b0b648230">
+      <Execution id="521f832b-e427-41b7-a705-f759d79e7c49" />
+      <TestMethod codeBase="C:\Users\rmanezhnov\Repos\pantomima-bakeoff\spikes\stack-bakeoff\tests\Bakeoff.Conformance\bin\Release\net10.0\Bakeoff.Conformance.dll" adapterTypeName="executor://nunit3testexecutor/" className="Bakeoff.Conformance.ConformanceTests" name="Click_on_a_checkbox_toggles_and_confirms" />
+    </UnitTest>
+    <UnitTest name="Close_ends_the_app_and_attach_does_not_own_it" storage="c:\users\rmanezhnov\repos\pantomima-bakeoff\spikes\stack-bakeoff\tests\bakeoff.conformance\bin\release\net10.0\bakeoff.conformance.dll" id="3675611f-b345-9e18-fa7c-742e7d19b07f">
+      <Execution id="64e433c1-3f47-41cf-b1e9-60968b592880" />
+      <TestMethod codeBase="C:\Users\rmanezhnov\Repos\pantomima-bakeoff\spikes\stack-bakeoff\tests\Bakeoff.Conformance\bin\Release\net10.0\Bakeoff.Conformance.dll" adapterTypeName="executor://nunit3testexecutor/" className="Bakeoff.Conformance.ConformanceTests" name="Close_ends_the_app_and_attach_does_not_own_it" />
+    </UnitTest>
+    <UnitTest name="Snapshot_reads_only_the_asked_properties" storage="c:\users\rmanezhnov\repos\pantomima-bakeoff\spikes\stack-bakeoff\tests\bakeoff.conformance\bin\release\net10.0\bakeoff.conformance.dll" id="48cb67c5-6f4b-c202-a98d-19aea29f9d0e">
+      <Execution id="0d544297-4b23-406c-bc38-9c97df19c1ff" />
+      <TestMethod codeBase="C:\Users\rmanezhnov\Repos\pantomima-bakeoff\spikes\stack-bakeoff\tests\Bakeoff.Conformance\bin\Release\net10.0\Bakeoff.Conformance.dll" adapterTypeName="executor://nunit3testexecutor/" className="Bakeoff.Conformance.ConformanceTests" name="Snapshot_reads_only_the_asked_properties" />
+    </UnitTest>
+    <UnitTest name="Screenshot_is_a_png" storage="c:\users\rmanezhnov\repos\pantomima-bakeoff\spikes\stack-bakeoff\tests\bakeoff.conformance\bin\release\net10.0\bakeoff.conformance.dll" id="8ee0eed8-6d7c-ef53-35d8-7f50df0a16c9">
+      <Execution id="16077292-d6f5-40c5-8714-6ca1b096bf63" />
+      <TestMethod codeBase="C:\Users\rmanezhnov\Repos\pantomima-bakeoff\spikes\stack-bakeoff\tests\Bakeoff.Conformance\bin\Release\net10.0\Bakeoff.Conformance.dll" adapterTypeName="executor://nunit3testexecutor/" className="Bakeoff.Conformance.ConformanceTests" name="Screenshot_is_a_png" />
+    </UnitTest>
+    <UnitTest name="Expect_hidden_and_visible" storage="c:\users\rmanezhnov\repos\pantomima-bakeoff\spikes\stack-bakeoff\tests\bakeoff.conformance\bin\release\net10.0\bakeoff.conformance.dll" id="5639adb0-69a5-683b-34f0-94180e307a69">
+      <Execution id="f072bb5e-8ac1-4d57-bda2-f819a43db714" />
+      <TestMethod codeBase="C:\Users\rmanezhnov\Repos\pantomima-bakeoff\spikes\stack-bakeoff\tests\Bakeoff.Conformance\bin\Release\net10.0\Bakeoff.Conformance.dll" adapterTypeName="executor://nunit3testexecutor/" className="Bakeoff.Conformance.ConformanceTests" name="Expect_hidden_and_visible" />
+    </UnitTest>
+    <UnitTest name="Strict_violation_fails_at_once_with_candidates" storage="c:\users\rmanezhnov\repos\pantomima-bakeoff\spikes\stack-bakeoff\tests\bakeoff.conformance\bin\release\net10.0\bakeoff.conformance.dll" id="c460dcf5-755f-6612-d1aa-40bfbca02617">
+      <Execution id="85a108db-30dc-47b6-9cc3-78ade365fba4" />
+      <TestMethod codeBase="C:\Users\rmanezhnov\Repos\pantomima-bakeoff\spikes\stack-bakeoff\tests\Bakeoff.Conformance\bin\Release\net10.0\Bakeoff.Conformance.dll" adapterTypeName="executor://nunit3testexecutor/" className="Bakeoff.Conformance.ConformanceTests" name="Strict_violation_fails_at_once_with_candidates" />
+    </UnitTest>
+    <UnitTest name="Click_waits_for_a_button_that_turns_on_later" storage="c:\users\rmanezhnov\repos\pantomima-bakeoff\spikes\stack-bakeoff\tests\bakeoff.conformance\bin\release\net10.0\bakeoff.conformance.dll" id="be588c49-fd8f-8218-0bb7-59f2e3c7cb25">
+      <Execution id="049a62e4-7145-4214-a482-8ea290f9f221" />
+      <TestMethod codeBase="C:\Users\rmanezhnov\Repos\pantomima-bakeoff\spikes\stack-bakeoff\tests\Bakeoff.Conformance\bin\Release\net10.0\Bakeoff.Conformance.dll" adapterTypeName="executor://nunit3testexecutor/" className="Bakeoff.Conformance.ConformanceTests" name="Click_waits_for_a_button_that_turns_on_later" />
+    </UnitTest>
+    <UnitTest name="Snapshot_has_the_window_and_the_editor" storage="c:\users\rmanezhnov\repos\pantomima-bakeoff\spikes\stack-bakeoff\tests\bakeoff.conformance\bin\release\net10.0\bakeoff.conformance.dll" id="66adfc99-abae-23bf-4ce9-5057412313cd">
+      <Execution id="731ebb6a-2af1-48ad-b967-0d424c5de389" />
+      <TestMethod codeBase="C:\Users\rmanezhnov\Repos\pantomima-bakeoff\spikes\stack-bakeoff\tests\Bakeoff.Conformance\bin\Release\net10.0\Bakeoff.Conformance.dll" adapterTypeName="executor://nunit3testexecutor/" className="Bakeoff.Conformance.ConformanceTests" name="Snapshot_has_the_window_and_the_editor" />
+    </UnitTest>
+    <UnitTest name="Fill_then_click_save_updates_the_status" storage="c:\users\rmanezhnov\repos\pantomima-bakeoff\spikes\stack-bakeoff\tests\bakeoff.conformance\bin\release\net10.0\bakeoff.conformance.dll" id="c6fa3728-5a35-e4b3-8dec-cd3859f035bf">
+      <Execution id="208cab19-a158-461a-b077-50fa0cec4784" />
+      <TestMethod codeBase="C:\Users\rmanezhnov\Repos\pantomima-bakeoff\spikes\stack-bakeoff\tests\Bakeoff.Conformance\bin\Release\net10.0\Bakeoff.Conformance.dll" adapterTypeName="executor://nunit3testexecutor/" className="Bakeoff.Conformance.ConformanceTests" name="Fill_then_click_save_updates_the_status" />
+    </UnitTest>
+    <UnitTest name="Click_on_a_disabled_button_times_out_at_the_deadline" storage="c:\users\rmanezhnov\repos\pantomima-bakeoff\spikes\stack-bakeoff\tests\bakeoff.conformance\bin\release\net10.0\bakeoff.conformance.dll" id="95f76d91-b9d9-cfcd-7efd-ded2268011fd">
+      <Execution id="4f74e815-5248-459b-901e-7144e234aa89" />
+      <TestMethod codeBase="C:\Users\rmanezhnov\Repos\pantomima-bakeoff\spikes\stack-bakeoff\tests\Bakeoff.Conformance\bin\Release\net10.0\Bakeoff.Conformance.dll" adapterTypeName="executor://nunit3testexecutor/" className="Bakeoff.Conformance.ConformanceTests" name="Click_on_a_disabled_button_times_out_at_the_deadline" />
+    </UnitTest>
+  </TestDefinitions>
+  <TestEntries>
+    <TestEntry testId="95f76d91-b9d9-cfcd-7efd-ded2268011fd" executionId="4f74e815-5248-459b-901e-7144e234aa89" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="48cb67c5-6f4b-c202-a98d-19aea29f9d0e" executionId="0d544297-4b23-406c-bc38-9c97df19c1ff" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="11eed6db-5254-7ea9-3fab-d1f3f856c249" executionId="ebda3db3-0060-418a-8224-b2c41ef6f1a9" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="8ee0eed8-6d7c-ef53-35d8-7f50df0a16c9" executionId="16077292-d6f5-40c5-8714-6ca1b096bf63" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="f54a150d-6bc4-5538-b0d2-893b0b648230" executionId="521f832b-e427-41b7-a705-f759d79e7c49" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="c460dcf5-755f-6612-d1aa-40bfbca02617" executionId="85a108db-30dc-47b6-9cc3-78ade365fba4" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="651a4cdd-4ad6-9ac8-487c-dec7828d0f26" executionId="6f03ce8c-84ac-443f-be28-ce7f968fc8ad" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="66adfc99-abae-23bf-4ce9-5057412313cd" executionId="731ebb6a-2af1-48ad-b967-0d424c5de389" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="1e6da7a9-26ce-5ea2-f493-53f9ffb7997b" executionId="45a7333f-8271-492a-9a0a-555210f5808e" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="0ee1dfef-cc62-9c53-9439-7e6d593cd511" executionId="0d30c38b-5641-41e5-b3f1-74003952a7d7" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="3675611f-b345-9e18-fa7c-742e7d19b07f" executionId="64e433c1-3f47-41cf-b1e9-60968b592880" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="be588c49-fd8f-8218-0bb7-59f2e3c7cb25" executionId="049a62e4-7145-4214-a482-8ea290f9f221" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="661667b8-fb01-1121-cd0b-9e09fd431b84" executionId="e9a9ff4b-b213-4ad2-8a1a-adc48ea2bb9d" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="5639adb0-69a5-683b-34f0-94180e307a69" executionId="f072bb5e-8ac1-4d57-bda2-f819a43db714" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="c6fa3728-5a35-e4b3-8dec-cd3859f035bf" executionId="208cab19-a158-461a-b077-50fa0cec4784" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+  </TestEntries>
+  <TestLists>
+    <TestList name="Results Not in a List" id="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestList name="All Loaded Results" id="19431567-8539-422a-85d7-44ee4e166bda" />
+  </TestLists>
+  <ResultSummary outcome="Completed">
+    <Counters total="15" executed="15" passed="15" failed="0" error="0" timeout="0" aborted="0" inconclusive="0" passedButRunAborted="0" notRunnable="0" notExecuted="0" disconnected="0" warning="0" completed="0" inProgress="0" pending="0" />
+    <Output>
+      <StdOut>NUnit Adapter 5.0.0.0: Test execution started&#xD;
+Running all tests in C:\Users\rmanezhnov\Repos\pantomima-bakeoff\spikes\stack-bakeoff\tests\Bakeoff.Conformance\bin\Release\net10.0\Bakeoff.Conformance.dll&#xD;
+   NUnit3TestExecutor discovered 15 of 15 NUnit test cases using Current Discovery mode, Non-Explicit run&#xD;
+NUnit Adapter 5.0.0.0: Test execution complete&#xD;
+</StdOut>
+    </Output>
+  </ResultSummary>
+</TestRun>

@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Ring "driver": the composition root. Builds the executable `pantomima-spike`.
+       The Windows adapter needs net10.0-windows, so the driver targets net10.0-windows when built
+       for a Windows RID (or on Windows without a RID) and plain net10.0 otherwise (macOS, Linux). -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>pantomima-spike</AssemblyName>
+    <RootNamespace>Pantomima.Driver</RootNamespace>
+    <PantomimaWindows Condition="$(RuntimeIdentifier.StartsWith('win')) Or ('$(RuntimeIdentifier)' == '' And $([MSBuild]::IsOSPlatform('Windows')))">true</PantomimaWindows>
+    <TargetFramework Condition="'$(PantomimaWindows)' == 'true'">net10.0-windows</TargetFramework>
+    <TargetFramework Condition="'$(PantomimaWindows)' != 'true'">net10.0</TargetFramework>
+    <DefineConstants Condition="'$(PantomimaWindows)' == 'true'">$(DefineConstants);PANTOMIMA_WINDOWS</DefineConstants>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <TieredPGO>true</TieredPGO>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <!-- Trim/AOT analysis on every build, so its warnings are visible (see NOTES.md). -->
+    <EnableTrimAnalyzer>true</EnableTrimAnalyzer>
+    <EnableAotAnalyzer>true</EnableAotAnalyzer>
+    <EnableSingleFileAnalyzer>true</EnableSingleFileAnalyzer>
+  </PropertyGroup>
+  <!-- Publish defaults (NOTES.md has the measurements). ReadyToRun everywhere: cold start ~45-55 ms
+       instead of ~85 ms. Trimmed on every RID: the Windows adapter uses source-generated COM, which
+       trimming and NativeAOT keep (built-in COM interop would be switched off by trimming). -->
+  <PropertyGroup Condition="'$(RuntimeIdentifier)' != ''">
+    <PublishReadyToRun Condition="'$(PublishReadyToRun)' == '' And '$(PublishAot)' != 'true'">true</PublishReadyToRun>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(RuntimeIdentifier)' != ''">
+    <PublishTrimmed Condition="'$(PublishTrimmed)' == ''">true</PublishTrimmed>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Pantomima.Model/Pantomima.Model.csproj" />
+    <ProjectReference Include="../Pantomima.Ports/Pantomima.Ports.csproj" />
+    <ProjectReference Include="../Pantomima.Engine/Pantomima.Engine.csproj" />
+    <ProjectReference Include="../Pantomima.Rpc/Pantomima.Rpc.csproj" />
+    <ProjectReference Include="../Pantomima.Mcp/Pantomima.Mcp.csproj" />
+    <ProjectReference Include="../Pantomima.Platform.MacOS/Pantomima.Platform.MacOS.csproj" />
+    <ProjectReference Include="../Pantomima.Platform.Fake/Pantomima.Platform.Fake.csproj" />
+    <ProjectReference Include="../Pantomima.Platform.Windows/Pantomima.Platform.Windows.csproj" Condition="'$(PantomimaWindows)' == 'true'" />
+  </ItemGroup>
+</Project>

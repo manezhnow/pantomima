@@ -1,0 +1,158 @@
+{
+ "mode": "fixture",
+ "startedAt": "2026-12-09T03:48:50.4088450Z",
+ "machine": "sjc22-bt151-4d919613-87ca-47fd-998d-2ee8b2d724a2-4207D9F67A40",
+ "stack": "dotnet",
+ "platform": "macos",
+ "driverVersion": "0.1.0",
+ "coldStartMs": {
+  "n": 5,
+  "p50": 96.43,
+  "p95": 136.14,
+  "min": 81.85,
+  "max": 136.14,
+  "mean": 101
+ },
+ "driverBytes": 29726480,
+ "launchMs": 1472.7695,
+ "latencyMs": {
+  "snapshot_full": {
+   "n": 30,
+   "p50": 4.86,
+   "p95": 13.71,
+   "min": 3.02,
+   "max": 123.4,
+   "mean": 9.65,
+   "errors": 0
+  },
+  "snapshot_roles_only": {
+   "n": 30,
+   "p50": 2.93,
+   "p95": 7.05,
+   "min": 1.8,
+   "max": 10.01,
+   "mean": 3.46,
+   "errors": 0
+  },
+  "fill": {
+   "n": 50,
+   "p50": 16.58,
+   "p95": 30.18,
+   "min": 5.62,
+   "max": 33.07,
+   "mean": 16.8,
+   "errors": 0
+  },
+  "click_save": {
+   "n": 50,
+   "p50": 124.62,
+   "p95": 145.65,
+   "min": 114,
+   "max": 151.03,
+   "mean": 127.35,
+   "errors": 0
+  },
+  "toggle_wrap": {
+   "n": 50,
+   "p50": 134.81,
+   "p95": 206.86,
+   "min": 117.35,
+   "max": 257.48,
+   "mean": 149.71,
+   "errors": 0
+  },
+  "expect_visible": {
+   "n": 50,
+   "p50": 5.52,
+   "p95": 11.5,
+   "min": 2.78,
+   "max": 32.29,
+   "mean": 6.15,
+   "errors": 0
+  },
+  "count_buttons": {
+   "n": 50,
+   "p50": 1.98,
+   "p95": 4.33,
+   "min": 0.96,
+   "max": 7.56,
+   "mean": 2.38,
+   "errors": 0
+  },
+  "screenshot": {
+   "n": 10,
+   "p50": 26.41,
+   "p95": 146.41,
+   "min": 18.86,
+   "max": 146.41,
+   "mean": 39.29,
+   "errors": 0
+  },
+  "count_catalog_1500": {
+   "n": 2,
+   "p50": 3730.27,
+   "p95": 4560.21,
+   "min": 3730.27,
+   "max": 4560.21,
+   "mean": 4145.24,
+   "errors": 3,
+   "lastError": "app-1 did not answer within the deadline: reading the AX tree took longer than 5000 ms"
+  },
+  "expect_count_1500": {
+   "n": 5,
+   "p50": 16099.63,
+   "p95": 18930.09,
+   "min": 11571.66,
+   "max": 18930.09,
+   "mean": 15389.64,
+   "errors": 0
+  },
+  "snapshot_full_with_catalog": {
+   "n": 0,
+   "errors": 3,
+   "lastError": "app-1 did not answer within the deadline: reading the AX tree took longer than 5000 ms"
+  },
+  "close_catalog_ms": 21260.5483
+ },
+ "reliability": {
+  "reps": 50,
+  "passed": 50,
+  "failures": []
+ },
+ "relaunch": {
+  "ok": 10,
+  "of": 10,
+  "ms": {
+   "n": 10,
+   "p50": 1909.88,
+   "p95": 2287.94,
+   "min": 1393.36,
+   "max": 2287.94,
+   "mean": 1844.17
+  }
+ },
+ "background": {
+  "foregroundPid": 32016,
+  "foregroundTitle": "Pantomima Test App",
+  "drivenPid": 24963,
+  "otherPid": 32016,
+  "actions": 60,
+  "stolenByAction": {
+   "fill": 0,
+   "click": 0,
+   "toggle": 0
+  },
+  "stolenSamples": [],
+  "focusChangedAfterActions": 0,
+  "cursorMovedAfterActions": 0,
+  "effectsLanded": true
+ },
+ "leak": {
+  "snapshots": 1000,
+  "rssBeforeBytes": 82395136,
+  "rssAfterBytes": 83148800,
+  "seconds": 2.6283862
+ },
+ "failuresTotal": 0,
+ "finishedAt": "2026-12-09T03:52:38.0603610Z"
+}

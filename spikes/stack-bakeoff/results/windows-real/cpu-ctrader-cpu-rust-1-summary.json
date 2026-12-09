@@ -1,0 +1,19 @@
+{
+    "name":  "ctrader-cpu-rust-1",
+    "mode":  "ctrader",
+    "stack":  "rust",
+    "benchExit":  null,
+    "wallSec":  251.4,
+    "logicalCpus":  16,
+    "samples":  248,
+    "driverProcesses":  1,
+    "driverCpuSec":  6.48,
+    "driverAvgPctOneCore":  2.6,
+    "driverPeakPctOneCore":  6.1,
+    "driverAvgWorkingSetMB":  18.3,
+    "driverPeakWorkingSetMB":  20.8,
+    "driverPeakPrivateMB":  8.4,
+    "ctraderCpuSec":  262.5,
+    "ctraderAvgPctOneCore":  104.4,
+    "systemAvgCpuPct":  11.5
+}

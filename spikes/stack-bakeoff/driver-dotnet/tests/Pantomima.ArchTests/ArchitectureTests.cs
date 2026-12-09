@@ -1,0 +1,221 @@
+using System.Text.RegularExpressions;
+using System.Xml.Linq;
+using Mono.Cecil;
+using Mono.Cecil.Cil;
+
+namespace Pantomima.ArchTests;
+
+/// SPEC section 2. Each rule is checked twice where it can be: on what the author wrote (project
+/// files, sources) and on what the compiler produced (IL), so neither a csproj edit nor an alias in
+/// code slips through.
+public sealed partial class ArchitectureTests
+{
+    private static IEnumerable<Ring> Rings => Ring.All;
+    private static IEnumerable<Ring> PureRings => Ring.All.Where(r => r.Pure);
+    private static IEnumerable<Ring> PlatformRings => Ring.All.Where(r => r.Platform);
+    private static IEnumerable<Ring> NonPlatformRings => Ring.All.Where(r => !r.Platform);
+
+    // --- rule 1: the ring table ---------------------------------------------------------------------
+
+    [Test]
+    public void Every_project_under_src_is_a_ring()
+    {
+        var projects = Directory.EnumerateDirectories(Ring.SrcDir).Select(Path.GetFileName).Order().ToList();
+        Assert.That(projects, Is.EquivalentTo(Ring.All.Select(r => r.Project)), "a new project needs a row in the ring table");
+    }
+
+    [TestCaseSource(nameof(Rings))]
+    public void Rule1_project_references_follow_the_ring_table(Ring ring)
+    {
+        var doc = XDocument.Load(ring.ProjectFile);
+        var refs = doc.Descendants("ProjectReference").Select(e => Path.GetFileNameWithoutExtension(e.Attribute("Include")!.Value)).ToList();
+        Assert.That(refs, Is.SubsetOf(ring.MayReference), $"{ring.Name} may reference only {string.Join(", ", ring.MayReference)}");
+        var packages = doc.Descendants("PackageReference").Select(e => e.Attribute("Include")!.Value).ToList();
+        Assert.That(packages, Is.SubsetOf(ring.Packages), $"{ring.Name} may use only the packages {string.Join(", ", ring.Packages)}");
+    }
+
+    [TestCaseSource(nameof(Rings))]
+    public void Rule1_compiled_references_follow_the_ring_table(Ring ring)
+    {
+        using var asm = ring.Load();
+        var refs = asm.MainModule.AssemblyReferences.Select(r => r.Name).ToList();
+        var ours = refs.Where(r => r.StartsWith("Pantomima.", StringComparison.Ordinal)).ToList();
+        Assert.That(ours, Is.SubsetOf(ring.MayReference), $"{ring.Name} uses types of a ring it may not depend on");
+        var foreign = refs.Where(r => !ours.Contains(r) && !IsFramework(r)).ToList();
+        Assert.That(foreign, Is.SubsetOf(ring.Packages.Concat(PackageDependencies(ring))), $"{ring.Name} uses a library outside its ring row");
+    }
+
+    /// Assemblies that come with an allowed package.
+    private static IEnumerable<string> PackageDependencies(Ring ring) =>
+        ring.Packages.Contains("ModelContextProtocol.Core") ? ["Microsoft.Extensions.AI.Abstractions", "Microsoft.Extensions.Logging.Abstractions"] : [];
+
+    private static bool IsFramework(string name) =>
+        name is "netstandard" or "mscorlib" || name.StartsWith("System", StringComparison.Ordinal) || name.StartsWith("Microsoft.Win32", StringComparison.Ordinal)
+        || name == "Microsoft.CSharp";
+
+    [Test]
+    public void Rule1_the_composition_root_stays_small()
+    {
+        var driver = Ring.All.Single(r => r.Name == "driver");
+        var lines = driver.Sources.SelectMany(File.ReadLines).Count(l => !string.IsNullOrWhiteSpace(l));
+        Assert.That(lines, Is.LessThanOrEqualTo(150), "the driver is wiring only (SPEC: ~150 lines max)");
+    }
+
+    // --- rule 2: model, ports and engine read no clock, sleep, do no I/O and no OS interop ---------
+
+    /// Types and members the pure rings must not touch (by full name; "Type::member" for one member).
+    private static readonly string[] Forbidden =
+    [
+        "System.Diagnostics.Stopwatch", "System.DateTime::get_Now", "System.DateTime::get_UtcNow", "System.DateTime::get_Today",
+        "System.DateTimeOffset::get_Now", "System.DateTimeOffset::get_UtcNow", "System.Environment", "System.TimeProvider",
+        "System.Threading.Thread::Sleep", "System.Threading.Thread::SpinWait", "System.Threading.Thread::Yield", "System.Threading.SpinWait",
+        "System.Threading.Timer", "System.Threading.PeriodicTimer", "System.Threading.Tasks.Task::Delay", "System.Threading.WaitHandle",
+        "System.IO.File", "System.IO.FileInfo", "System.IO.FileStream", "System.IO.Directory", "System.IO.DirectoryInfo",
+        "System.IO.StreamReader", "System.IO.StreamWriter", "System.IO.Pipes", "System.Console", "System.Diagnostics.Process",
+        "System.Net", "System.Runtime.InteropServices.Marshal", "System.Runtime.InteropServices.NativeLibrary",
+        "System.Runtime.InteropServices.SafeHandle", "Microsoft.Win32",
+    ];
+
+    [TestCaseSource(nameof(PureRings))]
+    public void Rule2_pure_rings_use_no_clock_sleep_io_or_interop(Ring ring)
+    {
+        using var asm = ring.Load();
+        var hits = References(asm).Where(r => Forbidden.Any(f => Hits(r.Target, f))).Select(r => $"{r.From} -> {r.Target}").Distinct().ToList();
+        Assert.That(hits, Is.Empty, $"{ring.Name} must get time through the Clock port and do no I/O or OS interop");
+    }
+
+    private static bool Hits(string target, string forbidden) =>
+        forbidden.Contains("::", StringComparison.Ordinal)
+            ? target.StartsWith(forbidden, StringComparison.Ordinal)
+            : target == forbidden || target.StartsWith(forbidden + "::", StringComparison.Ordinal) || target.StartsWith(forbidden + ".", StringComparison.Ordinal)
+              || target.StartsWith(forbidden + "`", StringComparison.Ordinal);
+
+    [TestCaseSource(nameof(PureRings))]
+    public void Rule2_pure_rings_use_the_banned_api_analyzer(Ring ring)
+    {
+        var doc = XDocument.Load(ring.ProjectFile);
+        Assert.That(doc.Descendants("PantomimaPureRing").Select(e => e.Value), Does.Contain("true"),
+            "pure rings opt into BannedApiAnalyzers (Directory.Build.props) so violations fail the build too");
+    }
+
+    // --- rule 3: adapters never wait for an effect ---------------------------------------------------
+
+    [GeneratedRegex(@"\bThread\.Sleep\b|\bTask\.Delay\b|\bSpinWait\b|\bThread\.Yield\b|\bnew\s+(System\.Threading\.)?Timer\b|\bPeriodicTimer\b|\.WaitOne\(|\bWaitForInputIdle\b")]
+    private static partial Regex SleepCall();
+
+    private static readonly string[] SleepApis =
+    [
+        "System.Threading.Thread::Sleep", "System.Threading.Thread::SpinWait", "System.Threading.Thread::Yield", "System.Threading.SpinWait",
+        "System.Threading.Tasks.Task::Delay", "System.Threading.Timer", "System.Threading.PeriodicTimer", "System.Threading.WaitHandle::WaitOne",
+        "System.Diagnostics.Process::WaitForInputIdle",
+    ];
+
+    [TestCaseSource(nameof(PlatformRings))]
+    public void Rule3_adapters_sleep_only_for_input_pacing_marked_as_such(Ring ring)
+    {
+        var unmarked = new List<string>();
+        var marked = 0;
+        foreach (var file in ring.Sources)
+        {
+            var lines = File.ReadAllLines(file);
+            for (var i = 0; i < lines.Length; i++)
+            {
+                var code = lines[i].Split("//")[0];
+                if (!SleepCall().IsMatch(code)) continue;
+                if (lines[i].Contains("// pacing:", StringComparison.Ordinal) || (i > 0 && lines[i - 1].TrimStart().StartsWith("// pacing:", StringComparison.Ordinal))) marked++;
+                else unmarked.Add($"{Path.GetFileName(file)}:{i + 1}: {lines[i].Trim()}");
+            }
+        }
+        Assert.That(unmarked, Is.Empty, "a sleep or wait in an adapter is allowed only as input pacing, marked `// pacing:`");
+
+        // The IL backstop: every sleep the compiler emitted must be one of the marked ones.
+        using var asm = ring.Load();
+        var emitted = References(asm).Count(r => r.IsCall && SleepApis.Any(s => Hits(r.Target, s)));
+        Assert.That(emitted, Is.LessThanOrEqualTo(marked), "a sleep reaches the IL that no `// pacing:` line accounts for (an alias or a using static?)");
+    }
+
+    // --- rule 4: unsafe and native imports only in platform-* ----------------------------------------
+
+    [TestCaseSource(nameof(NonPlatformRings))]
+    public void Rule4_no_unsafe_or_native_imports_outside_platform_rings(Ring ring)
+    {
+        using var asm = ring.Load();
+        var module = asm.MainModule;
+        var pinvokes = module.Types.SelectMany(AllTypes).SelectMany(t => t.Methods).Where(m => m.IsPInvokeImpl || m.HasCustomAttribute("System.Runtime.InteropServices.LibraryImportAttribute")).Select(m => m.FullName).ToList();
+        var comImports = module.Types.SelectMany(AllTypes).Where(t => t.IsImport || t.HasCustomAttribute("System.Runtime.InteropServices.ComImportAttribute")
+                                                                     || t.HasCustomAttribute("System.Runtime.InteropServices.Marshalling.GeneratedComInterfaceAttribute")).Select(t => t.FullName).ToList();
+        var unsafeModule = module.HasCustomAttribute("System.Security.UnverifiableCodeAttribute");
+        Assert.Multiple(() =>
+        {
+            Assert.That(pinvokes, Is.Empty, $"{ring.Name}: DllImport/LibraryImport belong in platform-*");
+            Assert.That(comImports, Is.Empty, $"{ring.Name}: COM imports belong in platform-*");
+            Assert.That(unsafeModule, Is.False, $"{ring.Name} is compiled with unsafe code");
+        });
+        var allow = XDocument.Load(ring.ProjectFile).Descendants("AllowUnsafeBlocks").Select(e => e.Value.Trim().ToLowerInvariant());
+        Assert.That(allow, Has.None.EqualTo("true"), $"{ring.Name} must not allow unsafe blocks");
+    }
+
+    [GeneratedRegex(@"\bunsafe\b|\[\s*(DllImport|LibraryImport|ComImport|GeneratedComInterface)\b")]
+    private static partial Regex UnsafeSource();
+
+    [TestCaseSource(nameof(NonPlatformRings))]
+    public void Rule4_sources_outside_platform_rings_have_no_unsafe_or_imports(Ring ring)
+    {
+        var hits = ring.Sources.SelectMany(f => File.ReadLines(f).Select((l, i) => (f, l, i)))
+            .Where(x => UnsafeSource().IsMatch(x.l.Split("//")[0]))
+            .Select(x => $"{Path.GetFileName(x.f)}:{x.i + 1}: {x.l.Trim()}").ToList();
+        Assert.That(hits, Is.Empty);
+    }
+
+    // --- IL walking ---------------------------------------------------------------------------------
+
+    private sealed record Reference(string From, string Target, bool IsCall);
+
+    private static IEnumerable<TypeDefinition> AllTypes(TypeDefinition t) => new[] { t }.Concat(t.NestedTypes.SelectMany(AllTypes));
+
+    /// Every type and member a module's code and signatures refer to, as "Namespace.Type" or
+    /// "Namespace.Type::member".
+    private static IEnumerable<Reference> References(AssemblyDefinition asm)
+    {
+        foreach (var type in asm.MainModule.Types.SelectMany(AllTypes))
+        {
+            if (type.BaseType is { } b) yield return new(type.FullName, Name(b), false);
+            foreach (var f in type.Fields) yield return new(type.FullName, Name(f.FieldType), false);
+            foreach (var m in type.Methods)
+            {
+                yield return new(m.FullName, Name(m.ReturnType), false);
+                foreach (var p in m.Parameters) yield return new(m.FullName, Name(p.ParameterType), false);
+                if (!m.HasBody) continue;
+                foreach (var v in m.Body.Variables) yield return new(m.FullName, Name(v.VariableType), false);
+                foreach (var ins in m.Body.Instructions)
+                {
+                    switch (ins.Operand)
+                    {
+                        case MethodReference mr:
+                            var isCall = ins.OpCode == OpCodes.Call || ins.OpCode == OpCodes.Callvirt || ins.OpCode == OpCodes.Newobj;
+                            yield return new(m.FullName, Name(mr.DeclaringType) + "::" + mr.Name, isCall);
+                            break;
+                        case FieldReference fr:
+                            yield return new(m.FullName, Name(fr.DeclaringType) + "::" + fr.Name, false);
+                            break;
+                        case TypeReference tr:
+                            yield return new(m.FullName, Name(tr), false);
+                            break;
+                    }
+                }
+            }
+        }
+    }
+
+    private static string Name(TypeReference t)
+    {
+        while (t is TypeSpecification { ElementType: { } inner }) t = inner;
+        return t is FunctionPointerType ? "fnptr" : t.FullName.Replace('/', '.');
+    }
+}
+
+internal static class CecilExtensions
+{
+    public static bool HasCustomAttribute(this ICustomAttributeProvider p, string fullName) =>
+        p.HasCustomAttributes && p.CustomAttributes.Any(a => a.AttributeType.FullName == fullName);
+}

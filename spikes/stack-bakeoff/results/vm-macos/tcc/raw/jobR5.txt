@@ -1,0 +1,2 @@
+{"id":1,"jsonrpc":"2.0","result":{"appId":"app-1"}}
+{"id":2,"jsonrpc":"2.0","result":{"elapsedMs":8,"nodeCount":3,"tree":{"children":[{"bounds":{"h":768.0,"w":1024.0,"x":0.0,"y":0.0},"children":[{"bounds":{"h":768.0,"w":1024.0,"x":0.0,"y":0.0},"children":[],"enabled":true,"focused":false,"name":"desktop","offscreen":false,"ref":"e3","role":"group"}],"enabled":false,"focused":false,"name":"desktop","offscreen":false,"ref":"e2","role":"group"}],"name":"Finder","ref":"e1","role":"application"}}}

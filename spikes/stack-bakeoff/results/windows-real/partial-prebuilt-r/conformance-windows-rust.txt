@@ -1,0 +1,26 @@
+Test run for C:\Users\rmanezhnov\Repos\pantomima-bakeoff\spikes\stack-bakeoff\tests\Bakeoff.Conformance\bin\Release\net10.0\Bakeoff.Conformance.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+  Failed Actions_do_not_move_the_cursor [758 ms]
+  Error Message:
+     Assert.That(after.Pid, Is.EqualTo(before.Pid))
+  Expected: 10108
+  But was:  12528
+
+  Stack Trace:
+     at Bakeoff.Conformance.ConformanceTests.Actions_do_not_move_the_cursor() in C:\Users\rmanezhnov\Repos\pantomima-bakeoff\spikes\stack-bakeoff\tests\Bakeoff.Conformance\ConformanceTests.cs:line 174
+   at NUnit.Framework.Internal.TaskAwaitAdapter.GenericAdapter`1.BlockUntilCompleted()
+   at NUnit.Framework.Internal.MessagePumpStrategy.NoMessagePumpStrategy.WaitForCompletion(AwaitAdapter awaiter)
+   at NUnit.Framework.Internal.AsyncToSyncAdapter.Await[TResult](TestExecutionContext context, Func`1 invoke)
+   at NUnit.Framework.Internal.AsyncToSyncAdapter.Await(TestExecutionContext context, Func`1 invoke)
+   at NUnit.Framework.Internal.Commands.TestMethodCommand.RunTestMethod(TestExecutionContext context)
+   at NUnit.Framework.Internal.Commands.TestMethodCommand.Execute(TestExecutionContext context)
+   at NUnit.Framework.Internal.Commands.BeforeAndAfterTestCommand.<>c__DisplayClass1_0.<Execute>b__0()
+   at NUnit.Framework.Internal.Commands.DelegatingTestCommand.RunTestMethodInThreadAbortSafeZone(TestExecutionContext context, Action action)
+
+1)    at Bakeoff.Conformance.ConformanceTests.Actions_do_not_move_the_cursor() in C:\Users\rmanezhnov\Repos\pantomima-bakeoff\spikes\stack-bakeoff\tests\Bakeoff.Conformance\ConformanceTests.cs:line 174
+   at System.Runtime.CompilerServices.AsyncTaskMethodBuilder`1.AsyncStateMachineBox`1.ExecutionContextCallback(Object s)
+
+
+Results File: C:/Users/rmanezhnov/Repos/pantomima-bakeoff/spikes/stack-bakeoff/results/windows-real/conformance-windows-rust.trx
+
+Failed!  - Failed:     1, Passed:    14, Skipped:     0, Total:    15, Duration: 17 s - Bakeoff.Conformance.dll (net10.0)

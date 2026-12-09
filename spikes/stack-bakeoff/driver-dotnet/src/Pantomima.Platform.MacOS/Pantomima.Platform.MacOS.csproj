@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Ring "platform-macos": the AX adapter. P/Invoke (LibraryImport) to ApplicationServices,
+       CoreFoundation, CoreGraphics and ImageIO. Plain net10.0 so it builds anywhere; it only runs
+       on macOS. Depends on model and ports. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Pantomima.Model/Pantomima.Model.csproj" />
+    <ProjectReference Include="../Pantomima.Ports/Pantomima.Ports.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Pantomima.Platform.Tests" />
+  </ItemGroup>
+</Project>

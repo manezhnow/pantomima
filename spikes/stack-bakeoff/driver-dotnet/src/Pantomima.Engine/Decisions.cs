@@ -1,0 +1,197 @@
+using Pantomima.Model;
+using Pantomima.Ports;
+
+namespace Pantomima.Engine;
+
+/// What to do after one read of the app, for an action (click, fill).
+public abstract record ActionDecision
+{
+    private ActionDecision() { }
+
+    /// Exactly one actionable match.
+    public sealed record Act(RawNode Target) : ActionDecision;
+
+    /// More than one match: fail at once.
+    public sealed record Strict(IReadOnlyList<Candidate> Candidates) : ActionDecision;
+
+    /// Not yet: zero matches, or the one match is disabled or offscreen.
+    public sealed record Wait(Observation Seen) : ActionDecision;
+}
+
+/// What to do after one read, for `locator.expect`.
+public abstract record ExpectDecision
+{
+    private ExpectDecision() { }
+
+    public sealed record Pass : ExpectDecision;
+
+    public sealed record Strict(IReadOnlyList<Candidate> Candidates) : ExpectDecision;
+
+    public sealed record Wait(Observation Seen) : ExpectDecision;
+}
+
+/// The pure decision core: functions of read data only. No OS, no clock.
+public static class Decisions
+{
+    public const int MaxCandidates = 5;
+
+    /// True when `node` satisfies every field of `selector` (AND). `name`/`testId` exact, `text` a
+    /// case-sensitive substring of name or value.
+    public static bool Matches(Selector selector, RawNode node)
+    {
+        ArgumentNullException.ThrowIfNull(selector);
+        ArgumentNullException.ThrowIfNull(node);
+        if (selector.Role is { } role && node.Role != role) return false;
+        if (selector.Name is { } name && !string.Equals(node.Name, name, StringComparison.Ordinal)) return false;
+        if (selector.TestId is { } id && !string.Equals(node.TestId, id, StringComparison.Ordinal)) return false;
+        if (selector.Text is { } text
+            && !(node.Name?.Contains(text, StringComparison.Ordinal) ?? false)
+            && !(node.Value?.Contains(text, StringComparison.Ordinal) ?? false))
+            return false;
+        return true;
+    }
+
+    /// Every node of every window that matches, in document order.
+    public static List<RawNode> FindAll(Selector selector, RawTree tree)
+    {
+        ArgumentNullException.ThrowIfNull(tree);
+        var found = new List<RawNode>();
+        var stack = new Stack<RawNode>();
+        for (var i = tree.Windows.Count - 1; i >= 0; i--) stack.Push(tree.Windows[i]);
+        while (stack.Count > 0)
+        {
+            var n = stack.Pop();
+            if (Matches(selector, n)) found.Add(n);
+            for (var i = n.Children.Count - 1; i >= 0; i--) stack.Push(n.Children[i]);
+        }
+        return found;
+    }
+
+    /// The fields a selector needs to be decided: role is always read; `text` needs name and value.
+    public static ReadField Needs(Selector selector)
+    {
+        ArgumentNullException.ThrowIfNull(selector);
+        var f = ReadField.None;
+        if (selector.Name is not null) f |= ReadField.Name;
+        if (selector.TestId is not null) f |= ReadField.TestId;
+        if (selector.Text is not null) f |= ReadField.Name | ReadField.Value;
+        return f;
+    }
+
+    /// What an action reads: the selector's needs, actionability, and name/testId for candidates.
+    public static ReadField ActionNeeds(Selector selector) =>
+        Needs(selector) | ReadField.Enabled | ReadField.Offscreen | ReadField.Name | ReadField.TestId;
+
+    public static ReadField ExpectNeeds(Selector selector, Condition condition) => condition switch
+    {
+        Condition.Visible or Condition.Hidden => Needs(selector) | ReadField.Offscreen | ReadField.Name | ReadField.TestId,
+        Condition.Enabled => Needs(selector) | ReadField.Enabled | ReadField.Name | ReadField.TestId,
+        Condition.Text => Needs(selector) | ReadField.Name | ReadField.Value | ReadField.TestId,
+        _ => Needs(selector),
+    };
+
+    /// Unknown (not read, or not reported by the OS) counts as enabled and on screen.
+    public static bool IsEnabled(RawNode n) => n.Enabled ?? true;
+
+    public static bool IsOnScreen(RawNode n) => !(n.Offscreen ?? false);
+
+    public static ActionDecision DecideAction(IReadOnlyList<RawNode> matches)
+    {
+        ArgumentNullException.ThrowIfNull(matches);
+        if (matches.Count > 1) return new ActionDecision.Strict(Candidates(matches));
+        if (matches.Count == 0) return new ActionDecision.Wait(Observe(matches, "no element matches the selector"));
+        var only = matches[0];
+        if (!IsEnabled(only)) return new ActionDecision.Wait(Observe(matches, "the only match is disabled"));
+        if (!IsOnScreen(only)) return new ActionDecision.Wait(Observe(matches, "the only match is offscreen"));
+        return new ActionDecision.Act(only);
+    }
+
+    public static ExpectDecision DecideExpect(Condition condition, string? expected, IReadOnlyList<RawNode> matches)
+    {
+        ArgumentNullException.ThrowIfNull(matches);
+        switch (condition)
+        {
+            case Condition.Hidden:
+                return matches.All(m => !IsOnScreen(m))
+                    ? new ExpectDecision.Pass()
+                    : new ExpectDecision.Wait(Observe(matches, $"{matches.Count(IsOnScreen)} match(es) on screen"));
+            case Condition.Count:
+                var want = ParseCount(expected);
+                return matches.Count == want
+                    ? new ExpectDecision.Pass()
+                    : new ExpectDecision.Wait(Observe(matches, $"count is {matches.Count}, expected {want}"));
+        }
+
+        // visible, enabled, text: about the single match.
+        if (matches.Count > 1) return new ExpectDecision.Strict(Candidates(matches));
+        if (matches.Count == 0) return new ExpectDecision.Wait(Observe(matches, "no element matches the selector"));
+        var n = matches[0];
+        return condition switch
+        {
+            Condition.Visible => IsOnScreen(n)
+                ? new ExpectDecision.Pass()
+                : new ExpectDecision.Wait(Observe(matches, "the match is offscreen")),
+            Condition.Enabled => IsEnabled(n)
+                ? new ExpectDecision.Pass()
+                : new ExpectDecision.Wait(Observe(matches, "the match is disabled")),
+            Condition.Text => n.Name == expected || n.Value == expected
+                ? new ExpectDecision.Pass()
+                : new ExpectDecision.Wait(Observe(matches, $"text is \"{n.Value ?? n.Name}\", expected \"{expected}\"")),
+            _ => throw new ArgumentOutOfRangeException(nameof(condition)),
+        };
+    }
+
+    /// `expected` of the `count` condition: a non-negative integer as a string.
+    public static int ParseCount(string? expected) =>
+        int.TryParse(expected, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var n)
+            ? n
+            : throw new InvalidParamsException("expected must be a non-negative integer for the count condition");
+
+    /// `expected` is required for `text` and `count`.
+    public static void ValidateExpect(Condition condition, string? expected)
+    {
+        if (condition == Condition.Count) ParseCount(expected);
+        if (condition == Condition.Text && expected is null) throw new InvalidParamsException("expected is required for the text condition");
+    }
+
+    public static bool ProofHolds(Proof proof, RawNode fresh)
+    {
+        ArgumentNullException.ThrowIfNull(proof);
+        ArgumentNullException.ThrowIfNull(fresh);
+        return proof.Field switch
+        {
+            ProofField.Checked => fresh.Checked is { } c && Bool(c) == proof.Expected,
+            ProofField.Selected => fresh.Selected is { } s && Bool(s) == proof.Expected,
+            ProofField.Expanded => fresh.Expanded is { } e && Bool(e) == proof.Expected,
+            ProofField.Value => string.Equals(fresh.Value, proof.Expected, StringComparison.Ordinal),
+            _ => false,
+        };
+    }
+
+    /// The read a proof needs.
+    public static ReadSpec ProofSpec(Proof proof)
+    {
+        ArgumentNullException.ThrowIfNull(proof);
+        return new ReadSpec(proof.Field switch
+        {
+            ProofField.Checked => ReadField.Checked,
+            ProofField.Selected => ReadField.Selected,
+            ProofField.Expanded => ReadField.Expanded,
+            _ => ReadField.Value,
+        });
+    }
+
+    public static string Bool(bool b) => b ? "true" : "false";
+
+    public static IReadOnlyList<Candidate> Candidates(IEnumerable<RawNode> matches) =>
+        matches.Take(MaxCandidates).Select(ToCandidate).ToList();
+
+    public static Candidate ToCandidate(RawNode n)
+    {
+        ArgumentNullException.ThrowIfNull(n);
+        return new Candidate(n.Role, n.Name, n.TestId) { Value = n.Value, Enabled = n.Enabled, Offscreen = n.Offscreen };
+    }
+
+    public static Observation Observe(IReadOnlyList<RawNode> matches, string reason) =>
+        new(matches.Count, Candidates(matches), reason);
+}

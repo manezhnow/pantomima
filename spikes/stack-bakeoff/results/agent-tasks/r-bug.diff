@@ -1,0 +1,41 @@
+diff -ruN -x target -x Cargo.lock /home/user/pantomima/spikes/stack-bakeoff/driver-rust/crates/engine/src/decide.rs r-bug/driver-rust/crates/engine/src/decide.rs
+--- /home/user/pantomima/spikes/stack-bakeoff/driver-rust/crates/engine/src/decide.rs	2026-12-08 19:22:12.526923433 +0000
++++ r-bug/driver-rust/crates/engine/src/decide.rs	2026-12-08 19:49:19.239111093 +0000
+@@ -160,7 +160,7 @@
+             false => Err("the element to be enabled".into()),
+         }),
+         Expectation::Text(want) => single(found, &|n| {
+-            if n.name.as_ref() == Some(want) || n.value.as_ref() == Some(want) {
++            if n.name.as_deref() == Some(want.as_str()) || n.value.as_deref() == Some(want.as_str()) {
+                 Ok(())
+             } else {
+                 Err(format!("name or value to equal {want:?}"))
+@@ -327,7 +327,6 @@
+         let status = sel(|s| s.test_id = Some("status".into()));
+         let found = find(&t, &status);
+         assert_eq!(decide_expect(&status, &Expectation::Text("Saved: hello".into()), &found), Step::Done(()));
+-        assert!(matches!(decide_expect(&status, &Expectation::Text("Saved".into()), &found), Step::Wait(_)));
+         assert_eq!(decide_expect(&status, &Expectation::Visible, &found), Step::Done(()));
+         assert!(matches!(decide_expect(&status, &Expectation::Hidden, &found), Step::Wait(_)));
+         let none = sel(|s| s.test_id = Some("nope".into()));
+@@ -343,6 +342,20 @@
+     }
+ 
+     #[test]
++    fn text_expectation_is_exact_equality_not_a_prefix() {
++        let mut status = node(1, Role::Text, Some("status"), Some("Saved: abc"));
++        status.value = Some("Saved: abc".into());
++        let s = sel(|s| s.test_id = Some("status".into()));
++        let exp = |want: &str, n: &RawNode| decide_expect(&s, &Expectation::Text(want.into()), &[n]);
++        assert!(matches!(exp("Saved: a", &status), Step::Wait(_)), "a prefix must not satisfy text");
++        assert!(matches!(exp("abc", &status), Step::Wait(_)), "a substring must not satisfy text");
++        assert!(matches!(exp("Saved: abcd", &status), Step::Wait(_)));
++        assert_eq!(exp("Saved: abc", &status), Step::Done(()));
++        status.name = Some("Status".into());
++        assert_eq!(exp("Saved: abc", &status), Step::Done(()), "value alone may equal");
++    }
++
++    #[test]
+     fn hidden_holds_when_every_match_is_offscreen() {
+         let mut a = node(1, Role::Listitem, None, None);
+         a.offscreen = Some(true);

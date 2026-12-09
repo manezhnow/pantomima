@@ -1,0 +1,161 @@
+{
+ "mode": "fixture",
+ "startedAt": "2026-12-09T04:01:15.4601380Z",
+ "machine": "sjc22-bt151-4d919613-87ca-47fd-998d-2ee8b2d724a2-4207D9F67A40",
+ "stack": "rust",
+ "platform": "macos",
+ "driverVersion": "0.1.0",
+ "coldStartMs": {
+  "n": 5,
+  "p50": 62.15,
+  "p95": 66.71,
+  "min": 58.21,
+  "max": 66.71,
+  "mean": 62.24
+ },
+ "driverBytes": 2752608,
+ "launchMs": 1939.3825,
+ "latencyMs": {
+  "snapshot_full": {
+   "n": 30,
+   "p50": 3.82,
+   "p95": 9.04,
+   "min": 3.03,
+   "max": 150.94,
+   "mean": 9.34,
+   "errors": 0
+  },
+  "snapshot_roles_only": {
+   "n": 30,
+   "p50": 2.95,
+   "p95": 5.52,
+   "min": 1.58,
+   "max": 6.8,
+   "mean": 3.09,
+   "errors": 0
+  },
+  "fill": {
+   "n": 50,
+   "p50": 14.87,
+   "p95": 34.43,
+   "min": 3.49,
+   "max": 44.24,
+   "mean": 16.53,
+   "errors": 0
+  },
+  "click_save": {
+   "n": 50,
+   "p50": 124.19,
+   "p95": 138.03,
+   "min": 109.67,
+   "max": 143.76,
+   "mean": 123.85,
+   "errors": 0
+  },
+  "toggle_wrap": {
+   "n": 50,
+   "p50": 130.72,
+   "p95": 217.71,
+   "min": 110.31,
+   "max": 237.75,
+   "mean": 147.79,
+   "errors": 0
+  },
+  "expect_visible": {
+   "n": 50,
+   "p50": 2.97,
+   "p95": 4.42,
+   "min": 2.22,
+   "max": 11.19,
+   "mean": 3.34,
+   "errors": 0
+  },
+  "count_buttons": {
+   "n": 50,
+   "p50": 2.2,
+   "p95": 4.1,
+   "min": 1.26,
+   "max": 4.42,
+   "mean": 2.45,
+   "errors": 0
+  },
+  "screenshot": {
+   "n": 10,
+   "p50": 38.32,
+   "p95": 241.26,
+   "min": 28.78,
+   "max": 241.26,
+   "mean": 56.6,
+   "errors": 0
+  },
+  "count_catalog_1500": {
+   "n": 5,
+   "p50": 5270.79,
+   "p95": 6255.17,
+   "min": 4163.63,
+   "max": 6255.17,
+   "mean": 5235.92,
+   "errors": 0
+  },
+  "expect_count_1500": {
+   "n": 5,
+   "p50": 10379.88,
+   "p95": 20608.16,
+   "min": 8616.92,
+   "max": 20608.16,
+   "mean": 13577.83,
+   "errors": 0
+  },
+  "snapshot_full_with_catalog": {
+   "n": 3,
+   "p50": 17171.14,
+   "p95": 25754.43,
+   "min": 11896.41,
+   "max": 25754.43,
+   "mean": 18273.99,
+   "errors": 0
+  },
+  "close_catalog_ms": 25351.7442
+ },
+ "reliability": {
+  "reps": 50,
+  "passed": 50,
+  "failures": []
+ },
+ "relaunch": {
+  "ok": 10,
+  "of": 10,
+  "ms": {
+   "n": 10,
+   "p50": 1799.6,
+   "p95": 2580.91,
+   "min": 1391.34,
+   "max": 2580.91,
+   "mean": 1938.11
+  }
+ },
+ "background": {
+  "foregroundPid": 0,
+  "foregroundTitle": "<AXFocusedApplication failed: AXError(-25204)>",
+  "drivenPid": 48690,
+  "otherPid": 56385,
+  "actions": 60,
+  "stolenByAction": {
+   "fill": 0,
+   "click": 0,
+   "toggle": 0
+  },
+  "stolenSamples": [],
+  "focusChangedAfterActions": 0,
+  "cursorMovedAfterActions": 0,
+  "effectsLanded": true
+ },
+ "leak": {
+  "snapshots": 1000,
+  "rssBeforeBytes": 46039040,
+  "rssAfterBytes": 46055424,
+  "seconds": 4.9993584
+ },
+ "failuresTotal": 0,
+ "finishedAt": "2026-12-09T04:05:45.8280330Z"
+}

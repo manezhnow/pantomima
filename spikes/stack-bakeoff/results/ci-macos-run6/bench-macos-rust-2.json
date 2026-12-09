@@ -1,0 +1,161 @@
+{
+ "mode": "fixture",
+ "startedAt": "2026-12-09T02:36:41.1175420Z",
+ "machine": "sjc20-bb660-01130383-ffc2-4511-bb0c-2a2dc37fcc12-2AC1FF30062E",
+ "stack": "rust",
+ "platform": "macos",
+ "driverVersion": "0.1.0",
+ "coldStartMs": {
+  "n": 5,
+  "p50": 39.02,
+  "p95": 58.41,
+  "min": 36.34,
+  "max": 58.41,
+  "mean": 44.48
+ },
+ "driverBytes": 2752608,
+ "launchMs": 1131.7976,
+ "latencyMs": {
+  "snapshot_full": {
+   "n": 30,
+   "p50": 3.31,
+   "p95": 40.97,
+   "min": 2.53,
+   "max": 167.19,
+   "mean": 11.43,
+   "errors": 0
+  },
+  "snapshot_roles_only": {
+   "n": 30,
+   "p50": 1.76,
+   "p95": 2.55,
+   "min": 1.36,
+   "max": 3.06,
+   "mean": 1.85,
+   "errors": 0
+  },
+  "fill": {
+   "n": 50,
+   "p50": 16.96,
+   "p95": 25.34,
+   "min": 4.44,
+   "max": 34.65,
+   "mean": 16.44,
+   "errors": 0
+  },
+  "click_save": {
+   "n": 50,
+   "p50": 122.72,
+   "p95": 139.52,
+   "min": 110.8,
+   "max": 144.75,
+   "mean": 124.21,
+   "errors": 0
+  },
+  "toggle_wrap": {
+   "n": 50,
+   "p50": 130.39,
+   "p95": 227.59,
+   "min": 110.39,
+   "max": 264.87,
+   "mean": 142.73,
+   "errors": 0
+  },
+  "expect_visible": {
+   "n": 50,
+   "p50": 2.57,
+   "p95": 5.02,
+   "min": 2.17,
+   "max": 7.4,
+   "mean": 2.96,
+   "errors": 0
+  },
+  "count_buttons": {
+   "n": 50,
+   "p50": 2.03,
+   "p95": 2.72,
+   "min": 1.59,
+   "max": 3.99,
+   "mean": 2.08,
+   "errors": 0
+  },
+  "screenshot": {
+   "n": 10,
+   "p50": 33.42,
+   "p95": 201.06,
+   "min": 30.42,
+   "max": 201.06,
+   "mean": 50.73,
+   "errors": 0
+  },
+  "count_catalog_1500": {
+   "n": 5,
+   "p50": 8891.77,
+   "p95": 13975.21,
+   "min": 5449.31,
+   "max": 13975.21,
+   "mean": 9118.18,
+   "errors": 0
+  },
+  "expect_count_1500": {
+   "n": 5,
+   "p50": 23505.06,
+   "p95": 29558.32,
+   "min": 16191.19,
+   "max": 29558.32,
+   "mean": 23027.92,
+   "errors": 0
+  },
+  "snapshot_full_with_catalog": {
+   "n": 3,
+   "p50": 35177.48,
+   "p95": 38486.76,
+   "min": 32639.35,
+   "max": 38486.76,
+   "mean": 35434.53,
+   "errors": 0
+  },
+  "close_catalog_ms": 38185.6831
+ },
+ "reliability": {
+  "reps": 50,
+  "passed": 50,
+  "failures": []
+ },
+ "relaunch": {
+  "ok": 10,
+  "of": 10,
+  "ms": {
+   "n": 10,
+   "p50": 2212.72,
+   "p95": 2860.46,
+   "min": 1712.72,
+   "max": 2860.46,
+   "mean": 2288.12
+  }
+ },
+ "background": {
+  "foregroundPid": 0,
+  "foregroundTitle": "",
+  "drivenPid": 38750,
+  "otherPid": 51678,
+  "actions": 60,
+  "stolenByAction": {
+   "fill": 0,
+   "click": 0,
+   "toggle": 0
+  },
+  "stolenSamples": [],
+  "focusChangedAfterActions": 0,
+  "cursorMovedAfterActions": 0,
+  "effectsLanded": true
+ },
+ "leak": {
+  "snapshots": 1000,
+  "rssBeforeBytes": 45907968,
+  "rssAfterBytes": 45924352,
+  "seconds": 3.7066092
+ },
+ "failuresTotal": 0,
+ "finishedAt": "2026-12-09T02:43:22.1623380Z"
+}

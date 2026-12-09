@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Ring "platform-windows": the UI Automation adapter. Calls the UIA COM API through hand-declared
+       source-generated COM interfaces (Native/UiaCom.cs, [GeneratedComInterface]) and LibraryImport
+       for user32/gdi32/ole32, so it is trim- and NativeAOT-safe. Builds on Linux with
+       EnableWindowsTargeting. Depends on model and ports. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Pantomima.Platform.Windows.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Pantomima.Model/Pantomima.Model.csproj" />
+    <ProjectReference Include="../Pantomima.Ports/Pantomima.Ports.csproj" />
+  </ItemGroup>
+</Project>

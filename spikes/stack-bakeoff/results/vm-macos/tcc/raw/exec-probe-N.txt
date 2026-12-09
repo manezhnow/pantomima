@@ -1,0 +1,1 @@
+{"attach": {"appId": "app-1"}, "snapshot": {"nodeCount": 3}, "stderr": "", "probe_pid": 2834, "driver_pid": 2836, "ppid": 2745}

@@ -1,0 +1,187 @@
+{
+ "mode": "fixture",
+ "startedAt": "2026-12-09T03:53:04.9711349Z",
+ "machine": "runnervmadfh8",
+ "stack": "rust",
+ "platform": "windows",
+ "driverVersion": "0.1.0",
+ "coldStartMs": {
+  "n": 5,
+  "p50": 7.66,
+  "p95": 25.96,
+  "min": 7.06,
+  "max": 25.96,
+  "mean": 11.23
+ },
+ "driverBytes": 3350016,
+ "launchMs": 509.1318,
+ "latencyMs": {
+  "snapshot_full": {
+   "n": 30,
+   "p50": 52.75,
+   "p95": 62.91,
+   "min": 45.65,
+   "max": 67.09,
+   "mean": 53.27,
+   "errors": 0
+  },
+  "snapshot_roles_only": {
+   "n": 30,
+   "p50": 31.63,
+   "p95": 38.44,
+   "min": 29.4,
+   "max": 38.55,
+   "mean": 33.71,
+   "errors": 0
+  },
+  "fill": {
+   "n": 50,
+   "p50": 45.78,
+   "p95": 50.93,
+   "min": 43.09,
+   "max": 78.35,
+   "mean": 46.82,
+   "errors": 0
+  },
+  "click_save": {
+   "n": 50,
+   "p50": 41.34,
+   "p95": 50.42,
+   "min": 37.75,
+   "max": 59.35,
+   "mean": 41.94,
+   "errors": 0
+  },
+  "toggle_wrap": {
+   "n": 50,
+   "p50": 43.38,
+   "p95": 51.94,
+   "min": 40.63,
+   "max": 53.48,
+   "mean": 44.66,
+   "errors": 0
+  },
+  "expect_visible": {
+   "n": 50,
+   "p50": 34.18,
+   "p95": 41.78,
+   "min": 33.07,
+   "max": 44.37,
+   "mean": 35.99,
+   "errors": 0
+  },
+  "count_buttons": {
+   "n": 50,
+   "p50": 30.3,
+   "p95": 37.58,
+   "min": 29.45,
+   "max": 38.14,
+   "mean": 31.66,
+   "errors": 0
+  },
+  "screenshot": {
+   "n": 10,
+   "p50": 31.74,
+   "p95": 45.92,
+   "min": 29.32,
+   "max": 45.92,
+   "mean": 33.1,
+   "errors": 0
+  },
+  "count_catalog_1500": {
+   "n": 5,
+   "p50": 3190.48,
+   "p95": 3224.12,
+   "min": 3159.57,
+   "max": 3224.12,
+   "mean": 3195.39,
+   "errors": 0
+  },
+  "expect_count_1500": {
+   "n": 5,
+   "p50": 3248.56,
+   "p95": 3287.03,
+   "min": 3180.58,
+   "max": 3287.03,
+   "mean": 3239.71,
+   "errors": 0
+  },
+  "snapshot_full_with_catalog": {
+   "n": 3,
+   "p50": 4803.55,
+   "p95": 4847.51,
+   "min": 4786.83,
+   "max": 4847.51,
+   "mean": 4812.63,
+   "errors": 0
+  },
+  "close_catalog_ms": 3470.864
+ },
+ "reliability": {
+  "reps": 50,
+  "passed": 50,
+  "failures": []
+ },
+ "relaunch": {
+  "ok": 10,
+  "of": 10,
+  "ms": {
+   "n": 10,
+   "p50": 686.99,
+   "p95": 761.44,
+   "min": 666.67,
+   "max": 761.44,
+   "mean": 691.32
+  }
+ },
+ "background": {
+  "foregroundPid": 4104,
+  "foregroundTitle": "Pantomima Test App",
+  "drivenPid": 6504,
+  "otherPid": 4104,
+  "actions": 60,
+  "stolenByAction": {
+   "fill": 20,
+   "click": 20,
+   "toggle": 20
+  },
+  "stolenSamples": [
+   {
+    "after": "fill",
+    "pid": 6504,
+    "title": "Pantomima Test App"
+   },
+   {
+    "after": "click",
+    "pid": 6504,
+    "title": "Pantomima Test App"
+   },
+   {
+    "after": "toggle",
+    "pid": 6504,
+    "title": "Pantomima Test App"
+   },
+   {
+    "after": "fill",
+    "pid": 6504,
+    "title": "Pantomima Test App"
+   },
+   {
+    "after": "click",
+    "pid": 6504,
+    "title": "Pantomima Test App"
+   }
+  ],
+  "focusChangedAfterActions": 60,
+  "cursorMovedAfterActions": 0,
+  "effectsLanded": true
+ },
+ "leak": {
+  "snapshots": 1000,
+  "rssBeforeBytes": 22417408,
+  "rssAfterBytes": 17256448,
+  "seconds": 51.3609372
+ },
+ "failuresTotal": 0,
+ "finishedAt": "2026-12-09T03:55:31.5917139Z"
+}

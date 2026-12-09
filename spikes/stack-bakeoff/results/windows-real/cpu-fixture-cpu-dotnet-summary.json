@@ -1,0 +1,19 @@
+{
+    "name":  "fixture-cpu-dotnet",
+    "mode":  "fixture",
+    "stack":  "dotnet",
+    "benchExit":  null,
+    "wallSec":  59.9,
+    "logicalCpus":  16,
+    "samples":  59,
+    "driverProcesses":  1,
+    "driverCpuSec":  5.91,
+    "driverAvgPctOneCore":  9.9,
+    "driverPeakPctOneCore":  32.2,
+    "driverAvgWorkingSetMB":  95.9,
+    "driverPeakWorkingSetMB":  115.9,
+    "driverPeakPrivateMB":  83.9,
+    "ctraderCpuSec":  0,
+    "ctraderAvgPctOneCore":  0,
+    "systemAvgCpuPct":  14
+}
