@@ -24,7 +24,8 @@ echo "dotnet $(dotnet --version), macOS $(sw_vers -productVersion), SIP: $(csrut
 if [ -f "$PANTOMIMA_SIGNING_P12" ]; then "$here/signing-identity.sh" import; else "$here/signing-identity.sh" create; fi
 
 build() { # build <flavor> <marker> -> path of the built binary
-  local flavor=$1 marker=$2 src="$work/src-$marker" out="$work/out-$1-$2"
+  local flavor=$1 marker=$2
+  local src="$work/src-$marker" out="$work/out-$flavor-$marker"
   rm -rf "$src"; cp -R "$here/probe" "$src"
   sed -i '' "s/const string Marker = \"build-A\"/const string Marker = \"$marker\"/" "$src/Program.cs"
   local extra=(-p:PublishSingleFile=true --self-contained)
