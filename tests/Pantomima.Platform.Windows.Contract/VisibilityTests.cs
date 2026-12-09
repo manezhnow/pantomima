@@ -1,0 +1,39 @@
+using Pantomima.Platform.Windows.Native;
+using Pantomima.Testkit;
+
+namespace Pantomima.Platform.Windows.Contract;
+
+/// Visibility from bounds (fact win.uia.raw-view-only-content): UIA's IsOffscreen is not trusted.
+[TestFixture]
+[Fact("win.uia.raw-view-only-content")]
+public sealed class VisibilityTests
+{
+    private static UiaRect R(int l, int t, int r, int b) => new() { Left = l, Top = t, Right = r, Bottom = b };
+
+    private static readonly UiaRect Window = R(100, 100, 500, 400);
+
+    [Test]
+    public void Bounds_inside_the_window_are_on_screen() => Assert.That(Visibility.IsOffscreen(R(120, 140, 200, 160), Window), Is.False);
+
+    [Test]
+    public void Bounds_partly_inside_the_window_are_on_screen() => Assert.That(Visibility.IsOffscreen(R(450, 380, 600, 450), Window), Is.False);
+
+    [Test]
+    public void Empty_bounds_are_hidden_copies() => Assert.That(Visibility.IsOffscreen(R(0, 0, 0, 0), Window), Is.True);
+
+    [Test]
+    public void Bounds_outside_the_window_are_offscreen() => Assert.That(Visibility.IsOffscreen(R(600, 100, 700, 130), Window), Is.True);
+
+    [Test]
+    public void Bounds_that_only_touch_the_window_edge_are_offscreen() => Assert.That(Visibility.IsOffscreen(R(500, 100, 600, 130), Window), Is.True);
+
+    [Test]
+    public void Unread_bounds_are_unknown() => Assert.That(Visibility.IsOffscreen(null, Window), Is.Null);
+
+    [Test]
+    public void Without_a_window_only_empty_bounds_are_offscreen()
+    {
+        Assert.That(Visibility.IsOffscreen(R(10, 10, 20, 20), null), Is.False);
+        Assert.That(Visibility.IsOffscreen(R(10, 10, 10, 20), null), Is.True);
+    }
+}

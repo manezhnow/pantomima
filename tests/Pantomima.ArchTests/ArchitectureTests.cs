@@ -177,6 +177,18 @@ public sealed partial class ArchitectureTests
         Assert.That(hits, Is.Empty);
     }
 
+    /// Built-in COM interop breaks under trimming and NativeAOT (fact win.dotnet.builtin-com-not-aot):
+    /// even platform rings declare COM interfaces with [GeneratedComInterface] only.
+    [TestCaseSource(nameof(Rings))]
+    public void Rule4_no_ring_uses_built_in_com_interop(Ring ring)
+    {
+        using var asm = ring.Load();
+        var comImports = asm.MainModule.Types.SelectMany(AllTypes)
+            .Where(t => t.IsImport || t.HasCustomAttribute("System.Runtime.InteropServices.ComImportAttribute"))
+            .Select(t => t.FullName).ToList();
+        Assert.That(comImports, Is.Empty, $"{ring.Name}: [ComImport] is not NativeAOT-safe; use [GeneratedComInterface]");
+    }
+
     // --- rule 5: the composition root decides nothing -------------------------------------------------
 
     /// Calls the driver must not make: starting processes, parsing strings, platform APIs.

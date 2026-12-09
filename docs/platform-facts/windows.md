@@ -9,7 +9,7 @@
 ### win.uia.auto-set-focus
 - **Факт:** `IUIAutomation2.AutoSetFocus` по умолчанию TRUE: перед Invoke, Toggle, SetValue и другими методами паттернов UIA ставит фокус на элемент, и это активирует неактивное окно. Курсор при этом не двигается. С `AutoSetFocus = FALSE` семантические действия окно вперёд не выводят.
 - **Источник:** бейк-офф 9 декабря: 60 из 60 действий выводили окно WPF вперёд у обоих стеков (`spikes/stack-bakeoff/results/RUN-windows.md`); причина и починка в PR 71 (`results/windows-real/aot-focus-2026-12-09.md`: 0 из 60 после); [документация `AutoSetFocus`](https://learn.microsoft.com/en-us/windows/win32/api/uiautomationclient/nf-uiautomationclient-iuiautomation2-get_autosetfocus).
-- **Проверка:** контракт-тест правила 22 на WPF-сцене: другое окно на переднем плане, после каждого fill, click и toggle `system.foreground` и курсор те же. Второй тест с `AutoSetFocus = TRUE` подтверждает причину (в спайке: `tests/Pantomima.Platform.Windows.Tests`).
+- **Проверка:** контракт-тест правила 22 на WPF-сцене (`PlatformContract.Actions_on_a_background_app_keep_the_foreground_and_the_cursor` в `tests/Pantomima.Platform.Windows.Contract`, через NativeAOT-драйвер): другое окно на переднем плане, после каждого fill, click и toggle `system.foreground` и курсор те же. Второй тест с `AutoSetFocus = TRUE` подтверждает причину (`AdapterTests.Uia_default_AutoSetFocus_takes_the_foreground`).
 - **Статус:** подтверждён 9 декабря на XTR20220809 (Windows 11 26200).
 
 ### win.input.foreground-lock
@@ -91,7 +91,7 @@
 ### win.uia.raw-view-only-content
 - **Факт:** у части WPF-интерфейсов (вид Algo в cTrader) содержимое есть только в raw view: имена, значения и кнопки отсутствуют в control view, у многих `IsOffscreen = true`, хотя они на экране, а рядом в raw view лежат скрытые копии списков других вкладок с нулевыми границами. Видимость надо определять по границам и пересечению с окном, а не только по `IsOffscreen`.
 - **Источник:** проба Algo 9 декабря (`docs/probes/algo-visibility.md`, условие 2; дампы `docs/probes/algo/windows/`).
-- **Проверка:** WPF-сцена с элементом, который виден только в raw view и врёт `IsOffscreen`, и со скрытой копией с нулевыми границами; селектор находит видимый, `expect.visible` верен для обоих.
+- **Проверка:** WPF-сцена с элементом, который виден только в raw view и врёт `IsOffscreen`, и со скрытой копией с нулевыми границами; селектор находит видимый, `expect.visible` верен для обоих. Пока в E: адаптер читает raw view (`AdapterTests.Reads_the_raw_view_where_template_text_lives`: подпись кнопки WPF есть только там) и считает видимость по границам и пересечению с окном (`VisibilityTests`); элемента, который врёт `IsOffscreen`, в сцене ещё нет.
 - **Статус:** подтверждён 9 декабря (cTrader 5.10.22, XTR20220809).
 
 ### win.webview2.uia
@@ -105,6 +105,12 @@
 - **Источник:** сцена фикстур E, PR 75 (`fixtures/scene/`).
 - **Проверка:** WPF-сцена с окном без рамки: имя UIA окна сравнивается со спекой сцены; адаптер ищет окно и по заголовку HWND (`GetWindowText`).
 - **Статус:** подтверждён 9 декабря (CI windows-latest).
+
+### win.uia.titlebar-chrome
+- **Факт:** у окна верхнего уровня (и у WPF) UIA показывает неклиентский `TitleBar` (ControlType 50037) с `MenuBar "System"` и кнопками Minimize, Maximize/Restore и Close, и в control view, и в raw view. Без исключения `getByRole('button')` считает и их: на форме сцены 6 кнопок вместо 3.
+- **Источник:** дамп cTrader из пробы Algo (`docs/probes/algo/windows/00-trade.txt`: `TitleBar #TitleBar` с тремя `Button`); адаптер E, PR этого факта.
+- **Проверка:** `AdapterTests.Reads_leave_out_the_title_bar` (только Save, Cancel, Publish) и контракт-тест `Count_by_role_finds_the_three_buttons` на WPF-сцене (`tests/Pantomima.Platform.Windows.Contract`). Адаптер пропускает поддерево `TitleBar` при чтении; окно закрывает `app.close`.
+- **Статус:** подтверждён 9 декабря (дамп cTrader); тест на WPF-сцене в CI windows-latest.
 
 ## Ожидание и события
 

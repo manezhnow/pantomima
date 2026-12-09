@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The Windows adapter on the WPF scene (fixtures/scene/wpf), category e2e. Runs only on Windows, in
+       the "E windows e2e" job of .github/workflows/e.yml, and is not in Pantomima.E.slnx (the Linux job
+       would find no tests in a net10.0-windows assembly). Environment:
+         PANTOMIMA_E2E_PLATFORM=windows   turns the suite on; then a missing driver or scene fails (rule 13)
+         PANTOMIMA_DRIVER                 the published (NativeAOT) pantomima-driver.exe
+         PANTOMIMA_SCENE_WPF              PantomimaSceneWpf.exe -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <NoWarn>$(NoWarn);CA1707;CA1515;CA1861;CA2201;CA1001</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Using Include="NUnit.Framework" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="NUnit" Version="4.3.2" />
+    <PackageReference Include="NUnit3TestAdapter" Version="5.0.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Pantomima.Model/Pantomima.Model.csproj" />
+    <ProjectReference Include="../../src/Pantomima.Ports/Pantomima.Ports.csproj" />
+    <ProjectReference Include="../../src/Pantomima.Platform.Windows/Pantomima.Platform.Windows.csproj" />
+    <ProjectReference Include="../Pantomima.Testkit/Pantomima.Testkit.csproj" />
+  </ItemGroup>
+</Project>

@@ -41,10 +41,19 @@ public static class Program
         return 0;
     }
 
-    /// The Windows (UIA) and macOS (AX) adapters join here in their own pull requests.
-    private static IPlatform CreatePlatform() =>
+    /// The adapter choice: the only place that asks which OS this is (rule 5). The macOS (AX) adapter
+    /// joins in its own pull request.
+#pragma warning disable CA1859 // the port is the point: on Windows builds only one adapter exists so far
+    private static IPlatform CreatePlatform()
+#pragma warning restore CA1859
+    {
+#if PANTOMIMA_WINDOWS
+        if (OperatingSystem.IsWindows()) return new Pantomima.Platform.Windows.WindowsPlatform();
+#endif
         throw new PlatformException(PlatformFailure.Unsupported,
-            $"no platform adapter for {System.Runtime.InteropServices.RuntimeInformation.OSDescription} in this build", null);
+            $"no platform adapter for {System.Runtime.InteropServices.RuntimeInformation.OSDescription} in this build",
+            OperatingSystem.IsWindows() ? "build the driver for Windows (net10.0-windows, e.g. -r win-x64)" : null);
+    }
 }
 
 /// The real clock: monotonic, and the only place the engine's sleeps become thread sleeps.
