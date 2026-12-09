@@ -133,6 +133,7 @@
 - **Источник:** D `uia.rs:45-49, 166-170`; B `WindowsDriver.cs:28, 42-43` (2 с); ADR 0006, правило 21.
 - **Проверка:** контракт-тест правила 21 на сцене с инъекцией зависания: вызов укладывается в таймаут вызова + 500 мс и возвращает `Busy`, а не `Gone`.
 - **Статус:** из истории (B, D).
+- **В E:** адаптер ставит ConnectionTimeout и TransactionTimeout (`IUIAutomation2`) из `Budget` перед каждым вызовом. Контракт-тест `Calls_on_a_hung_app_end_within_their_timeout` (экран faults, кнопка hang): expect, click и fill с таймаутом 1 с возвращают `timeout` не позже 1,5 с.
 
 ### win.uia.error-codes
 - **Факт:** элемент пропал: `UIA_E_ELEMENTNOTAVAILABLE` 0x80040201, `ERROR_INVALID_WINDOW_HANDLE` 0x80070578, `RPC_E_DISCONNECTED` 0x80010108, `RPC_S_SERVER_UNAVAILABLE` 0x800706BA и `E_UNEXPECTED` 0x8000FFFF после выхода процесса (Store-Блокнот). `UIA_E_ELEMENTNOTENABLED` 0x80040200 значит «элемент недоступен», а не пропал. Двусмысленный код при `IsWindow(root) == false` — тоже пропал.

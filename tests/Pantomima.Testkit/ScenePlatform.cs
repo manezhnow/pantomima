@@ -70,6 +70,7 @@ public sealed class ScenePlatform(IClock clock, bool capture = true) : IPlatform
     public ReadResult Read(NodeId at, ReadSpec spec, Epoch e, Budget b)
     {
         var (app, el) = Resolve(at);
+        Answer(app, b);
         var count = 0;
         var truncated = false;
         var root = Node(app.Pid, el, spec);
@@ -83,6 +84,7 @@ public sealed class ScenePlatform(IClock clock, bool capture = true) : IPlatform
     public Delivered Invoke(NodeId n, SemanticOp op, Budget b)
     {
         var (app, el) = Resolve(n);
+        Answer(app, b);
         return op switch
         {
             ActivateOp => app.Activate(n, el),
@@ -96,6 +98,7 @@ public sealed class ScenePlatform(IClock clock, bool capture = true) : IPlatform
     public Hit HitTest(NodeId target, int x, int y, Budget b)
     {
         var (app, el) = Resolve(target);
+        Answer(app, b);
         _pointerApp = app.Pid;
         if (app.At(x, y) is not { } top) return new Hit(HitKind.Nothing);
         if (top.Key == el.Key) return new Hit(HitKind.Target);
@@ -118,6 +121,7 @@ public sealed class ScenePlatform(IClock clock, bool capture = true) : IPlatform
     public NodeId? Find(NodeId container, Selector item, Budget b)
     {
         var (app, el) = Resolve(container);
+        Answer(app, b);
         return app.FindItem(el.Key, item) is { } key ? new SceneNodeId(app.Pid, key) : null;
     }
 
@@ -132,6 +136,7 @@ public sealed class ScenePlatform(IClock clock, bool capture = true) : IPlatform
     public int? Count(NodeId container, Budget b)
     {
         var (app, el) = Resolve(container);
+        Answer(app, b);
         return app.ItemCount(el.Key);
     }
 
@@ -146,6 +151,17 @@ public sealed class ScenePlatform(IClock clock, bool capture = true) : IPlatform
 
     /// No desktop here: the last launched app is "in front" and the cursor never moves.
     public ForegroundInfo Foreground() => new(_front, _apps.TryGetValue(_front, out var a) ? a.Title : "", 0, 0);
+
+    /// Like UIA with its transaction timeout set from the budget: a call into a hung app waits at
+    /// most the budget and then fails as Busy (rule 21).
+    private void Answer(SceneScreen app, Budget b)
+    {
+        if (!app.Hung) return;
+        var left = app.HungUntil - clock.Now;
+        var wait = left < b.Remaining ? left : b.Remaining;
+        if (wait > TimeSpan.Zero) clock.Sleep(wait);
+        if (app.Hung) throw new PlatformException(PlatformFailure.Busy, "UIA_E_TIMEOUT: the app's UI thread did not answer within the budget");
+    }
 
     private SceneScreen App(int pid) =>
         _apps.TryGetValue(pid, out var app) ? app : throw new PlatformException(PlatformFailure.AppNotFound, $"pid {pid} is not running");
