@@ -257,18 +257,20 @@ public sealed class GateScenarios : Scenario
     [Test, Order(15)]
     public Task S15_Hotkey_hides_and_shows_main_menu() => Run("C249043", "Ctrl+Q collapses and expands the main menu", async () =>
     {
-        // 5.12: "show/hide menu" collapses the left sidebar to its icons; the toggle's name says which.
-        await Id(Ids.SidebarToggle).ExpectTextAsync(Ids.SidebarOpen, Timeout);
+        // 5.12: "show/hide menu" collapses the left sidebar to its icons; the toggle's UIA Name says which. expect text
+        // reads "" on this button (the Name is not its text), so the Name is read from the tree.
+        static string? Toggle(Node t) => Tree.Text(t, Ids.SidebarToggle);
+        Assert.That(Toggle(await Read()), Is.EqualTo(Ids.SidebarOpen));
         await Keys.PressOn(Id(Ids.PositionsTab), "Control+Q");
         try
         {
-            await Id(Ids.SidebarToggle).ExpectTextAsync(Ids.SidebarClosed, Timeout);
+            Assert.That(Toggle(await ReadUntil(t => Toggle(t) == Ids.SidebarClosed)), Is.EqualTo(Ids.SidebarClosed), "Ctrl+Q collapsed the sidebar");
         }
         finally
         {
-            if (Tree.Text(await Read(), Ids.SidebarToggle) == Ids.SidebarClosed)
+            if (Toggle(await Read()) == Ids.SidebarClosed)
                 await Keys.Press(App, "Control+Q");
         }
-        await Id(Ids.SidebarToggle).ExpectTextAsync(Ids.SidebarOpen, Timeout);
+        Assert.That(Toggle(await ReadUntil(t => Toggle(t) == Ids.SidebarOpen)), Is.EqualTo(Ids.SidebarOpen), "Ctrl+Q expanded it again");
     });
 }

@@ -45,7 +45,7 @@ public sealed class CTrader
         if (toggle == Ids.SidebarClosed)
         {
             await Safety.Click(App.GetByTestId(Ids.SidebarToggle), ClickVia.Pointer);
-            await App.GetByTestId(Ids.SidebarToggle).ExpectTextAsync(Ids.SidebarOpen, TimeSpan.FromSeconds(5));
+            await App.GetByTestId(Ids.MarketWatchScroll).ExpectVisibleAsync(TimeSpan.FromSeconds(5));
         }
     }
 
