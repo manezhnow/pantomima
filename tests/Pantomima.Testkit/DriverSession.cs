@@ -31,11 +31,11 @@ public abstract class DriverSession : IDisposable
     }
 
     /// Sends a raw line (for protocol-level tests) and returns the parsed reply.
-    public JsonElement Raw(string line) => JsonDocument.Parse(Exchange(line)).RootElement.Clone();
+    public JsonElement Raw(string line) => JsonElement.Parse(Exchange(line));
 
     private static JsonElement Reply(string line)
     {
-        var root = JsonDocument.Parse(line).RootElement.Clone();
+        var root = JsonElement.Parse(line);
         if (root.TryGetProperty("result", out var result)) return result;
         var error = root.GetProperty("error");
         var kind = error.TryGetProperty("data", out var data) && data.TryGetProperty("kind", out var k) ? k.GetString() : null;
