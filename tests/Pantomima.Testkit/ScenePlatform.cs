@@ -15,7 +15,7 @@ internal sealed class SceneNodeId(int pid, string key) : NodeId
 /// protocol and the contract suite run on any machine. Test-only: the release driver never references
 /// it (rule 1). It is its own process table too. It does what the real adapters do and no more
 /// (rule 20): it filters reads like a UIA CacheRequest TreeFilter and leaves off-screen rows unread.
-public sealed class ScenePlatform(IClock clock, bool capture = true, bool keyboard = true) : IPlatform, IProcesses, ICapture, IKeyboard, IItemLookup
+public sealed class ScenePlatform(IClock clock, bool capture = true, bool keyboard = true) : IPlatform, IProcesses, ICapture, IKeyboard, IItemLookup, IPointerInput
 {
     /// The launch path this platform recognizes; any other path is "app not found".
     public const string ScenePath = "pantomima-scene";
@@ -34,6 +34,12 @@ public sealed class ScenePlatform(IClock clock, bool capture = true, bool keyboa
     public IKeyboard? Keyboard => keyboard ? this : null;
 
     public IItemLookup? Items => this;
+
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Naming", "CA1720", Justification = "the port's name for pointer input (ADR 0006)")]
+    public IPointerInput? Pointer => this;
+
+    /// The app the last hit test was about: the fake has no desktop, so a click goes to it.
+    private int _pointerApp;
 
     /// The oldest epoch the engine still holds, from its last Release call.
     public Epoch? ReleasedBelow { get; private set; }
@@ -113,6 +119,28 @@ public sealed class ScenePlatform(IClock clock, bool capture = true, bool keyboa
         if (id.Pid != _front || !_apps.TryGetValue(id.Pid, out var app))
             throw new PlatformException(PlatformFailure.NotFocused, $"window of pid {id.Pid} does not have the keyboard focus");
         return app;
+    }
+
+    // --- IPointerInput
+
+    public Hit HitTest(NodeId target, int x, int y, Budget b)
+    {
+        var (app, el) = Resolve(target);
+        _pointerApp = app.Pid;
+        if (app.At(x, y) is not { } top) return new Hit(HitKind.Nothing);
+        if (top.Key == el.Key) return new Hit(HitKind.Target);
+        bool Holds(SceneEl e) => e.Key == top.Key || e.Children.Any(Holds);
+        return el.Children.Any(Holds) ? new Hit(HitKind.Inside) : new Hit(HitKind.Other, $"{top.Role.WireName()} \"{top.Name}\" (pid {app.Pid})");
+    }
+
+    /// One app per desktop here: nothing to raise above.
+    public void Raise(NodeId target, Budget b) => Resolve(target);
+
+    public void Click(int x, int y, Budget b)
+    {
+        if (!_apps.TryGetValue(_pointerApp, out var app)) throw new PlatformException(PlatformFailure.Other, "no app under the pointer");
+        _front = app.Pid;
+        app.PointerClick(x, y, new SceneNodeId(app.Pid, "window"));
     }
 
     // --- IItemLookup

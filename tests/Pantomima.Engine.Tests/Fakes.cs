@@ -39,6 +39,7 @@ public sealed class FakeElement(Role role, string? name = null, string? testId =
     public bool Focused { get; set; }
     public bool Gone { get; set; }
     public bool ItemContainer { get; set; }
+    public Bounds? Bounds { get; set; } = new(10, 20, 100, 30);
     public List<FakeElement> Children { get; } = [];
 
     /// What a click does; null means no semantic route.
@@ -86,6 +87,10 @@ public sealed class FakePlatform(FakeClock clock) : IPlatform, IProcesses
     public ICapture? Capture { get; } = new FakeCapture();
 
     public IItemLookup? Items { get; set; }
+
+    public FakePointer? PointerInput { get; set; }
+
+    IPointerInput? IPlatform.Pointer => PointerInput;
 
     // --- IProcesses
 
@@ -195,6 +200,7 @@ public sealed class FakePlatform(FakeClock clock) : IPlatform, IProcesses
         if (spec.Has(ReadField.Selected)) n.Selected = e.Selected;
         if (spec.Has(ReadField.Focused)) n.Focused = e.Focused;
         if (spec.Has(ReadField.ItemContainer)) n.ItemContainer = e.ItemContainer;
+        if (spec.Has(ReadField.Bounds)) n.Bounds = e.Bounds;
         if (spec.ContentUnread && ReadSpec.IsRow(e.Role) && e.Offscreen)
         {
             n.ContentUnread = true;
@@ -234,4 +240,18 @@ public sealed class FakeItems(FakeElement grid) : IItemLookup
     }
 
     public int? Count(NodeId container, Budget b) => Total;
+}
+
+/// Pointer input whose hit test answers what the test says; records raises and clicks.
+public sealed class FakePointer : IPointerInput
+{
+    public Func<FakeElement, Hit> OnHit { get; set; } = _ => new Hit(HitKind.Target);
+    public int Raises { get; private set; }
+    public List<(int X, int Y)> Clicks { get; } = [];
+
+    public Hit HitTest(NodeId target, int x, int y, Budget b) => OnHit(((FakeId)target).Element);
+
+    public void Raise(NodeId target, Budget b) => Raises++;
+
+    public void Click(int x, int y, Budget b) => Clicks.Add((x, y));
 }

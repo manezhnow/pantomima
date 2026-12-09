@@ -13,6 +13,8 @@ namespace Pantomima.Platform.Windows.Contract;
 [Fact("win.uia.titlebar-chrome")]
 [Fact("win.wpf.slider-parts")]
 [Fact("win.wpf.virtualized-rows")]
+[Fact("win.window.transparent-overlay")]
+[Fact("win.input.dpi")]
 public sealed class WindowsContractTests : PlatformContract
 {
     private string _scene = "";

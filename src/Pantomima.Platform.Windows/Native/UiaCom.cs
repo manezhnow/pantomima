@@ -27,6 +27,12 @@ internal enum TreeScope
 }
 
 [StructLayout(LayoutKind.Sequential)]
+internal struct UiaPoint
+{
+    public int X, Y;
+}
+
+[StructLayout(LayoutKind.Sequential)]
 internal struct UiaRect
 {
     public int Left, Top, Right, Bottom;
@@ -44,11 +50,11 @@ internal partial interface IUIAutomationCondition
 [Guid("30CBE57D-D9D0-452A-AB13-7AC5AC4825EE")]
 internal partial interface IUIAutomation
 {
-    void Reserved03();
+    int CompareElements(IUIAutomationElement el1, IUIAutomationElement el2); // 3: a BOOL
     void Reserved04();
     void Reserved05();
     IUIAutomationElement ElementFromHandle(nint hwnd); // 6
-    void Reserved07();
+    IUIAutomationElement? ElementFromPoint(UiaPoint pt); // 7
     void Reserved08();
     void Reserved09();
     IUIAutomationElement ElementFromHandleBuildCache(nint hwnd, IUIAutomationCacheRequest cacheRequest); // 10
@@ -57,7 +63,7 @@ internal partial interface IUIAutomation
     void Reserved13();
     void Reserved14();
     void Reserved15();
-    void Reserved16();
+    IUIAutomationTreeWalker GetRawViewWalker(); // 16
     IUIAutomationCondition GetRawViewCondition(); // 17
     void Reserved18();
     void Reserved19();
@@ -247,6 +253,13 @@ internal partial interface IUIAutomationExpandCollapsePattern
 internal partial interface IUIAutomationValuePattern
 {
     void SetValue([MarshalAs(UnmanagedType.BStr)] string value); // 3
+}
+
+[GeneratedComInterface]
+[Guid("4042C624-389C-4AFC-A630-9DF854A541FC")]
+internal partial interface IUIAutomationTreeWalker
+{
+    IUIAutomationElement? GetParentElement(IUIAutomationElement element); // 3: null above the root
 }
 
 [GeneratedComInterface]

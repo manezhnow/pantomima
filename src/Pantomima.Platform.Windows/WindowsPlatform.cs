@@ -16,7 +16,7 @@ namespace Pantomima.Platform.Windows;
 /// Raw view, not control view: some WPF UIs (cTrader's Algo view) show their content only there
 /// (fact win.uia.raw-view-only-content). Visibility therefore comes from bounds, not IsOffscreen
 /// (<see cref="Visibility"/>).
-public sealed class WindowsPlatform : IPlatform, ICapture, IItemLookup
+public sealed partial class WindowsPlatform : IPlatform, ICapture, IItemLookup, IPointerInput
 {
     private readonly IUIAutomation _uia;
     private readonly IUIAutomation2? _uia2;
@@ -73,6 +73,9 @@ public sealed class WindowsPlatform : IPlatform, ICapture, IItemLookup
 
     public IKeyboard? Keyboard { get; } = new WindowsKeyboard();
     public IItemLookup? Items => this;
+
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Naming", "CA1720", Justification = "the port's name for pointer input (ADR 0006)")]
+    public IPointerInput? Pointer => this;
 
     // --- reading ---------------------------------------------------------------------------------
 
@@ -435,8 +438,8 @@ public sealed class WindowsPlatform : IPlatform, ICapture, IItemLookup
 
     private static unsafe void ZeroMouseMove()
     {
-        var input = new User32.INPUT { type = User32.INPUT_MOUSE, mi = new User32.MOUSEINPUT { dwFlags = User32.MOUSEEVENTF_MOVE } };
-        _ = User32.SendInput(1, &input, sizeof(User32.INPUT));
+        var input = new User32.MOUSE_INPUT { Type = User32.INPUT_MOUSE, Mi = new User32.MOUSEINPUT { Flags = User32.MOUSEEVENTF_MOVE } };
+        _ = User32.SendInput(1, &input, sizeof(User32.MOUSE_INPUT));
     }
 
     private static T Pattern<T>(IUIAutomationElement e, int patternId) where T : class

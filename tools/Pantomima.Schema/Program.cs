@@ -37,6 +37,7 @@ var schema = new JsonObject
     },
     ["errorData"] = Pantomima.Protocol.ProtocolJson.Default.ErrorData.GetJsonSchemaAsNode(exporter),
     ["methods"] = methods,
+    ["features"] = new JsonArray(Registry.Features.Select(f => (JsonNode)f).ToArray()),
 };
 
 var json = schema.ToJsonString(new JsonSerializerOptions { WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping });

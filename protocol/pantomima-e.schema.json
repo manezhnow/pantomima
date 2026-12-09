@@ -646,6 +646,13 @@
               "null"
             ],
             "default": null
+          },
+          "via": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
           }
         },
         "required": [
@@ -665,7 +672,8 @@
               "press",
               "value",
               "focus",
-              "keys"
+              "keys",
+              "pointer"
             ]
           },
           "effect": {
@@ -751,7 +759,8 @@
               "press",
               "value",
               "focus",
-              "keys"
+              "keys",
+              "pointer"
             ]
           },
           "effect": {
@@ -891,6 +900,13 @@
               "null"
             ],
             "default": null
+          },
+          "via": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
           }
         },
         "required": [
@@ -910,7 +926,8 @@
               "press",
               "value",
               "focus",
-              "keys"
+              "keys",
+              "pointer"
             ]
           },
           "effect": {
@@ -997,7 +1014,8 @@
               "press",
               "value",
               "focus",
-              "keys"
+              "keys",
+              "pointer"
             ]
           },
           "effect": {
@@ -1084,7 +1102,8 @@
               "press",
               "value",
               "focus",
-              "keys"
+              "keys",
+              "pointer"
             ]
           },
           "effect": {
@@ -1130,7 +1149,8 @@
               "press",
               "value",
               "focus",
-              "keys"
+              "keys",
+              "pointer"
             ]
           },
           "effect": {
@@ -1176,7 +1196,8 @@
               "press",
               "value",
               "focus",
-              "keys"
+              "keys",
+              "pointer"
             ]
           },
           "effect": {
@@ -1279,5 +1300,8 @@
         ]
       }
     }
-  }
+  },
+  "features": [
+    "pointer"
+  ]
 }

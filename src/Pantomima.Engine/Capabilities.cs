@@ -15,12 +15,16 @@ public static class Capabilities
     /// The methods that need <see cref="IPlatform.Keyboard"/>.
     public static IReadOnlyList<string> Keyboard { get; } = ["locator.press", "locator.type", "keyboard.press", "keyboard.type"];
 
+    /// `locator.click` with `via: pointer`, and the pointer fallback of `via: auto`.
+    public const string PointerInput = "pointer";
+
     public static IReadOnlyList<string> Of(IPlatform platform)
     {
         ArgumentNullException.ThrowIfNull(platform);
         var caps = new List<string>(Always);
         if (platform.Capture is not null) caps.Add("window.screenshot");
         if (platform.Keyboard is not null) caps.AddRange(Keyboard);
+        if (platform.Pointer is not null) caps.Add(PointerInput);
         return caps;
     }
 }

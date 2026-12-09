@@ -80,6 +80,35 @@ internal abstract class SceneScreen(int pid, IClock clock)
     public virtual void Type(string text)
     {
     }
+
+    /// The topmost element at a point: the deepest one whose bounds hold it, in a window that is on
+    /// top there (an overlay before the window under it). Null outside every window.
+    public SceneEl? At(int x, int y)
+    {
+        SceneEl? Deepest(SceneEl e)
+        {
+            if (!Holds(e.Bounds, x, y)) return null;
+            for (var i = e.Children.Count - 1; i >= 0; i--)
+                if (Deepest(e.Children[i]) is { } hit) return hit;
+            return e;
+        }
+        var window = Build();
+        foreach (var top in TopWindows(window))
+            if (Deepest(top) is { } hit) return hit;
+        return Deepest(window);
+    }
+
+    /// Windows of this app that float over the main one (an overlay), topmost first.
+    protected virtual IEnumerable<SceneEl> TopWindows(SceneEl window) => [];
+
+    private static bool Holds(Bounds b, int x, int y) => !b.IsEmpty && x >= b.X && x < b.X + b.W && y >= b.Y && y < b.Y + b.H;
+
+    /// What a real left click at (x, y) does: the element there gets it, if the app would act on it.
+    public virtual void PointerClick(int x, int y, NodeId at)
+    {
+        if (At(x, y) is { Enabled: true, Role: Role.Button or Role.Checkbox } e) Activate(at, e);
+    }
+
     /// The key of a container's item by name, else testId, realized or not; null when none.
     public virtual string? FindItem(string container, Selector item) => null;
 
@@ -100,6 +129,7 @@ internal abstract class SceneScreen(int pid, IClock clock)
         {
             "form" => new SceneForm(pid, clock),
             "rows" => new SceneRows(pid, clock),
+            "faults" => new SceneFaults(pid, clock),
             _ => throw new PlatformException(PlatformFailure.Other, $"the scene has no screen {screen}"),
         };
     }

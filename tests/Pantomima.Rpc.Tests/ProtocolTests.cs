@@ -142,12 +142,12 @@ public sealed class CapabilityTests
     }
 
     [Test]
-    public void Every_declared_capability_is_a_registry_method()
+    public void Every_declared_capability_is_a_registry_method_or_feature()
     {
         var clock = new FakeClock();
         using var s = InProcessSession.OnScene(clock);
         var caps = s.Call("hello").GetProperty("capabilities").EnumerateArray().Select(c => c.GetString()!).ToList();
-        Assert.That(caps, Is.SubsetOf(Registry.Methods.Select(m => m.Name)));
+        Assert.That(caps, Is.SubsetOf(Registry.Methods.Select(m => m.Name).Concat(Registry.Features)));
         Assert.That(caps, Does.Contain("window.screenshot"));
         Assert.That(caps, Is.SupersetOf(new[] { "locator.press", "locator.type", "keyboard.press", "keyboard.type" }));
     }

@@ -27,6 +27,12 @@ public sealed class Locator
     public Task<ActionResult> ClickAsync(TimeSpan? timeout = null, CancellationToken ct = default) =>
         _app.Call<ActionResult>(Wire.Click, new ClickParams(_app.Id, ToWire(Selector), Desktop.Ms(timeout)), ct);
 
+    /// Clicks through the chosen route: `Pointer` for elements whose semantic action succeeds without
+    /// an effect (cTrader's Algo tab), `Semantic` to never touch the pointer.
+    public Task<ActionResult> ClickAsync(ClickVia via, TimeSpan? timeout = null, CancellationToken ct = default) =>
+        _app.Call<ActionResult>(Wire.Click, new ClickParams(_app.Id, ToWire(Selector), Desktop.Ms(timeout),
+            via switch { ClickVia.Semantic => "semantic", ClickVia.Pointer => "pointer", _ => null }), ct);
+
     /// Waits for exactly one editable match and sets its value.
     public Task<ActionResult> FillAsync(string value, TimeSpan? timeout = null, CancellationToken ct = default)
     {
