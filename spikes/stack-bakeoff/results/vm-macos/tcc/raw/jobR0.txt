@@ -1,0 +1,2 @@
+{"id":1,"jsonrpc":"2.0","result":{"appId":"app-1"}}
+{"error":{"code":-32000,"data":{"hint":"allow the process that runs pantomima-spike (your terminal or IDE) in System Settings > Privacy & Security > Accessibility","kind":"platform","message":"this process is not trusted for Accessibility"},"message":"this process is not trusted for Accessibility"},"id":2,"jsonrpc":"2.0"}

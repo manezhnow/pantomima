@@ -1,0 +1,126 @@
+{
+  "mode": "ctrader",
+  "startedAt": "2026-12-09T08:05:55.4034610Z",
+  "machine": "Manageds-Virtual-Machine",
+  "stack": "rust",
+  "platform": "macos",
+  "driverVersion": "0.1.0",
+  "coldStartMs": {
+    "n": 5,
+    "p50": 15.71,
+    "p95": 31.19,
+    "min": 14.96,
+    "max": 31.19,
+    "mean": 18.72
+  },
+  "driverBytes": 2752928,
+  "reliability": {
+    "reps": 20,
+    "passed": 20,
+    "failures": []
+  },
+  "latencyMs": {
+    "00_fill_search_fill": {
+      "n": 20,
+      "p50": 1143.84,
+      "p95": 1269.52,
+      "min": 1021.91,
+      "max": 1550.13,
+      "mean": 1157.51
+    },
+    "01_expect_search_value": {
+      "n": 20,
+      "p50": 1064.98,
+      "p95": 1168.46,
+      "min": 964.18,
+      "max": 1229.68,
+      "mean": 1075.74
+    },
+    "02_expect_search_row": {
+      "n": 20,
+      "p50": 1129.77,
+      "p95": 1324.35,
+      "min": 997.68,
+      "max": 1363.52,
+      "mean": 1145.42
+    },
+    "03_count_search_rows_count": {
+      "n": 20,
+      "p50": 1029.39,
+      "p95": 1194.2,
+      "min": 958.37,
+      "max": 1231.22,
+      "mean": 1051.17
+    },
+    "04_fill_search_clear": {
+      "n": 20,
+      "p50": 1089.43,
+      "p95": 1237.03,
+      "min": 926.06,
+      "max": 1395.03,
+      "mean": 1113.39
+    },
+    "05_click_all_symbols_tab": {
+      "n": 20,
+      "p50": 1190.43,
+      "p95": 1330.65,
+      "min": 1089.19,
+      "max": 1379.25,
+      "mean": 1215
+    },
+    "06_expect_all_symbols_list": {
+      "n": 20,
+      "p50": 1050.07,
+      "p95": 1270.97,
+      "min": 920.04,
+      "max": 1330.21,
+      "mean": 1089.05
+    },
+    "07_count_all_symbols_count": {
+      "n": 20,
+      "p50": 1006.87,
+      "p95": 1178.84,
+      "min": 897.23,
+      "max": 1200.76,
+      "mean": 1022.67
+    },
+    "08_click_watchlists_tab": {
+      "n": 20,
+      "p50": 1172.26,
+      "p95": 1224.06,
+      "min": 1029.93,
+      "max": 1537.47,
+      "mean": 1181.62
+    },
+    "09_expect_watchlists_list": {
+      "n": 20,
+      "p50": 1160.43,
+      "p95": 1390.98,
+      "min": 989.88,
+      "max": 1450.32,
+      "mean": 1169.13
+    },
+    "10_snapshot_main_snapshot": {
+      "n": 20,
+      "p50": 1148.62,
+      "p95": 1324.54,
+      "min": 1023.55,
+      "max": 1400.5,
+      "mean": 1159.9
+    }
+  },
+  "snapshotMs": {
+    "n": 20,
+    "p50": 1157.6,
+    "p95": 1236.37,
+    "min": 1090.04,
+    "max": 1249.7,
+    "mean": 1162.03
+  },
+  "leak": {
+    "snapshots": 200,
+    "rssBeforeBytes": 15269888,
+    "rssAfterBytes": 15286272
+  },
+  "finishedAt": "2026-12-09T08:14:14.6965930Z"
+}

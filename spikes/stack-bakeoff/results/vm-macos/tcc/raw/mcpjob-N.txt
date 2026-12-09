@@ -1,0 +1,1 @@
+{"launch": "unsupported: AXWindows: this process is not trusted for Accessibility (hint: allow the app that runs pantomima-spike (Terminal, the IDE, or the binary) in System Settings > Privacy & Security > Access", "stderr": "", "probe_pid": 4478, "driver_pid": 4481, "ppid": 1}

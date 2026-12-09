@@ -1,0 +1,1 @@
+{"launch": "appId=app-1 pid=3509", "snapshot": {"isError": null, "chars": 1671, "head": "- application \"Calculator\" [ref=e1]\n  - window \"Calculator\" [testId=main] [ref=e2]\n    - group [ref=e3]\n      - group [testId=main, SidebarNavigationSplitView] "}, "stderr": "", "probe_pid": 3506, "driver_pid": 3508, "ppid": 3425}

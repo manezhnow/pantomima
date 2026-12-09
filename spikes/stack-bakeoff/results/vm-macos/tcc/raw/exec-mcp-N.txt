@@ -1,0 +1,1 @@
+{"launch": "timeout: /System/Applications/Calculator.app (pid 2840) showed no window within 5000 ms", "stderr": "", "probe_pid": 2837, "driver_pid": 2839, "ppid": 2745}

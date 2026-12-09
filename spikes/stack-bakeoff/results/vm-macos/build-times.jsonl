@@ -1,0 +1,6 @@
+{"step":"rust-clean-release","seconds":52,"rc":0}
+{"step":"rust-incremental-release","seconds":21,"rc":0}
+{"step":"dotnet-publish-singlefile","seconds":23,"rc":0}
+{"step":"dotnet-incremental-publish","seconds":11,"rc":0}
+{"step":"dotnet-publish-aot","seconds":19,"rc":0}
+{"step":"harness-build","seconds":6,"rc":0}

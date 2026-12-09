@@ -1,0 +1,3 @@
+-rwxr-xr-x  1 admin  staff   8905824 Dec  9 07:42 driver-dotnet/out/osx-arm64-aot/pantomima-spike
+-rwxr-xr-x  1 admin  staff  29916560 Dec  9 07:42 driver-dotnet/out/osx-arm64/pantomima-spike
+-rwxr-xr-x  1 admin  staff   2752928 Dec  9 07:41 driver-rust/target/release/pantomima-spike

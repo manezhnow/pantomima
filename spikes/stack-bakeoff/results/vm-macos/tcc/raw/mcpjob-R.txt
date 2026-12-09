@@ -1,0 +1,1 @@
+{"launch": "platform: this process is not trusted for Accessibility (hint: allow the process that runs pantomima-spike (your terminal or IDE) in System Settings > Privacy & Security > Accessibility)", "stderr": "", "probe_pid": 4461, "driver_pid": 4464, "ppid": 1}

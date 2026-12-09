@@ -1,0 +1,46 @@
+{
+  "mode": "ctrader",
+  "startedAt": "2026-12-09T07:46:31.6375710Z",
+  "machine": "Manageds-Virtual-Machine",
+  "stack": "dotnet",
+  "platform": "macos",
+  "driverVersion": "0.1.0",
+  "coldStartMs": {
+    "n": 5,
+    "p50": 50.86,
+    "p95": 58.56,
+    "min": 46.57,
+    "max": 58.56,
+    "mean": 51.67
+  },
+  "driverBytes": 29916560,
+  "reliability": {
+    "reps": 2,
+    "passed": 2,
+    "failures": []
+  },
+  "latencyMs": {
+    "00_snapshot_snap": {
+      "n": 2,
+      "p50": 1.32,
+      "p95": 30,
+      "min": 1.32,
+      "max": 30,
+      "mean": 15.66
+    }
+  },
+  "snapshotMs": {
+    "n": 20,
+    "p50": 0.78,
+    "p95": 1.49,
+    "min": 0.67,
+    "max": 2.79,
+    "mean": 0.95
+  },
+  "leak": {
+    "snapshots": 200,
+    "rssBeforeBytes": 38486016,
+    "rssAfterBytes": 41566208
+  },
+  "finishedAt": "2026-12-09T07:46:32.1853360Z"
+}
