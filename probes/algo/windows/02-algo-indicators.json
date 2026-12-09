@@ -3835,7 +3835,7 @@
                         "runtimeId": "7.16476.64989377",
                         "controlType": "Text",
                         "localizedControlType": "text",
-                        "name": "opofinance",
+                        "name": "<live-broker>",
                         "automationId": "AccountBroker_AId",
                         "className": "TextBlock",
                         "frameworkId": "WPF",
@@ -3852,7 +3852,7 @@
                           "LegacyIAccessible"
                         ],
                         "legacy": {
-                          "name": "opofinance",
+                          "name": "<live-broker>",
                           "value": "",
                           "defaultAction": "",
                           "role": 41
@@ -5735,7 +5735,7 @@
                         "runtimeId": "7.16476.51716773",
                         "controlType": "Text",
                         "localizedControlType": "text",
-                        "name": "opofinance",
+                        "name": "<live-broker>",
                         "automationId": "AccountBroker_AId",
                         "className": "TextBlock",
                         "frameworkId": "WPF",
@@ -5752,7 +5752,7 @@
                           "LegacyIAccessible"
                         ],
                         "legacy": {
-                          "name": "opofinance",
+                          "name": "<live-broker>",
                           "value": "",
                           "defaultAction": "",
                           "role": 41
@@ -12096,7 +12096,7 @@
                         "runtimeId": "7.16476.26039359",
                         "controlType": "Text",
                         "localizedControlType": "text",
-                        "name": "opofinance",
+                        "name": "<live-broker>",
                         "automationId": "AccountBroker_AId",
                         "className": "TextBlock",
                         "frameworkId": "WPF",
@@ -12113,7 +12113,7 @@
                           "LegacyIAccessible"
                         ],
                         "legacy": {
-                          "name": "opofinance",
+                          "name": "<live-broker>",
                           "value": "",
                           "defaultAction": "",
                           "role": 41
@@ -13487,7 +13487,7 @@
                         "runtimeId": "7.16476.16646558",
                         "controlType": "Text",
                         "localizedControlType": "text",
-                        "name": "opofinance",
+                        "name": "<live-broker>",
                         "automationId": "AccountBroker_AId",
                         "className": "TextBlock",
                         "frameworkId": "WPF",
@@ -13504,7 +13504,7 @@
                           "LegacyIAccessible"
                         ],
                         "legacy": {
-                          "name": "opofinance",
+                          "name": "<live-broker>",
                           "value": "",
                           "defaultAction": "",
                           "role": 41

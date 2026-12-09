@@ -29,7 +29,7 @@ List #AlgoInstancesScrollView_AId .ListBox {Selection,Scroll,ItemContainer}
         Image #PART_IMAGE .Image offscreen [raw-only] {}
       Text "Live • " #AccountType_AId .TextBlock offscreen [raw-only] {}
       Text "#######" #AccountName_AId .TextBlock offscreen [raw-only] {}
-      Text "opofinance" #AccountBroker_AId .TextBlock offscreen [raw-only] {}
+      Text "<live-broker>" #AccountBroker_AId .TextBlock offscreen [raw-only] {}
       Custom #SymbolSelectorControl_AId .SimpleSymbolSelectorControl offscreen [raw-only] {}
         Button .Button toggle=0 offscreen [raw-only] {Toggle}
           Text "EURUSD" #Controls_SymbolSelector_SimpleSymbolSelectorControl__TextBlockWithAutomationPeerSupport_SelectedSymbolTextBlock_AId .TextBlock offscreen [raw-only] {}
@@ -89,7 +89,7 @@ List #AlgoInstancesScrollView_AId .ListBox {Selection,Scroll,ItemContainer}
         Image #PART_IMAGE .Image offscreen [raw-only] {}
       Text "Live • " #AccountType_AId .TextBlock offscreen [raw-only] {}
       Text "#######" #AccountName_AId .TextBlock offscreen [raw-only] {}
-      Text "opofinance" #AccountBroker_AId .TextBlock offscreen [raw-only] {}
+      Text "<live-broker>" #AccountBroker_AId .TextBlock offscreen [raw-only] {}
       Custom #SymbolSelectorControl_AId .SimpleSymbolSelectorControl offscreen [raw-only] {}
         Button .Button toggle=0 offscreen [raw-only] {Toggle}
           Text "EURUSD" #Controls_SymbolSelector_SimpleSymbolSelectorControl__TextBlockWithAutomationPeerSupport_SelectedSymbolTextBlock_AId .TextBlock offscreen [raw-only] {}
@@ -289,7 +289,7 @@ List #AlgoInstancesScrollView_AId .ListBox {Selection,Scroll,ItemContainer}
         Image #PART_IMAGE .Image offscreen [raw-only] {}
       Text "Live • " #AccountType_AId .TextBlock offscreen [raw-only] {}
       Text "#######" #AccountName_AId .TextBlock offscreen [raw-only] {}
-      Text "opofinance" #AccountBroker_AId .TextBlock offscreen [raw-only] {}
+      Text "<live-broker>" #AccountBroker_AId .TextBlock offscreen [raw-only] {}
       Custom #SymbolSelectorControl_AId .SimpleSymbolSelectorControl offscreen [raw-only] {}
         Button .Button toggle=0 offscreen [raw-only] {Toggle}
           Text "EURUSD" #Controls_SymbolSelector_SimpleSymbolSelectorControl__TextBlockWithAutomationPeerSupport_SelectedSymbolTextBlock_AId .TextBlock offscreen [raw-only] {}
@@ -334,7 +334,7 @@ List #AlgoInstancesScrollView_AId .ListBox {Selection,Scroll,ItemContainer}
         Image #PART_IMAGE .Image offscreen [raw-only] {}
       Text "Live • " #AccountType_AId .TextBlock offscreen [raw-only] {}
       Text "#######" #AccountName_AId .TextBlock offscreen [raw-only] {}
-      Text "opofinance" #AccountBroker_AId .TextBlock offscreen [raw-only] {}
+      Text "<live-broker>" #AccountBroker_AId .TextBlock offscreen [raw-only] {}
       Custom #SymbolSelectorControl_AId .SimpleSymbolSelectorControl offscreen [raw-only] {}
         Button .Button toggle=0 offscreen [raw-only] {Toggle}
           Text "EURUSD" #Controls_SymbolSelector_SimpleSymbolSelectorControl__TextBlockWithAutomationPeerSupport_SelectedSymbolTextBlock_AId .TextBlock offscreen [raw-only] {}
