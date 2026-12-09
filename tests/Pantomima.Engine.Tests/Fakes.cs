@@ -191,6 +191,11 @@ public sealed class FakePlatform(FakeClock clock) : IPlatform, IProcesses
         if (spec.Has(ReadField.Offscreen)) n.Offscreen = e.Offscreen;
         if (spec.Has(ReadField.Selected)) n.Selected = e.Selected;
         if (spec.Has(ReadField.Focused)) n.Focused = e.Focused;
+        if (spec.ContentUnread && ReadSpec.IsRow(e.Role) && e.Offscreen)
+        {
+            n.ContentUnread = true;
+            return n;
+        }
         if (children)
             foreach (var c in e.Children.Where(c => !c.Gone)) n.Children.Add(ToRaw(c, spec));
         return n;

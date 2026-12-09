@@ -125,7 +125,10 @@ public sealed class Automation : IAutomation
         if (maxNodes < 1) throw new InvalidParamsException("maxNodes must be >= 1");
         var app = _apps.Get(appId);
         var deadline = StartDeadline(null);
-        var spec = new ReadSpec(ReadSpec.FromProps(props), depth is { } d ? Math.Max(0, d - 1) : null, maxNodes is { } m ? m - 1 : null);
+        var spec = new ReadSpec(ReadSpec.FromProps(props), depth is { } d ? Math.Max(0, d - 1) : null, maxNodes is { } m ? m - 1 : null)
+        {
+            ContentUnread = true,
+        };
         var epoch = Begin();
         var raw = ReadRetryingBusy(app, spec, epoch, deadline);
         var built = SnapshotBuilder.Build(raw, props, depth, maxNodes, app.NextRef);
@@ -138,7 +141,7 @@ public sealed class Automation : IAutomation
     {
         RequireSelector(selector);
         var app = _apps.Get(appId);
-        var raw = ReadRetryingBusy(app, new ReadSpec(Decisions.Needs(selector)), Begin(), StartDeadline(null));
+        var raw = ReadRetryingBusy(app, Decisions.LocatorSpec(selector, Decisions.Needs(selector)), Begin(), StartDeadline(null));
         return new CountResult(Decisions.FindAll(selector, raw).Count);
     }
 
@@ -166,7 +169,7 @@ public sealed class Automation : IAutomation
         Decisions.ValidateExpect(condition, expected);
         var app = _apps.Get(appId);
         var deadline = StartDeadline(timeoutMs);
-        var spec = new ReadSpec(Decisions.ExpectNeeds(selector, condition));
+        var spec = Decisions.LocatorSpec(selector, Decisions.ExpectNeeds(selector, condition));
         Observation last;
         while (true)
         {
@@ -239,7 +242,7 @@ public sealed class Automation : IAutomation
     /// element that went away between the read and `act` means another read, until the deadline.
     private T ActOn<T>(AppEntry app, Selector selector, Deadline deadline, int? timeoutMs, ReadField extra, Func<RawNode, Epoch, T> act)
     {
-        var spec = new ReadSpec(Decisions.ActionNeeds(selector) | extra);
+        var spec = Decisions.LocatorSpec(selector, Decisions.ActionNeeds(selector) | extra);
         Observation last;
         while (true)
         {

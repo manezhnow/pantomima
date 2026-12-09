@@ -8,6 +8,22 @@ public readonly record struct ReadSpec(ReadField Fields, int? MaxDepth = null, i
 {
     public static ReadSpec RolesOnly => new(ReadField.None);
 
+    /// A filter the OS applies in the app's process (fact win.uia.tree-filter): the read may return
+    /// only its root and the descendants that match the filter's role, name and testId, each under its
+    /// nearest returned ancestor. `text` is never part of it: no OS filters substrings. A filter only
+    /// narrows the read; the engine still decides every match itself, so an adapter that cannot filter
+    /// may return the whole subtree.
+    public Selector? Filter { get; init; }
+
+    /// Rows (`row`, `listitem`) that are not on screen come back without their children, marked
+    /// <see cref="RawNode.ContentUnread"/>: their own fields are read, their cells are not (facts
+    /// win.uia.offscreen-win32-rows, mac.ax.offscreen-rows). Reading the cells of every row of a long
+    /// list is what made `count` take 75-84 s in D.
+    public bool ContentUnread { get; init; }
+
+    /// The roles whose children <see cref="ContentUnread"/> leaves out when they are off screen.
+    public static bool IsRow(Role role) => role is Role.Row or Role.Listitem;
+
     public bool Has(ReadField f) => (Fields & f) == f;
 
     public ReadSpec With(ReadField more) => this with { Fields = Fields | more };

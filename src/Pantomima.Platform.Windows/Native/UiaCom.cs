@@ -64,12 +64,12 @@ internal partial interface IUIAutomation
     IUIAutomationCacheRequest CreateCacheRequest(); // 20
     void Reserved21();
     void Reserved22();
-    void Reserved23();
+    IUIAutomationCondition CreatePropertyCondition(int propertyId, ComVariant value); // 23
     void Reserved24();
-    void Reserved25();
+    IUIAutomationCondition CreateAndCondition(IUIAutomationCondition condition1, IUIAutomationCondition condition2); // 25
     void Reserved26();
     void Reserved27();
-    void Reserved28();
+    IUIAutomationCondition CreateOrCondition(IUIAutomationCondition condition1, IUIAutomationCondition condition2); // 28
     void Reserved29();
     void Reserved30();
     void Reserved31();

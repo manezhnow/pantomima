@@ -78,6 +78,20 @@ public static class Decisions
         return f;
     }
 
+    /// The part of a selector the OS can filter on in the app's process (role, name, testId), or null
+    /// when nothing is left. `text` stays with the engine: no OS filters substrings.
+    public static Selector? FilterOf(Selector selector)
+    {
+        ArgumentNullException.ThrowIfNull(selector);
+        var f = selector with { Text = null };
+        return f.IsEmpty ? null : f;
+    }
+
+    /// The read of a locator (count, click, fill, expect): the fields it needs, filtered in the app's
+    /// process, with off-screen rows left unread.
+    public static ReadSpec LocatorSpec(Selector selector, ReadField fields) =>
+        new(fields) { Filter = FilterOf(selector), ContentUnread = true };
+
     /// What an action reads: the selector's needs, actionability, and name/testId for candidates.
     public static ReadField ActionNeeds(Selector selector) =>
         Needs(selector) | ReadField.Enabled | ReadField.Offscreen | ReadField.Name | ReadField.TestId;

@@ -11,15 +11,16 @@ internal sealed class SceneNodeId(int pid, string key) : NodeId
     public override string Describe() => $"{Pid}:{Key}";
 }
 
-/// An in-memory platform that simulates the scene's `form` screen (no processes, no OS), so the
-/// engine, the protocol and the contract suite run on any machine. Test-only: the release driver
-/// never references it (rule 1). It is its own process table too.
+/// An in-memory platform that simulates the scene's screens (no processes, no OS), so the engine, the
+/// protocol and the contract suite run on any machine. Test-only: the release driver never references
+/// it (rule 1). It is its own process table too. It does what the real adapters do and no more
+/// (rule 20): it filters reads like a UIA CacheRequest TreeFilter and leaves off-screen rows unread.
 public sealed class ScenePlatform(IClock clock, bool capture = true, bool keyboard = true) : IPlatform, IProcesses, ICapture, IKeyboard
 {
     /// The launch path this platform recognizes; any other path is "app not found".
     public const string ScenePath = "pantomima-scene";
 
-    private readonly Dictionary<int, SceneForm> _apps = [];
+    private readonly Dictionary<int, SceneScreen> _apps = [];
     private int _nextPid = 4000;
     private int _front;
 
@@ -28,7 +29,7 @@ public sealed class ScenePlatform(IClock clock, bool capture = true, bool keyboa
     public ICapture? Capture => capture ? this : null;
 
     /// Declared by the Windows adapter too (rule 20): focus moves the window to the front, keys reach
-    /// only the front window, and the editor knows Control+A, Backspace and typed text, as a WPF
+    /// only the front window, and the form's editor knows Control+A, Backspace and typed text, as a WPF
     /// TextBox does. No layouts: a fake layout would prove nothing about rule 17.
     public IKeyboard? Keyboard => keyboard ? this : null;
 
@@ -38,11 +39,14 @@ public sealed class ScenePlatform(IClock clock, bool capture = true, bool keyboa
     /// Pids of apps that are running now.
     public IReadOnlyCollection<int> Running => _apps.Keys;
 
+    /// Nodes the last Read returned, the root included.
+    public int LastReadNodes { get; private set; }
+
     public int Start(string path, IReadOnlyList<string> args)
     {
         if (path != ScenePath) throw new PlatformException(PlatformFailure.AppNotFound, $"no such file: {path}");
         var pid = ++_nextPid;
-        _apps[pid] = new SceneForm(pid, clock);
+        _apps[pid] = SceneScreen.Open(pid, clock, args);
         _front = pid;
         return pid;
     }
@@ -66,90 +70,42 @@ public sealed class ScenePlatform(IClock clock, bool capture = true, bool keyboa
         var count = 0;
         var truncated = false;
         var focused = _front == app.Pid ? app.Focused : null;
-        var root = ToRaw(app.Pid, el, focused, spec, 0, ref count, ref truncated);
+        var root = Node(app.Pid, el, focused, spec);
+        Fill(root, app.Pid, el, focused, spec, 0, ref count, ref truncated);
+        LastReadNodes = count + 1;
         return new ReadResult(root) { Truncated = truncated };
     }
 
     public void Release(Epoch olderThan) => ReleasedBelow = olderThan;
 
-    public Delivered Invoke(NodeId n, SemanticOp op, Budget b) => op switch
+    public Delivered Invoke(NodeId n, SemanticOp op, Budget b)
     {
-        ActivateOp => Activate(n),
-        SetValueOp v => SetValue(n, v.Value),
-        FocusOp => Focus(n),
-        _ => throw new PlatformException(PlatformFailure.Unsupported, $"{op} is not a semantic operation of this platform"),
-    };
-
-    private Delivered Activate(NodeId node)
-    {
-        var (app, el) = Resolve(node);
-        if (!el.Enabled) throw new PlatformException(PlatformFailure.NotActionable, $"{el.Name} is disabled");
-        switch (el.Role)
+        var (app, el) = Resolve(n);
+        return op switch
         {
-            case Role.Button:
-                if (el.Key == "save") app.Status = "Saved: " + app.Text;
-                if (el.Key == "publish") app.Status = "Published";
-                return Delivered.Unprovable(Route.Invoke);
-            case Role.Checkbox:
-                app.WordWrap = !app.WordWrap;
-                app.Status = app.WordWrap ? "Word wrap: on" : "Word wrap: off";
-                return Delivered.Proven(Route.Toggle, new Proof(node, ProofField.Checked, app.WordWrap ? "true" : "false"));
-            default:
-                throw new PlatformException(PlatformFailure.NoSemanticRoute, $"{el.Role.WireName()} \"{el.Name}\" has no Invoke or Toggle pattern");
-        }
+            ActivateOp => app.Activate(n, el),
+            SetValueOp v => app.SetValue(n, el, v.Value),
+            FocusOp => FocusOn(app, n, el),
+            _ => throw new PlatformException(PlatformFailure.Unsupported, $"{op} is not a semantic operation of this platform"),
+        };
     }
 
-    private Delivered SetValue(NodeId node, string value)
+    private Delivered FocusOn(SceneScreen app, NodeId n, SceneEl el)
     {
-        var (app, el) = Resolve(node);
-        if (el.Role != Role.Textbox) throw new PlatformException(PlatformFailure.NoSemanticRoute, $"{el.Role.WireName()} \"{el.Name}\" has no Value pattern");
-        app.Text = value;
-        return Delivered.Proven(Route.Value, new Proof(node, ProofField.Value, value));
-    }
-
-    private Delivered Focus(NodeId node)
-    {
-        var (app, el) = Resolve(node);
-        if (el.Role is Role.Text or Role.Window) throw new PlatformException(PlatformFailure.NotActionable, $"{el.Role.WireName()} \"{el.Name}\" cannot take the focus");
-        if (!el.Enabled) throw new PlatformException(PlatformFailure.NotActionable, $"{el.Name} is disabled");
+        var delivered = app.Focus(n, el);
         _front = app.Pid;
-        if (app.Focused != el.Key) app.EditorAllSelected = false;
-        app.Focused = el.Key;
-        return Delivered.Proven(Route.Focus, new Proof(node, ProofField.Focused, "true"));
+        return delivered;
     }
 
     public FocusedWindow? FocusedWindow() =>
         _apps.TryGetValue(_front, out var app) && app.HasWindow ? new FocusedWindow(_front, new SceneNodeId(_front, "window")) : null;
 
-    public void Press(NodeId window, Chord chord, Budget b)
-    {
-        var app = Front(window);
-        if (app.Focused != "editor") return;
-        switch (chord)
-        {
-            case { Modifiers: KeyModifiers.Control, Key: Key.A }:
-                app.EditorAllSelected = app.Text.Length > 0;
-                break;
-            case { Modifiers: KeyModifiers.None, Key: Key.Backspace }:
-                app.Text = app.EditorAllSelected || app.Text.Length == 0 ? "" : app.Text[..^1];
-                app.EditorAllSelected = false;
-                break;
-            case { Key: Key.ArrowLeft or Key.ArrowRight or Key.Home or Key.End }:
-                app.EditorAllSelected = false;
-                break;
-        }
-    }
+    public void Press(NodeId window, Chord chord, Budget b) => Front(window).Press(chord);
 
-    public void Type(NodeId window, string text, Budget b)
-    {
-        var app = Front(window);
-        if (app.Focused != "editor") return;
-        app.Text = app.EditorAllSelected ? text : app.Text + text;
-        app.EditorAllSelected = false;
-    }
+    public void Type(NodeId window, string text, Budget b) => Front(window).Type(text);
 
     /// The app behind `window`, which must be the front window: keys never reach a background one.
-    private SceneForm Front(NodeId window)
+    private SceneScreen Front(NodeId window)
     {
         var id = (SceneNodeId)window;
         if (id.Pid != _front || !_apps.TryGetValue(id.Pid, out var app))
@@ -167,12 +123,12 @@ public sealed class ScenePlatform(IClock clock, bool capture = true, bool keyboa
     }
 
     /// No desktop here: the last launched app is "in front" and the cursor never moves.
-    public ForegroundInfo Foreground() => new(_front, _apps.ContainsKey(_front) ? SceneForm.Title : "", 0, 0);
+    public ForegroundInfo Foreground() => new(_front, _apps.TryGetValue(_front, out var a) ? a.Title : "", 0, 0);
 
-    private SceneForm App(int pid) =>
+    private SceneScreen App(int pid) =>
         _apps.TryGetValue(pid, out var app) ? app : throw new PlatformException(PlatformFailure.AppNotFound, $"pid {pid} is not running");
 
-    private (SceneForm App, SceneForm.El El) Resolve(NodeId node)
+    private (SceneScreen App, SceneEl El) Resolve(NodeId node)
     {
         var id = (SceneNodeId)node;
         if (!_apps.TryGetValue(id.Pid, out var app)) throw new PlatformException(PlatformFailure.Gone, "the app is gone");
@@ -180,9 +136,8 @@ public sealed class ScenePlatform(IClock clock, bool capture = true, bool keyboa
         return (app, el);
     }
 
-    private static RawNode ToRaw(int pid, SceneForm.El e, string? focused, ReadSpec spec, int depth, ref int count, ref bool truncated)
+    private static RawNode Node(int pid, SceneEl e, string? focused, ReadSpec spec)
     {
-        count++;
         var n = new RawNode { Id = new SceneNodeId(pid, e.Key), Role = e.Role };
         if (spec.Has(ReadField.Name)) n.Name = e.Name;
         if (spec.Has(ReadField.TestId)) n.TestId = e.TestId;
@@ -191,18 +146,47 @@ public sealed class ScenePlatform(IClock clock, bool capture = true, bool keyboa
         if (spec.Has(ReadField.Checked)) n.Checked = e.Checked;
         if (spec.Has(ReadField.Bounds)) n.Bounds = e.Bounds;
         if (spec.Has(ReadField.Focused)) n.Focused = e.Key == focused;
-        if (spec.Has(ReadField.Offscreen)) n.Offscreen = false;
+        if (spec.Has(ReadField.Offscreen)) n.Offscreen = e.Offscreen;
         if (spec.Has(ReadField.Selected)) n.Selected = null;
-        if (spec.MaxDepth is { } d && depth >= d) return n;
+        return n;
+    }
+
+    /// Like a UIA TreeFilter: an element the filter drops is left out, and its matching descendants
+    /// come up to the nearest kept ancestor.
+    private static bool Kept(SceneEl e, ReadSpec spec) =>
+        spec.Filter is not { } f
+        || ((f.Role is not { } r || e.Role == r)
+            && (f.Name is not { } name || e.Name == name)
+            && (f.TestId is not { } id || e.TestId == id));
+
+    private static bool Unread(SceneEl e, ReadSpec spec) => spec.ContentUnread && ReadSpec.IsRow(e.Role) && e.Offscreen;
+
+    private static void Fill(RawNode into, int pid, SceneEl e, string? focused, ReadSpec spec, int depth, ref int count, ref bool truncated)
+    {
+        if (spec.MaxDepth is { } d && depth >= d) return;
+        if (depth == 0 && Unread(e, spec))
+        {
+            into.ContentUnread = true;
+            return;
+        }
         foreach (var c in e.Children)
         {
+            var kept = Kept(c, spec);
+            if (!kept)
+            {
+                if (!Unread(c, spec)) Fill(into, pid, c, focused, spec, depth, ref count, ref truncated);
+                continue;
+            }
             if (spec.MaxNodes is { } max && count >= max)
             {
                 truncated = true;
-                break;
+                return;
             }
-            n.Children.Add(ToRaw(pid, c, focused, spec, depth + 1, ref count, ref truncated));
+            count++;
+            var n = Node(pid, c, focused, spec);
+            into.Children.Add(n);
+            if (Unread(c, spec)) n.ContentUnread = true;
+            else Fill(n, pid, c, focused, spec, depth + 1, ref count, ref truncated);
         }
-        return n;
     }
 }
