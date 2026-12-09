@@ -10,8 +10,8 @@ namespace Pantomima.Testkit;
 ///
 /// Times are wall clock at the client, so they include the protocol round trip: that is what a
 /// test pays. Each budget is checked against one statistic of <see cref="Samples"/> calls after
-/// <see cref="WarmUp"/> calls: p95 by default (the fake), the median on a real desktop (see
-/// <see cref="Statistic"/>). Every sample, p50, p90 and p95 go to the test log.
+/// <see cref="WarmUp"/> calls: p95, as the budgets were accepted (<see cref="Statistic"/>). Every
+/// sample, the median, p90 and p95 go to the test log.
 public abstract class PerfBudgets
 {
     /// Calls measured per budget.
