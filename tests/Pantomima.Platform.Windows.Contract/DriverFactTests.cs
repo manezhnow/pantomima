@@ -99,7 +99,9 @@ public sealed class DriverFactTests
                 Assert.That(got.Role, Is.EqualTo(role), $"{screen}: role of {id}");
                 Assert.That(got.Name, Is.EqualTo(name), $"{screen}: name of {id}");
             }
-            Assert.That(seen.Keys.Except(expected.Keys), Is.Empty, $"{screen}: test ids the spec does not have");
+            // WPF control templates name their parts (PART_ContentHost, VerticalScrollBar, ...) and the raw view
+            // shows them: they are WPF's, not the scene's. Scene test ids are lower-case kebab.
+            Assert.That(seen.Keys.Except(expected.Keys).Where(SceneStyle), Is.Empty, $"{screen}: test ids the spec does not have");
         });
     }
 
@@ -131,6 +133,8 @@ public sealed class DriverFactTests
             e => e.GetProperty("testid").GetString()!,
             e => (e.GetProperty("role").GetString()!, e.TryGetProperty("name", out var n) ? n.GetString() : null));
     }
+
+    private static bool SceneStyle(string id) => id.All(c => c is (>= 'a' and <= 'z') or (>= '0' and <= '9') or '-');
 
     private static void Collect(JsonElement node, Dictionary<string, (string Role, string? Name)> into)
     {

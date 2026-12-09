@@ -94,12 +94,12 @@ public sealed class AdapterFactTests
         Assert.That(subtree.Name, Is.EqualTo(row.Name));
     }
 
-    /// WPF's IsOffscreen is !IsVisible: a realized row outside the grid's visible area still says
-    /// IsOffscreen = false, so visibility has to come from bounds (what the adapter does).
+    /// A DataGrid's realized row below the visible area says IsOffscreen = true; rows inside it say
+    /// false. (Spike N's reading, "IsOffscreen is !IsVisible", did not hold for DataGrid.)
     [Test]
     [Category("e2e")]
     [Fact("win.wpf.isoffscreen")]
-    public void Wpf_realized_rows_outside_the_viewport_are_not_offscreen()
+    public void Wpf_datagrid_rows_below_the_viewport_are_offscreen()
     {
         var platform = new WindowsPlatform(_processes);
         var pid = Launch(platform, "rows");
@@ -122,30 +122,35 @@ public sealed class AdapterFactTests
         TestContext.Out.WriteLine($"grid: {Describe(grid)}");
 
         Assert.That(rows, Is.Not.Empty, "the grid realized rows");
-        Assert.That(rows.Where(r => r.Rect is { } b && b.Bottom > b.Top && b.Top < grid.Bottom), Has.All.Matches<(int, string?, UiaRect?, bool? Offscreen)>(r => r.Offscreen == false),
-            "rows in the viewport are on screen");
-        var outside = rows.Where(r => r.Rect is not { } b || b.Bottom <= b.Top || b.Top >= grid.Bottom).ToList();
-        Assert.That(outside, Is.Not.Empty, "the grid realized rows past its visible area (WPF's virtualization cache)");
-        Assert.That(outside, Has.All.Matches<(int, string?, UiaRect?, bool? Offscreen)>(r => r.Offscreen == false),
-            "IsOffscreen is false for a realized row outside the viewport");
+        var inside = rows.Where(r => r.Rect is { } b && b.Bottom > b.Top && b.Bottom <= grid.Bottom).ToList();
+        var below = rows.Where(r => r.Rect is { } b && b.Bottom > b.Top && b.Top >= grid.Bottom).ToList();
+        Assert.Multiple(() =>
+        {
+            Assert.That(inside, Is.Not.Empty, "rows inside the grid's visible area");
+            Assert.That(inside.Select(r => r.Offscreen), Has.All.EqualTo(false), "rows inside the visible area are on screen");
+            Assert.That(below, Is.Not.Empty, "a realized row below the visible area");
+            Assert.That(below.Select(r => r.Offscreen), Has.All.EqualTo(true), "a realized row below the visible area is offscreen");
+        });
     }
 
-    /// A borderless WPF window (WindowStyle=None) is named after its content in UIA, not its Title;
-    /// with a border the Title is the name. In this process, so the scene needs no extra screen.
+    /// WPF names a window after its content when the content has a name (a button with text), and
+    /// after its Title only when it has none; the border makes no difference. In this process, so the
+    /// scene needs no extra screen.
     [Test]
     [Category("e2e")]
     [Fact("win.wpf.borderless-window-name")]
-    public void A_borderless_wpf_window_is_named_after_its_content()
+    public void A_wpf_window_is_named_after_its_content()
     {
         var platform = new WindowsPlatform(_processes);
         Assert.Multiple(() =>
         {
-            Assert.That(WindowName(platform, WindowStyle.None), Is.EqualTo("Close overlay"), "borderless: the content's name");
-            Assert.That(WindowName(platform, WindowStyle.SingleBorderWindow), Is.EqualTo("Pantomima borderless probe"), "with a border: the title");
+            Assert.That(WindowName(platform, WindowStyle.None, button: true), Is.EqualTo("Close overlay"), "borderless, a button inside: the button's name");
+            Assert.That(WindowName(platform, WindowStyle.SingleBorderWindow, button: true), Is.EqualTo("Close overlay"), "with a border, a button inside: still the button's name");
+            Assert.That(WindowName(platform, WindowStyle.SingleBorderWindow, button: false), Is.EqualTo("Pantomima borderless probe"), "a nameless panel inside: the title");
         });
     }
 
-    private static string? WindowName(WindowsPlatform platform, WindowStyle style)
+    private static string? WindowName(WindowsPlatform platform, WindowStyle style, bool button)
     {
         nint hwnd = 0;
         Dispatcher? dispatcher = null;
@@ -159,7 +164,7 @@ public sealed class AdapterFactTests
                 Width = 240,
                 Height = 120,
                 ShowActivated = false,
-                Content = new Button { Content = "Close overlay" },
+                Content = button ? new Button { Content = "Close overlay" } : new System.Windows.Controls.StackPanel(),
             };
             w.Show();
             hwnd = new WindowInteropHelper(w).Handle;
