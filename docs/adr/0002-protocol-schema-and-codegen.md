@@ -1,6 +1,6 @@
 # 0002. A JSON Schema generated from the Rust types
 
-Status: accepted, built 2026-12-03
+Status: superseded by [0002-E](0002-E-protocol-schema-from-registry.md)
 Date: 2026-12-02
 
 ## Context
