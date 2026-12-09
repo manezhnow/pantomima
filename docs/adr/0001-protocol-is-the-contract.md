@@ -1,6 +1,6 @@
 # 0001. The protocol is the only contract
 
-Status: accepted
+Status: superseded by [0001-E](0001-E-protocol-is-the-contract.md)
 Date: 2026-12-02
 
 ## Context
