@@ -15,5 +15,6 @@
     <Project Path="tests/Pantomima.Driver.Tests/Pantomima.Driver.Tests.csproj" />
     <Project Path="tests/Pantomima.Engine.Tests/Pantomima.Engine.Tests.csproj" />
     <Project Path="tests/Pantomima.Platform.Tests/Pantomima.Platform.Tests.csproj" />
+    <Project Path="tests/Pantomima.Platform.Windows.Tests/Pantomima.Platform.Windows.Tests.csproj" />
   </Folder>
 </Solution>

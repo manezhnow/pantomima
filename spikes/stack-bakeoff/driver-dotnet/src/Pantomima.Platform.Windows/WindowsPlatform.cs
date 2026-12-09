@@ -1,6 +1,6 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
-using Interop.UIAutomationClient;
+using System.Runtime.InteropServices.Marshalling;
 using Pantomima.Model;
 using Pantomima.Ports;
 using Pantomima.Platform.Windows.Native;
@@ -16,27 +16,38 @@ public sealed class WindowsPlatform : IPlatform
     private readonly IUIAutomation _uia;
     private readonly IUIAutomation2? _uia2;
     private readonly IUIAutomationCondition _controlView;
-    private readonly object _notSupported;
     private readonly Dictionary<(ReadField, TreeScope), IUIAutomationCacheRequest> _requests = [];
     private readonly ConcurrentDictionary<int, Process> _children = new();
     private IUIAutomationCacheRequest? _clickProbe;
     private IUIAutomationCacheRequest? _fillProbe;
 
-    public WindowsPlatform()
+    public WindowsPlatform() : this(autoSetFocus: false)
+    {
+    }
+
+    /// autoSetFocus: true only in the test that proves UIA's default steals the foreground.
+    internal WindowsPlatform(bool autoSetFocus)
     {
         // Physical pixels everywhere: UIA bounds, GetWindowRect and PrintWindow then agree.
         User32.SetProcessDpiAwarenessContext(User32.DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
-        try
-        {
-            _uia = new CUIAutomation8(); // Windows 8+: supports connection/transaction timeouts
-        }
-        catch (System.Runtime.InteropServices.COMException)
-        {
-            _uia = new CUIAutomation();
-        }
+        // The adapter's calls run on whatever thread the engine uses: join (or create) the
+        // multithreaded apartment, so every thread without its own apartment is in it implicitly.
+        // S_FALSE (already in it) and RPC_E_CHANGED_MODE (an STA thread) are both fine for UIA.
+        _ = Ole32.CoInitializeEx(0, Ole32.COINIT_MULTITHREADED);
+        _uia = Create(Ole32.CLSID_CUIAutomation8) ?? Create(Ole32.CLSID_CUIAutomation) // CUIAutomation8: Windows 8+, has timeouts
+            ?? throw new PlatformException(PlatformFailure.Other, "could not create the UI Automation client (CoCreateInstance failed)");
         _uia2 = _uia as IUIAutomation2;
-        _controlView = _uia.ControlViewCondition;
-        _notSupported = _uia.ReservedNotSupportedValue;
+        // UIA's default is to set focus to the element before every pattern call (Invoke, SetValue,
+        // Toggle, ...). Focusing an element of a background window activates that window, so every
+        // action stole the foreground. Off: actions must never activate or focus the window (SPEC).
+        _uia2?.SetAutoSetFocus(autoSetFocus ? 1 : 0);
+        _controlView = _uia.GetControlViewCondition();
+    }
+
+    private static IUIAutomation? Create(Guid clsid)
+    {
+        var iid = typeof(IUIAutomation).GUID;
+        return Ole32.CoCreateInstance(clsid, 0, Ole32.CLSCTX_INPROC_SERVER, iid, out var p) < 0 || p == 0 ? null : Ole32.Wrap<IUIAutomation>(p);
     }
 
     public string Name => "windows";
@@ -128,8 +139,8 @@ public sealed class WindowsPlatform : IPlatform
     {
         if (_uia2 is null) return;
         var ms = (uint)Math.Clamp(budget.TotalMilliseconds, 100, 60_000);
-        _uia2.ConnectionTimeout = ms;
-        _uia2.TransactionTimeout = ms;
+        _uia2.SetConnectionTimeout(ms);
+        _uia2.SetTransactionTimeout(ms);
     }
 
     /// One cached CacheRequest per (fields, scope): only the asked properties, in the control view.
@@ -148,8 +159,8 @@ public sealed class WindowsPlatform : IPlatform
         if ((fields & ReadField.Offscreen) != 0) r.AddProperty(Ids.IsOffscreen);
         if ((fields & ReadField.Selected) != 0) r.AddProperty(Ids.SelectionItemIsSelected);
         if ((fields & ReadField.Expanded) != 0) r.AddProperty(Ids.ExpandCollapseState);
-        r.TreeScope = scope;
-        r.TreeFilter = _controlView;
+        r.SetTreeScope(scope);
+        r.SetTreeFilter(_controlView);
         _requests[(fields, scope)] = r;
         return r;
     }
@@ -158,7 +169,7 @@ public sealed class WindowsPlatform : IPlatform
     {
         if (!IsRunning(pid)) throw new PlatformException(PlatformFailure.AppNotFound, $"pid {pid} is not running");
         SetTimeouts(budget);
-        var scope = spec.MaxDepth == 0 ? TreeScope.TreeScope_Element : TreeScope.TreeScope_Subtree;
+        var scope = spec.MaxDepth == 0 ? TreeScope.Element : TreeScope.Subtree;
         var request = Request(spec.Fields, scope);
         var windows = new List<RawNode>();
         var count = 0;
@@ -185,7 +196,7 @@ public sealed class WindowsPlatform : IPlatform
     {
         SetTimeouts(budget);
         var id = Node(node);
-        var fresh = Uia.Call("BuildUpdatedCache", () => id.Element.BuildUpdatedCache(Request(spec.Fields, TreeScope.TreeScope_Element)));
+        var fresh = Uia.Call("BuildUpdatedCache", () => id.Element.BuildUpdatedCache(Request(spec.Fields, TreeScope.Element)));
         var count = 0;
         var truncated = false;
         var raw = Build(id.Pid, fresh, spec with { MaxDepth = 0 }, 0, ref count, ref truncated);
@@ -198,7 +209,7 @@ public sealed class WindowsPlatform : IPlatform
 
     /// A node and its subtree from an element whose subtree is already cached: no cross-process
     /// calls here.
-    private RawNode Build(int pid, IUIAutomationElement e, ReadSpec spec, int depth, ref int count, ref bool truncated)
+    private static RawNode Build(int pid, IUIAutomationElement e, ReadSpec spec, int depth, ref int count, ref bool truncated)
     {
         var controlType = Cached<int>(e, Ids.ControlType) ?? 0;
         var role = UiaRoles.Map(controlType);
@@ -214,7 +225,7 @@ public sealed class WindowsPlatform : IPlatform
         if (spec.Has(ReadField.Offscreen)) n.Offscreen = Cached<bool>(e, Ids.IsOffscreen);
         if (spec.Has(ReadField.Selected)) n.Selected = Cached<bool>(e, Ids.SelectionItemIsSelected);
         if (spec.Has(ReadField.Expanded)) n.Expanded = Cached<int>(e, Ids.ExpandCollapseState) switch { 0 => false, 1 or 2 => true, _ => null };
-        if (spec.Has(ReadField.Bounds) && CachedRef<double[]>(e, Ids.BoundingRectangle) is { Length: 4 } r) n.Bounds = new Bounds(r[0], r[1], r[2], r[3]);
+        if (spec.Has(ReadField.Bounds) && CachedRect(e) is { } r) n.Bounds = new Bounds(r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top);
 
         if (spec.MaxDepth is { } max && depth >= max) return n;
         IUIAutomationElementArray? kids;
@@ -227,7 +238,8 @@ public sealed class WindowsPlatform : IPlatform
             kids = null; // no children were cached
         }
         if (kids is null) return n;
-        for (var i = 0; i < kids.Length; i++)
+        var length = kids.GetLength();
+        for (var i = 0; i < length; i++)
         {
             if (spec.MaxNodes is { } maxNodes && count >= maxNodes)
             {
@@ -239,24 +251,47 @@ public sealed class WindowsPlatform : IPlatform
         return n;
     }
 
-    /// A cached property, or null when the element does not support it (UIA's
-    /// ReservedNotSupportedValue) or it was not cached.
-    private object? CachedObject(IUIAutomationElement e, int property)
+    /// A cached property, or null when the element does not support it (UIA answers with its
+    /// ReservedNotSupportedValue, an IUnknown) or it was not cached.
+    private static object? CachedObject(IUIAutomationElement e, int property)
+    {
+        ComVariant v;
+        try
+        {
+            v = e.GetCachedPropertyValue(property);
+        }
+        catch (System.Runtime.InteropServices.COMException)
+        {
+            return null;
+        }
+        using (v)
+        {
+            return v.VarType switch
+            {
+                System.Runtime.InteropServices.VarEnum.VT_BSTR => v.As<string>(),
+                System.Runtime.InteropServices.VarEnum.VT_BOOL => v.As<bool>(),
+                System.Runtime.InteropServices.VarEnum.VT_I4 => v.As<int>(),
+                _ => null, // VT_EMPTY, the not-supported IUnknown, or a type the adapter never asks for
+            };
+        }
+    }
+
+    private static T? Cached<T>(IUIAutomationElement e, int property) where T : struct => CachedObject(e, property) is T t ? t : null;
+
+    private static T? CachedRef<T>(IUIAutomationElement e, int property) where T : class => CachedObject(e, property) as T;
+
+    /// The cached bounding rectangle in physical pixels, or null when it was not cached.
+    private static UiaRect? CachedRect(IUIAutomationElement e)
     {
         try
         {
-            var v = e.GetCachedPropertyValue(property);
-            return ReferenceEquals(v, _notSupported) ? null : v;
+            return e.GetCachedBoundingRectangle();
         }
         catch (System.Runtime.InteropServices.COMException)
         {
             return null;
         }
     }
-
-    private T? Cached<T>(IUIAutomationElement e, int property) where T : struct => CachedObject(e, property) is T t ? t : null;
-
-    private T? CachedRef<T>(IUIAutomationElement e, int property) where T : class => CachedObject(e, property) as T;
 
     private static UiaNodeId Node(NodeId node) => node as UiaNodeId ?? throw new ArgumentException("not a Windows node", nameof(node));
 
@@ -327,7 +362,7 @@ public sealed class WindowsPlatform : IPlatform
     {
         var r = _uia.CreateCacheRequest();
         foreach (var p in properties) r.AddProperty(p);
-        r.TreeScope = TreeScope.TreeScope_Element;
+        r.SetTreeScope(TreeScope.Element);
         return r;
     }
 
@@ -345,9 +380,13 @@ public sealed class WindowsPlatform : IPlatform
         return new Delivered(Route.Value, new Proof(node, ProofField.Value, value));
     }
 
-    private static T Pattern<T>(IUIAutomationElement e, int patternId) where T : class =>
-        Uia.Call("GetCurrentPattern", () => e.GetCurrentPattern(patternId)) as T
-        ?? throw new PlatformException(PlatformFailure.NoRoute, $"pattern {patternId} is not available");
+    private static T Pattern<T>(IUIAutomationElement e, int patternId) where T : class
+    {
+        var iid = typeof(T).GUID;
+        var p = Uia.Call("GetCurrentPatternAs", () => e.GetCurrentPatternAs(patternId, iid));
+        if (p == 0) throw new PlatformException(PlatformFailure.NoRoute, $"pattern {patternId} is not available");
+        return Ole32.Wrap<T>(p);
+    }
 
     // --- screenshot, foreground, stats --------------------------------------------------------------
 

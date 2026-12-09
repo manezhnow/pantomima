@@ -11,7 +11,7 @@ public sealed record Ring(string Name, string Project, string[] MayReference, st
         new("model", "Pantomima.Model", [], [], Pure: true, Platform: false),
         new("ports", "Pantomima.Ports", ["Pantomima.Model"], [], Pure: true, Platform: false),
         new("engine", "Pantomima.Engine", ["Pantomima.Model", "Pantomima.Ports"], [], Pure: true, Platform: false),
-        new("platform-windows", "Pantomima.Platform.Windows", ["Pantomima.Model", "Pantomima.Ports"], ["Interop.UIAutomationClient"], Pure: false, Platform: true),
+        new("platform-windows", "Pantomima.Platform.Windows", ["Pantomima.Model", "Pantomima.Ports"], [], Pure: false, Platform: true),
         new("platform-macos", "Pantomima.Platform.MacOS", ["Pantomima.Model", "Pantomima.Ports"], [], Pure: false, Platform: true),
         new("platform-fake", "Pantomima.Platform.Fake", ["Pantomima.Model", "Pantomima.Ports"], [], Pure: false, Platform: true),
         new("rpc", "Pantomima.Rpc", ["Pantomima.Model", "Pantomima.Engine"], [], Pure: false, Platform: false),
