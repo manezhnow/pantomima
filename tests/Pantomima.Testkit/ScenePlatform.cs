@@ -15,7 +15,7 @@ internal sealed class SceneNodeId(int pid, string key) : NodeId
 /// protocol and the contract suite run on any machine. Test-only: the release driver never references
 /// it (rule 1). It is its own process table too. It does what the real adapters do and no more
 /// (rule 20): it filters reads like a UIA CacheRequest TreeFilter and leaves off-screen rows unread.
-public sealed class ScenePlatform(IClock clock, bool capture = true) : IPlatform, IProcesses, ICapture
+public sealed class ScenePlatform(IClock clock, bool capture = true) : IPlatform, IProcesses, ICapture, IItemLookup
 {
     /// The launch path this platform recognizes; any other path is "app not found".
     public const string ScenePath = "pantomima-scene";
@@ -27,6 +27,8 @@ public sealed class ScenePlatform(IClock clock, bool capture = true) : IPlatform
     public Conventions Conventions { get; } = new("fake", ModifierKey.Control, CoordinateUnits.PhysicalPixels);
 
     public ICapture? Capture => capture ? this : null;
+
+    public IItemLookup? Items => this;
 
     /// The oldest epoch the engine still holds, from its last Release call.
     public Epoch? ReleasedBelow { get; private set; }
@@ -83,6 +85,28 @@ public sealed class ScenePlatform(IClock clock, bool capture = true) : IPlatform
         };
     }
 
+    // --- IItemLookup
+
+    public NodeId? Find(NodeId container, Selector item, Budget b)
+    {
+        var (app, el) = Resolve(container);
+        return app.FindItem(el.Key, item) is { } key ? new SceneNodeId(app.Pid, key) : null;
+    }
+
+    /// An item node may name a row that is not realized, so it is resolved by its app only.
+    public void Realize(NodeId item, Budget b)
+    {
+        var id = (SceneNodeId)item;
+        if (!_apps.TryGetValue(id.Pid, out var app)) throw new PlatformException(PlatformFailure.Gone, "the app is gone");
+        app.RealizeItem(id.Key);
+    }
+
+    public int? Count(NodeId container, Budget b)
+    {
+        var (app, el) = Resolve(container);
+        return app.ItemCount(el.Key);
+    }
+
     public Png Window(int pid, Budget b)
     {
         App(pid);
@@ -117,7 +141,8 @@ public sealed class ScenePlatform(IClock clock, bool capture = true) : IPlatform
         if (spec.Has(ReadField.Bounds)) n.Bounds = e.Bounds;
         if (spec.Has(ReadField.Focused)) n.Focused = false;
         if (spec.Has(ReadField.Offscreen)) n.Offscreen = e.Offscreen;
-        if (spec.Has(ReadField.Selected)) n.Selected = null;
+        if (spec.Has(ReadField.Selected)) n.Selected = e.Selected;
+        if (spec.Has(ReadField.ItemContainer)) n.ItemContainer = e.ItemContainer;
         return n;
     }
 
@@ -125,6 +150,7 @@ public sealed class ScenePlatform(IClock clock, bool capture = true) : IPlatform
     /// come up to the nearest kept ancestor.
     private static bool Kept(SceneEl e, ReadSpec spec) =>
         spec.Filter is not { } f
+        || (spec.Has(ReadField.ItemContainer) && e.ItemContainer)
         || ((f.Role is not { } r || e.Role == r)
             && (f.Name is not { } name || e.Name == name)
             && (f.TestId is not { } id || e.TestId == id));

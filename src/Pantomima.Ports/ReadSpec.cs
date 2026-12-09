@@ -60,4 +60,7 @@ public enum ReadField
     Offscreen = 1 << 7,
     Selected = 1 << 8,
     Expanded = 1 << 9,
+
+    /// Whether the node is a virtualizing container that <see cref="IItemLookup"/> can search.
+    ItemContainer = 1 << 10,
 }
