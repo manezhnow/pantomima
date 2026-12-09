@@ -1,0 +1,70 @@
+{
+  "$comment": "The one scene every Pantomima E platform is tested on. Each implementation (wpf, appkit, avalonia) must show these elements with these test ids, roles and names; fixtures/scene/parity checks it in CI. Roles are the shared vocabulary of ADR 0008. Read README.md before changing anything here: a change is a change to every implementation.",
+  "version": 1,
+  "app": {
+    "launch": {
+      "screen": "--screen <id>, default form. Each screen is its own window, so a read of one screen never crawls another.",
+      "hangMs": "--hang-ms <n>, default 5000: how long the hang button blocks the UI thread.",
+      "slowMs": "--slow-ms <n>, default 1000: how long every accessibility read of the slow button takes.",
+      "overlayDelayMs": "--overlay-delay-ms <n>, default 500: how long after show-overlay the overlay window appears.",
+      "layout": "--layout <id>, default ru: the keyboard layout switch-layout activates. Windows takes a KLID (00000419) or one of ru, us, fr, de; macOS takes an input source id (com.apple.keylayout.Russian) or one of the same short names."
+    },
+    "windowTitlePrefix": "Pantomima Scene"
+  },
+  "implementations": {
+    "wpf": { "os": "windows", "path": "fixtures/scene/wpf", "screens": ["form", "rows", "faults"] },
+    "appkit": { "os": "macos", "path": "fixtures/scene/macos", "screens": ["form", "rows", "faults"] },
+    "avalonia": { "os": ["windows", "macos"], "path": "fixtures/scene/avalonia", "screens": ["form"] }
+  },
+  "screens": [
+    {
+      "id": "form",
+      "title": "Pantomima Scene: form",
+      "about": "Ordinary controls of a line-of-business form. Publish turns on 800 ms after launch, to test auto-waiting.",
+      "elements": [
+        { "testid": "editor", "role": "textbox", "name": "Text editor" },
+        { "testid": "save", "role": "button", "name": "Save", "does": "status = 'Saved: ' + editor text" },
+        { "testid": "cancel", "role": "button", "name": "Cancel", "enabled": false },
+        { "testid": "publish", "role": "button", "name": "Publish", "enabled": true, "does": "enabled 800 ms after launch; status = 'Published'" },
+        { "testid": "wrap", "role": "checkbox", "name": "Word wrap", "does": "status = 'Word wrap: on' or 'Word wrap: off'" },
+        { "testid": "size", "role": "combobox", "name": "Size", "options": ["Small", "Medium", "Large"], "does": "starts at Small; status = 'Size: ' + option" },
+        { "testid": "volume", "role": "slider", "name": "Volume", "does": "0 to 100, starts at 20; status = 'Volume: ' + value" },
+        { "testid": "status", "role": "text", "name": "Ready" }
+      ]
+    },
+    {
+      "id": "rows",
+      "title": "Pantomima Scene: rows",
+      "about": "A virtualized table of 10 000 rows with one column, for the perf budget of rule 11 (count and snapshot).",
+      "elements": [
+        { "testid": "rows", "role": "table", "name": "Rows", "rows": { "count": 10000, "role": "row", "firstCell": "Row 00001", "lastCell": "Row 10000", "cellFormat": "Row {n:D5}" } },
+        { "testid": "rows-status", "role": "text", "name": "10000 rows" }
+      ]
+    },
+    {
+      "id": "faults",
+      "title": "Pantomima Scene: faults",
+      "about": "Fault injection: a hung UI thread, slow accessibility, a window over the target, a keyboard layout switch, and a log of the input the app received.",
+      "elements": [
+        { "testid": "hang", "role": "button", "name": "Hang", "does": "blocks the UI thread for --hang-ms, then status = 'Hung for <n> ms'" },
+        { "testid": "slow", "role": "button", "name": "Slow", "does": "every accessibility read of this button (name, bounds, states) takes --slow-ms; a press sets status = 'Slow pressed'" },
+        { "testid": "overlay-target", "role": "button", "name": "Overlay target", "does": "status = 'Target pressed'" },
+        { "testid": "show-overlay", "role": "button", "name": "Show overlay", "does": "after --overlay-delay-ms opens the topmost window 'Pantomima Scene: overlay' over overlay-target; status = 'Overlay shown'" },
+        { "testid": "switch-layout", "role": "button", "name": "Switch layout", "does": "activates --layout for the app; status = 'Layout: <id>' or 'Layout failed: <reason>'" },
+        { "testid": "input-target", "role": "textbox", "name": "Input target" },
+        { "testid": "input-log", "role": "textbox", "name": "Input log", "does": "read-only; one line per input event the window received, see README" },
+        { "testid": "clear-log", "role": "button", "name": "Clear log" },
+        { "testid": "status", "role": "text", "name": "Ready" }
+      ]
+    },
+    {
+      "id": "overlay",
+      "title": "Pantomima Scene: overlay",
+      "about": "Opened by show-overlay on the faults screen; not a launch screen. A topmost, borderless window exactly over overlay-target.",
+      "opensFrom": "faults",
+      "elements": [
+        { "testid": "overlay-close", "role": "button", "name": "Close overlay" }
+      ]
+    }
+  ]
+}
