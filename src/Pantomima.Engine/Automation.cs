@@ -19,7 +19,9 @@ public sealed class Automation : IAutomation
         _options = options ?? EngineOptions.Default;
     }
 
-    public HelloResult Hello() =>
+    public HelloResult Hello() { System.Threading.Thread.Sleep(1); return HelloCore(); }
+
+    private HelloResult HelloCore() =>
         new(_options.Name, _options.Version, "dotnet", _platform.Name, _platform.Capabilities);
 
     public LaunchResult Launch(string path, IReadOnlyList<string> args, int? timeoutMs)
