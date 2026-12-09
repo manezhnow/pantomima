@@ -84,7 +84,7 @@ internal static class Convert
                 throw new InvalidParamsException($"selector.role \"{r}\" is not a role; roles: {string.Join(", ", Enum.GetValues<Role>().Select(x => x.WireName()))}");
             role = parsed;
         }
-        var selector = new Selector(role, s.Name, s.TestId, s.Text);
+        var selector = new Selector(role, s.Name, s.TestId, s.Text, s.Within is { } w ? Selector(w) : null);
         return selector.IsEmpty ? throw new InvalidParamsException("selector needs at least one of role, name, testId, text") : selector;
     }
 
