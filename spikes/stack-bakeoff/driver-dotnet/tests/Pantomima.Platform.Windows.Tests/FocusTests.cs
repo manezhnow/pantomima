@@ -3,8 +3,10 @@ using Pantomima.Ports;
 namespace Pantomima.Platform.Windows.Tests;
 
 /// Rule 22 of ADR 0006: an action on a background app must not bring it to the foreground.
-/// Two copies of the WPF fixture: `driven` is acted on, `front` is launched last and holds the
-/// foreground. The cause of the steal seen in the bake-off was UIA's own default
+/// Two copies of the WPF fixture: `driven` is acted on, `cover` is launched last so the driven copy
+/// is not in front. Whichever window is in front then (the cover copy, or another app when Windows'
+/// foreground lock keeps the new copy behind) must stay in front.
+/// The cause of the steal seen in the bake-off was UIA's own default
 /// (IUIAutomation2.AutoSetFocus = TRUE: pattern calls set focus to the element first, and focusing an
 /// element of an inactive window activates it). The second test keeps that default on purpose, so the
 /// fact stays proven on whatever Windows build runs it.
@@ -42,13 +44,13 @@ public sealed class FocusTests
             "with UIA's default AutoSetFocus a pattern call activates the driven window; if this fails, the default changed");
     }
 
-    /// Fill, click and toggle on the background copy; returns the actions after which the driven
-    /// app was in front.
+    /// Fill, click and toggle on the background copy; returns the actions after which the
+    /// foreground had changed.
     private List<string> Drive(WindowsPlatform platform, bool firstOnly = false)
     {
         var driven = Launch(platform);
-        var front = Launch(platform);
-        var before = WaitForForeground(platform, front);
+        _ = Launch(platform); // the cover copy
+        var before = NotInFront(platform, driven);
         var editor = Find(platform, driven, "editor");
         var save = Find(platform, driven, "save");
         var wrap = Find(platform, driven, "wrap");
@@ -57,7 +59,7 @@ public sealed class FocusTests
         void Check(string action)
         {
             var now = platform.Foreground();
-            if (now.Pid == driven) steals.Add(action);
+            if (now.Pid != before.Pid) steals.Add(action);
             Assert.That((now.CursorX, now.CursorY), Is.EqualTo((before.CursorX, before.CursorY)), $"the cursor moved after {action}");
         }
         platform.Fill(editor, "background", Budget);
@@ -79,15 +81,16 @@ public sealed class FocusTests
         return pid;
     }
 
-    private static ForegroundInfo WaitForForeground(WindowsPlatform platform, int pid)
+    /// The foreground once the driven app is not in it.
+    private static ForegroundInfo NotInFront(WindowsPlatform platform, int driven)
     {
         for (var i = 0; i < 50; i++)
         {
             var now = platform.Foreground();
-            if (now.Pid == pid) return now;
+            if (now.Pid != driven && now.Pid != 0) return now;
             Thread.Sleep(100);
         }
-        Assert.Inconclusive($"pid {pid} never got the foreground (Windows' foreground lock): the test cannot tell a steal from no steal");
+        Assert.Inconclusive($"the driven app (pid {driven}) stayed in front: the test cannot tell a steal from no steal");
         return null!;
     }
 
