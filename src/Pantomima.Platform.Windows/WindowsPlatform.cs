@@ -16,7 +16,7 @@ namespace Pantomima.Platform.Windows;
 /// Raw view, not control view: some WPF UIs (cTrader's Algo view) show their content only there
 /// (fact win.uia.raw-view-only-content). Visibility therefore comes from bounds, not IsOffscreen
 /// (<see cref="Visibility"/>).
-public sealed class WindowsPlatform : IPlatform, ICapture, IItemLookup
+public sealed partial class WindowsPlatform : IPlatform, ICapture, IItemLookup, IPointerInput
 {
     private readonly IUIAutomation _uia;
     private readonly IUIAutomation2? _uia2;
@@ -72,6 +72,9 @@ public sealed class WindowsPlatform : IPlatform, ICapture, IItemLookup
     public ICapture? Capture => this;
 
     public IItemLookup? Items => this;
+
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Naming", "CA1720", Justification = "the port's name for pointer input (ADR 0006)")]
+    public IPointerInput? Pointer => this;
 
     // --- reading ---------------------------------------------------------------------------------
 

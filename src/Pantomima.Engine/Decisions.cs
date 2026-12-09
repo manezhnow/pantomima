@@ -92,6 +92,13 @@ public static class Decisions
     public static ReadSpec LocatorSpec(Selector selector, ReadField fields) =>
         new(fields) { Filter = FilterOf(selector), ContentUnread = true };
 
+    // --- the pointer -----------------------------------------------------------------------------
+
+    /// Where a pointer click goes: the centre of the element's bounds, or null when it has no visible
+    /// bounds (not read, or empty: a hidden copy). Never a guess (rule 16).
+    public static (int X, int Y)? ClickPoint(Bounds? bounds) =>
+        bounds is { IsEmpty: false } b ? ((int)Math.Floor(b.X + b.W / 2), (int)Math.Floor(b.Y + b.H / 2)) : null;
+
     // --- virtualizing containers (IItemLookup) ---------------------------------------------------
 
     /// An item lookup needs something an item is found by: its name or testId.

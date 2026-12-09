@@ -35,6 +35,10 @@ public interface IPlatform
     /// Window capture without raising the window.
     ICapture? Capture => null;
 
+    /// Pointer input: hit test, raise, click.
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Naming", "CA1720", Justification = "the port's name for pointer input (ADR 0006)")]
+    IPointerInput? Pointer => null;
+
     /// Items of virtualizing lists and grids that are not in the tree yet (UIA ItemContainer).
     IItemLookup? Items => null;
 }
@@ -82,4 +86,41 @@ public interface ICapture
 {
     /// The app's frontmost window, captured without bringing it forward.
     Png Window(int pid, Budget b);
+}
+
+/// The pointer, for elements without a semantic route or whose route does nothing (probe Algo,
+/// condition 1). The engine decides where to click and whether it may: the adapter only answers what
+/// is at a point and moves the pointer. Coordinates are in <see cref="Conventions.Units"/>, like bounds.
+public interface IPointerInput
+{
+    /// What receives a click at (x, y) now, seen from `target`: the target itself, something inside
+    /// it, or something else (another window, an overlay), described for the error message.
+    Hit HitTest(NodeId target, int x, int y, Budget b);
+
+    /// Brings the target's windows to the top of the z-order, without activating them.
+    void Raise(NodeId target, Budget b);
+
+    /// A left click at (x, y): move, press, release. Pacing between the steps is the adapter's.
+    void Click(int x, int y, Budget b);
+}
+
+public enum HitKind
+{
+    /// The point is on the target.
+    Target,
+
+    /// The point is on a descendant of the target (a button's text block).
+    Inside,
+
+    /// Something else is on top at the point.
+    Other,
+
+    /// Nothing answers at the point (off every screen).
+    Nothing,
+}
+
+/// The answer of a hit test. `What` describes the element on top when it is not the target.
+public sealed record Hit(HitKind Kind, string? What = null)
+{
+    public bool OnTarget => Kind is HitKind.Target or HitKind.Inside;
 }

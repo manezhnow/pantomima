@@ -232,6 +232,70 @@ public abstract class PlatformContract
         _s.Call("locator.expect", $$$"""{"appId":"{{{app}}}","selector":{"role":"row","name":"Row 04000"},"condition":"visible","timeoutMs":2000}""");
     }
 
+    // --- the pointer (IPointerInput) ---------------------------------------------------------------
+
+    private bool HasPointer => _s.Call("hello").GetProperty("capabilities").EnumerateArray().Any(c => c.GetString() == "pointer");
+
+    /// Rule 7: a platform without pointer input refuses `via: pointer` at once, before any waiting.
+    [Test]
+    public void Pointer_click_is_refused_at_once_without_pointer_input()
+    {
+        if (HasPointer) Assert.Ignore("this platform has pointer input; its pointer tests cover rule 7");
+        var app = Launch();
+        var e = Assert.Throws<RpcErrorException>(() => _s.Call("locator.click", $$$"""{"appId":"{{{app}}}","selector":{"testId":"save"},"via":"pointer","timeoutMs":60000}"""));
+        Assert.That(e!.Kind, Is.EqualTo("unsupported"));
+    }
+
+    /// No semantic route (a text): the engine falls back to a pointer click at the centre of the bounds.
+    [Test]
+    public void Click_without_a_semantic_route_falls_back_to_the_pointer()
+    {
+        var app = Launch();
+        if (!HasPointer)
+        {
+            var e = Assert.Throws<RpcErrorException>(() => _s.Call("locator.click", $$$"""{"appId":"{{{app}}}","selector":{"testId":"status"}}"""));
+            Assert.That(e!.Kind, Is.EqualTo("no_semantic_route"));
+            return;
+        }
+        var r = _s.Call("locator.click", $$$"""{"appId":"{{{app}}}","selector":{"testId":"status"},"timeoutMs":5000}""");
+        Assert.That(r.GetProperty("route").GetString(), Is.EqualTo("pointer"));
+        Assert.That(r.GetProperty("effect").GetString(), Is.EqualTo("unverified"), "a pointer click has no proof");
+    }
+
+    /// The click is real input: the app's own input log sees the press and the release.
+    [Test]
+    public void Pointer_click_reaches_the_app_as_mouse_input()
+    {
+        if (!HasPointer) Assert.Ignore("no pointer input on this platform");
+        var app = Launch("faults");
+        _s.Call("locator.click", $$$"""{"appId":"{{{app}}}","selector":{"testId":"clear-log"},"timeoutMs":5000}""");
+        var r = _s.Call("locator.click", $$$"""{"appId":"{{{app}}}","selector":{"testId":"overlay-target"},"via":"pointer","timeoutMs":5000}""");
+        Assert.That(r.GetProperty("route").GetString(), Is.EqualTo("pointer"));
+        _s.Call("locator.expect", $$$"""{"appId":"{{{app}}}","selector":{"testId":"input-log","text":"mouse-up left"},"condition":"count","expected":"1","timeoutMs":3000}""");
+        _s.Call("locator.expect", $$$"""{"appId":"{{{app}}}","selector":{"testId":"status"},"condition":"text","expected":"Target pressed","timeoutMs":3000}""");
+    }
+
+    /// Rule 16: a pointer click on a covered target is an error naming what covers it, never a click
+    /// into the overlay (fact win.window.transparent-overlay).
+    [Test]
+    public void Pointer_click_on_a_covered_target_is_refused_with_what_covers_it()
+    {
+        if (!HasPointer) Assert.Ignore("no pointer input on this platform");
+        var app = Launch("faults");
+        _s.Call("locator.click", $$$"""{"appId":"{{{app}}}","selector":{"testId":"show-overlay"},"timeoutMs":5000}""");
+        _s.Call("locator.expect", $$$"""{"appId":"{{{app}}}","selector":{"testId":"overlay-close"},"condition":"visible","timeoutMs":5000}""");
+        _s.Call("locator.click", $$$"""{"appId":"{{{app}}}","selector":{"testId":"clear-log"},"timeoutMs":5000}""");
+        var e = Assert.Throws<RpcErrorException>(() =>
+            _s.Call("locator.click", $$$"""{"appId":"{{{app}}}","selector":{"testId":"overlay-target"},"via":"pointer","timeoutMs":1000}"""));
+        Assert.That(e!.Kind, Is.EqualTo("not_actionable"));
+        Assert.That(e.Message, Does.Contain("covered by"));
+        Assert.That(e.Message, Does.Contain("overlay").IgnoreCase);
+        _s.Call("locator.expect", $$$"""{"appId":"{{{app}}}","selector":{"testId":"input-log","text":"mouse-down"},"condition":"count","expected":"0","timeoutMs":1000}""");
+        // The semantic route does not go through the screen: it still reaches the covered target.
+        _s.Call("locator.click", $$$"""{"appId":"{{{app}}}","selector":{"testId":"overlay-target"},"via":"semantic","timeoutMs":5000}""");
+        _s.Call("locator.expect", $$$"""{"appId":"{{{app}}}","selector":{"testId":"status"},"condition":"text","expected":"Target pressed","timeoutMs":3000}""");
+    }
+
     [Test]
     public void Launch_of_a_missing_app_is_app_not_found()
     {

@@ -33,5 +33,10 @@ public static class Registry
         new("driver.stats", J.NoParams, J.StatsResult, null, "The driver's own memory and handles."),
     ];
 
+    /// Capabilities that are options of a method rather than methods, reported in
+    /// `hello.capabilities` next to the methods: `pointer` is `locator.click` with `via: pointer` (and the
+    /// pointer fallback of `via: auto`).
+    public static IReadOnlyList<string> Features { get; } = ["pointer"];
+
     public static MethodSpec? Find(string name) => Methods.FirstOrDefault(m => m.Name == name);
 }
