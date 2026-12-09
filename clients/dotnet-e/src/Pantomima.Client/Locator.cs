@@ -18,6 +18,25 @@ public sealed class Locator
 
     public Selector Selector { get; }
 
+    /// Elements matching <paramref name="selector"/> inside this locator's one on-screen match
+    /// (`within` on the wire). The parent is resolved in the driver on every call: none is waited
+    /// for, two or more on screen is a strict error naming the parent.
+    public Locator Locate(Selector selector)
+    {
+        ArgumentNullException.ThrowIfNull(selector);
+        return new Locator(_app, selector with { Within = Selector });
+    }
+
+    public Locator GetByRole(Role role, string? name = null) => Locate(new Selector(Role: role, Name: name));
+
+    public Locator GetByTestId(string testId) => Locate(new Selector(TestId: testId));
+
+    /// Exact accessible name.
+    public Locator GetByName(string name) => Locate(new Selector(Name: name));
+
+    /// Case-sensitive substring of the name or the value.
+    public Locator GetByText(string text) => Locate(new Selector(Text: text));
+
     /// How many elements match now (no waiting).
     public async Task<int> CountAsync(CancellationToken ct = default) =>
         (await _app.Call<CountResult>(Wire.Count, new CountParams(_app.Id, ToWire(Selector)), ct).ConfigureAwait(false)).Count;
@@ -85,7 +104,7 @@ public sealed class Locator
         ExpectAsync(Condition.Count, count.ToString(CultureInfo.InvariantCulture), timeout, ct);
 
     /// The model's selector in the protocol's shape.
-    private static SelectorParams ToWire(Selector s) => new(s.Role?.WireName(), s.Name, s.TestId, s.Text);
+    internal static SelectorParams ToWire(Selector s) => new(s.Role?.WireName(), s.Name, s.TestId, s.Text, s.Within is { } w ? ToWire(w) : null);
 
     public override string ToString() => $"{_app} {Selector}";
 }

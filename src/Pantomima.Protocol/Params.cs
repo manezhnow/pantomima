@@ -24,8 +24,9 @@ public sealed record CloseParams(string AppId, int? TimeoutMs = null);
 /// `snapshot`: the app's tree. `props` names the fields to read (default: all).
 public sealed record SnapshotParams(string AppId, int? Depth = null, IReadOnlyList<string>? Props = null, int? MaxNodes = null);
 
-/// A selector on the wire: `{ role?, name?, testId?, text? }`, combined with AND.
-public sealed record SelectorParams(string? Role = null, string? Name = null, string? TestId = null, string? Text = null);
+/// A selector on the wire: `{ role?, name?, testId?, text?, within? }`, combined with AND. `within`
+/// is the parent selector: the search runs inside exactly one on-screen match of it.
+public sealed record SelectorParams(string? Role = null, string? Name = null, string? TestId = null, string? Text = null, SelectorParams? Within = null);
 
 /// `locator.count`.
 public sealed record CountParams(string AppId, SelectorParams Selector);

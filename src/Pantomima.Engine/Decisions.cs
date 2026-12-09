@@ -54,10 +54,20 @@ public static class Decisions
     /// Every node of every window that matches, in document order.
     public static List<RawNode> FindAll(Selector selector, RawTree tree)
     {
+        ArgumentNullException.ThrowIfNull(selector);
         ArgumentNullException.ThrowIfNull(tree);
         var found = new List<RawNode>();
         var stack = new Stack<RawNode>();
-        for (var i = tree.Windows.Count - 1; i >= 0; i--) stack.Push(tree.Windows[i]);
+        if (selector.Within is null)
+        {
+            for (var i = tree.Windows.Count - 1; i >= 0; i--) stack.Push(tree.Windows[i]);
+        }
+        else
+        {
+            // Inside the one parent: its descendants, not the parent itself.
+            if (ScopeOf(selector, tree) is not Scope.One one) return found;
+            for (var i = one.Parent.Children.Count - 1; i >= 0; i--) stack.Push(one.Parent.Children[i]);
+        }
         while (stack.Count > 0)
         {
             var n = stack.Pop();
@@ -65,6 +75,37 @@ public static class Decisions
             for (var i = n.Children.Count - 1; i >= 0; i--) stack.Push(n.Children[i]);
         }
         return found;
+    }
+
+    /// Where a selector with `within` searches: the one on-screen match of the parent, no parent yet
+    /// (wait), or several on screen (strict, naming the parent). Hidden copies do not count when one
+    /// is on screen (see <see cref="Visible"/>).
+    public abstract record Scope
+    {
+        private Scope()
+        {
+        }
+
+        public sealed record One(RawNode Parent) : Scope;
+
+        public sealed record None(Selector Parent) : Scope;
+
+        public sealed record Strict(Selector Parent, IReadOnlyList<Candidate> Candidates) : Scope;
+    }
+
+    /// The scope of a selector's `within`; null for a selector without one.
+    public static Scope? ScopeOf(Selector selector, RawTree tree)
+    {
+        ArgumentNullException.ThrowIfNull(selector);
+        if (selector.Within is not { } parent) return null;
+        if (ScopeOf(parent, tree) is Scope.Strict s) return s;
+        var parents = Visible(FindAll(parent, tree));
+        return parents.Count switch
+        {
+            0 => new Scope.None(parent),
+            1 => new Scope.One(parents[0]),
+            _ => new Scope.Strict(parent, Candidates(parents)),
+        };
     }
 
     /// The fields a selector needs to be decided: role is always read; `text` needs name and value.
@@ -75,6 +116,8 @@ public static class Decisions
         if (selector.Name is not null) f |= ReadField.Name;
         if (selector.TestId is not null) f |= ReadField.TestId;
         if (selector.Text is not null) f |= ReadField.Name | ReadField.Value;
+        // The parent must be the one on screen, and a strict parent names its candidates.
+        if (selector.Within is { } parent) f |= Needs(parent) | ReadField.Offscreen | ReadField.Name | ReadField.TestId;
         return f;
     }
 
@@ -83,6 +126,8 @@ public static class Decisions
     public static Selector? FilterOf(Selector selector)
     {
         ArgumentNullException.ThrowIfNull(selector);
+        // A scoped read needs the parent and its subtree: no OS filter (it would drop the parent).
+        if (selector.Within is not null) return null;
         var f = selector with { Text = null };
         return f.IsEmpty ? null : f;
     }
@@ -129,7 +174,8 @@ public static class Decisions
     public static bool CanLookUp(Selector selector)
     {
         ArgumentNullException.ThrowIfNull(selector);
-        return selector.Name is not null || selector.TestId is not null;
+        // A scoped item would need a container inside the parent; not looked up (yet).
+        return selector.Within is null && (selector.Name is not null || selector.TestId is not null);
     }
 
     /// `{role: row}` or `{role: listitem}` and nothing else: what a container's item count answers.
