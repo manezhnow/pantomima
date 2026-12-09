@@ -27,6 +27,27 @@ public sealed class DriverFactTests
         return (r.GetProperty("appId").GetString()!, r.GetProperty("pid").GetInt32());
     }
 
+    /// Fact win.input.dpi: the published driver declares per-monitor-v2 in its manifest, so the
+    /// process is in physical pixels before any code runs; and a thread that is not (here: one set
+    /// to unaware, as a host could) is switched before the adapter reads bounds or moves the cursor.
+    [Test]
+    [Fact("win.input.dpi")]
+    public void The_driver_is_per_monitor_v2_dpi_aware_on_every_thread()
+    {
+        var bytes = File.ReadAllBytes(E2E.Driver);
+        Assert.That(System.Text.Encoding.UTF8.GetString(bytes), Does.Contain("PerMonitorV2"), "the driver's manifest declares PerMonitorV2");
+        var after = false;
+        var thread = new Thread(() =>
+        {
+            User32.SetThreadDpiAwarenessContext(User32.DPI_AWARENESS_CONTEXT_UNAWARE);
+            WindowsPlatform.EnsurePhysicalPixels();
+            after = User32.AreDpiAwarenessContextsEqual(User32.GetThreadDpiAwarenessContext(), User32.DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+        });
+        thread.Start();
+        thread.Join();
+        Assert.That(after, Is.True, "an unaware thread is per-monitor-v2 after EnsurePhysicalPixels");
+    }
+
     /// The driver under test is a native binary (no CLI header): NativeAOT builds and links on this
     /// runner with the toolchain workarounds of the facts, and the whole e2e suite (UIA through
     /// source-generated COM) runs on that binary. Built-in COM would fail here at the first
