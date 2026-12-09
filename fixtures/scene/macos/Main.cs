@@ -393,7 +393,8 @@ namespace PantomimaSceneMac
     /// Switches the keyboard input source through Text Input Sources, as a user picking it in the menu bar would.
     public static class Layouts
     {
-        private const string HIToolbox = "/System/Library/Frameworks/Carbon.framework/Frameworks/HIToolbox.framework/HIToolbox";
+        // The Carbon umbrella re-exports HIToolbox; the build links frameworks named in DllImport, and HIToolbox is not linkable on its own.
+        private const string HIToolbox = "/System/Library/Frameworks/Carbon.framework/Carbon";
         private const string CoreFoundationLib = "/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation";
 
         private static readonly Dictionary<string, string> Short = new()
