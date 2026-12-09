@@ -23,6 +23,7 @@ for (var i = 0; i < 5; i++)
     result["driverVersion"] = h["version"]?.DeepClone();
 }
 result["coldStartMs"] = Stats(coldStarts);
+Progress("cold starts done");
 result["driverBytes"] = new FileInfo(a["driver"]).Length;
 
 await using var driver = Driver.Start(a["driver"]);
@@ -44,30 +45,45 @@ async Task Fixture()
     var app = await driver.LaunchAsync(a["app"]);
     result["launchMs"] = launchSw.Elapsed.TotalMilliseconds;
     await app.GetByTestId("save").ToBeVisibleAsync(10000);
+    Progress("fixture launched");
 
     // Latency per operation.
     var ops = new JsonObject();
     ops["snapshot_full"] = await Time(30, () => app.SnapshotAsync());
     ops["snapshot_roles_only"] = await Time(30, () => app.SnapshotAsync(props: []));
+    Progress("snapshots timed");
     ops["fill"] = await Time(50, () => app.GetByTestId("editor").FillAsync("abc " + Random.Shared.Next()));
     ops["click_save"] = await Time(50, () => app.GetByTestId("save").ClickAsync());
     ops["toggle_wrap"] = await Time(50, () => app.GetByTestId("wrap").ClickAsync());
     ops["expect_visible"] = await Time(50, () => app.GetByTestId("save").ToBeVisibleAsync());
     ops["count_buttons"] = await Time(50, () => app.GetByRole("button").CountAsync());
+    ops["screenshot"] = await Time(10, () => app.ScreenshotAsync());
+    Progress("small ops done");
     try
     {
         var rows = platform == "windows" ? new Selector(Role: "listitem", Text: "Part ") : new Selector(Role: "row");
         if (platform == "windows") await app.Locator(new Selector(Role: "tabitem", Name: "Catalog")).ClickAsync();
         else await app.GetByTestId("catalog-toggle").ClickAsync();
-        await app.Locator(rows).ToHaveCountAsync(1500, 30000);
-        ops["count_catalog_1500"] = await Time(15, () => app.Locator(rows).CountAsync());
-        ops["expect_count_1500"] = await Time(15, () => app.Locator(rows).ToHaveCountAsync(1500));
-        ops["snapshot_full_with_catalog"] = await Time(10, () => app.SnapshotAsync());
-        ops["screenshot"] = await Time(10, () => app.ScreenshotAsync());
+        Progress("catalog open");
+        await app.Locator(rows).ToHaveCountAsync(1500, 60000);
+        Progress("catalog has 1500 rows");
+        ops["count_catalog_1500"] = await Time(5, () => app.Locator(rows).CountAsync());
+        Progress("catalog count timed");
+        ops["expect_count_1500"] = await Time(5, () => app.Locator(rows).ToHaveCountAsync(1500, 60000));
+        Progress("catalog expect timed");
+        ops["snapshot_full_with_catalog"] = await Time(3, () => app.SnapshotAsync());
+        Progress("catalog snapshot timed");
     }
-    catch (Exception e) { ops["catalog_error"] = e.Message; }
-    if (platform == "windows") await app.Locator(new Selector(Role: "tabitem", Name: "General")).ClickAsync(15000);
-    else await app.GetByTestId("catalog-toggle").ClickAsync(15000);
+    catch (Exception e) { ops["catalog_error"] = e.Message; Progress("catalog error: " + e.Message); }
+    var closeSw = Stopwatch.StartNew();
+    try
+    {
+        if (platform == "windows") await app.Locator(new Selector(Role: "tabitem", Name: "General")).ClickAsync(60000);
+        else await app.GetByTestId("catalog-toggle").ClickAsync(60000);
+        ops["close_catalog_ms"] = closeSw.Elapsed.TotalMilliseconds;
+    }
+    catch (Exception e) { ops["close_catalog_error"] = e.Message; }
+    Progress("catalog closed");
     result["latencyMs"] = ops;
 
     // Reliability: the scenario repeated; every failure kept with its error kind.
@@ -89,6 +105,7 @@ async Task Fixture()
         }
         catch (Exception e) { failures.Add(new JsonObject { ["rep"] = i, ["error"] = e.Message, ["kind"] = (e as DriverException)?.Kind }); }
     }
+    Progress($"reliability done: {passed}/{reps}");
     result["reliability"] = new JsonObject { ["reps"] = reps, ["passed"] = passed, ["failures"] = failures };
 
     // Relaunch reliability: launch + first action + close, 10 times.
@@ -107,6 +124,7 @@ async Task Fixture()
         }
         catch (Exception e) { failures.Add(new JsonObject { ["relaunch"] = i, ["error"] = e.Message }); }
     }
+    Progress($"relaunch done: {relaunchOk}/10");
     result["relaunch"] = new JsonObject { ["ok"] = relaunchOk, ["of"] = 10, ["ms"] = Stats(relaunchTimes) };
 
     // Background: another app in front; actions on the fixture must not change foreground or cursor.
@@ -150,12 +168,14 @@ async Task Fixture()
         try { await otherApp.CloseAsync(); } catch { /* ignore */ }
     }
 
+    Progress("background done");
     // Leak: 1000 snapshots.
     var rss0 = await driver.RssBytesAsync();
     var leakSw = Stopwatch.StartNew();
     for (var i = 0; i < 1000; i++) await app.SnapshotAsync();
     var rss1 = await driver.RssBytesAsync();
     result["leak"] = new JsonObject { ["snapshots"] = 1000, ["rssBeforeBytes"] = rss0, ["rssAfterBytes"] = rss1, ["seconds"] = leakSw.Elapsed.TotalSeconds };
+    Progress("leak done");
     result["failuresTotal"] = failures.Count;
     await app.CloseAsync();
 }
@@ -214,6 +234,8 @@ static async Task Run(App app, JsonNode step)
         default: throw new InvalidOperationException("unknown op " + step["op"]);
     }
 }
+
+static void Progress(string what) => Console.Error.WriteLine($"[bench {DateTime.UtcNow:HH:mm:ss}] {what}");
 
 static async Task<JsonObject> Time(int n, Func<Task> op)
 {

@@ -58,7 +58,7 @@ for i in $(seq 1 "$ROUNDS"); do
   for s in rust dotnet; do
     D=$R; [ $s = dotnet ] && D=$N
     log "bench $s round $i"
-    limited 900 dotnet run --project bench/Bakeoff.Bench -c Release --no-build -- fixture --driver "$D" --app "$APP" --other "$APP" \
+    limited 1500 dotnet run --project bench/Bakeoff.Bench -c Release --no-build -- fixture --driver "$D" --app "$APP" --other "$APP" \
       --reps "$REPS" --out "$OUT/bench-$OS-$s-$i.json" >"$OUT/bench-$OS-$s-$i.log" 2>&1
     rc=$?; log "bench $s round $i rc=$rc"; if [ $rc -ne 0 ]; then tail -25 "$OUT/bench-$OS-$s-$i.log"; [ "$OS" = macos ] && pkill -f 'PantomimaMacTestApp|pantomima-spike|Bakeoff.Bench'; fi
   done
