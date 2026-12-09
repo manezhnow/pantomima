@@ -34,3 +34,5 @@ the headless desktop for the GTK suites and the Windows/macOS Rust targets. Then
   throwaway clone of the `pantomima-dogfood-base` Tart VM (set-up steps in the script) and copies the results back.
 - Windows dogfood on a real desktop: `scripts/dogfood/utm-windows/run.sh [out] [ref]` runs it in a throwaway
   clone of the `pantomima-win-base` UTM VM (Windows 11 ARM64; set-up in `scripts/dogfood/utm-windows/README.md`).
+- VM and signing environment for E (stable macOS signing identity, TCC in Tart, autologon and interactive
+  session in UTM): `docs/environment.md`, scripts in `scripts/env/`.
