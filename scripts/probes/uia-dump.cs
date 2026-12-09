@@ -14,6 +14,7 @@
 //   expand     ExpandCollapse.Expand on the first match
 //   collapse   ExpandCollapse.Collapse on the first match
 //   scrollinto ScrollItem.ScrollIntoView on the first match
+//   toggle | legacy (LegacyIAccessible.DoDefaultAction) | click (real mouse click at the centre: last resort)
 //   shot       --process cTrader --out x.png [--window-title TEXT]   PrintWindow of the main window (no focus change)
 //
 // Every action prints the foreground window before and after, so focus theft is visible.
@@ -104,6 +105,7 @@ List<IUIAutomationElement> Find(int max)
     for (var i = 0; i < found.Length && list.Count < max; i++)
     {
         var e = found.GetElement(i);
+        if (argv.Contains("--visible")) { var rr = e.CurrentBoundingRectangle; if (rr.right <= rr.left || rr.bottom <= rr.top) continue; }
         if (contains is null || (e.CurrentName ?? "").Contains(contains, StringComparison.OrdinalIgnoreCase)) list.Add(e);
     }
     // popups and other top-level windows of the process
@@ -123,7 +125,7 @@ List<IUIAutomationElement> Find(int max)
 string Describe(IUIAutomationElement e)
 {
     var r = e.CurrentBoundingRectangle;
-    return $"{e.CurrentLocalizedControlType} name='{e.CurrentName}' aid='{e.CurrentAutomationId}' class='{e.CurrentClassName}' fw='{e.CurrentFrameworkId}' rect=[{r.left},{r.top},{r.right},{r.bottom}] offscreen={e.CurrentIsOffscreen} enabled={e.CurrentIsEnabled}";
+    return Redact($"{e.CurrentLocalizedControlType} name='{e.CurrentName}' aid='{e.CurrentAutomationId}' class='{e.CurrentClassName}' fw='{e.CurrentFrameworkId}' rect=[{r.left},{r.top},{r.right},{r.bottom}] offscreen={e.CurrentIsOffscreen} enabled={e.CurrentIsEnabled}")!;
 }
 
 switch (command)
@@ -141,7 +143,26 @@ switch (command)
             return matches.Count > 0 ? 0 : 1;
         }
 
-    case "invoke" or "select" or "expand" or "collapse" or "scrollinto":
+    case "click":
+        {
+            // Last resort: a real mouse click at the centre of the element (moves the cursor; needs the window in front).
+            var target = Find(OptInt("index", 0) + 1).ElementAtOrDefault(OptInt("index", 0));
+            if (target is null) { Console.Error.WriteLine("no match"); return 1; }
+            Console.WriteLine("target: " + Describe(target));
+            Console.WriteLine("foreground before: " + Foreground());
+            var r = target.CurrentBoundingRectangle;
+            int x = (r.left + r.right) / 2 + OptInt("dx", 0), y = (r.top + r.bottom) / 2 + OptInt("dy", 0);
+            Native.SetCursorPos(x, y);
+            Thread.Sleep(80);
+            Native.mouse_event(0x0002, 0, 0, 0, IntPtr.Zero);
+            Native.mouse_event(0x0004, 0, 0, 0, IntPtr.Zero);
+            Thread.Sleep(OptInt("settle-ms", 800));
+            Console.WriteLine($"used: mouse click at {x},{y}");
+            Console.WriteLine("foreground after: " + Foreground());
+            return 0;
+        }
+
+    case "invoke" or "select" or "expand" or "collapse" or "scrollinto" or "toggle" or "legacy":
         {
             var target = Find(OptInt("index", 0) + 1).ElementAtOrDefault(OptInt("index", 0));
             if (target is null) { Console.Error.WriteLine("no match"); return 1; }
@@ -152,6 +173,36 @@ switch (command)
             Console.WriteLine("used: " + used);
             Console.WriteLine("foreground after: " + Foreground());
             return used.StartsWith("none", StringComparison.Ordinal) ? 1 : 0;
+        }
+
+    case "virt":
+        {
+            // Virtualization check on a list: realized children vs ItemContainer enumeration; realize and scroll to the last item, then back to the top.
+            var list = Find(OptInt("index", 0) + 1).ElementAtOrDefault(OptInt("index", 0));
+            if (list is null) { Console.Error.WriteLine("no match"); return 1; }
+            Console.WriteLine("list: " + Describe(list));
+            var realized = list.FindAll(TreeScope.TreeScope_Children, uia.CreateTrueCondition()).Length;
+            var container = (IUIAutomationItemContainerPattern)list.GetCurrentPattern(UIA_PatternIds.UIA_ItemContainerPatternId);
+            var sw = Stopwatch.StartNew();
+            var all = new List<IUIAutomationElement>();
+            IUIAutomationElement? item = null;
+            while ((item = container.FindItemByProperty(item, 0, null)) is not null && all.Count < 5000) all.Add(item);
+            Console.WriteLine($"children in tree (control view): {realized}; ItemContainer items: {all.Count} in {sw.ElapsedMilliseconds} ms");
+            var virtualizedCount = all.Count(e => { try { return e.GetCurrentPattern(UIA_PatternIds.UIA_VirtualizedItemPatternId) is not null && (e.CurrentBoundingRectangle.right == 0); } catch (COMException) { return false; } });
+            Console.WriteLine($"items with empty rect (not realized): {virtualizedCount}");
+            var last = all.LastOrDefault();
+            if (last is not null)
+            {
+                if (last.GetCurrentPattern(UIA_PatternIds.UIA_VirtualizedItemPatternId) is IUIAutomationVirtualizedItemPattern v) { v.Realize(); Console.WriteLine("Realize() called on last"); }
+                if (last.GetCurrentPattern(UIA_PatternIds.UIA_ScrollItemPatternId) is IUIAutomationScrollItemPattern s) { s.ScrollIntoView(); Console.WriteLine("ScrollIntoView() called on last"); }
+                Thread.Sleep(1000);
+                Console.WriteLine("last after: " + Describe(last));
+                var raw = uia.CreateCacheRequest(); raw.TreeFilter = uia.RawViewCondition;
+                var names = last.FindAllBuildCache(TreeScope.TreeScope_Descendants, uia.CreatePropertyCondition(UIA_PropertyIds.UIA_ClassNamePropertyId, "TextBlock"), raw);
+                for (var i = 0; i < names.Length; i++) Console.WriteLine("  text: " + Redact(names.GetElement(i).CurrentName));
+            }
+            if (list.GetCurrentPattern(UIA_PatternIds.UIA_ScrollPatternId) is IUIAutomationScrollPattern sp) { sp.SetScrollPercent(-1, 0); Console.WriteLine("scrolled back to top"); }
+            return 0;
         }
 
     case "shot":
@@ -180,6 +231,12 @@ string Act(string verb, IUIAutomationElement e)
             if (P(UIA_PatternIds.UIA_SelectionItemPatternId) is IUIAutomationSelectionItemPattern sel) { sel.Select(); return "SelectionItem.Select"; }
             if (P(UIA_PatternIds.UIA_TogglePatternId) is IUIAutomationTogglePattern tog) { tog.Toggle(); return "Toggle"; }
             return "none (no Invoke/SelectionItem/Toggle)";
+        case "toggle":
+            if (P(UIA_PatternIds.UIA_TogglePatternId) is IUIAutomationTogglePattern tg) { tg.Toggle(); return "Toggle"; }
+            return "none (no Toggle)";
+        case "legacy":
+            if (P(UIA_PatternIds.UIA_LegacyIAccessiblePatternId) is IUIAutomationLegacyIAccessiblePattern la) { la.DoDefaultAction(); return "LegacyIAccessible.DoDefaultAction"; }
+            return "none (no LegacyIAccessible)";
         case "select":
             if (P(UIA_PatternIds.UIA_SelectionItemPatternId) is IUIAutomationSelectionItemPattern s) { s.Select(); return "SelectionItem.Select"; }
             return "none (no SelectionItem)";
@@ -361,6 +418,7 @@ string? Redact(string? s)
 {
     if (!redact || s is null) return s;
     s = System.Text.RegularExpressions.Regex.Replace(s, @"(https?://[^\s?'""]+)\?[^\s'""]*", "$1?<query redacted>");
+    s = System.Text.RegularExpressions.Regex.Replace(s, @"[\w.+-]+@[\w-]+(\.[\w-]+)+", "<email>");
     s = System.Text.RegularExpressions.Regex.Replace(s, @"(?i)\b(authToken|token|password|session\w*)=[^&\s'""]+", "$1=<redacted>");
     s = System.Text.RegularExpressions.Regex.Replace(s, @"(?<![\d.,])\d{6,10}(?![\d.,])", m => new string('#', m.Length));
     return s;
@@ -433,5 +491,7 @@ static class Native
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
     [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
     [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
+    [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+    [DllImport("user32.dll")] public static extern void mouse_event(uint flags, int dx, int dy, uint data, IntPtr extra);
     [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr hdc, uint flags);
 }
