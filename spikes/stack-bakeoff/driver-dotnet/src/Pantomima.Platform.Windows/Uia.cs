@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
-using Interop.UIAutomationClient;
 using Pantomima.Ports;
+using Pantomima.Platform.Windows.Native;
 
 namespace Pantomima.Platform.Windows;
 

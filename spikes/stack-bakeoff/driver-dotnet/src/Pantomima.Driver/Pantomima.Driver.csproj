@@ -20,18 +20,14 @@
     <EnableSingleFileAnalyzer>true</EnableSingleFileAnalyzer>
   </PropertyGroup>
   <!-- Publish defaults (NOTES.md has the measurements). ReadyToRun everywhere: cold start ~45-55 ms
-       instead of ~85 ms. Trimming only off Windows: the Windows adapter uses built-in COM interop
-       (the UIA PIA), which trimming switches off at run time
-       (System.Runtime.InteropServices.BuiltInComInterop.IsSupported=false) without any build warning. -->
+       instead of ~85 ms. Trimmed on every RID: the Windows adapter uses source-generated COM, which
+       trimming and NativeAOT keep (built-in COM interop would be switched off by trimming). -->
   <PropertyGroup Condition="'$(RuntimeIdentifier)' != ''">
     <PublishReadyToRun Condition="'$(PublishReadyToRun)' == '' And '$(PublishAot)' != 'true'">true</PublishReadyToRun>
   </PropertyGroup>
-  <PropertyGroup Condition="'$(RuntimeIdentifier)' != '' And '$(PantomimaWindows)' != 'true'">
+  <PropertyGroup Condition="'$(RuntimeIdentifier)' != ''">
     <PublishTrimmed Condition="'$(PublishTrimmed)' == ''">true</PublishTrimmed>
   </PropertyGroup>
-  <Target Name="RefuseTrimmedWindowsBuild" BeforeTargets="Build" Condition="'$(PantomimaWindows)' == 'true' And '$(PublishTrimmed)' == 'true' And '$(BuiltInComInteropSupport)' != 'true'">
-    <Error Text="A trimmed Windows build turns off built-in COM, which the UIA adapter needs: it would build and then fail at run time. Publish untrimmed (the default)." />
-  </Target>
   <ItemGroup>
     <ProjectReference Include="../Pantomima.Model/Pantomima.Model.csproj" />
     <ProjectReference Include="../Pantomima.Ports/Pantomima.Ports.csproj" />

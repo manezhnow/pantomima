@@ -153,26 +153,24 @@ Untested until real OS (written from the documented API and the facts in `crates
     blocks on the `screencapture` process with `WaitForExit(budget)`. That is the capture itself,
     not a wait for an effect, and the check does not count it as a sleep.
 
-## Why `Interop.UIAutomationClient` directly, not FlaUI's wrapper
+## UIA through source-generated COM (since 2026-12-09)
 
-The adapter depends on `Interop.UIAutomationClient` 10.19041.0, the interop assembly that FlaUI.UIA3
-is built on, and calls the documented `IUIAutomation*` COM API through it. FlaUI's object model is not
-used because:
-- the SPEC asks for exact control: one `ElementFromHandleBuildCache` per window with a CacheRequest of
-  only the asked properties, cached reads afterwards, and timeouts from the deadline. Through the raw
-  interfaces that is exactly what happens, with no wrapper to second-guess. FlaUI decides cached versus
-  live reads from a thread-static "active cache request".
-- I cannot run Windows here, so behavior I can check against Microsoft's docs line by line is safer
-  than behavior I would have to remember from FlaUI's internals.
-- size: FlaUI.Core pulls in System.Management, PerformanceCounter, System.Drawing.Common and
-  Microsoft.Win32.Registry, none of which the driver needs.
+The adapter first called UIA through `Interop.UIAutomationClient` (built-in COM interop), which rules
+out trimming and NativeAOT. It now uses hand-declared `[GeneratedComInterface]` interfaces in
+`src/Pantomima.Platform.Windows/Native/UiaCom.cs`: `IUIAutomation`/`IUIAutomation2`,
+`IUIAutomationElement`, `IUIAutomationCacheRequest`, `IUIAutomationElementArray`, the condition, and
+the five patterns. Only the slots the adapter calls have real signatures; the rest are `ReservedNN`
+placeholders (NN = vtable slot), with the order read from the PIA's metadata. Cached properties come
+back as `ComVariant` (BSTR, BOOL, I4; the not-supported value is a VT_UNKNOWN and reads as null), and
+the bounding rectangle through `get_CachedBoundingRectangle`. The project is `IsAotCompatible` and
+`DisableRuntimeMarshalling`. Same calls as before, so the cross-process cost is unchanged.
 
-The cost is that it is still **built-in COM interop** (ComImport interfaces). That rules out NativeAOT
-and trimming on Windows (see below). The way out is a hand-declared `[GeneratedComInterface]` subset
-of `IUIAutomation`/`IUIAutomationElement`/`IUIAutomationCacheRequest` and the five patterns, with
-manual VARIANT handling for `GetCachedPropertyValue`. The vtable order can be generated mechanically
-from the PIA's metadata. I estimate half a day plus a Windows machine to verify it. I did not do that
-blind.
+**Focus.** `IUIAutomation2.AutoSetFocus` is set to FALSE. UIA's default is TRUE: Invoke, SetValue,
+Toggle and the other pattern methods set focus to the element first, and focusing an element of an
+inactive window activates it. That was why every action in the bake-off (both stacks) brought the
+fixture to the foreground. `tests/Pantomima.Platform.Windows.Tests` (Windows only, needs
+`PANTOMIMA_WPF_FIXTURE`) checks both: with the adapter's setting nothing takes the foreground, and with
+UIA's default a fill does.
 
 ## Publishing, sizes, AOT
 
@@ -191,6 +189,15 @@ The executable is `out/<rid>/pantomima-spike[.exe]`. On macOS, grant Accessibili
 Recording, for screenshots) to the app that runs it. The csproj adds publish defaults: ReadyToRun on
 every RID, trimming off Windows only, and a build error if someone asks for a trimmed Windows build
 (next paragraph). Pass `-p:PublishReadyToRun=false` for the smallest untrimmed build.
+
+Windows, 2026-12-09 (real PC, `results/windows-real/aot-focus-2026-12-09.md`): NativeAOT win-x64 builds
+with 0 warnings, 10.0 MB, cold start p50 14.6 ms (JIT single file: 71 ms); trimmed single file 25.4 MB.
+Conformance 15/15 for both. The NativeAOT restore needs `-p:WarningsNotAsErrors=NU1903` with SDK
+10.0.301 (advisory GHSA-p3jp-9v83-76w9 on Microsoft.DotNet.ILCompiler 10.0.9), and the link step
+needs `vswhere.exe` on PATH (`C:\Program Files (x86)\Microsoft Visual Studio\Installer`; a Developer
+shell has it).
+
+The table below is from the first Linux-only round, before source-generated COM.
 
 Sizes (single file, self-contained) and cold start (process start → `hello` answered, Linux x64,
 fake platform, p50 of 10):
@@ -211,7 +218,7 @@ AOT and trim findings:
   10 smoke tests, MCP included. For osx-arm64, ILC (IL → native) succeeded from Linux and only the
   final `clang`/ld64 link failed (no Apple SDK here). So the macOS build should AOT on a Mac, but that
   is unverified.
-- **Windows: no AOT and no trimming, because of COM.** `PublishAot` for win-* from Linux stops with
+- *(Superseded 2026-12-09 by source-generated COM, see above.)* **Windows: no AOT and no trimming, because of COM.** `PublishAot` for win-* from Linux stops with
   "Cross-OS native compilation is not supported". Even on Windows, built-in COM (the UIA PIA) does not
   work under NativeAOT. Worse, a **trimmed** Windows publish succeeds with zero warnings but sets
   `System.Runtime.InteropServices.BuiltInComInterop.IsSupported=false` in the runtimeconfig. That would
