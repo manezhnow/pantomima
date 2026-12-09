@@ -18,7 +18,7 @@ public sealed class GateScenarios : Scenario
         if (!Safety.Armed || App is null) return;
         try
         {
-            await Click(Id(Ids.TradeTab));
+            await PointerClick(Id(Ids.TradeTab));
             await Click(Id(Ids.Watchlists));
             await Click(Id(Ids.PositionsTab));
         }
@@ -43,11 +43,13 @@ public sealed class GateScenarios : Scenario
     [Test, Order(2)]
     public Task S02_Trade_to_Algo_and_back() => Run("C289876", "Trade → Algo → Trade", async () =>
     {
+        // Side-menu buttons ignore Invoke (fact), so the pointer. In 5.12 Algo is a web page, so the check is that
+        // Trade goes away and comes back.
         await PointerClick(Id(Ids.AlgoTab));
-        await Id(Ids.CBotsTab).ExpectVisibleAsync(Timeout);
-        await Click(Id(Ids.TradeTab));
+        await Id(Ids.PositionsTab).ExpectHiddenAsync(Timeout);
+        await PointerClick(Id(Ids.TradeTab));
+        await Id(Ids.PositionsTab).ExpectVisibleAsync(Timeout);
         await Id(Ids.Search).ExpectVisibleAsync(Timeout);
-        await Id(Ids.CBotsTab).ExpectHiddenAsync(Timeout);
     });
 
     [Test, Order(3)]
@@ -215,9 +217,17 @@ public sealed class GateScenarios : Scenario
     public Task S13_cBot_list_offers_add_instance() => Run("C219044", "Algo cBots list shows Add instance (not added)", async () =>
     {
         await PointerClick(Id(Ids.AlgoTab));
-        await Click(Id(Ids.CBotsTab));
-        await Id(Ids.AlgoSearch).ExpectVisibleAsync(Timeout);
-        await Id(Ids.AddInstance).ExpectVisibleAsync(Timeout);
+        await Id(Ids.PositionsTab).ExpectHiddenAsync(Timeout);
+        // 5.10: WPF (testId); 5.12: a web page inside the window, read through its UIA text.
+        var t = await ReadUntil(t => Tree.ById(t, Ids.AddInstance).Any(Tree.Visible)
+            || Tree.All(t).Any(n => Tree.Visible(n) && n.Name?.Contains("Add instance", StringComparison.OrdinalIgnoreCase) == true));
+        var found = Tree.ById(t, Ids.AddInstance).Any(Tree.Visible)
+            || Tree.All(t).Any(n => Tree.Visible(n) && n.Name?.Contains("Add instance", StringComparison.OrdinalIgnoreCase) == true);
+        if (!found)
+        {
+            var sample = Tree.All(t).Where(n => Tree.Visible(n) && !string.IsNullOrWhiteSpace(n.Name)).Select(n => $"{n.Role}:{n.Name}").Distinct().Take(25);
+            Assert.Fail($"no visible 'Add instance' in Algo; visible names: {string.Join(" | ", sample)}");
+        }
     });
 
     [Test, Order(14)]

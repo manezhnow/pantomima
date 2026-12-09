@@ -33,6 +33,11 @@ public sealed class CTrader
             Safety.Armed = false;
             Assert.Fail($"the active cTrader account is '{type}', not Demo: switch to a demo account before the run");
         }
+
+        // cTrader reopens the app it was closed in (Algo, Copy...). The scenarios start in Trade; its side-menu
+        // button ignores Invoke, so the pointer.
+        await Safety.Click(App.GetByTestId(Ids.TradeTab), ClickVia.Pointer, TimeSpan.FromSeconds(10));
+        await App.GetByTestId(Ids.PositionsTab).ExpectVisibleAsync(TimeSpan.FromSeconds(15));
     }
 
     [OneTimeTearDown]
