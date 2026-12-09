@@ -375,7 +375,8 @@ namespace PantomimaSceneMac
             get
             {
                 Thread.Sleep(_delayMs);
-                return base.AccessibilityTitle;
+                // The base property is empty: NSButton answers AXTitle from its cell, not from accessibilityTitle.
+                return base.AccessibilityTitle ?? Title;
             }
             set => base.AccessibilityTitle = value;
         }
