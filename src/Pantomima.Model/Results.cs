@@ -12,6 +12,12 @@ public enum Route
     Press,
     Value,
 
+    /// The element took the keyboard focus (UIA SetFocus, AXFocused).
+    Focus,
+
+    /// Keyboard input to the focused window: the effect is the app's to show.
+    Keys,
+
     /// A click of the pointer at the centre of the element's visible bounds.
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Naming", "CA1720", Justification = "the wire name of the route")]
     Pointer,

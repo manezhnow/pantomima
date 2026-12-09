@@ -182,6 +182,15 @@ public static class Decisions
     public static ReadField ActionNeeds(Selector selector) =>
         Needs(selector) | ReadField.Enabled | ReadField.Offscreen | ReadField.Name | ReadField.TestId;
 
+    /// Resolves `Mod` to the platform's shortcut modifier: an adapter only ever sees concrete modifiers.
+    public static Chord Resolve(Chord chord, ModifierKey primary)
+    {
+        ArgumentNullException.ThrowIfNull(chord);
+        if (!chord.Modifiers.HasFlag(KeyModifiers.Mod)) return chord;
+        var concrete = primary == ModifierKey.Command ? KeyModifiers.Meta : KeyModifiers.Control;
+        return chord with { Modifiers = (chord.Modifiers & ~KeyModifiers.Mod) | concrete };
+    }
+
     public static ReadField ExpectNeeds(Selector selector, Condition condition) => condition switch
     {
         Condition.Visible or Condition.Hidden => Needs(selector) | ReadField.Offscreen | ReadField.Name | ReadField.TestId,
@@ -278,6 +287,7 @@ public static class Decisions
             ProofField.Checked => fresh.Checked is { } c && Bool(c) == proof.Expected,
             ProofField.Selected => fresh.Selected is { } s && Bool(s) == proof.Expected,
             ProofField.Expanded => fresh.Expanded is { } e && Bool(e) == proof.Expected,
+            ProofField.Focused => fresh.Focused is { } f && Bool(f) == proof.Expected,
             ProofField.Value => string.Equals(fresh.Value, proof.Expected, StringComparison.Ordinal),
             _ => false,
         };
@@ -292,6 +302,7 @@ public static class Decisions
             ProofField.Checked => ReadField.Checked,
             ProofField.Selected => ReadField.Selected,
             ProofField.Expanded => ReadField.Expanded,
+            ProofField.Focused => ReadField.Focused,
             _ => ReadField.Value,
         });
     }

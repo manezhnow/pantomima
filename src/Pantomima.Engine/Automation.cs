@@ -274,12 +274,19 @@ public sealed class Automation : IAutomation
         RequireSelector(selector);
         var app = _apps.Get(appId);
         var deadline = StartDeadline(timeoutMs);
+        return ActLoop(app, $"{selector}", timeoutMs, deadline, Locate(app, selector, deadline, pointer is null ? ReadField.None : ReadField.Bounds),
+            candidates => StrictError(selector, candidates), DeliverAttempt(op, via, pointer, deadline));
+    }
+
+    /// The matches of `selector`, read afresh in each epoch; null after a virtualized item was realized,
+    /// which means "read again at once".
+    private Func<Epoch, IReadOnlyList<RawNode>?> Locate(AppEntry app, Selector selector, Deadline deadline, ReadField extra)
+    {
         var items = Decisions.CanLookUp(selector) ? _platform.Items : null;
-        var spec = Decisions.LocatorSpec(selector, Decisions.ActionNeeds(selector)
-            | (items is null ? ReadField.None : ReadField.ItemContainer)
-            | (pointer is null ? ReadField.None : ReadField.Bounds));
+        var spec = Decisions.LocatorSpec(selector, Decisions.ActionNeeds(selector) | extra
+            | (items is null ? ReadField.None : ReadField.ItemContainer));
         var realized = false;
-        return ActLoop(app, $"{selector}", timeoutMs, deadline, op, via, pointer, epoch =>
+        return epoch =>
         {
             var raw = ReadApp(app, spec, epoch, deadline);
             var matches = Decisions.FindAll(selector, raw);
@@ -291,8 +298,16 @@ public sealed class Automation : IAutomation
                 return null;
             }
             return matches;
-        }, candidates => StrictError(selector, candidates));
+        };
     }
+
+    /// One attempt on the single actionable match: a result, or null with why it may not act now
+    /// (rule 16: a covered pointer target), and the loop reads again until the deadline.
+    private delegate T? Attempt<T>(RawNode target, IReadOnlyList<RawNode> matches, Epoch epoch, out Observation seen) where T : class;
+
+    private Attempt<ActionResult> DeliverAttempt(SemanticOp op, ClickVia via, IPointerInput? pointer, Deadline deadline) =>
+        (RawNode target, IReadOnlyList<RawNode> matches, Epoch epoch, out Observation seen) =>
+            Deliver(target, matches, op, via, pointer, epoch, deadline, out seen);
 
     /// A ref takes the same path as a selector: it waits for the element to be actionable, and
     /// falls back to and repeats by the pointer alike. Only the read differs: the ref's element alone.
@@ -303,7 +318,7 @@ public sealed class Automation : IAutomation
         var deadline = StartDeadline(null);
         var spec = new ReadSpec(ReadField.Enabled | ReadField.Offscreen | ReadField.Name | ReadField.TestId
             | (pointer is null ? ReadField.None : ReadField.Bounds), MaxDepth: 0);
-        return ActLoop(app, $"ref {reference}", null, deadline, op, via, pointer, epoch =>
+        return ActLoop(app, $"ref {reference}", null, deadline, epoch =>
         {
             if (!_processes.IsRunning(app.Pid)) throw new PlatformException(PlatformFailure.AppNotFound, $"pid {app.Pid} is not running");
             try
@@ -314,13 +329,13 @@ public sealed class Automation : IAutomation
             {
                 throw new DriverException(ErrorKind.StaleRef, $"the element behind {reference} is gone", "take a new snapshot");
             }
-        }, _ => new InvalidOperationException("a ref is one element"));
+        }, _ => new InvalidOperationException("a ref is one element"), DeliverAttempt(op, via, pointer, deadline));
     }
 
     /// The wait loop of actions. `locate` reads afresh and gives the matches, or null to read again
-    /// at once. One actionable match is acted on (see <see cref="Deliver"/>); otherwise the loop waits.
-    private ActionResult ActLoop(AppEntry app, string what, int? timeoutMs, Deadline deadline, SemanticOp op, ClickVia via, IPointerInput? pointer,
-        Func<Epoch, IReadOnlyList<RawNode>?> locate, Func<IReadOnlyList<Candidate>, Exception> strict)
+    /// at once. One actionable match is acted on by `act` (see <see cref="Deliver"/>); otherwise the loop waits.
+    private T ActLoop<T>(AppEntry app, string what, int? timeoutMs, Deadline deadline,
+        Func<Epoch, IReadOnlyList<RawNode>?> locate, Func<IReadOnlyList<Candidate>, Exception> strict, Attempt<T> act) where T : class
     {
         string? refused = null; // why the pointer may not click now (rule 16), when that was the last word
         Observation last;
@@ -336,7 +351,7 @@ public sealed class Automation : IAutomation
                 {
                     case ActionDecision.Act a:
                         refused = null;
-                        if (Deliver(a.Target, matches, op, via, pointer, epoch, deadline, out last) is { } done) return done;
+                        if (act(a.Target, matches, epoch, out last) is { } done) return done;
                         refused = last.Reason;
                         break;
                     case ActionDecision.Strict s:
@@ -370,6 +385,108 @@ public sealed class Automation : IAutomation
             deadline.SleepPoll(_options.PollInterval);
         }
     }
+
+    // --- focus and keys (rules 16 and 17) --------------------------------------------------------
+
+    public ActionResult Focus(string appId, Selector selector, int? timeoutMs)
+    {
+        RequireSelector(selector);
+        var app = _apps.Get(appId);
+        var deadline = StartDeadline(timeoutMs);
+        ActLoop(app, $"{selector}", timeoutMs, deadline, Locate(app, selector, deadline, ReadField.Focused), candidates => StrictError(selector, candidates), FocusAttempt(app, deadline));
+        return new ActionResult(Route.Focus, Effect.Confirmed);
+    }
+
+    public ActionResult Press(string appId, Selector? selector, string key, int? timeoutMs)
+    {
+        var keyboard = RequireKeyboard();
+        var chord = Decisions.Resolve(Chord.Parse(key), _platform.Conventions.PrimaryModifier);
+        return SendKeys(appId, selector, timeoutMs, b => window => keyboard.Press(window, chord, b));
+    }
+
+    public ActionResult Type(string appId, Selector? selector, string text, int? timeoutMs)
+    {
+        var keyboard = RequireKeyboard();
+        if (string.IsNullOrEmpty(text)) throw new InvalidParamsException("text is empty");
+        return SendKeys(appId, selector, timeoutMs, b => window => keyboard.Type(window, text, b));
+    }
+
+    /// Rule 7: no keyboard, no waiting.
+    private IKeyboard RequireKeyboard() =>
+        _platform.Keyboard ?? throw new DriverException(ErrorKind.Unsupported, $"{_platform.Conventions.Name} cannot send keys in this build");
+
+    /// Keys go only to a window of the app that has the keyboard focus, confirmed by the platform
+    /// (rule 16). With a selector the engine gives the match the focus first; without one an app that
+    /// does not have the focus is refused at once, because nothing the engine waits for would give it.
+    private ActionResult SendKeys(string appId, Selector? selector, int? timeoutMs, Func<Budget, Action<NodeId>> send)
+    {
+        if (selector is not null) RequireSelector(selector);
+        var app = _apps.Get(appId);
+        var deadline = StartDeadline(timeoutMs);
+        NodeId window;
+        if (selector is null)
+        {
+            var focused = CallFor(app, _platform.FocusedWindow);
+            window = focused is not null && focused.Pid == app.Pid
+                ? focused.Window
+                : throw NotFocusedError(app, focused, "give an element the focus first: locator.focus, or locator.press / locator.type with a selector");
+        }
+        else
+        {
+            window = ActLoop(app, $"{selector}", timeoutMs, deadline, Locate(app, selector, deadline, ReadField.Focused), candidates => StrictError(selector, candidates), FocusAttempt(app, deadline));
+        }
+        CallFor(app, () =>
+        {
+            send(deadline.Budget(_options.MinCallBudget))(window);
+            return 0;
+        });
+        return new ActionResult(Route.Keys, Effect.Unverified);
+    }
+
+    private Attempt<NodeId> FocusAttempt(AppEntry app, Deadline deadline) =>
+        (RawNode target, IReadOnlyList<RawNode> matches, Epoch epoch, out Observation seen) =>
+        {
+            seen = Decisions.Observe(matches, "focused");
+            return FocusOn(app, target, epoch, deadline);
+        };
+
+    /// Gives `target` the focus unless it has it, then re-reads until the target reports the focus and
+    /// a window of the app is the focused one, within the effect window. Not confirmed: refused.
+    private NodeId FocusOn(AppEntry app, RawNode target, Epoch epoch, Deadline deadline)
+    {
+        if (target.Focused == true && FocusedWindowOf(app) is { } already) return already;
+        var delivered = _platform.Invoke(target.Id, SemanticOp.Focus, deadline.Budget(_options.MinCallBudget));
+        var window = deadline.Remaining < _options.EffectWindow ? deadline.Remaining : _options.EffectWindow;
+        var effectDeadline = Deadline.After(_clock, window);
+        FocusedWindow? seen = null;
+        while (true)
+        {
+            try
+            {
+                seen = _platform.FocusedWindow();
+                if (seen is not null && seen.Pid == app.Pid
+                    && delivered.Proofs.All(p =>
+                        Decisions.ProofHolds(p, _platform.Read(p.Target, Decisions.ProofSpec(p) with { MaxDepth = 0 }, epoch, effectDeadline.Budget(_options.MinCallBudget)).Root)))
+                    return seen.Window;
+            }
+            catch (PlatformException e) when (e.Failure is PlatformFailure.Busy or PlatformFailure.Gone)
+            {
+                // Not confirmed yet; the window decides.
+            }
+            if (effectDeadline.Passed)
+                throw NotFocusedError(app, seen,
+                    "the app did not take the focus: another window keeps the foreground (on Windows, the foreground lock keeps it when the user's last input went to another app)");
+            effectDeadline.SleepPoll(_options.PollInterval);
+        }
+    }
+
+    private NodeId? FocusedWindowOf(AppEntry app) => _platform.FocusedWindow() is { } f && f.Pid == app.Pid ? f.Window : null;
+
+    private static DriverException NotFocusedError(AppEntry app, FocusedWindow? focused, string hint) =>
+        new(ErrorKind.NotFocused,
+            $"{app.Id} (pid {app.Pid}) does not have the keyboard focus; " +
+            (focused is null ? "no window has it" : $"pid {focused.Pid} has it") + "; no keys were sent",
+            hint);
 
     /// Acts on the one actionable match: the semantic route first (unless via pointer), its effect
     /// checked by the proof. The pointer clicks when there is no semantic route, and repeats an
@@ -567,6 +684,7 @@ public sealed class Automation : IAutomation
             PlatformFailure.Unsupported => ErrorKind.Unsupported,
             PlatformFailure.Gone => ErrorKind.StaleRef,
             PlatformFailure.Busy => ErrorKind.Timeout,
+            PlatformFailure.NotFocused => ErrorKind.NotFocused,
             _ => ErrorKind.Platform,
         };
         var message = e.Message;

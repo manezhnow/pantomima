@@ -71,6 +71,7 @@ public sealed partial class WindowsPlatform : IPlatform, ICapture, IItemLookup, 
 
     public ICapture? Capture => this;
 
+    public IKeyboard? Keyboard { get; } = new WindowsKeyboard();
     public IItemLookup? Items => this;
 
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Naming", "CA1720", Justification = "the port's name for pointer input (ADR 0006)")]
@@ -340,6 +341,7 @@ public sealed partial class WindowsPlatform : IPlatform, ICapture, IItemLookup, 
     {
         ActivateOp => Activate(n, b),
         SetValueOp v => SetValue(n, v.Value, b),
+        FocusOp => Focus(n, b),
         _ => throw new PlatformException(PlatformFailure.Unsupported, $"{op} is not a semantic operation of this adapter"),
     };
 
@@ -421,6 +423,25 @@ public sealed partial class WindowsPlatform : IPlatform, ICapture, IItemLookup, 
         return Delivered.Proven(Route.Value, new Proof(node, ProofField.Value, value));
     }
 
+    /// UIA SetFocus, which brings the element's window to the front. Fact win.input.foreground-lock:
+    /// when the user's last input went to another process, Windows keeps that one in front; a
+    /// zero-length mouse move first makes this process the last to have sent input (the cursor stays
+    /// where it is). Proven by the element's HasKeyboardFocus; the engine also checks the foreground.
+    private Delivered Focus(NodeId node, Budget budget)
+    {
+        SetTimeouts(budget);
+        var id = Node(node);
+        ZeroMouseMove();
+        Uia.Call("SetFocus", () => id.Element.SetFocus());
+        return Delivered.Proven(Route.Focus, new Proof(node, ProofField.Focused, "true"));
+    }
+
+    private static unsafe void ZeroMouseMove()
+    {
+        var input = new User32.MOUSE_INPUT { Type = User32.INPUT_MOUSE, Mi = new User32.MOUSEINPUT { Flags = User32.MOUSEEVENTF_MOVE } };
+        _ = User32.SendInput(1, &input, sizeof(User32.MOUSE_INPUT));
+    }
+
     private static T Pattern<T>(IUIAutomationElement e, int patternId) where T : class
     {
         var iid = typeof(T).GUID;
@@ -494,6 +515,14 @@ public sealed partial class WindowsPlatform : IPlatform, ICapture, IItemLookup, 
         if (hwnd != IntPtr.Zero) User32.GetWindowThreadProcessId(hwnd, out pid);
         User32.GetCursorPos(out var at);
         return new ForegroundInfo((int)pid, hwnd == IntPtr.Zero ? "" : TopLevel.Title(hwnd), at.X, at.Y);
+    }
+
+    /// The foreground window holds the keyboard focus on Windows; keys from SendInput go to it.
+    public FocusedWindow? FocusedWindow()
+    {
+        var hwnd = User32.GetForegroundWindow();
+        if (hwnd == IntPtr.Zero || User32.GetWindowThreadProcessId(hwnd, out var pid) == 0) return null;
+        return new FocusedWindow((int)pid, new WindowNodeId((int)pid, hwnd));
     }
 
 }

@@ -85,6 +85,26 @@ internal abstract class SceneScreen(int pid, IClock clock)
     public virtual Delivered SetValue(NodeId node, SceneEl el, string value) =>
         throw new PlatformException(PlatformFailure.NoSemanticRoute, $"{el.Role.WireName()} \"{el.Name}\" has no Value pattern");
 
+    /// The key of the element with the keyboard focus inside this window, if any.
+    public string? Focused { get; private set; }
+
+    public virtual Delivered Focus(NodeId node, SceneEl el)
+    {
+        if (el.Role is Role.Text or Role.Window) throw new PlatformException(PlatformFailure.NotActionable, $"{el.Role.WireName()} \"{el.Name}\" cannot take the focus");
+        if (!el.Enabled) throw new PlatformException(PlatformFailure.NotActionable, $"{el.Name} is disabled");
+        Focused = el.Key;
+        return Delivered.Proven(Route.Focus, new Proof(node, ProofField.Focused, "true"));
+    }
+
+    /// Keys that reached this window (it is in front); a screen without text input ignores them.
+    public virtual void Press(Chord chord)
+    {
+    }
+
+    public virtual void Type(string text)
+    {
+    }
+
     /// The topmost element at a point: the deepest one whose bounds hold it, in a window that is on
     /// top there (an overlay before the window under it). Null outside every window.
     public SceneEl? At(int x, int y)

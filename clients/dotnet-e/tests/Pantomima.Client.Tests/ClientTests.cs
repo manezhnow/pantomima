@@ -53,6 +53,19 @@ public sealed class ClientTests
     }
 
     [Test]
+    public async Task Keys_go_to_the_focused_editor_and_a_bad_key_is_a_protocol_error()
+    {
+        var editor = _app.GetByTestId("editor");
+        Assert.That(await editor.TypeAsync("hello"), Is.EqualTo(new ActionResult(Route.Keys, Effect.Unverified)));
+        await editor.PressAsync("Mod+A");
+        await _app.TypeAsync("bye");
+        await _app.PressAsync("Backspace");
+        await editor.ExpectTextAsync("by");
+        var e = Assert.ThrowsAsync<PantomimaException>(() => _app.PressAsync("ф"));
+        Assert.That(e!.Code, Is.EqualTo(-32602));
+    }
+
+    [Test]
     public async Task Count_and_expect_count()
     {
         Assert.That(await _app.GetByRole(Role.Button).CountAsync(), Is.EqualTo(3));

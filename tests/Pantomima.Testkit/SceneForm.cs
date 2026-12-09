@@ -37,6 +37,40 @@ internal sealed class SceneForm(int pid, IClock clock, SceneOptions? options = n
     public int Volume { get; set; } = 20;
     public bool CanPublish => Age >= TimeSpan.FromMilliseconds(800);
 
+    /// Control+A in the editor: the next typed text or Backspace replaces all of it, as in a WPF TextBox.
+    private bool _allSelected;
+
+    public override Delivered Focus(NodeId node, SceneEl el)
+    {
+        if (Focused != el.Key) _allSelected = false;
+        return base.Focus(node, el);
+    }
+
+    public override void Press(Chord chord)
+    {
+        if (Focused != "editor") return;
+        switch (chord)
+        {
+            case { Modifiers: KeyModifiers.Control, Key: Key.A }:
+                _allSelected = Text.Length > 0;
+                break;
+            case { Modifiers: KeyModifiers.None, Key: Key.Backspace }:
+                Text = _allSelected || Text.Length == 0 ? "" : Text[..^1];
+                _allSelected = false;
+                break;
+            case { Key: Key.ArrowLeft or Key.ArrowRight or Key.Home or Key.End }:
+                _allSelected = false;
+                break;
+        }
+    }
+
+    public override void Type(string text)
+    {
+        if (Focused != "editor") return;
+        Text = _allSelected ? text : Text + text;
+        _allSelected = false;
+    }
+
     public override string Title => FormTitle;
 
     public override SceneEl Build()
