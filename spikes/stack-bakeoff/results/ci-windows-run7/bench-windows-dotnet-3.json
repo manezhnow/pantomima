@@ -1,0 +1,183 @@
+{
+ "mode": "fixture",
+ "startedAt": "2026-12-09T03:55:32.3639431Z",
+ "machine": "runnervmadfh8",
+ "stack": "dotnet",
+ "platform": "windows",
+ "driverVersion": "0.1.0",
+ "coldStartMs": {
+  "n": 5,
+  "p50": 90.18,
+  "p95": 98.76,
+  "min": 88.79,
+  "max": 98.76,
+  "mean": 91.9
+ },
+ "driverBytes": 96079628,
+ "launchMs": 584.3881,
+ "latencyMs": {
+  "snapshot_full": {
+   "n": 30,
+   "p50": 55.24,
+   "p95": 70.33,
+   "min": 48.06,
+   "max": 78.17,
+   "mean": 56.88,
+   "errors": 0
+  },
+  "snapshot_roles_only": {
+   "n": 30,
+   "p50": 34.96,
+   "p95": 44.2,
+   "min": 29.96,
+   "max": 44.27,
+   "mean": 36.17,
+   "errors": 0
+  },
+  "fill": {
+   "n": 50,
+   "p50": 50.22,
+   "p95": 65.98,
+   "min": 45.59,
+   "max": 91.98,
+   "mean": 53.45,
+   "errors": 0
+  },
+  "click_save": {
+   "n": 50,
+   "p50": 44.3,
+   "p95": 60.6,
+   "min": 40.68,
+   "max": 61.01,
+   "mean": 47.66,
+   "errors": 0
+  },
+  "toggle_wrap": {
+   "n": 50,
+   "p50": 54.9,
+   "p95": 64.78,
+   "min": 44.25,
+   "max": 65.09,
+   "mean": 54.68,
+   "errors": 0
+  },
+  "expect_visible": {
+   "n": 50,
+   "p50": 48.98,
+   "p95": 51.25,
+   "min": 35.3,
+   "max": 52.46,
+   "mean": 45.98,
+   "errors": 0
+  },
+  "count_buttons": {
+   "n": 50,
+   "p50": 37.36,
+   "p95": 42.96,
+   "min": 30.15,
+   "max": 43.2,
+   "mean": 35.96,
+   "errors": 0
+  },
+  "screenshot": {
+   "n": 10,
+   "p50": 34.37,
+   "p95": 42.92,
+   "min": 29.31,
+   "max": 42.92,
+   "mean": 35.3,
+   "errors": 0
+  },
+  "count_catalog_1500": {
+   "n": 5,
+   "p50": 3655.43,
+   "p95": 3686.94,
+   "min": 3504.48,
+   "max": 3686.94,
+   "mean": 3608.72,
+   "errors": 0
+  },
+  "expect_count_1500": {
+   "n": 5,
+   "p50": 3548.26,
+   "p95": 3644.08,
+   "min": 3430.31,
+   "max": 3644.08,
+   "mean": 3544,
+   "errors": 0
+  },
+  "snapshot_full_with_catalog": {
+   "n": 0,
+   "errors": 3,
+   "lastError": "app-1 did not answer within the deadline: ElementFromHandleBuildCache: UI Automation timed out; the app's UI thread did not answer in time"
+  },
+  "close_catalog_ms": 4183.2477
+ },
+ "reliability": {
+  "reps": 50,
+  "passed": 50,
+  "failures": []
+ },
+ "relaunch": {
+  "ok": 10,
+  "of": 10,
+  "ms": {
+   "n": 10,
+   "p50": 675.7,
+   "p95": 702.15,
+   "min": 665.6,
+   "max": 702.15,
+   "mean": 682.23
+  }
+ },
+ "background": {
+  "foregroundPid": 5112,
+  "foregroundTitle": "Pantomima Test App",
+  "drivenPid": 7292,
+  "otherPid": 5112,
+  "actions": 60,
+  "stolenByAction": {
+   "fill": 20,
+   "click": 20,
+   "toggle": 20
+  },
+  "stolenSamples": [
+   {
+    "after": "fill",
+    "pid": 7292,
+    "title": "Pantomima Test App"
+   },
+   {
+    "after": "click",
+    "pid": 7292,
+    "title": "Pantomima Test App"
+   },
+   {
+    "after": "toggle",
+    "pid": 7292,
+    "title": "Pantomima Test App"
+   },
+   {
+    "after": "fill",
+    "pid": 7292,
+    "title": "Pantomima Test App"
+   },
+   {
+    "after": "click",
+    "pid": 7292,
+    "title": "Pantomima Test App"
+   }
+  ],
+  "focusChangedAfterActions": 60,
+  "cursorMovedAfterActions": 0,
+  "effectsLanded": true
+ },
+ "leak": {
+  "snapshots": 1000,
+  "rssBeforeBytes": 168235008,
+  "rssAfterBytes": 301543424,
+  "seconds": 57.6003881
+ },
+ "failuresTotal": 0,
+ "finishedAt": "2026-12-09T03:58:18.0716650Z"
+}

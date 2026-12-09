@@ -451,10 +451,47 @@ impl Platform for MacPlatform {
         } else {
             return Err(ax::not_trusted());
         }
+        if pid == 0 {
+            // On the CI runner AXFocusedApplication fails with kAXErrorCannotComplete for this
+            // process; the window server still knows whose window is in front.
+            if let Some((p, t)) = front_window_owner() {
+                pid = p;
+                title = t;
+            }
+        }
         Ok(Foreground { pid, title, cursor_x: cursor.x.round() as i32, cursor_y: cursor.y.round() as i32 })
     }
 
     fn stats(&mut self) -> PResult<ProcessStats> {
         process::stats()
     }
+}
+
+/// The owner and title of the frontmost normal (layer 0) window, from the window server.
+fn front_window_owner() -> Option<(Pid, String)> {
+    use objc2_core_foundation::{CFDictionary, CFType};
+    use objc2_core_graphics::{
+        kCGWindowLayer, kCGWindowName, kCGWindowOwnerPID, CGWindowListCopyWindowInfo, CGWindowListOption,
+    };
+    let list = CGWindowListCopyWindowInfo(
+        CGWindowListOption::OptionOnScreenOnly | CGWindowListOption::ExcludeDesktopElements,
+        0,
+    )?;
+    // SAFETY: the window list is an array of dictionaries.
+    let list: &CFArray<CFDictionary> = unsafe { list.cast_unchecked() };
+    let get = |d: &CFDictionary, key: &CFString| -> Option<&CFType> {
+        // SAFETY: a CFString key; the value, when present, is a CF object owned by the dictionary.
+        unsafe { (d.value((key as *const CFString).cast()) as *const CFType).as_ref() }
+    };
+    // SAFETY: the keys are constants exported by CoreGraphics.
+    let (layer_key, pid_key, name_key) = unsafe { (kCGWindowLayer, kCGWindowOwnerPID, kCGWindowName) };
+    for d in list.iter() {
+        if get(&d, layer_key).and_then(ax::integer) != Some(0) {
+            continue;
+        }
+        let pid = get(&d, pid_key).and_then(ax::integer)?;
+        let title = get(&d, name_key).and_then(ax::string).unwrap_or_default();
+        return Some((pid as Pid, title));
+    }
+    None
 }

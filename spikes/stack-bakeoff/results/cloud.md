@@ -53,7 +53,7 @@ Diffs: `agent-tasks/*.diff`. Windows/macOS parts of the feature are type-checked
 | 2 | N | macOS | 0/15, `the bundle's executable is missing` | `CFBundleCopyExecutableURL` answers relative to Contents/MacOS | anchor the relative path to the bundle |
 | 3 | harness | macOS | multi-second reads, timing tests fail (R 11/15) | Mac fixture kept the 1500-row Catalog window open, so every read crawled it (on Windows the catalog sits in an unselected tab) | Catalog window opens on demand (`catalog-toggle`), like the WPF tab |
 | 4 | harness | macOS | R bench was killed silently at 900 s | 40 catalog reads at 5–35 s each | catalog reps 5/5/3, progress lines, 1500 s limit |
-| 5 | R | macOS | background check saw foreground pid 0 every time, so "0 steals" proved nothing | unknown; AXFocusedApplication fails in R only | diagnostic in the title, rerun pending |
+| 5 | R | macOS | background check saw foreground pid 0 every time, so "0 steals" proved nothing | run 7: AXFocusedApplication answers kAXErrorCannotComplete (−25204) to R, every time; N gets it from the same call | fallback to the front layer-0 window owner from CGWindowListCopyWindowInfo |
 
 ## macOS run 6 (GitHub Actions macos-latest arm64, 3 alternating rounds, `results/ci-macos-run6`)
 
