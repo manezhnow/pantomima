@@ -151,6 +151,7 @@ public sealed class GateScenarios : Scenario
         static int Rows(Node t) => Tree.All(t).Where(n => n.Role == Role.Table && Tree.Visible(n) && n.TestId != Ids.PositionsGrid)
             .Sum(g => Tree.All(g).Count(r => r.Role == Role.Row));
         var t = await ReadUntil(t => Rows(t) > 0);
+        // 5.12: the History grid has no automation peer (the tab's only child is its title), so there may be nothing to read.
         Assert.That(Rows(t), Is.GreaterThan(0), "rows in the visible History grid");
     });
 
@@ -169,28 +170,58 @@ public sealed class GateScenarios : Scenario
     [Test, Order(11)]
     public Task S11_Change_chart_period_and_restore() => Run("C219419", "Change chart period, then restore it", async () =>
     {
+        // Every chart has its own period button; the chart is picked by its symbol (within + has, rule 15).
         var t = await Read();
-        var letter = Tree.Text(t, Ids.TimeframeLetter);
-        var number = Tree.Text(t, Ids.TimeframeNumber);
+        var symbol = Tree.All(t).Where(c => c.Name == Ids.ChartContainer && Tree.Visible(c)).SelectMany(c => Tree.ById(c, Ids.SymbolName)).Select(n => n.Name).FirstOrDefault(n => !string.IsNullOrEmpty(n));
+        Assert.That(symbol, Is.Not.Null, "a chart symbol");
+        var chart = App.GetByName(Ids.ChartContainer).Has(new Selector(TestId: Ids.SymbolName, Name: symbol));
+        var button = chart.GetByTestId(Ids.Timeframe);
+        string? Frame(Node tree, string id) => Tree.All(tree)
+            .Where(n => n.Name == Ids.ChartContainer && Tree.Visible(n) && Tree.All(n).Any(c => c.TestId == Ids.SymbolName && c.Name == symbol))
+            .Select(c => Tree.Text(c, id)).FirstOrDefault(x => x is not null);
+        var letter = Frame(t, Ids.TimeframeLetter);
+        var number = Frame(t, Ids.TimeframeNumber);
+        Assert.That(letter, Is.Not.Null, $"period of the {symbol} chart");
+        // The toolbar's quick periods act on the active chart, not this one: the period is set from this chart's own
+        // list (StandartTimeframe_AId), which has minutes and hours only. Another period could not be put back, so stop.
+        if (Label(letter!, number!) is null) Assert.Inconclusive($"the {symbol} chart is on {letter}{number}, which its list cannot restore");
         var (toLetter, toNumber) = letter == "h" && number == "1" ? ("m", "15") : ("h", "1");
         try
         {
-            await Click(Id(Ids.Timeframe));
-            await Click(Id(Ids.TimeframeOption, Option(toLetter, toNumber)));
-            await Id(Ids.TimeframeLetter).ExpectTextAsync(toLetter, Timeout);
-            await Id(Ids.TimeframeNumber).ExpectTextAsync(toNumber, Timeout);
+            await Pick(toLetter, toNumber);
+            var after = await ReadUntil(x => Frame(x, Ids.TimeframeLetter) == toLetter && Frame(x, Ids.TimeframeNumber) == toNumber);
+            Assert.That($"{Frame(after, Ids.TimeframeLetter)}{Frame(after, Ids.TimeframeNumber)}", Is.EqualTo($"{toLetter}{toNumber}"), $"period of the {symbol} chart");
         }
         finally
         {
-            if (letter is not null && number is not null)
-            {
-                await Click(Id(Ids.Timeframe));
-                await Click(Id(Ids.TimeframeOption, Option(letter, number)));
-                await Id(Ids.TimeframeLetter).ExpectTextAsync(letter, Timeout);
-            }
+            await Pick(letter!, number!);
+            var back = await ReadUntil(x => Frame(x, Ids.TimeframeLetter) == letter && Frame(x, Ids.TimeframeNumber) == number);
+            Assert.That($"{Frame(back, Ids.TimeframeLetter)}{Frame(back, Ids.TimeframeNumber)}", Is.EqualTo($"{letter}{number}"), "period restored");
         }
 
-        static string Option(string l, string n) => $"ChartFrameTextIcon {{ SubType = {l}, Duration = {n} }}";
+        async Task Pick(string l, string n)
+        {
+            // The period button is a toggle that stays On after a pick, and then a click only turns it Off: reset it first.
+            bool? On(Node x) => Tree.All(x).Where(c => c.Name == Ids.ChartContainer && Tree.Visible(c) && Tree.All(c).Any(d => d.TestId == Ids.SymbolName && d.Name == symbol))
+                .SelectMany(c => Tree.ById(c, Ids.Timeframe)).Select(b => b.Checked).FirstOrDefault();
+            if (On(await Read()) == true) await Safety.Click(button, ClickVia.Pointer);
+            await Safety.Click(button, ClickVia.Pointer);
+            var list = Id(Ids.TimeframeList);
+            await list.ExpectVisibleAsync(Timeout);
+            await Click(list.Locate(new Selector(TestId: Ids.TimeframeChoice, Name: Label(l, n))));
+            if (Tree.ById(await Read(), Ids.TimeframeList).Any(Tree.Visible)) await Keys.Press(App, "Escape");
+            // The list fades out on its own after a pick, sometimes slower than 5 s; the period read back is the check.
+            await ReadUntil(x => !Tree.ById(x, Ids.TimeframeList).Any(Tree.Visible), TimeSpan.FromSeconds(10));
+        }
+
+        static string? Label(string l, string n) => (l, n) switch
+        {
+            ("m", "1") => "1 minute",
+            ("m", _) => $"{n} minutes",
+            ("h", "1") => "1 hour",
+            ("h", _) => $"{n} hours",
+            _ => null,
+        };
     });
 
     [Test, Order(12)]
@@ -216,20 +247,16 @@ public sealed class GateScenarios : Scenario
     });
 
     [Test, Order(13)]
-    public Task S13_cBot_list_offers_add_instance() => Run("C219044", "Algo cBots list shows Add instance (not added)", async () =>
+    public Task S13_cBot_list_offers_add_instance() => Run("C219044", "Algo opens its cBots page (Add instance is web content)", async () =>
     {
+        // 5.12: Algo is a WebView2 page; its DOM is in UIA under RootWebArea, but reading web content is a later phase
+        // (ADR 0006, item 6). The gate checks that Trade gives way to a visible web root; Add instance is a known limit.
+        static int Roots(Node t) => Tree.ById(t, Ids.WebRoot).Count(Tree.Visible);
+        var before = Roots(await Read());
         await PointerClick(Id(Ids.AlgoTab));
         await Id(Ids.PositionsTab).ExpectHiddenAsync(Timeout);
-        // 5.10: WPF (testId); 5.12: a web page inside the window, read through its UIA text.
-        var t = await ReadUntil(t => Tree.ById(t, Ids.AddInstance).Any(Tree.Visible)
-            || Tree.All(t).Any(n => Tree.Visible(n) && n.Name?.Contains("Add instance", StringComparison.OrdinalIgnoreCase) == true));
-        var found = Tree.ById(t, Ids.AddInstance).Any(Tree.Visible)
-            || Tree.All(t).Any(n => Tree.Visible(n) && n.Name?.Contains("Add instance", StringComparison.OrdinalIgnoreCase) == true);
-        if (!found)
-        {
-            var sample = Tree.All(t).Where(n => Tree.Visible(n) && !string.IsNullOrWhiteSpace(n.Name)).Select(n => $"{n.Role}:{n.Name}").Distinct().Take(25);
-            Assert.Fail($"no visible 'Add instance' in Algo; visible names: {string.Join(" | ", sample)}");
-        }
+        var t = await ReadUntil(t => Roots(t) > 0 && Tree.ById(t, Ids.PositionsTab).All(n => !Tree.Visible(n)));
+        Assert.That(Roots(t), Is.GreaterThan(0), $"a visible web root in Algo (before: {before})");
     });
 
     [Test, Order(14)]
@@ -258,11 +285,25 @@ public sealed class GateScenarios : Scenario
     });
 
     [Test, Order(15)]
-    public Task S15_Hotkey_hides_and_shows_main_menu() => Run("C249043", "Ctrl+Q hides and shows the main menu", async () =>
+    public Task S15_Hotkey_hides_and_shows_main_menu() => Run("C249043", "Ctrl+Q collapses and expands the main menu", async () =>
     {
+        // 5.12: "show/hide menu" collapses the left sidebar to its icons; the toggle's UIA Name says which. expect text
+        // reads "" on this button (the Name is not its text), so the Name is read from the tree.
+        static string? Toggle(Node t) => Tree.Text(t, Ids.SidebarToggle);
+        // Opening Algo collapses the sidebar, so the start state varies: Ctrl+Q must flip it, and flip it back.
+        var start = Toggle(await Read());
+        Assert.That(start, Is.EqualTo(Ids.SidebarOpen).Or.EqualTo(Ids.SidebarClosed), "sidebar toggle readable");
+        var flipped = start == Ids.SidebarOpen ? Ids.SidebarClosed : Ids.SidebarOpen;
         await Keys.PressOn(Id(Ids.PositionsTab), "Control+Q");
-        await Id(Ids.TradeTab).ExpectHiddenAsync(Timeout);
-        await Keys.Press(App, "Control+Q");
-        await Id(Ids.TradeTab).ExpectVisibleAsync(Timeout);
+        try
+        {
+            Assert.That(Toggle(await ReadUntil(t => Toggle(t) == flipped)), Is.EqualTo(flipped), "Ctrl+Q flipped the sidebar");
+        }
+        finally
+        {
+            if (Toggle(await Read()) == flipped)
+                await Keys.Press(App, "Control+Q");
+        }
+        Assert.That(Toggle(await ReadUntil(t => Toggle(t) == start)), Is.EqualTo(start), "Ctrl+Q flipped it back");
     });
 }

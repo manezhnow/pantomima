@@ -38,6 +38,15 @@ public sealed class CTrader
         // button ignores Invoke, so the pointer.
         await Safety.Click(App.GetByTestId(Ids.TradeTab), ClickVia.Pointer, TimeSpan.FromSeconds(10));
         await App.GetByTestId(Ids.PositionsTab).ExpectVisibleAsync(TimeSpan.FromSeconds(15));
+
+        // Market Watch and the theme button live in the open sidebar (5.12); open it if the user left it closed.
+        var toggle = Tree.Text((await App.SnapshotAsync()).Tree, Ids.SidebarToggle);
+        Recorder.Meta["sidebarAtStart"] = toggle;
+        if (toggle == Ids.SidebarClosed)
+        {
+            await Safety.Click(App.GetByTestId(Ids.SidebarToggle), ClickVia.Pointer);
+            await App.GetByTestId(Ids.MarketWatchScroll).ExpectVisibleAsync(TimeSpan.FromSeconds(5));
+        }
     }
 
     [OneTimeTearDown]
@@ -182,11 +191,20 @@ public static class Ids
     public const string HistoryTab = "HistoryTab_AId";
     public const string Timeframe = "TimeframeSelectorButton_AId";
     public const string TimeframeOption = "TimeframeButton_AId";
+    /// 5.12: the period list a chart's own button opens; its items are ChangeFrameButton named "15 minutes", "6 hours"...
+    public const string TimeframeList = "StandartTimeframe_AId";
+    public const string TimeframeChoice = "ChangeFrameButton";
     public const string TimeframeLetter = "LetterChartFrame_AId";
     public const string TimeframeNumber = "NumericChartFrame_AId";
     public const string SymbolName = "SymbolSelectorControlTextBlock_AId";
+    public const string ChartContainer = "cTrader.ViewModels.Charts.Detached.Container.ChartContainerViewModel";
     public const string SwitchTheme = "SwitchThemeButton_AId";
     public const string Hamburger = "HamburgerMenuButton_AId";
+    /// 5.12: the left sidebar holds Market Watch and the theme button; Name is "Collapse sidebar" when it is open.
+    public const string SidebarToggle = "MainWindow_TitleBar_SidebarToggle_AId";
+    public const string SidebarOpen = "Collapse sidebar";
+    public const string SidebarClosed = "Expand sidebar";
+    public const string WebRoot = "RootWebArea";
     public const string MenuControl = "MenuControl_AId";
     public const string BalanceLabel = "TradeWatch_BalanceLine_BalanceLineElementResources__TextBlockWithAutomationPeerSupport_Label_AId";
     public const string BalanceValue = "TradeWatch_BalanceLine_BalanceLineTextElement__TextBlockWithAutomationPeerSupport_Value_AId";
