@@ -54,6 +54,8 @@ func string(_ e: AXUIElement, _ name: String) -> String? {
     }
 }
 
+func json(_ s: String?) -> Any { s.map { $0 as Any } ?? NSNull() }
+
 func children(_ e: AXUIElement) -> [AXUIElement] { attr(e, "AXChildren") as? [AXUIElement] ?? [] }
 
 func frame(_ e: AXUIElement) -> CGRect? {
@@ -122,9 +124,9 @@ func table(_ t: AXUIElement) -> [String: Any] {
     }
     result["count"] = count
     if let first = row(t, 0) {
-        result["firstCell"] = rowText(first) ?? NSNull()
-        result["rowRole"] = string(first, "AXRole") ?? NSNull()
-        result["rowSubrole"] = string(first, "AXSubrole") ?? NSNull()
+        result["firstCell"] = json(rowText(first))
+        result["rowRole"] = json(string(first, "AXRole"))
+        result["rowSubrole"] = json(string(first, "AXSubrole"))
     }
     if count > 0, var last = row(t, count - 1) {
         if rowText(last) == nil {
@@ -132,7 +134,7 @@ func table(_ t: AXUIElement) -> [String: Any] {
             usleep(500_000)
             last = row(t, count - 1) ?? last
         }
-        result["lastCell"] = rowText(last) ?? NSNull()
+        result["lastCell"] = json(rowText(last))
     }
     return result
 }
@@ -142,12 +144,12 @@ func elements(_ window: AXUIElement) -> [[String: Any]] {
     walk(window) { e in
         var item: [String: Any] = [
             "testid": string(e, "AXIdentifier") ?? "",
-            "role": string(e, "AXRole") ?? NSNull(),
-            "subrole": string(e, "AXSubrole") ?? NSNull(),
-            "title": string(e, "AXTitle") ?? NSNull(),
-            "description": string(e, "AXDescription") ?? NSNull(),
-            "value": string(e, "AXValue") ?? NSNull(),
-            "enabled": (attr(e, "AXEnabled") as? Bool) ?? NSNull(),
+            "role": json(string(e, "AXRole")),
+            "subrole": json(string(e, "AXSubrole")),
+            "title": json(string(e, "AXTitle")),
+            "description": json(string(e, "AXDescription")),
+            "value": json(string(e, "AXValue")),
+            "enabled": (attr(e, "AXEnabled") as? Bool).map { $0 as Any } ?? NSNull(),
         ]
         item["native"] = [item["role"], item["subrole"]].compactMap { $0 as? String }.joined(separator: "/")
         if string(e, "AXRole") == "AXTable" || string(e, "AXRole") == "AXOutline" { item["table"] = table(e) }
@@ -268,7 +270,7 @@ do {
     }
     // Publish turns on 800 ms after launch.
     usleep(1_500_000)
-    dump["window"] = ["name": string(window, "AXTitle") ?? NSNull(), "role": string(window, "AXRole") ?? NSNull(), "subrole": string(window, "AXSubrole") ?? NSNull()]
+    dump["window"] = ["name": json(string(window, "AXTitle")), "role": json(string(window, "AXRole")), "subrole": json(string(window, "AXSubrole"))]
     dump["elements"] = elements(window)
     if opts.probe { dump["probes"] = probes(pid: pid, app: app, window: window) }
 } catch {
