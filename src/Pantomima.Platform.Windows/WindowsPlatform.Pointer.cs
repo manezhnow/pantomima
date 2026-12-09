@@ -23,7 +23,7 @@ public sealed partial class WindowsPlatform
         var t = Node(target);
         var hit = Uia.Call("ElementFromPoint", () => _uia.ElementFromPoint(new UiaPoint { X = x, Y = y }));
         if (hit is null) return new Hit(HitKind.Nothing);
-        _rawWalker ??= _uia.GetRawViewWalker();
+        _rawWalker ??= Uia.Local("GetRawViewWalker", _uia.GetRawViewWalker);
         var e = hit;
         for (var depth = 0; e is not null && depth < MaxHitDepth; depth++)
         {

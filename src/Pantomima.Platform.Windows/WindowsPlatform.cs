@@ -52,8 +52,8 @@ public sealed partial class WindowsPlatform : IPlatform, ICapture, IItemLookup, 
         // UIA's default is to set focus to the element before every pattern call (Invoke, SetValue,
         // Toggle, ...). Focusing an element of a background window activates that window, so every
         // action stole the foreground. Off: actions must never activate or focus the window (SPEC).
-        _uia2?.SetAutoSetFocus(autoSetFocus ? 1 : 0);
-        _rawView = _uia.GetRawViewCondition();
+        if (_uia2 is { } u2) Uia.Local("SetAutoSetFocus", () => u2.SetAutoSetFocus(autoSetFocus ? 1 : 0));
+        _rawView = Uia.Local("GetRawViewCondition", _uia.GetRawViewCondition);
     }
 
     private static IUIAutomation? Create(Guid clsid)
@@ -82,10 +82,10 @@ public sealed partial class WindowsPlatform : IPlatform, ICapture, IItemLookup, 
     /// UIA's connection and transaction timeouts follow the caller's remaining deadline.
     private void SetTimeouts(Budget budget)
     {
-        if (_uia2 is null) return;
+        if (_uia2 is not { } u2) return;
         var ms = (uint)Math.Clamp(budget.Remaining.TotalMilliseconds, 100, 60_000);
-        _uia2.SetConnectionTimeout(ms);
-        _uia2.SetTransactionTimeout(ms);
+        Uia.Local("SetConnectionTimeout", () => u2.SetConnectionTimeout(ms));
+        Uia.Local("SetTransactionTimeout", () => u2.SetTransactionTimeout(ms));
     }
 
     /// One cached CacheRequest per (fields, scope, filter, contentUnread): only the asked properties, in
@@ -96,10 +96,15 @@ public sealed partial class WindowsPlatform : IPlatform, ICapture, IItemLookup, 
         var key = (fields, scope, spec.Filter, spec.ContentUnread);
         if (_requests.TryGetValue(key, out var r)) return r;
         if (_requests.Count >= MaxCachedRequests) _requests.Clear();
-        r = _uia.CreateCacheRequest();
-        foreach (var property in Properties(fields, spec.ContentUnread)) r.AddProperty(property);
-        r.SetTreeScope(scope);
-        r.SetTreeFilter(spec.Filter is { } f && scope != TreeScope.Element ? Filter(f, spec.ContentUnread, spec.Has(ReadField.ItemContainer)) : _rawView);
+        var filter = spec.Filter is { } f && scope != TreeScope.Element ? Filter(f, spec.ContentUnread, spec.Has(ReadField.ItemContainer)) : _rawView;
+        r = Uia.Local("CreateCacheRequest", () =>
+        {
+            var request = _uia.CreateCacheRequest();
+            foreach (var property in Properties(fields, spec.ContentUnread)) request.AddProperty(property);
+            request.SetTreeScope(scope);
+            request.SetTreeFilter(filter);
+            return request;
+        });
         _requests[key] = r;
         return r;
     }
@@ -131,18 +136,24 @@ public sealed partial class WindowsPlatform : IPlatform, ICapture, IItemLookup, 
     private IUIAutomationCondition Filter(Selector selector, bool keepRows, bool keepContainers)
     {
         IUIAutomationCondition? match = null;
-        void And(IUIAutomationCondition c) => match = match is null ? c : _uia.CreateAndCondition(match, c);
+        void And(IUIAutomationCondition c) => match = match is null ? c : AndCondition(match, c);
         if (selector.Role is { } role && UiaRoles.ControlTypes(role) is { Count: > 0 } types) And(AnyControlType(types));
         if (selector.Name is { } name) And(StringCondition(Ids.Name, name));
         if (selector.TestId is { } id) And(StringCondition(Ids.AutomationId, id));
         if (match is null) return _rawView;
         var structure = new List<int> { UiaRoles.TitleBar, UiaRoles.Slider };
         if (keepRows) structure.AddRange(UiaRoles.Rows);
-        var keep = _uia.CreateOrCondition(match, AnyControlType(structure));
+        var keep = OrCondition(match, AnyControlType(structure));
         // The engine looks for virtualized items in the containers of the read (IItemLookup).
-        if (keepContainers) keep = _uia.CreateOrCondition(keep, BoolCondition(Ids.IsItemContainerPatternAvailable, true));
-        return _uia.CreateAndCondition(_rawView, keep);
+        if (keepContainers) keep = OrCondition(keep, BoolCondition(Ids.IsItemContainerPatternAvailable, true));
+        return AndCondition(_rawView, keep);
     }
+
+    private IUIAutomationCondition AndCondition(IUIAutomationCondition a, IUIAutomationCondition b) =>
+        Uia.Local("CreateAndCondition", () => _uia.CreateAndCondition(a, b));
+
+    private IUIAutomationCondition OrCondition(IUIAutomationCondition a, IUIAutomationCondition b) =>
+        Uia.Local("CreateOrCondition", () => _uia.CreateOrCondition(a, b));
 
     private IUIAutomationCondition AnyControlType(IReadOnlyList<int> types)
     {
@@ -150,7 +161,7 @@ public sealed partial class WindowsPlatform : IPlatform, ICapture, IItemLookup, 
         foreach (var t in types)
         {
             var c = IntCondition(Ids.ControlType, t);
-            any = any is null ? c : _uia.CreateOrCondition(any, c);
+            any = any is null ? c : OrCondition(any, c);
         }
         return any ?? throw new ArgumentException("no control types", nameof(types));
     }
@@ -160,7 +171,7 @@ public sealed partial class WindowsPlatform : IPlatform, ICapture, IItemLookup, 
         var v = ComVariant.Create(value);
         try
         {
-            return _uia.CreatePropertyCondition(property, v);
+            return Uia.Local("CreatePropertyCondition", () => _uia.CreatePropertyCondition(property, v));
         }
         finally
         {
@@ -173,7 +184,7 @@ public sealed partial class WindowsPlatform : IPlatform, ICapture, IItemLookup, 
         var v = ComVariant.Create(value);
         try
         {
-            return _uia.CreatePropertyCondition(property, v);
+            return Uia.Local("CreatePropertyCondition", () => _uia.CreatePropertyCondition(property, v));
         }
         finally
         {
@@ -186,7 +197,7 @@ public sealed partial class WindowsPlatform : IPlatform, ICapture, IItemLookup, 
         var v = ComVariant.Create(value);
         try
         {
-            return _uia.CreatePropertyCondition(property, v);
+            return Uia.Local("CreatePropertyCondition", () => _uia.CreatePropertyCondition(property, v));
         }
         finally
         {
@@ -262,17 +273,8 @@ public sealed partial class WindowsPlatform : IPlatform, ICapture, IItemLookup, 
             return n;
         }
         if (controlType == UiaRoles.Slider) return n; // its Track parts are not the app's UI
-        IUIAutomationElementArray? kids;
-        try
-        {
-            kids = e.GetCachedChildren();
-        }
-        catch (System.Runtime.InteropServices.COMException)
-        {
-            kids = null; // no children were cached
-        }
-        if (kids is null) return n;
-        var length = kids.GetLength();
+        if (CachedChildren(e) is not { } kids) return n;
+        var length = Uia.Local("GetLength", kids.GetLength);
         for (var i = 0; i < length; i++)
         {
             if (spec.MaxNodes is { } maxNodes && count >= maxNodes)
@@ -280,13 +282,30 @@ public sealed partial class WindowsPlatform : IPlatform, ICapture, IItemLookup, 
                 truncated = true;
                 break;
             }
-            if (Build(pid, kids.GetElement(i), window, spec, depth + 1, ref count, ref truncated) is { } child) n.Children.Add(child);
+            var index = i;
+            var kid = Uia.Local("GetElement", () => kids.GetElement(index));
+            if (Build(pid, kid, window, spec, depth + 1, ref count, ref truncated) is { } child) n.Children.Add(child);
         }
         return n;
     }
 
+    /// The cached children, or null when none were cached.
+    [HandlesComFailures("no cached children is an answer, not a failure")]
+    private static IUIAutomationElementArray? CachedChildren(IUIAutomationElement e)
+    {
+        try
+        {
+            return e.GetCachedChildren();
+        }
+        catch (Exception x) when (Uia.IsComFailure(x))
+        {
+            return null;
+        }
+    }
+
     /// A cached property, or null when the element does not support it (UIA answers with its
     /// ReservedNotSupportedValue, an IUnknown) or it was not cached.
+    [HandlesComFailures("a property that was not cached or is not supported reads as null")]
     internal static object? CachedObject(IUIAutomationElement e, int property)
     {
         ComVariant v;
@@ -294,7 +313,7 @@ public sealed partial class WindowsPlatform : IPlatform, ICapture, IItemLookup, 
         {
             v = e.GetCachedPropertyValue(property);
         }
-        catch (System.Runtime.InteropServices.COMException)
+        catch (Exception x) when (Uia.IsComFailure(x))
         {
             return null;
         }
@@ -315,13 +334,14 @@ public sealed partial class WindowsPlatform : IPlatform, ICapture, IItemLookup, 
     private static T? CachedRef<T>(IUIAutomationElement e, int property) where T : class => CachedObject(e, property) as T;
 
     /// The cached bounding rectangle in physical pixels, or null when it was not cached.
+    [HandlesComFailures("bounds that were not cached read as null")]
     internal static UiaRect? CachedRect(IUIAutomationElement e)
     {
         try
         {
             return e.GetCachedBoundingRectangle();
         }
-        catch (System.Runtime.InteropServices.COMException)
+        catch (Exception x) when (Uia.IsComFailure(x))
         {
             return null;
         }
@@ -403,10 +423,13 @@ public sealed partial class WindowsPlatform : IPlatform, ICapture, IItemLookup, 
     /// A cache request for some properties of one element.
     private IUIAutomationCacheRequest Probe(params int[] properties)
     {
-        var r = _uia.CreateCacheRequest();
-        foreach (var p in properties) r.AddProperty(p);
-        r.SetTreeScope(TreeScope.Element);
-        return r;
+        return Uia.Local("CreateCacheRequest", () =>
+        {
+            var r = _uia.CreateCacheRequest();
+            foreach (var p in properties) r.AddProperty(p);
+            r.SetTreeScope(TreeScope.Element);
+            return r;
+        });
     }
 
     private Delivered SetValue(NodeId node, string value, Budget budget)

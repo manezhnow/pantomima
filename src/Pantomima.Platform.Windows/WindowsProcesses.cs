@@ -104,6 +104,7 @@ public sealed class WindowsProcesses : IProcesses, IPackagedApps
 
     // --- packaged apps (fact win.store.launch-stub) -----------------------------------------------
 
+    [HandlesComFailures("ActivateApplication is PreserveSig: its HRESULT is checked, not thrown")]
     public LaunchedProcess Activate(string appUserModelId, IReadOnlyList<string> args)
     {
         ArgumentNullException.ThrowIfNull(args);

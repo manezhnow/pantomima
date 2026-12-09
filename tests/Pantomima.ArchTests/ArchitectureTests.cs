@@ -216,6 +216,72 @@ public sealed partial class ArchitectureTests
         Assert.That(callers.Count, Is.LessThanOrEqualTo(1), $"OperatingSystem.Is* only in the adapter choice method; found in: {string.Join(", ", callers)}");
     }
 
+    // --- rule 4: the adapter lets only PlatformException out --------------------------------------
+
+    /// Source-generated COM throws an HRESULT as the .NET exception of that HRESULT (E_INVALIDARG as
+    /// ArgumentException, E_NOTIMPL as NotImplementedException), not as a COMException. A COM call
+    /// outside the adapter's translation therefore leaks an internal error through the port; that is
+    /// how cTrader's ItemContainer E_INVALIDARG became "internal error" while CI stayed green
+    /// (PR 104). Every call on a [GeneratedComInterface] interface must sit in a lambda given to
+    /// Uia.Call or Uia.Local, or in a method marked [HandlesComFailures] that catches Exception or
+    /// only calls PreserveSig methods.
+    [TestCaseSource(nameof(PlatformRings))]
+    public void Rule4_every_com_call_is_translated_into_a_port_failure(Ring ring)
+    {
+        using var asm = ring.Load();
+        var types = asm.MainModule.Types.SelectMany(AllTypes).ToList();
+        var com = types.Where(t => t.HasCustomAttribute("System.Runtime.InteropServices.Marshalling.GeneratedComInterfaceAttribute"))
+            .Select(t => t.FullName).ToHashSet(StringComparer.Ordinal);
+        if (com.Count == 0) Assert.Pass($"{ring.Name} declares no COM interfaces");
+
+        // Lambdas handed to Uia.Call or Uia.Local: `ldftn <lambda>` shortly before the call.
+        var translated = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var m in types.SelectMany(t => t.Methods).Where(m => m.HasBody))
+        {
+            var ins = m.Body.Instructions;
+            for (var i = 0; i < ins.Count; i++)
+            {
+                if (ins[i].OpCode != OpCodes.Ldftn || ins[i].Operand is not MethodReference lambda) continue;
+                for (var j = i + 1; j < Math.Min(ins.Count, i + 8); j++)
+                {
+                    if (ins[j].OpCode == OpCodes.Call && ins[j].Operand is MethodReference c && c.DeclaringType.Name == "Uia" && c.Name is "Call" or "Local")
+                    {
+                        translated.Add((lambda.Resolve() ?? throw new InvalidOperationException(lambda.FullName)).FullName);
+                        break;
+                    }
+                }
+            }
+        }
+
+        var leaks = new List<string>();
+        foreach (var m in types.Where(t => !com.Contains(t.FullName) && !IsGeneratedComProxy(t)).SelectMany(t => t.Methods).Where(m => m.HasBody))
+        {
+            var calls = m.Body.Instructions
+                .Where(i => (i.OpCode == OpCodes.Call || i.OpCode == OpCodes.Callvirt) && i.Operand is MethodReference r && com.Contains(r.DeclaringType.FullName))
+                .Select(i => (MethodReference)i.Operand).ToList();
+            if (calls.Count == 0 || translated.Contains(m.FullName)) continue;
+            if (m.HasCustomAttribute("Pantomima.Platform.Windows.HandlesComFailuresAttribute"))
+            {
+                var catchesAll = m.Body.ExceptionHandlers.Any(h => h.HandlerType == ExceptionHandlerType.Filter || h.CatchType?.FullName == "System.Exception");
+                var preserveSig = calls.All(r => r.Resolve() is { } d && d.ReturnType.FullName == "System.Int32" && d.ImplAttributes.HasFlag(MethodImplAttributes.PreserveSig));
+                if (catchesAll || preserveSig) continue;
+                leaks.Add($"{m.DeclaringType.Name}::{m.Name} is marked [HandlesComFailures] but neither catches Exception nor calls only PreserveSig methods");
+                continue;
+            }
+            leaks.AddRange(calls.Select(r => $"{m.DeclaringType.Name}::{m.Name} -> {r.DeclaringType.Name}.{r.Name}"));
+        }
+        Assert.That(leaks.Distinct(), Is.Empty, "wrap the call in Uia.Call (a cross-process call) or Uia.Local (in process)");
+    }
+
+    /// The COM source generator's own proxy and stub types.
+    private static bool IsGeneratedComProxy(TypeDefinition t)
+    {
+        for (var x = t; x is not null; x = x.DeclaringType)
+            if (x.Name.Contains("InterfaceImplementation", StringComparison.Ordinal) || x.HasCustomAttribute("System.Runtime.CompilerServices.CompilerGeneratedAttribute") && x.Name.StartsWith("<Pantomima", StringComparison.Ordinal))
+                return true;
+        return false;
+    }
+
     // --- IL walking ---------------------------------------------------------------------------------
 
     private sealed record Reference(string From, string Target, bool IsCall);
