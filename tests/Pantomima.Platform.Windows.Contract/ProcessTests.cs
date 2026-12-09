@@ -106,24 +106,40 @@ public sealed class ProcessTests
     }
 
     /// Needs an installed packaged app (Calculator on Windows 11): PANTOMIMA_E2E_AUMID, e.g.
-    /// Microsoft.WindowsCalculator_8wekyb3d8bbwe!App. CI sets it when the runner has one.
+    /// Microsoft.WindowsCalculator_8wekyb3d8bbwe!App. CI sets it when the runner has one. Calculator is
+    /// multi-instance: a second activation starts a second copy, never hands back one that is open.
     [Test]
     [Fact("win.store.launch-stub")]
     [Fact("win.store.frame-pid")]
-    public void Activate_starts_a_packaged_app_refuses_a_running_copy_and_close_ends_it()
+    public void Activate_starts_its_own_copy_of_a_packaged_app_and_close_ends_only_it()
     {
         var aumid = Environment.GetEnvironmentVariable("PANTOMIMA_E2E_AUMID");
         if (string.IsNullOrEmpty(aumid)) Assert.Ignore("set PANTOMIMA_E2E_AUMID to a packaged app's AUMID to run this test");
         using var s = new ProcessSession(E2E.Driver);
         var param = $$"""{"aumid":{{JsonSerializer.Serialize(aumid)}},"timeoutMs":15000}""";
-        var app = s.Call("app.activate", param);
-        var pid = app.GetProperty("pid").GetInt32();
-        Assert.That(s.Call("snapshot", $$"""{"appId":"{{app.GetProperty("appId").GetString()}}","depth":1}""").GetProperty("nodeCount").GetInt32(), Is.GreaterThan(0));
+        var first = s.Call("app.activate", param);
+        var pid = first.GetProperty("pid").GetInt32();
+        var appId = first.GetProperty("appId").GetString();
+        Assert.That(s.Call("snapshot", $$"""{"appId":"{{appId}}","depth":2}""").GetProperty("nodeCount").GetInt32(), Is.GreaterThan(1),
+            "the app's window is found through its Store frame");
 
-        var again = Assert.Throws<RpcErrorException>(() => s.Call("app.activate", param));
-        Assert.That(again!.Kind, Is.EqualTo("not_owned"), "a single-instance app that is already open is never taken");
+        // Single-instance apps refuse (not_owned); multi-instance ones start a copy of their own.
+        int? second = null;
+        try
+        {
+            var again = s.Call("app.activate", param);
+            second = again.GetProperty("pid").GetInt32();
+            Assert.That(second, Is.Not.EqualTo(pid), "a second activation never hands back the first copy");
+            s.Call("app.close", $$"""{"appId":"{{again.GetProperty("appId").GetString()}}"}""");
+            Assert.That(Exits(second.Value, 10_000), Is.True, "close ends the second copy");
+        }
+        catch (RpcErrorException e) when (e.Kind == "not_owned")
+        {
+            // a single-instance package: the running copy is not taken
+        }
+        Assert.That(Exits(pid, 0), Is.False, "closing the second copy leaves the first one open");
 
-        s.Call("app.close", $$"""{"appId":"{{app.GetProperty("appId").GetString()}}"}""");
+        s.Call("app.close", $$"""{"appId":"{{appId}}"}""");
         Assert.That(Exits(pid, 10_000), Is.True);
     }
 }
