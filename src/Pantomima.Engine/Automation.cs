@@ -202,12 +202,24 @@ public sealed class Automation : IAutomation
             try
             {
                 var raw = ReadApp(app, spec, Begin(), deadline);
-                switch (Decisions.DecideExpect(condition, expected, Decisions.FindAll(selector, raw)))
+                var matches = Decisions.FindAll(selector, raw);
+                switch (Decisions.DecideExpect(condition, expected, matches))
                 {
                     case ExpectDecision.Pass:
                         return new ExpectResult(deadline.Elapsed.TotalMilliseconds);
                     case ExpectDecision.Strict s:
                         throw StrictError(selector, s.Candidates);
+                    case ExpectDecision.Wait w when condition == Condition.Text && matches.Count == 1:
+                        // Name and value are not the text: read what they do not hold (Probe).
+                        var probed = new List<Observed>();
+                        foreach (var q in Decisions.TextProbes)
+                        {
+                            probed.Add(_platform.Probe(matches[0].Id, q, deadline.Budget(_options.MinCallBudget)));
+                            if (Decisions.ProbedTextMatches(expected, probed)) return new ExpectResult(deadline.Elapsed.TotalMilliseconds);
+                        }
+                        var shown = probed.SelectMany(o => o.Values).ToList();
+                        last = shown.Count == 0 ? w.Seen : w.Seen with { Reason = $"{w.Seen.Reason}; probed: \"{string.Join("\", \"", shown)}\"" };
+                        break;
                     case ExpectDecision.Wait w:
                         last = w.Seen;
                         break;
