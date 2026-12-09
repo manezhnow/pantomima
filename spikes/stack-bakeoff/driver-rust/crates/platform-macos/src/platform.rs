@@ -422,7 +422,17 @@ impl Platform for MacPlatform {
             ax::set_timeout(Duration::from_secs(1));
             // SAFETY: the system-wide element is always valid.
             let system = unsafe { objc2_application_services::AXUIElement::new_system_wide() };
-            let app = ax::copy(&system, "AXFocusedApplication").ok().flatten();
+            let app = match ax::copy(&system, "AXFocusedApplication") {
+                Ok(v) => v,
+                Err(code) => {
+                    // Bake-off diagnostic: the CI run saw pid 0 here; say why in the title.
+                    title = format!("<AXFocusedApplication failed: {code:?}>");
+                    None
+                }
+            };
+            if app.is_none() && title.is_empty() {
+                title = "<AXFocusedApplication: no value>".into();
+            }
             if let Some(app) = app.and_then(|a| a.downcast::<objc2_application_services::AXUIElement>().ok()) {
                 pid = ax::pid_of(&app).unwrap_or(0);
                 title = ax::copy(&app, "AXFocusedWindow")
@@ -432,6 +442,11 @@ impl Platform for MacPlatform {
                     .and_then(|w| ax::copy(&w, "AXTitle").ok().flatten())
                     .and_then(|t| ax::string(&t))
                     .unwrap_or_default();
+                if pid == 0 {
+                    title = format!("<AXFocusedApplication has no pid> {title}");
+                }
+            } else if title.is_empty() {
+                title = "<AXFocusedApplication is not an AXUIElement>".into();
             }
         } else {
             return Err(ax::not_trusted());

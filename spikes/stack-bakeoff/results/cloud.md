@@ -52,3 +52,14 @@ Diffs: `agent-tasks/*.diff`. Windows/macOS parts of the feature are type-checked
 | 1 | R | Windows | small calls ~14 ms slower than N | `FindAll(Children, ProcessId)` over every desktop child | `EnumWindows` + `ElementFromHandleBuildCache` (commit af4c8dc) |
 | 2 | N | macOS | 0/15, `the bundle's executable is missing` | `CFBundleCopyExecutableURL` answers relative to Contents/MacOS | anchor the relative path to the bundle |
 | 3 | harness | macOS | multi-second reads, timing tests fail (R 11/15) | Mac fixture kept the 1500-row Catalog window open, so every read crawled it (on Windows the catalog sits in an unselected tab) | Catalog window opens on demand (`catalog-toggle`), like the WPF tab |
+| 4 | harness | macOS | R bench was killed silently at 900 s | 40 catalog reads at 5–35 s each | catalog reps 5/5/3, progress lines, 1500 s limit |
+| 5 | R | macOS | background check saw foreground pid 0 every time, so "0 steals" proved nothing | unknown; AXFocusedApplication fails in R only | diagnostic in the title, rerun pending |
+
+## macOS run 6 (GitHub Actions macos-latest arm64, 3 alternating rounds, `results/ci-macos-run6`)
+
+- Conformance: R 15/15. N 14/15: `Count_reads_a_long_list` fails because `locator.count` on 1500 AX rows outlives the 5 s SPEC deadline and N stops at the deadline.
+- Reliability 50/50 and relaunch 10/10 for both, in all rounds. No leaks (1000 snapshots, RSS flat).
+- Small ops p50 are equal (snapshot 3–5 ms, fill 15–17 ms, click 118–125 ms, expect 2–3 ms).
+- 1500-row table: R finishes but breaks the SPEC deadline (count 4.5–13 s, snapshot 24–35 s against 5 s + 500 ms). N keeps the deadline and fails 3 of 5 counts and 3 of 3 snapshots. The AX cost itself is the platform's; neither stack has scoped reads.
+- Cold start p50: R 32–39 ms, N 62–100 ms. Driver: R 2.75 MB, N 29.7 MB (osx-arm64 single-file). RSS: R ~46 MB, N ~83 MB.
+- Background: N saw the other app in front for all 60 checks, with no focus steal and no cursor moves. R measured nothing (fix 5).
