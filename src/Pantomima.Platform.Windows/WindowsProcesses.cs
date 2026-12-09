@@ -112,7 +112,9 @@ public sealed class WindowsProcesses : IProcesses, IPackagedApps
         var manager = CreateActivationManager();
         Kernel32.GetSystemTimeAsFileTime(out var before);
         var arguments = args.Count == 0 ? null : CommandLine(null, args);
-        var hr = manager.ActivateApplication(appUserModelId, arguments, Activation.AO_NOERRORUI, out var pid);
+        // AO_NONE: with AO_NOERRORUI, Calculator 11.2607 on Windows 11 26200 fails with 0x80040904
+        // although it starts (fact win.store.launch-stub); an unknown AUMID shows no dialog either way.
+        var hr = manager.ActivateApplication(appUserModelId, arguments, Activation.AO_NONE, out var pid);
         if (hr < 0) throw ActivationFailure(appUserModelId, hr);
 
         const uint access = Kernel32.PROCESS_TERMINATE | Kernel32.PROCESS_SET_QUOTA | Kernel32.PROCESS_QUERY_LIMITED_INFORMATION | Kernel32.SYNCHRONIZE;

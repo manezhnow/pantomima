@@ -11,6 +11,7 @@ internal static unsafe partial class User32
     internal const uint GW_OWNER = 4;
     internal const uint PW_RENDERFULLCONTENT = 2;
     internal static readonly IntPtr DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 = -4;
+    internal static readonly IntPtr DPI_AWARENESS_CONTEXT_UNAWARE = -1;
 
     [StructLayout(LayoutKind.Sequential)]
     internal struct RECT
@@ -70,6 +71,14 @@ internal static unsafe partial class User32
     [LibraryImport(Lib)]
     [return: MarshalAs(UnmanagedType.Bool)]
     internal static partial bool SetProcessDpiAwarenessContext(IntPtr value);
+
+    [LibraryImport(Lib)] internal static partial IntPtr GetThreadDpiAwarenessContext();
+
+    [LibraryImport(Lib)] internal static partial IntPtr SetThreadDpiAwarenessContext(IntPtr value);
+
+    [LibraryImport(Lib)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool AreDpiAwarenessContextsEqual(IntPtr a, IntPtr b);
 
     internal const uint GA_ROOT = 2;
 
