@@ -180,13 +180,18 @@ public sealed class Automation : IAutomation
         return Act(appId, selector, timeoutMs, SemanticOp.SetValue(value), ClickVia.Semantic, null);
     }
 
-    public ActionResult ClickRef(string appId, string reference) =>
-        ActOnRef(appId, reference, SemanticOp.Activate);
+    public ActionResult ClickRef(string appId, string reference, ClickVia via = ClickVia.Auto)
+    {
+        var pointer = via == ClickVia.Semantic ? null : _platform.Pointer;
+        if (via == ClickVia.Pointer && pointer is null)
+            throw new DriverException(ErrorKind.Unsupported, $"{_platform.Conventions.Name} has no pointer input in this build", "click with via auto or semantic");
+        return ActOnRef(appId, reference, SemanticOp.Activate, via, pointer);
+    }
 
     public ActionResult FillRef(string appId, string reference, string value)
     {
         ArgumentNullException.ThrowIfNull(value);
-        return ActOnRef(appId, reference, SemanticOp.SetValue(value));
+        return ActOnRef(appId, reference, SemanticOp.SetValue(value), ClickVia.Semantic, null);
     }
 
     public ExpectResult Expect(string appId, Selector selector, Condition condition, string? expected, int? timeoutMs)
@@ -274,6 +279,49 @@ public sealed class Automation : IAutomation
             | (items is null ? ReadField.None : ReadField.ItemContainer)
             | (pointer is null ? ReadField.None : ReadField.Bounds));
         var realized = false;
+        return ActLoop(app, $"{selector}", timeoutMs, deadline, op, via, pointer, epoch =>
+        {
+            var raw = ReadApp(app, spec, epoch, deadline);
+            var matches = Decisions.FindAll(selector, raw);
+            if (items is not null && !realized && Decisions.ShouldLookUp(matches)
+                && RealizeItem(items, Decisions.Containers(raw), selector, deadline))
+            {
+                // The item is in the tree and in view now: read again at once.
+                realized = true;
+                return null;
+            }
+            return matches;
+        }, candidates => StrictError(selector, candidates));
+    }
+
+    /// A ref takes the same path as a selector: it waits for the element to be actionable, and
+    /// falls back to and repeats by the pointer alike. Only the read differs: the ref's element alone.
+    private ActionResult ActOnRef(string appId, string reference, SemanticOp op, ClickVia via, IPointerInput? pointer)
+    {
+        var app = _apps.Get(appId);
+        var node = app.Resolve(reference);
+        var deadline = StartDeadline(null);
+        var spec = new ReadSpec(ReadField.Enabled | ReadField.Offscreen | ReadField.Name | ReadField.TestId
+            | (pointer is null ? ReadField.None : ReadField.Bounds), MaxDepth: 0);
+        return ActLoop(app, $"ref {reference}", null, deadline, op, via, pointer, epoch =>
+        {
+            if (!_processes.IsRunning(app.Pid)) throw new PlatformException(PlatformFailure.AppNotFound, $"pid {app.Pid} is not running");
+            try
+            {
+                return [_platform.Read(node, spec, epoch, deadline.Budget(_options.MinCallBudget)).Root];
+            }
+            catch (PlatformException e) when (e.Failure == PlatformFailure.Gone)
+            {
+                throw new DriverException(ErrorKind.StaleRef, $"the element behind {reference} is gone", "take a new snapshot");
+            }
+        }, _ => new InvalidOperationException("a ref is one element"));
+    }
+
+    /// The wait loop of actions. `locate` reads afresh and gives the matches, or null to read again
+    /// at once. One actionable match is acted on (see <see cref="Deliver"/>); otherwise the loop waits.
+    private ActionResult ActLoop(AppEntry app, string what, int? timeoutMs, Deadline deadline, SemanticOp op, ClickVia via, IPointerInput? pointer,
+        Func<Epoch, IReadOnlyList<RawNode>?> locate, Func<IReadOnlyList<Candidate>, Exception> strict)
+    {
         string? refused = null; // why the pointer may not click now (rule 16), when that was the last word
         Observation last;
         while (true)
@@ -283,36 +331,16 @@ public sealed class Automation : IAutomation
                 // Every iteration reads afresh, in a new generation: no cache survives from one
                 // iteration to the next.
                 var epoch = Begin();
-                var raw = ReadApp(app, spec, epoch, deadline);
-                var matches = Decisions.FindAll(selector, raw);
-                if (items is not null && !realized && Decisions.ShouldLookUp(matches)
-                    && RealizeItem(items, Decisions.Containers(raw), selector, deadline))
-                {
-                    // The item is in the tree and in view now: read again at once.
-                    realized = true;
-                    continue;
-                }
+                if (locate(epoch) is not { } matches) continue;
                 switch (Decisions.DecideAction(matches))
                 {
                     case ActionDecision.Act a:
                         refused = null;
-                        if (via != ClickVia.Pointer || pointer is null)
-                        {
-                            try
-                            {
-                                var delivered = _platform.Invoke(a.Target.Id, op, deadline.Budget(_options.MinCallBudget));
-                                return new ActionResult(delivered.Route, CheckEffect(delivered, epoch, deadline));
-                            }
-                            catch (PlatformException e) when (e.Failure == PlatformFailure.NoSemanticRoute && pointer is not null)
-                            {
-                                // No semantic route: the engine, not the adapter, falls back to the pointer.
-                            }
-                        }
-                        if (PointerClick(pointer!, a.Target, matches, deadline, out last) is { } clicked) return clicked;
+                        if (Deliver(a.Target, matches, op, via, pointer, epoch, deadline, out last) is { } done) return done;
                         refused = last.Reason;
                         break;
                     case ActionDecision.Strict s:
-                        throw StrictError(selector, s.Candidates);
+                        throw strict(s.Candidates);
                     case ActionDecision.Wait w:
                         last = w.Seen;
                         break;
@@ -332,15 +360,49 @@ public sealed class Automation : IAutomation
             if (deadline.Passed)
             {
                 if (refused is not null)
-                    throw new DriverException(ErrorKind.NotActionable, $"pointer click on {selector} refused: {refused}",
+                    throw new DriverException(ErrorKind.NotActionable, $"pointer click on {what} refused: {refused}",
                         "a pointer click lands on whatever is on top: close or move what covers the element, or click with via semantic")
                     {
                         Last = last,
                     };
-                throw TimeoutError($"no single actionable match for {selector}", timeoutMs, last);
+                throw TimeoutError($"no single actionable match for {what}", timeoutMs, last);
             }
             deadline.SleepPoll(_options.PollInterval);
         }
+    }
+
+    /// Acts on the one actionable match: the semantic route first (unless via pointer), its effect
+    /// checked by the proof. The pointer clicks when there is no semantic route, and repeats an
+    /// idempotent route whose proof did not hold in the effect window (rule 14, "success without
+    /// effect"); that click's effect is checked by the same proof. Null, with the reason in `seen`,
+    /// when the pointer may not click now.
+    private ActionResult? Deliver(RawNode target, IReadOnlyList<RawNode> matches, SemanticOp op, ClickVia via, IPointerInput? pointer,
+        Epoch epoch, Deadline deadline, out Observation seen)
+    {
+        if (via != ClickVia.Pointer || pointer is null)
+        {
+            Delivered? delivered = null;
+            try
+            {
+                delivered = _platform.Invoke(target.Id, op, deadline.Budget(_options.MinCallBudget));
+            }
+            catch (PlatformException e) when (e.Failure == PlatformFailure.NoSemanticRoute && pointer is not null)
+            {
+                // No semantic route: the engine, not the adapter, falls back to the pointer.
+            }
+            if (delivered is not null)
+            {
+                var effect = CheckEffect(delivered, epoch, deadline);
+                seen = Decisions.Observe(matches, "acted");
+                if (effect == Effect.Confirmed || pointer is null || !Decisions.RepeatsByPointer(delivered))
+                    return new ActionResult(delivered.Route, effect);
+                // The route said yes and nothing changed: once more, by the pointer. A click it may
+                // not make (covered, no bounds) leaves the semantic answer as it was.
+                if (PointerClick(pointer, target, matches, deadline, out _) is null) return new ActionResult(delivered.Route, effect);
+                return new ActionResult(Route.Pointer, CheckEffect(delivered, Begin(), deadline));
+            }
+        }
+        return PointerClick(pointer!, target, matches, deadline, out seen);
     }
 
     /// Clicks the centre of the target's bounds when a hit test says the click lands on it; raises the
@@ -382,27 +444,6 @@ public sealed class Automation : IAutomation
             return true;
         }
         return false;
-    }
-
-    private ActionResult ActOnRef(string appId, string reference, SemanticOp op)
-    {
-        var app = _apps.Get(appId);
-        var node = app.Resolve(reference);
-        var deadline = StartDeadline(null);
-        var epoch = Begin();
-        try
-        {
-            var delivered = _platform.Invoke(node, op, deadline.Budget(_options.MinCallBudget));
-            return new ActionResult(delivered.Route, CheckEffect(delivered, epoch, deadline));
-        }
-        catch (PlatformException e) when (e.Failure == PlatformFailure.Gone)
-        {
-            throw new DriverException(ErrorKind.StaleRef, $"the element behind {reference} is gone", "take a new snapshot");
-        }
-        catch (PlatformException e)
-        {
-            throw Translate(e, app);
-        }
     }
 
     /// Re-reads the proofs' targets until every proof holds or the effect window (min(1 s, what is

@@ -242,5 +242,12 @@ public sealed class FakePointer : IPointerInput
 
     public void Raise(NodeId target, Budget b) => Raises++;
 
-    public void Click(int x, int y, Budget b) => Clicks.Add((x, y));
+    /// What a click does to the app; nothing by default.
+    public Action<int, int>? OnClick { get; set; }
+
+    public void Click(int x, int y, Budget b)
+    {
+        Clicks.Add((x, y));
+        OnClick?.Invoke(x, y);
+    }
 }

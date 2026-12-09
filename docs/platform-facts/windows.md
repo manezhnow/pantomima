@@ -68,7 +68,7 @@
 - **Факт:** ячейки строки Win32-списка (SysListView32) прокси строит по сообщению на свойство; чтение ячеек всех строк папки 7-Zip на 4665 файлов стоило около 80 с на запрос. Строка вне экрана (`IsOffscreen`) читается без детей, сама строка с именем доступна селекторам.
 - **Источник:** D `uia.rs:376-384` (`is_offscreen_win32_row`); dogfood 3 декабря, блокер 2 (`count()` 75–84 с).
 - **Проверка:** e2e на 7-Zip в dogfood и тест `contentUnread` на сцене (Win32-список в WPF-сцене не воспроизводится, поэтому факт проверяет dogfood).
-- **В E:** `ReadSpec.ContentUnread`; адаптер не спускается в строку вне экрана (видимость по границам). Тесты: `AdapterTests.A_content_unread_read_leaves_the_cells_of_off_screen_rows_out` и контракт `Snapshot_leaves_the_cells_of_off_screen_rows_unread`. Экономия на Win32-списке (чтение ячеек всё ещё идёт в одном CacheRequest) не замерена.
+- **В E:** `ReadSpec.ContentUnread`; адаптер не спускается в строку вне экрана (видимость по границам). Тесты: `AdapterTests.A_content_unread_read_leaves_the_cells_of_off_screen_rows_out` и контракт `Snapshot_leaves_the_cells_of_off_screen_rows_unread`. Экономия на Win32-списке (чтение ячеек всё ещё идёт в одном CacheRequest) не замерена; замер в бэклоге (pending.md, dogfood на 7-Zip).
 - **Статус:** подтверждён 3 декабря.
 
 ### win.wpf.virtualized-rows
@@ -172,14 +172,14 @@
 - **Источник:** D `uia.rs:394-397`; A проверял 100/125/150% (`docs/mvp-windows-run.md:133-176`).
 - **Проверка:** e2e на сцене при масштабе 150%: клик указателем по центру кнопки попадает в неё.
 - **Статус:** из истории (A, D); в D нет теста на нескольких DPI.
-- **В E:** клик указателем: SetCursorPos + SendInput в физических пикселях, как границы UIA. Контракт-тест `Pointer_click_reaches_the_app_as_mouse_input` (лог ввода сцены видит mouse-down и mouse-up); при 100 % на windows-latest, 150 % не проверены.
+- **В E:** клик указателем: SetCursorPos + SendInput в физических пикселях, как границы UIA. Контракт-тест `Pointer_click_reaches_the_app_as_mouse_input` (лог ввода сцены видит mouse-down и mouse-up); при 100 % на windows-latest. Масштаб 150 %: **гипотеза**, не проверено в E (на раннерах windows-latest масштаб 100 % и не меняется без перезахода в сессию); драйвер при старте включает per-monitor-v2 (`SetProcessDpiAwarenessContext`), поэтому границы UIA и `SetCursorPos` оба в физических пикселях и клик должен попадать. Проверить на машине с 150 % (dogfood) до того, как считать фактом.
 
 ### win.uia.invoke-silent-noop
 - **Факт:** `Invoke` и `LegacyIAccessible.DoDefaultAction` могут вернуть успех и ничего не сделать (пункт Algo в боковом меню cTrader), `SelectionItem.Select` — тоже (строки экземпляров). Такие элементы достижимы только кликом указателем по центру видимых границ.
 - **Источник:** проба Algo 9 декабря, условия 1 и 3.
 - **Проверка:** WPF-сцена с кнопкой, у которой Invoke — no-op, а клик работает (инъекция сбоя): движок видит отсутствие эффекта, возвращает `SuspectedNoop` и, если указатель разрешён, кликает и подтверждает эффект.
 - **Статус:** подтверждён 9 декабря (cTrader).
-- **В E:** `locator.click` с `via: "pointer"` (в клиенте `ClickAsync(ClickVia.Pointer)`) кликает указателем в центр видимых границ; `via: "auto"` переходит на указатель только при `NoSemanticRoute`. Распознавание «успех без эффекта» без proof ещё не сделано: для Invoke движку нечего перечитать.
+- **В E:** `via: "auto"` повторяет кликом указателя в центр видимых границ идемпотентный маршрут, чей proof не подтвердился в окне эффекта: `SelectionItem.Select` и `ExpandCollapse` (proof несёт нужное состояние). Ответ `route: "pointer"`, эффект проверяет тот же proof. Invoke и Toggle не повторяются: они не идемпотентны, а у Invoke нет proof, так что «успех без эффекта» на нём движок не видит; для таких элементов клиент явно просит `via: "pointer"` (`ClickAsync(ClickVia.Pointer)`). `via: "semantic"` не кликает никогда. Fill не повторяется: клик не вводит значение. Контракт-тест `A_select_without_effect_is_repeated_by_the_pointer_and_proven` на экране сцены effects (Select у элементов списка — no-op, клик выбирает).
 
 ### win.window.transparent-overlay
 - **Факт:** прозрачное окно уведомлений поверх приложения (`PopupNotificationWindow` в cTrader) перехватывает клик указателем по цели под ним, хотя визуально цель свободна.

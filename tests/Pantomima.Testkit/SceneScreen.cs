@@ -131,6 +131,7 @@ internal abstract class SceneScreen(int pid, IClock clock)
             "form" => new SceneForm(pid, clock, o),
             "rows" => new SceneRows(pid, clock),
             "faults" => new SceneFaults(pid, clock, o),
+            "effects" => new SceneEffects(pid, clock),
             _ => throw new PlatformException(PlatformFailure.Other, $"the scene has no screen {o.Screen}"),
         };
     }
