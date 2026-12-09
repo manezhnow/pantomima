@@ -75,7 +75,8 @@ internal static unsafe partial class User32
     internal const uint SWP_NOSIZE = 0x0001;
     internal const uint SWP_NOMOVE = 0x0002;
     internal const uint SWP_NOACTIVATE = 0x0010;
-    internal static readonly IntPtr HWND_TOP = 0;
+    internal static readonly IntPtr HWND_TOPMOST = -1;
+    internal static readonly IntPtr HWND_NOTOPMOST = -2;
 
     [LibraryImport(Lib, SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]

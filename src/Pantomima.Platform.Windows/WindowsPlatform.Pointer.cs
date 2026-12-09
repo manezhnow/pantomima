@@ -65,7 +65,9 @@ public sealed partial class WindowsPlatform
     }
 
     /// The target's process's top-level windows go to the top of the z-order, the frontmost last so
-    /// their order stays; none is activated. Topmost windows (an overlay) stay above them.
+    /// their order stays; none is activated. HWND_TOP from a background process leaves the window under
+    /// the foreground one (CI: the runner's terminal stayed on top), so each window goes topmost and back:
+    /// that lands it at the top of the non-topmost band. Topmost windows (an overlay) stay above them.
     public void Raise(NodeId target, Budget b)
     {
         var pid = target switch
@@ -76,7 +78,11 @@ public sealed partial class WindowsPlatform
         };
         var windows = TopLevel.VisibleUnownedWindows(pid);
         for (var i = windows.Count - 1; i >= 0; i--)
-            User32.SetWindowPos(windows[i], User32.HWND_TOP, 0, 0, 0, 0, User32.SWP_NOMOVE | User32.SWP_NOSIZE | User32.SWP_NOACTIVATE);
+        {
+            const uint flags = User32.SWP_NOMOVE | User32.SWP_NOSIZE | User32.SWP_NOACTIVATE;
+            User32.SetWindowPos(windows[i], User32.HWND_TOPMOST, 0, 0, 0, 0, flags);
+            User32.SetWindowPos(windows[i], User32.HWND_NOTOPMOST, 0, 0, 0, 0, flags);
+        }
     }
 
     public unsafe void Click(int x, int y, Budget b)
