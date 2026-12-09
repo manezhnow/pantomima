@@ -87,7 +87,10 @@ namespace PantomimaSceneMac
             _faults?.Attach(_window);
             _window.Center();
             _window.MakeKeyAndOrderFront(null);
+            // Activate() replaces it only from macOS 14; the scene supports 12.
+#pragma warning disable CA1422
             NSApplication.SharedApplication.ActivateIgnoringOtherApps(true);
+#pragma warning restore CA1422
         }
 
         public override bool ApplicationShouldTerminateAfterLastWindowClosed(NSApplication sender) => true;
@@ -234,7 +237,7 @@ namespace PantomimaSceneMac
 
             _log = new NSTextView(new CGRect(0, 0, 380, 140)) { Editable = false, Selectable = true, VerticallyResizable = true }.Id("input-log", "Input log");
             _log.AutoresizingMask = NSViewResizingMask.WidthSizable;
-            _log.Font = NSFont.UserFixedPitchFontOfSize(11);
+            _log.Font = NSFont.UserFixedPitchFontOfSize(11)!;
             var logScroll = new NSScrollView { DocumentView = _log, HasVerticalScroller = true };
             logScroll.WidthAnchor.ConstraintEqualTo(380).Active = true;
             logScroll.HeightAnchor.ConstraintEqualTo(140).Active = true;
@@ -348,8 +351,8 @@ namespace PantomimaSceneMac
             {
                 Title = "Pantomima Scene: overlay",
                 Level = NSWindowLevel.Floating,
-                ReleasedWhenClosed = false,
             };
+            overlay.ReleaseWhenClosed(false);
             var close = new NSButton { Title = "Close overlay", BezelStyle = NSBezelStyle.Rounded }.Id("overlay-close");
             close.Activated += (_, _) => { overlay.Close(); _overlay = null; };
             overlay.ContentView = close;
