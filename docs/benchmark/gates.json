@@ -1,0 +1,27 @@
+{
+  "$comment": "Пороги гейта 0.1.0 (G1-G12, приняты Roman 8 декабря 2026) и бюджеты правила 11 ADR 0006. Источник: baseline-2026-12-08.md. Ослабить порог или бюджет можно только отдельным PR.",
+  "baselineDate": "2026-12-08",
+  "gates": {
+    "G1":  { "metric": "scenarios executable with verified result, per OS", "baselineBest": "Windows 15/15, macOS 9/15", "gate": { "scenarios": 15, "ignored": 0 } },
+    "G2":  { "metric": "pass rate over 10 rounds, per OS", "baselineBest": 0.87, "gate": { "minPassRate": 0.98, "rounds": 10 } },
+    "G3":  { "metric": "flaky tests over 10 rounds", "baselineBest": "1 of 9", "gate": { "maxFlaky": 0, "retries": 0 } },
+    "G4":  { "metric": "click latency, ms", "baselineBest": { "p50": 226, "p95": 295 }, "gate": { "p50": 50, "p95": 150 } },
+    "G5":  { "metric": "find element by id, ms", "baselineBest": { "p50": 86 }, "gate": { "p50": 20, "p95": 100 } },
+    "G6":  { "metric": "full window tree snapshot, ms", "baselineBest": { "p50": 2800 }, "gate": { "p95": 300, "complete": true } },
+    "G7":  { "metric": "focus steals over the gate set", "baselineBest": 0, "gate": { "max": 0 } },
+    "G8":  { "metric": "false action results", "baselineBest": 0, "gate": { "max": 0 } },
+    "G9":  { "metric": "scenario values readable as text without screenshots", "baselineBest": "none", "gate": { "allReadable": true } },
+    "G10": { "metric": "round of 15 scenarios, seconds, per OS", "baselineBest": 360, "gate": { "maxSeconds": 180 } },
+    "G11": { "metric": "agent, 10 tasks x 2", "baselineBest": { "successRate": 0.76, "p50Seconds": 40, "tokensP50": 403000 }, "gate": { "minSuccessRate": 0.95, "p50Seconds": 15, "maxTokens": 80000, "extraTrades": 0 } },
+    "G12": { "metric": "gate suite builds and passes in CI on every MR", "baselineBest": "does not build on HEAD", "gate": { "buildsAndPasses": true } }
+  },
+  "budgets": {
+    "$comment": "Правило 11: сцена со списком на 10 000 строк. Статус proposed: числа выведены из G5/G6 и экспериментов E5/E6 (WPF-грид 5000 строк: поиск по имени вне экрана 156 мс) и утверждаются на гейте фазы 0. Значения в мс, p95.",
+    "status": "proposed",
+    "list10k": {
+      "fake":       { "count": 100,  "findByName": 20,  "snapshot": 150 },
+      "windowsWpf": { "count": 1000, "findByName": 200, "snapshot": 300 },
+      "macosAppKit":{ "count": 1000, "findByName": 200, "snapshot": 300 }
+    }
+  }
+}
