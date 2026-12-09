@@ -1,0 +1,84 @@
+using System.Runtime.InteropServices;
+using Pantomima.Model;
+using Pantomima.Ports;
+using Pantomima.Platform.Windows.Native;
+
+namespace Pantomima.Platform.Windows;
+
+/// Pointer input: UIA ElementFromPoint for the hit test, SetWindowPos for raise, SendInput for the
+/// click. Coordinates are physical pixels, like UIA bounds (the driver is per-monitor-v2 DPI aware,
+/// fact win.input.dpi). A pointer click moves the cursor and may activate the window: unlike semantic
+/// routes it is real input, so rule 22 does not cover it.
+public sealed partial class WindowsPlatform
+{
+    /// How far up from the hit element the walk looks for the target before calling it "other".
+    private const int MaxHitDepth = 64;
+
+    private IUIAutomationTreeWalker? _rawWalker;
+    private IUIAutomationCacheRequest? _hitProbe;
+
+    public Hit HitTest(NodeId target, int x, int y, Budget b)
+    {
+        SetTimeouts(b);
+        var t = Node(target);
+        var hit = Uia.Call("ElementFromPoint", () => _uia.ElementFromPoint(new UiaPoint { X = x, Y = y }));
+        if (hit is null) return new Hit(HitKind.Nothing);
+        _rawWalker ??= _uia.GetRawViewWalker();
+        var e = hit;
+        for (var depth = 0; e is not null && depth < MaxHitDepth; depth++)
+        {
+            var at = e;
+            if (Uia.Call("CompareElements", () => _uia.CompareElements(at, t.Element)) != 0)
+                return new Hit(depth == 0 ? HitKind.Target : HitKind.Inside);
+            e = Uia.Call("GetParentElement", () => _rawWalker.GetParentElement(at));
+        }
+        return new Hit(HitKind.Other, Describe(hit));
+    }
+
+    /// "button "Close overlay" (pid 123)": what is on top, for the error message (fact
+    /// win.window.transparent-overlay).
+    private string Describe(IUIAutomationElement e)
+    {
+        _hitProbe ??= Probe(Ids.Name, Ids.ControlType, Ids.ProcessId);
+        try
+        {
+            var c = Uia.Call("BuildUpdatedCache", () => e.BuildUpdatedCache(_hitProbe));
+            var role = UiaRoles.Map(Cached<int>(c, Ids.ControlType) ?? 0).WireName();
+            var name = CachedRef<string>(c, Ids.Name);
+            return $"{role}{(string.IsNullOrEmpty(name) ? "" : $" \"{name}\"")} (pid {Cached<int>(c, Ids.ProcessId)})";
+        }
+        catch (PlatformException)
+        {
+            return "an element that went away";
+        }
+    }
+
+    /// The target's process's top-level windows go to the top of the z-order, the frontmost last so
+    /// their order stays; none is activated. Topmost windows (an overlay) stay above them.
+    public void Raise(NodeId target, Budget b)
+    {
+        var pid = target switch
+        {
+            UiaNodeId u => u.Pid,
+            WindowNodeId w => w.Pid,
+            _ => throw new ArgumentException("not a Windows node", nameof(target)),
+        };
+        var windows = TopLevel.VisibleUnownedWindows(pid);
+        for (var i = windows.Count - 1; i >= 0; i--)
+            User32.SetWindowPos(windows[i], User32.HWND_TOP, 0, 0, 0, 0, User32.SWP_NOMOVE | User32.SWP_NOSIZE | User32.SWP_NOACTIVATE);
+    }
+
+    public unsafe void Click(int x, int y, Budget b)
+    {
+        if (!User32.SetCursorPos(x, y))
+            throw new PlatformException(PlatformFailure.Other, $"SetCursorPos({x}, {y}) failed: error {Marshal.GetLastPInvokeError()}");
+        var inputs = stackalloc User32.MOUSE_INPUT[2];
+        inputs[0] = new User32.MOUSE_INPUT { Type = User32.INPUT_MOUSE, Mi = new User32.MOUSEINPUT { Flags = User32.MOUSEEVENTF_LEFTDOWN } };
+        inputs[1] = new User32.MOUSE_INPUT { Type = User32.INPUT_MOUSE, Mi = new User32.MOUSEINPUT { Flags = User32.MOUSEEVENTF_LEFTUP } };
+        var sent = User32.SendInput(2, inputs, sizeof(User32.MOUSE_INPUT));
+        if (sent != 2)
+            throw new PlatformException(PlatformFailure.PermissionDenied,
+                $"SendInput delivered {sent} of 2 mouse events (error {Marshal.GetLastPInvokeError()})",
+                "UIPI blocks input into a process with a higher integrity level, and SendInput needs an interactive session (facts win.session.uipi, win.session.interactive)");
+    }
+}

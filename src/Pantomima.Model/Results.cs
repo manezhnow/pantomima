@@ -11,6 +11,25 @@ public enum Route
     Expand,
     Press,
     Value,
+
+    /// A click of the pointer at the centre of the element's visible bounds.
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Naming", "CA1720", Justification = "the wire name of the route")]
+    Pointer,
+}
+
+/// How `locator.click` reaches the element.
+public enum ClickVia
+{
+    /// A semantic route; the pointer only when the element has none.
+    Auto,
+
+    /// A semantic route only: no route is an error.
+    Semantic,
+
+    /// The pointer only: for elements whose semantic route succeeds without an effect (facts
+    /// win.uia.invoke-silent-noop, mac.ax.press-silent-noop).
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Naming", "CA1720", Justification = "the wire name of the option")]
+    Pointer,
 }
 
 [JsonConverter(typeof(LowercaseEnumConverter<Effect>))]

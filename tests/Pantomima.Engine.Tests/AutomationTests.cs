@@ -163,6 +163,68 @@ public sealed class AutomationTests
     }
 
     [Test]
+    public void No_semantic_route_falls_back_to_a_pointer_click_at_the_centre()
+    {
+        var pointer = _platform.PointerInput = new FakePointer();
+        var r = _engine.Click(_app, new Selector(TestId: "status"), 5000);
+        Assert.That(r, Is.EqualTo(new ActionResult(Route.Pointer, Effect.Unverified)));
+        Assert.That(pointer.Clicks, Is.EqualTo(new[] { (60, 35) }));
+        Assert.That(_platform.Reads[^1].Has(ReadField.Bounds), Is.True);
+    }
+
+    [Test]
+    public void Via_pointer_clicks_even_with_a_semantic_route_and_via_semantic_never_does()
+    {
+        var pointer = _platform.PointerInput = new FakePointer();
+        Assert.That(_engine.Click(_app, new Selector(TestId: "save"), 5000, ClickVia.Pointer).Route, Is.EqualTo(Route.Pointer));
+        Assert.That(_status.Name, Is.EqualTo("Ready"), "the semantic route was not taken");
+        var e = Fails(() => _engine.Click(_app, new Selector(TestId: "status"), 5000, ClickVia.Semantic));
+        Assert.That(e.Kind, Is.EqualTo(ErrorKind.NoSemanticRoute));
+        Assert.That(pointer.Clicks, Has.Count.EqualTo(1));
+    }
+
+    [Test]
+    public void Via_pointer_without_pointer_input_is_unsupported_before_any_read()
+    {
+        var reads = _platform.Reads.Count;
+        var e = Fails(() => _engine.Click(_app, new Selector(TestId: "save"), 5000, ClickVia.Pointer));
+        Assert.That(e.Kind, Is.EqualTo(ErrorKind.Unsupported));
+        Assert.That((_platform.Reads.Count, _clock.Sleeps), Is.EqualTo((reads, 0)));
+    }
+
+    [Test]
+    public void A_covered_target_is_raised_then_refused_at_the_deadline_naming_the_cover()
+    {
+        var pointer = _platform.PointerInput = new FakePointer { OnHit = _ => new Hit(HitKind.Other, "window \"Toast\" (pid 7)") };
+        var e = Fails(() => _engine.Click(_app, new Selector(TestId: "save"), 300, ClickVia.Pointer));
+        Assert.That(e.Kind, Is.EqualTo(ErrorKind.NotActionable));
+        Assert.That(e.Message, Does.Contain("covered by window \"Toast\""));
+        Assert.That(e.Hint, Is.Not.Null);
+        Assert.That(pointer.Clicks, Is.Empty, "never a click into the cover (rule 16)");
+        Assert.That(pointer.Raises, Is.GreaterThan(0));
+    }
+
+    [Test]
+    public void A_cover_that_goes_away_within_the_deadline_is_waited_out()
+    {
+        var covered = 3;
+        var pointer = _platform.PointerInput = new FakePointer { OnHit = _ => covered-- > 0 ? new Hit(HitKind.Other, "toast") : new Hit(HitKind.Inside) };
+        Assert.That(_engine.Click(_app, new Selector(TestId: "save"), 5000, ClickVia.Pointer).Route, Is.EqualTo(Route.Pointer));
+        Assert.That(pointer.Clicks, Has.Count.EqualTo(1));
+    }
+
+    [Test]
+    public void A_target_without_visible_bounds_is_refused_not_guessed()
+    {
+        var pointer = _platform.PointerInput = new FakePointer();
+        _save.Bounds = new Bounds(0, 0, 0, 0);
+        var e = Fails(() => _engine.Click(_app, new Selector(TestId: "save"), 300, ClickVia.Pointer));
+        Assert.That(e.Kind, Is.EqualTo(ErrorKind.NotActionable));
+        Assert.That(e.Message, Does.Contain("no visible bounds"));
+        Assert.That(pointer.Clicks, Is.Empty);
+    }
+
+    [Test]
     public void Busy_app_is_retried_until_it_answers()
     {
         _platform.BusyReads = 3;

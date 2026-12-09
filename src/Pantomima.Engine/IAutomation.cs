@@ -19,7 +19,7 @@ public interface IAutomation
 
     CountResult Count(string appId, Selector selector);
 
-    ActionResult Click(string appId, Selector selector, int? timeoutMs);
+    ActionResult Click(string appId, Selector selector, int? timeoutMs, ClickVia via = ClickVia.Auto);
 
     ActionResult Fill(string appId, Selector selector, string value, int? timeoutMs);
 

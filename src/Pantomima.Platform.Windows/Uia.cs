@@ -8,6 +8,7 @@ namespace Pantomima.Platform.Windows;
 internal static class Ids
 {
     public const int BoundingRectangle = 30001;
+    public const int ProcessId = 30002;
     public const int ControlType = 30003;
     public const int Name = 30005;
     public const int HasKeyboardFocus = 30008;
