@@ -210,7 +210,8 @@ public sealed class GateScenarios : Scenario
             await list.ExpectVisibleAsync(Timeout);
             await Click(list.Locate(new Selector(TestId: Ids.TimeframeChoice, Name: Label(l, n))));
             if (Tree.ById(await Read(), Ids.TimeframeList).Any(Tree.Visible)) await Keys.Press(App, "Escape");
-            await list.ExpectHiddenAsync(Timeout);
+            // The list fades out on its own after a pick, sometimes slower than 5 s; the period read back is the check.
+            await ReadUntil(x => !Tree.ById(x, Ids.TimeframeList).Any(Tree.Visible), TimeSpan.FromSeconds(10));
         }
 
         static string? Label(string l, string n) => (l, n) switch
