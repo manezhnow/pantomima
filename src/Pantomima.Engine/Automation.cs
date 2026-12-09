@@ -228,7 +228,18 @@ public sealed class Automation : IAutomation
         RequireSelector(selector);
         var app = _apps.Get(appId);
         var deadline = StartDeadline(timeoutMs);
-        var spec = new ReadSpec(Decisions.ActionNeeds(selector));
+        return ActOn(app, selector, deadline, timeoutMs, ReadField.None, (target, epoch) =>
+        {
+            var delivered = _platform.Invoke(target.Id, op, deadline.Budget(_options.MinCallBudget));
+            return new ActionResult(delivered.Route, CheckEffect(delivered, epoch, deadline));
+        });
+    }
+
+    /// Waits for exactly one actionable match of `selector` and runs `act` on it. A Busy app or an
+    /// element that went away between the read and `act` means another read, until the deadline.
+    private T ActOn<T>(AppEntry app, Selector selector, Deadline deadline, int? timeoutMs, ReadField extra, Func<RawNode, Epoch, T> act)
+    {
+        var spec = new ReadSpec(Decisions.ActionNeeds(selector) | extra);
         Observation last;
         while (true)
         {
@@ -241,8 +252,7 @@ public sealed class Automation : IAutomation
                 switch (Decisions.DecideAction(Decisions.FindAll(selector, raw)))
                 {
                     case ActionDecision.Act a:
-                        var delivered = _platform.Invoke(a.Target.Id, op, deadline.Budget(_options.MinCallBudget));
-                        return new ActionResult(delivered.Route, CheckEffect(delivered, epoch, deadline));
+                        return act(a.Target, epoch);
                     case ActionDecision.Strict s:
                         throw StrictError(selector, s.Candidates);
                     case ActionDecision.Wait w:
@@ -254,7 +264,6 @@ public sealed class Automation : IAutomation
             }
             catch (PlatformException e) when (e.Failure is PlatformFailure.Busy or PlatformFailure.Gone)
             {
-                // Busy app or an element that went away between read and act: read again.
                 last = new Observation(0, [], BusyReason(e));
             }
             catch (PlatformException e)
@@ -265,6 +274,101 @@ public sealed class Automation : IAutomation
             deadline.SleepPoll(_options.PollInterval);
         }
     }
+
+    // --- focus and keys (rules 16 and 17) --------------------------------------------------------
+
+    public ActionResult Focus(string appId, Selector selector, int? timeoutMs)
+    {
+        RequireSelector(selector);
+        var app = _apps.Get(appId);
+        var deadline = StartDeadline(timeoutMs);
+        ActOn(app, selector, deadline, timeoutMs, ReadField.Focused, (target, epoch) => FocusOn(app, target, epoch, deadline));
+        return new ActionResult(Route.Focus, Effect.Confirmed);
+    }
+
+    public ActionResult Press(string appId, Selector? selector, string key, int? timeoutMs)
+    {
+        var keyboard = RequireKeyboard();
+        var chord = Decisions.Resolve(Chord.Parse(key), _platform.Conventions.PrimaryModifier);
+        return SendKeys(appId, selector, timeoutMs, b => window => keyboard.Press(window, chord, b));
+    }
+
+    public ActionResult Type(string appId, Selector? selector, string text, int? timeoutMs)
+    {
+        var keyboard = RequireKeyboard();
+        if (string.IsNullOrEmpty(text)) throw new InvalidParamsException("text is empty");
+        return SendKeys(appId, selector, timeoutMs, b => window => keyboard.Type(window, text, b));
+    }
+
+    /// Rule 7: no keyboard, no waiting.
+    private IKeyboard RequireKeyboard() =>
+        _platform.Keyboard ?? throw new DriverException(ErrorKind.Unsupported, $"{_platform.Conventions.Name} cannot send keys in this build");
+
+    /// Keys go only to a window of the app that has the keyboard focus, confirmed by the platform
+    /// (rule 16). With a selector the engine gives the match the focus first; without one an app that
+    /// does not have the focus is refused at once, because nothing the engine waits for would give it.
+    private ActionResult SendKeys(string appId, Selector? selector, int? timeoutMs, Func<Budget, Action<NodeId>> send)
+    {
+        if (selector is not null) RequireSelector(selector);
+        var app = _apps.Get(appId);
+        var deadline = StartDeadline(timeoutMs);
+        NodeId window;
+        if (selector is null)
+        {
+            var focused = CallFor(app, _platform.FocusedWindow);
+            window = focused is not null && focused.Pid == app.Pid
+                ? focused.Window
+                : throw NotFocusedError(app, focused, "give an element the focus first: locator.focus, or locator.press / locator.type with a selector");
+        }
+        else
+        {
+            window = ActOn(app, selector, deadline, timeoutMs, ReadField.Focused, (target, epoch) => FocusOn(app, target, epoch, deadline));
+        }
+        CallFor(app, () =>
+        {
+            send(deadline.Budget(_options.MinCallBudget))(window);
+            return 0;
+        });
+        return new ActionResult(Route.Keys, Effect.Unverified);
+    }
+
+    /// Gives `target` the focus unless it has it, then re-reads until the target reports the focus and
+    /// a window of the app is the focused one, within the effect window. Not confirmed: refused.
+    private NodeId FocusOn(AppEntry app, RawNode target, Epoch epoch, Deadline deadline)
+    {
+        if (target.Focused == true && FocusedWindowOf(app) is { } already) return already;
+        var delivered = _platform.Invoke(target.Id, SemanticOp.Focus, deadline.Budget(_options.MinCallBudget));
+        var window = deadline.Remaining < _options.EffectWindow ? deadline.Remaining : _options.EffectWindow;
+        var effectDeadline = Deadline.After(_clock, window);
+        FocusedWindow? seen = null;
+        while (true)
+        {
+            try
+            {
+                seen = _platform.FocusedWindow();
+                if (seen is not null && seen.Pid == app.Pid
+                    && delivered.Proofs.All(p =>
+                        Decisions.ProofHolds(p, _platform.Read(p.Target, Decisions.ProofSpec(p) with { MaxDepth = 0 }, epoch, effectDeadline.Budget(_options.MinCallBudget)).Root)))
+                    return seen.Window;
+            }
+            catch (PlatformException e) when (e.Failure is PlatformFailure.Busy or PlatformFailure.Gone)
+            {
+                // Not confirmed yet; the window decides.
+            }
+            if (effectDeadline.Passed)
+                throw NotFocusedError(app, seen,
+                    "the app did not take the focus: another window keeps the foreground (on Windows, the foreground lock keeps it when the user's last input went to another app)");
+            effectDeadline.SleepPoll(_options.PollInterval);
+        }
+    }
+
+    private NodeId? FocusedWindowOf(AppEntry app) => _platform.FocusedWindow() is { } f && f.Pid == app.Pid ? f.Window : null;
+
+    private static DriverException NotFocusedError(AppEntry app, FocusedWindow? focused, string hint) =>
+        new(ErrorKind.NotFocused,
+            $"{app.Id} (pid {app.Pid}) does not have the keyboard focus; " +
+            (focused is null ? "no window has it" : $"pid {focused.Pid} has it") + "; no keys were sent",
+            hint);
 
     private ActionResult ActOnRef(string appId, string reference, SemanticOp op)
     {
@@ -408,6 +512,7 @@ public sealed class Automation : IAutomation
             PlatformFailure.Unsupported => ErrorKind.Unsupported,
             PlatformFailure.Gone => ErrorKind.StaleRef,
             PlatformFailure.Busy => ErrorKind.Timeout,
+            PlatformFailure.NotFocused => ErrorKind.NotFocused,
             _ => ErrorKind.Platform,
         };
         var message = e.Message;

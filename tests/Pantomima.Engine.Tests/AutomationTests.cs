@@ -333,3 +333,118 @@ public sealed class AutomationTests
     private static string FindRef(Node n, string testId) =>
         n.TestId == testId ? n.Ref : n.Children?.Select(c => FindRef(c, testId)).FirstOrDefault(r => r is not null)!;
 }
+
+/// Focus and keys: rules 16 and 17 in the shell.
+public sealed class KeyboardTests
+{
+    private FakeClock _clock = null!;
+    private FakePlatform _platform = null!;
+    private Automation _engine = null!;
+    private FakeElement _editor = null!;
+    private string _app = "";
+
+    [SetUp]
+    public void SetUp()
+    {
+        _clock = new FakeClock();
+        _platform = new FakePlatform(_clock);
+        _editor = new FakeElement(Role.Textbox, "Text editor", "editor") { Value = "" };
+        _platform.Window = new FakeElement(Role.Window, "Main").Add(_editor);
+        _engine = new Automation(_platform, _platform, _clock);
+        _app = _engine.Launch("fixture", [], null).AppId;
+    }
+
+    [Test]
+    public void Press_focuses_the_match_then_sends_the_chord_with_Mod_resolved()
+    {
+        var r = _engine.Press(_app, new Selector(TestId: "editor"), "Mod+A", 5000);
+        Assert.Multiple(() =>
+        {
+            Assert.That(r, Is.EqualTo(new ActionResult(Route.Keys, Effect.Unverified)));
+            Assert.That(_editor.Focused, Is.True);
+            Assert.That(_platform.Keys, Is.EqualTo(new[] { "press Control+A" }), "Mod is Control on a Control platform");
+        });
+    }
+
+    [Test]
+    public void A_match_that_has_the_focus_is_not_focused_again()
+    {
+        _editor.Focused = true;
+        _engine.Type(_app, new Selector(TestId: "editor"), "hi", 5000);
+        Assert.That(_platform.Keys, Is.EqualTo(new[] { "type hi" }));
+        Assert.That(_clock.Sleeps, Is.Zero);
+    }
+
+    [Test]
+    public void Keys_without_a_selector_are_refused_at_once_when_another_app_has_the_focus()
+    {
+        _platform.Focus = new FocusedWindow(7, new FakeWindowId());
+        var before = _clock.Now;
+        var e = Assert.Throws<DriverException>(() => _engine.Type(_app, null, "stray", null))!;
+        Assert.Multiple(() =>
+        {
+            Assert.That(e.Kind, Is.EqualTo(ErrorKind.NotFocused));
+            Assert.That(e.Hint, Does.Contain("locator.focus"));
+            Assert.That(_platform.Keys, Is.Empty);
+            Assert.That(_clock.Now, Is.EqualTo(before));
+        });
+    }
+
+    [Test]
+    public void Focus_that_the_platform_does_not_confirm_is_refused_after_the_effect_window()
+    {
+        _platform.Focus = new FocusedWindow(7, new FakeWindowId()); // foreground lock: the other app stays in front
+        var e = Assert.Throws<DriverException>(() => _engine.Press(_app, new Selector(TestId: "editor"), "Enter", 5000))!;
+        Assert.Multiple(() =>
+        {
+            Assert.That(e.Kind, Is.EqualTo(ErrorKind.NotFocused));
+            Assert.That(_platform.Keys, Is.Empty, "no keys after an unconfirmed focus");
+            Assert.That(_clock.Now - TimeSpan.FromSeconds(100), Is.LessThan(TimeSpan.FromSeconds(2)), "within the effect window, not the whole deadline");
+        });
+    }
+
+    [Test]
+    public void A_character_is_not_a_key_name()
+    {
+        Assert.Throws<InvalidParamsException>(() => _engine.Press(_app, null, "ф", null));
+        Assert.That(_platform.Keys, Is.Empty);
+    }
+}
+
+/// Chord grammar (rule 17): keys by their Latin label.
+public sealed class ChordTests
+{
+    [TestCase("Enter", KeyModifiers.None, Key.Enter)]
+    [TestCase("a", KeyModifiers.None, Key.A)]
+    [TestCase("A", KeyModifiers.None, Key.A)]
+    [TestCase("Control+Shift+ArrowLeft", KeyModifiers.Control | KeyModifiers.Shift, Key.ArrowLeft)]
+    [TestCase("ctrl+s", KeyModifiers.Control, Key.S)]
+    [TestCase("Mod+1", KeyModifiers.Mod, Key.D1)]
+    [TestCase("Alt+F4", KeyModifiers.Alt, Key.F4)]
+    [TestCase("F24", KeyModifiers.None, Key.F24)]
+    public void Parses(string text, KeyModifiers mods, Key key) =>
+        Assert.That(Chord.Parse(text), Is.EqualTo(new Chord(mods, key)));
+
+    [TestCase("")]
+    [TestCase("ф")]
+    [TestCase("Mod+ф")]
+    [TestCase("é")]
+    [TestCase("Control+")]
+    [TestCase("Control")]
+    [TestCase("Hyper+A")]
+    [TestCase("F25")]
+    [TestCase("+")]
+    public void Refuses(string text) => Assert.Throws<InvalidParamsException>(() => Chord.Parse(text));
+
+    [Test]
+    public void Mod_is_the_platform_shortcut_modifier()
+    {
+        var chord = Chord.Parse("Mod+Shift+Z");
+        Assert.Multiple(() =>
+        {
+            Assert.That(Decisions.Resolve(chord, ModifierKey.Control), Is.EqualTo(new Chord(KeyModifiers.Control | KeyModifiers.Shift, Key.Z)));
+            Assert.That(Decisions.Resolve(chord, ModifierKey.Command), Is.EqualTo(new Chord(KeyModifiers.Meta | KeyModifiers.Shift, Key.Z)));
+            Assert.That(Chord.Parse("Mod+1").ToString(), Is.EqualTo("Mod+1"));
+        });
+    }
+}

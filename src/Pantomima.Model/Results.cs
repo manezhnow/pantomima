@@ -11,6 +11,12 @@ public enum Route
     Expand,
     Press,
     Value,
+
+    /// The element took the keyboard focus (UIA SetFocus, AXFocused).
+    Focus,
+
+    /// Keyboard input to the focused window: the effect is the app's to show.
+    Keys,
 }
 
 [JsonConverter(typeof(LowercaseEnumConverter<Effect>))]

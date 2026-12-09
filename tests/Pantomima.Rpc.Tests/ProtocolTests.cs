@@ -118,6 +118,30 @@ public sealed class CapabilityTests
     }
 
     [Test]
+    public void A_platform_without_a_keyboard_does_not_declare_keys_and_refuses_them_at_once()
+    {
+        var clock = new FakeClock();
+        using var s = InProcessSession.OnScene(clock, keyboard: false);
+        var caps = s.Call("hello").GetProperty("capabilities").EnumerateArray().Select(c => c.GetString()).ToList();
+        Assert.That(caps, Has.None.AnyOf("locator.press", "locator.type", "keyboard.press", "keyboard.type"));
+        Assert.That(caps, Does.Contain("locator.focus"), "focus is a semantic action, not keyboard input");
+        var app = s.Call("app.launch", $$$"""{"path":"{{{ScenePlatform.ScenePath}}}"}""").GetProperty("appId").GetString();
+        var before = clock.Now;
+        foreach (var call in new[]
+                 {
+                     ("locator.press", $$$"""{"appId":"{{{app}}}","selector":{"testId":"editor"},"key":"Enter"}"""),
+                     ("locator.type", $$$"""{"appId":"{{{app}}}","selector":{"testId":"editor"},"text":"x"}"""),
+                     ("keyboard.press", $$$"""{"appId":"{{{app}}}","key":"Enter"}"""),
+                     ("keyboard.type", $$$"""{"appId":"{{{app}}}","text":"x"}"""),
+                 })
+        {
+            var e = Assert.Throws<RpcErrorException>(() => s.Call(call.Item1, call.Item2));
+            Assert.That(e!.Kind, Is.EqualTo("unsupported"), call.Item1);
+        }
+        Assert.That(clock.Now, Is.EqualTo(before), "refused before any waiting");
+    }
+
+    [Test]
     public void Every_declared_capability_is_a_registry_method()
     {
         var clock = new FakeClock();
@@ -125,5 +149,6 @@ public sealed class CapabilityTests
         var caps = s.Call("hello").GetProperty("capabilities").EnumerateArray().Select(c => c.GetString()!).ToList();
         Assert.That(caps, Is.SubsetOf(Registry.Methods.Select(m => m.Name)));
         Assert.That(caps, Does.Contain("window.screenshot"));
+        Assert.That(caps, Is.SupersetOf(new[] { "locator.press", "locator.type", "keyboard.press", "keyboard.type" }));
     }
 }

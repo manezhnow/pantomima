@@ -19,6 +19,12 @@ internal sealed class SceneForm(int pid, IClock clock)
     public bool WordWrap { get; set; }
     public string Size { get; set; } = "Small";
     public int Volume { get; set; } = 20;
+
+    /// The key of the element with the keyboard focus inside this window, if any.
+    public string? Focused { get; set; }
+
+    /// Control+A in the editor: the next typed text replaces it.
+    public bool EditorAllSelected { get; set; }
     public bool CanPublish => clock.Now - _born >= TimeSpan.FromMilliseconds(800);
     public bool HasWindow => clock.Now - _born >= TimeSpan.FromMilliseconds(100);
 

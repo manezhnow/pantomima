@@ -29,12 +29,22 @@ public interface IPlatform
     /// The foreground window and the cursor (`system.foreground`, rule 22).
     ForegroundInfo Foreground();
 
+    /// The window that has the keyboard focus now, with its process; null when no window has it.
+    /// Keys go only where this says (rule 16): the engine checks it before every keyboard call.
+    FocusedWindow? FocusedWindow();
+
     // Optional capabilities: null means "unsupported", in hello.capabilities and at once on a call,
     // before any waiting (rule 7).
 
     /// Window capture without raising the window.
     ICapture? Capture => null;
+
+    /// Keyboard input to the focused window.
+    IKeyboard? Keyboard => null;
 }
+
+/// The window with the keyboard focus and its process.
+public sealed record FocusedWindow(int Pid, NodeId Window);
 
 /// The subtree a read returned.
 public sealed record ReadResult(RawNode Root)
@@ -51,11 +61,31 @@ public abstract record SemanticOp
     public static SemanticOp Activate { get; } = new ActivateOp();
 
     public static SemanticOp SetValue(string value) => new SetValueOp(value);
+
+    /// Give the element the keyboard focus (UIA SetFocus, AXFocused). Unlike the other operations it
+    /// brings the element's window to the front: keys go nowhere else. Proven by `Focused`.
+    public static SemanticOp Focus { get; } = new FocusOp();
 }
+
+public sealed record FocusOp : SemanticOp;
 
 public sealed record ActivateOp : SemanticOp;
 
 public sealed record SetValueOp(string Value) : SemanticOp;
+
+/// Keyboard input (ADR 0006, rules 16 and 17). The adapter sends only to the window it is given and
+/// refuses with <see cref="PlatformFailure.NotFocused"/>, sending nothing more, as soon as that window
+/// no longer has the focus. It does not wait for an effect.
+public interface IKeyboard
+{
+    /// One chord: modifiers down, the key down and up, modifiers up. The chord's modifiers are concrete
+    /// (the engine has replaced `Mod`); its key is found on the window's current layout.
+    void Press(NodeId window, Chord chord, Budget b);
+
+    /// Text, one character at a time, through the window's current layout; a character the layout
+    /// lacks goes as Unicode input. Checks the focus before every character.
+    void Type(NodeId window, string text, Budget b);
+}
 
 /// Captures an app's window.
 public interface ICapture

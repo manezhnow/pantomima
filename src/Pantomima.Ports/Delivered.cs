@@ -22,6 +22,7 @@ public enum ProofField
     Value,
     Selected,
     Expanded,
+    Focused,
 }
 
 /// A PNG of a window.

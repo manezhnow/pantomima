@@ -34,6 +34,25 @@ public sealed class Locator
         return _app.Call<ActionResult>(Wire.Fill, new FillParams(_app.Id, ToWire(Selector), value, Desktop.Ms(timeout)), ct);
     }
 
+    /// Waits for exactly one actionable match and gives it the keyboard focus, confirmed by a re-read.
+    /// Its window comes to the front.
+    public Task<ActionResult> FocusAsync(TimeSpan? timeout = null, CancellationToken ct = default) =>
+        _app.Call<ActionResult>(Wire.Focus, new ClickParams(_app.Id, ToWire(Selector), Desktop.Ms(timeout)), ct);
+
+    /// Focuses the match, then presses a chord (`Mod+A`, `Control+Shift+ArrowLeft`, `Enter`).
+    public Task<ActionResult> PressAsync(string key, TimeSpan? timeout = null, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(key);
+        return _app.Call<ActionResult>(Wire.Press, new PressParams(_app.Id, ToWire(Selector), key, Desktop.Ms(timeout)), ct);
+    }
+
+    /// Focuses the match, then types text key by key through the current keyboard layout.
+    public Task<ActionResult> TypeAsync(string text, TimeSpan? timeout = null, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        return _app.Call<ActionResult>(Wire.Type, new TypeParams(_app.Id, ToWire(Selector), text, Desktop.Ms(timeout)), ct);
+    }
+
     /// Waits in the engine until <paramref name="condition"/> holds; throws with kind `timeout` and
     /// what the engine last saw when it does not.
     public Task<ExpectResult> ExpectAsync(Condition condition, string? expected = null, TimeSpan? timeout = null, CancellationToken ct = default) =>

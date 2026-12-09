@@ -9,14 +9,18 @@ public static class Capabilities
     public static IReadOnlyList<string> Always { get; } =
     [
         "hello", "app.launch", "app.attach", "app.close", "snapshot", "locator.count", "locator.click", "locator.fill",
-        "locator.expect", "system.foreground", "driver.stats",
+        "locator.expect", "locator.focus", "system.foreground", "driver.stats",
     ];
+
+    /// The methods that need <see cref="IPlatform.Keyboard"/>.
+    public static IReadOnlyList<string> Keyboard { get; } = ["locator.press", "locator.type", "keyboard.press", "keyboard.type"];
 
     public static IReadOnlyList<string> Of(IPlatform platform)
     {
         ArgumentNullException.ThrowIfNull(platform);
         var caps = new List<string>(Always);
         if (platform.Capture is not null) caps.Add("window.screenshot");
+        if (platform.Keyboard is not null) caps.AddRange(Keyboard);
         return caps;
     }
 }

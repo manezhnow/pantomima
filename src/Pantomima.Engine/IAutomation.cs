@@ -25,6 +25,17 @@ public interface IAutomation
 
     ExpectResult Expect(string appId, Selector selector, Condition condition, string? expected, int? timeoutMs);
 
+    /// Give the single match the keyboard focus and confirm it (its window comes to the front).
+    ActionResult Focus(string appId, Selector selector, int? timeoutMs);
+
+    /// Press a chord (<see cref="Chord.Parse"/>). With a selector, the match gets the focus first;
+    /// without one, the keys go to the app's focused element, and an app without the keyboard focus
+    /// is refused (rule 16).
+    ActionResult Press(string appId, Selector? selector, string key, int? timeoutMs);
+
+    /// Type text through the current keyboard layout; focus as in <see cref="Press"/>.
+    ActionResult Type(string appId, Selector? selector, string text, int? timeoutMs);
+
     /// Click the element behind a ref of the app's latest snapshot (MCP).
     ActionResult ClickRef(string appId, string reference);
 

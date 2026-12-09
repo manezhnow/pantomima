@@ -117,7 +117,7 @@ internal partial interface IUIAutomation2 : IUIAutomation
 [Guid("D22108AA-8AC5-49A5-837B-37BBB3D7591E")]
 internal partial interface IUIAutomationElement
 {
-    void Reserved03();
+    void SetFocus(); // 3
     void Reserved04();
     void Reserved05();
     void Reserved06();
