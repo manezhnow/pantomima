@@ -1,0 +1,200 @@
+using System.Diagnostics;
+using System.Globalization;
+using System.Text.Json;
+using Pantomima.Model;
+
+namespace Pantomima.Client.CTrader;
+
+/// One driver and one attached cTrader for the whole run. Before any scenario it checks that the
+/// account in the top-right selector is a demo account; on anything else every scenario fails and
+/// nothing is clicked.
+[SetUpFixture]
+public sealed class CTrader
+{
+    public static Desktop Desktop { get; private set; } = null!;
+    public static App App { get; private set; } = null!;
+    public static Recorder Recorder { get; } = new();
+
+    [OneTimeSetUp]
+    public async Task Attach()
+    {
+        if (Environment.GetEnvironmentVariable("PANTOMIMA_CTRADER") != "1")
+            Assert.Ignore("PANTOMIMA_CTRADER=1 is not set: the cTrader scenarios run only against a live cTrader on a demo account");
+
+        Desktop = await Desktop.LaunchAsync(new DriverOptions { Path = Required("PANTOMIMA_DRIVER") });
+        App = await Desktop.AttachAsync(Pid());
+
+        var tree = (await App.SnapshotAsync()).Tree;
+        var type = Tree.Text(tree, Ids.AccountType);
+        Recorder.Meta["accountType"] = type;
+        Recorder.Meta["driver"] = $"{Desktop.Driver.Name} {Desktop.Driver.Version} ({Desktop.Driver.Stack})";
+        if (!string.Equals(type?.Trim(), "Demo", StringComparison.Ordinal))
+        {
+            Safety.Armed = false;
+            Assert.Fail($"the active cTrader account is '{type}', not Demo: switch to a demo account before the run");
+        }
+    }
+
+    [OneTimeTearDown]
+    public async Task Detach()
+    {
+        Recorder.Write(Environment.GetEnvironmentVariable("PANTOMIMA_CTRADER_OUT") ?? TestContext.CurrentContext.WorkDirectory);
+        if (Desktop is not null) await Desktop.DisposeAsync();
+    }
+
+    private static int Pid()
+    {
+        if (Environment.GetEnvironmentVariable("PANTOMIMA_CTRADER_PID") is { Length: > 0 } s)
+            return int.Parse(s, CultureInfo.InvariantCulture);
+        var found = Process.GetProcessesByName("cTrader");
+        return found.Length == 1
+            ? found[0].Id
+            : throw new InvalidOperationException($"{found.Length} processes named cTrader; set PANTOMIMA_CTRADER_PID");
+    }
+
+    private static string Required(string name) =>
+        Environment.GetEnvironmentVariable(name) is { Length: > 0 } v
+            ? v
+            : throw new InvalidOperationException($"{name} is not set (PANTOMIMA_CTRADER=1 requires it)");
+}
+
+/// Read-only by construction: the scenarios click only through <see cref="Click"/>, which refuses every
+/// control that can open, change or close a trade, and every click happens only after the demo check.
+public static class Safety
+{
+    internal static bool Armed { get; set; } = true;
+
+    /// AutomationIds that place, modify or close orders and positions. A click on any of them is a bug in a scenario.
+    public static readonly IReadOnlySet<string> Forbidden = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "SellButton_AId", "BuyButton_AId", "SellLimitButton_AId", "BuyLimitButton_AId",
+        "ClosePositionButton_AId", "CloseAllPositionsButton_AId", "TradeWatch_CloseAll_CloseAllButton__Button_ButtonContent_AId",
+        "ReversePositionButton_AId", "DoublePositionButton_AId", "CancelPendingOrderButton_AId",
+        "TradeWatchModifyOrderOrPosition_AId", "PendingOrder_AId", "PlaceOrderButton_AId", "CreateOrderButton_AId",
+        "ChartAddBotButton_AId", "AlgoApplicationCreateAlgoButton_AId", "Apps_Automate2App_AutomateMenu__Button_AlgoMainWindowStopAll_AId",
+    };
+
+    public static async Task<ActionResult> Click(Locator locator, TimeSpan? timeout = null)
+    {
+        if (!Armed) Assert.Fail("not on a demo account: no clicks");
+        var id = locator.Selector.TestId;
+        if (id is null)
+            Assert.Fail($"{locator}: scenarios click only by AutomationId, so the deny-list can see the target");
+        if (Forbidden.Contains(id!))
+            Assert.Fail($"{locator}: this control trades; the cTrader scenarios are read-only");
+        return await locator.ClickAsync(timeout ?? Scenario.Timeout);
+    }
+
+    /// Market Watch categories have no AutomationId; their headers are clicked by their exact name only.
+    public static readonly IReadOnlySet<string> Categories = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "Forex", "Metals", "Crypto Currency", "Indices", "Commodities", "Energy",
+    };
+
+    public static async Task<ActionResult> ClickCategory(App app, string name)
+    {
+        if (!Armed) Assert.Fail("not on a demo account: no clicks");
+        if (!Categories.Contains(name)) Assert.Fail($"'{name}' is not a Market Watch category");
+        return await app.Locator(new Selector(Role: Role.Text, Name: name)).ClickAsync(Scenario.Timeout);
+    }
+}
+
+/// Reads values out of a snapshot: the client has no text read yet, so a scenario reads the tree (G9).
+public static class Tree
+{
+    public static IEnumerable<Node> All(Node n)
+    {
+        yield return n;
+        foreach (var c in n.Children)
+            foreach (var d in All(c))
+                yield return d;
+    }
+
+    public static IEnumerable<Node> ById(Node root, string testId) => All(root).Where(n => n.TestId == testId);
+
+    /// Name, else value, of the first node with this id.
+    public static string? Text(Node root, string testId) =>
+        ById(root, testId).Select(n => n.Name ?? n.Value).FirstOrDefault(t => t is not null);
+
+    /// The value next to a label in the balance line ("Balance" → "€ 10 027.47"): labels and values are siblings in order.
+    public static string? BalanceValue(Node root, string label)
+    {
+        var flat = All(root).ToList();
+        var i = flat.FindIndex(n => n.TestId == Ids.BalanceLabel && n.Name == label);
+        if (i < 0) return null;
+        return flat.Skip(i + 1).FirstOrDefault(n => n.TestId == Ids.BalanceValue)?.Name;
+    }
+
+    /// "€ 10 027.47", "$1,234.50", "-12.3" → a number; null when the text has no number.
+    public static decimal? Money(string? text)
+    {
+        if (text is null) return null;
+        var digits = new string(text.Where(c => char.IsDigit(c) || c is '.' or '-' or ',').ToArray()).Replace(",", "", StringComparison.Ordinal);
+        return decimal.TryParse(digits, NumberStyles.Number, CultureInfo.InvariantCulture, out var d) ? d : null;
+    }
+}
+
+/// AutomationIds from the cTrader 5.10 dump (docs/probes/algo/windows/00-trade.txt).
+public static class Ids
+{
+    public const string AccountType = "CTraderAccountTypeTextBlock_AId";
+    public const string AccountNumber = "CTraderAccountNumberTextBlock_AId";
+    public const string AccountDetails = "CTraderAccountDetailsTextBlock_AId";
+    public const string AccountSelector = "CTraderAccountSelectorButton_AId";
+    public const string TradeTab = "TradeTab_AId";
+    public const string AlgoTab = "AlgoTab_AId";
+    public const string CBotsTab = "Apps_Automate2App_AutomateMenu__TabRadioButton_CBotsTab_AId";
+    public const string AlgoSearch = "AlgoApplicationSearchField_AId";
+    public const string AddInstance = "Apps_Automate2App_AutomateMenu__TextBlock_AlgoMainWindowAddInstance_AId";
+    public const string Watchlists = "MarketWatchWatchlistTab_AId";
+    public const string AllSymbols = "MarketWatchAllSymbolsTab_AId";
+    public const string Search = "MarketWatchSearchTextBox_AId";
+    public const string MarketWatchScroll = "MarketWatchScrollViewer_AId";
+    public const string CreateWatchlist = "CreateNewWatchlist_AId";
+    public const string NewOrder = "CreateNewMarketOrderButton_AId";
+    public const string Sell = "SellButton_AId";
+    public const string Buy = "BuyButton_AId";
+    public const string SellLimit = "SellLimitButton_AId";
+    public const string BuyLimit = "BuyLimitButton_AId";
+    public const string QuickTradePrice = "Charts_QuickTrade_ChartQuickTradeButtonsStyles__TextBlock_QuickTradeViewModel_AId";
+    public const string Volume = "QuantityOrVolumeTextBox_AId";
+    public const string PositionsTab = "PositionsTab_AId";
+    public const string PositionsGrid = "PositionListDataGrid_AId";
+    public const string ClosePosition = "ClosePositionButton_AId";
+    public const string TabCount = "Resources_CTraderDictionary__TextBlock_Number_AId";
+    public const string HistoryTab = "HistoryTab_AId";
+    public const string Timeframe = "TimeframeSelectorButton_AId";
+    public const string TimeframeOption = "TimeframeButton_AId";
+    public const string TimeframeLetter = "LetterChartFrame_AId";
+    public const string TimeframeNumber = "NumericChartFrame_AId";
+    public const string SymbolName = "SymbolSelectorControlTextBlock_AId";
+    public const string SwitchTheme = "SwitchThemeButton_AId";
+    public const string Hamburger = "HamburgerMenuButton_AId";
+    public const string MenuControl = "MenuControl_AId";
+    public const string BalanceLabel = "TradeWatch_BalanceLine_BalanceLineElementResources__TextBlockWithAutomationPeerSupport_Label_AId";
+    public const string BalanceValue = "TradeWatch_BalanceLine_BalanceLineTextElement__TextBlockWithAutomationPeerSupport_Value_AId";
+}
+
+/// Per scenario: time, pass or fail with the reason, whether the foreground window changed (G7).
+public sealed class Recorder
+{
+    private readonly List<Dictionary<string, object?>> _rows = [];
+    public Dictionary<string, object?> Meta { get; } = new();
+
+    public void Add(Dictionary<string, object?> row)
+    {
+        lock (_rows) _rows.Add(row);
+    }
+
+    public void Write(string dir)
+    {
+        Directory.CreateDirectory(dir);
+        Meta["finishedUtc"] = DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture);
+        Meta["machine"] = Environment.MachineName;
+        var path = Path.Combine(dir, "ctrader-results.json");
+        File.WriteAllText(path, JsonSerializer.Serialize(new { meta = Meta, scenarios = _rows }, Json));
+        TestContext.Progress.WriteLine($"results: {path}");
+    }
+
+    private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
+}

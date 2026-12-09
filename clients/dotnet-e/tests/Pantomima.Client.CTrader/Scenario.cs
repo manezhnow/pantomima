@@ -1,0 +1,76 @@
+using System.Diagnostics;
+using Pantomima.Model;
+
+namespace Pantomima.Client.CTrader;
+
+/// Runs one scenario body and records its time, result and focus (G7: the foreground window must not change).
+public abstract class Scenario
+{
+    public static readonly TimeSpan Timeout = TimeSpan.FromSeconds(5);
+
+    protected static App App => CTrader.App;
+
+    protected static async Task Run(string id, string title, Func<Task> body)
+    {
+        var before = await CTrader.Desktop.ForegroundAsync();
+        var sw = Stopwatch.StartNew();
+        string outcome = "pass";
+        string? error = null;
+        try
+        {
+            await body();
+        }
+        catch (Exception e) when (e is not IgnoreException)
+        {
+            outcome = e is InconclusiveException ? "blocked" : "fail";
+            error = e is PantomimaException p ? $"{p.Kind}: {p.Message}" : e.Message;
+            throw;
+        }
+        finally
+        {
+            sw.Stop();
+            var after = await CTrader.Desktop.ForegroundAsync();
+            CTrader.Recorder.Add(new()
+            {
+                ["id"] = id,
+                ["title"] = title,
+                ["outcome"] = outcome,
+                ["seconds"] = Math.Round(sw.Elapsed.TotalSeconds, 3),
+                ["error"] = error,
+                ["foregroundBefore"] = $"{before.Pid} {before.Title}",
+                ["foregroundAfter"] = $"{after.Pid} {after.Title}",
+                ["focusStolen"] = before.Pid != after.Pid,
+                ["cursorMoved"] = before.CursorX != after.CursorX || before.CursorY != after.CursorY,
+            });
+        }
+    }
+
+    protected static Locator Id(string testId) => App.GetByTestId(testId);
+
+    protected static Locator Id(string testId, string name) => App.Locator(new Selector(TestId: testId, Name: name));
+
+    protected static Task<ActionResult> Click(Locator l) => Safety.Click(l);
+
+    protected static async Task<Node> Read() => (await App.SnapshotAsync()).Tree;
+
+    /// Mean luminance of the window, 0..255: the theme has no text in the tree, so the theme scenario compares pixels.
+    protected static async Task<double> Luminance()
+    {
+        var shot = await App.ScreenshotAsync();
+        return Png.MeanLuminance(Convert.FromBase64String(shot.PngBase64));
+    }
+}
+
+/// Keys. E's client has no keyboard call in main yet (phase 2, thread "Add keyboard input with focus and
+/// layout checks"); until it lands, the two scenarios that need keys are inconclusive before they touch anything.
+public static class Keys
+{
+    public static Task Press(App app, string chord)
+    {
+        _ = app;
+        Assert.Inconclusive($"needs keyboard input in the E client ({chord}); not in main yet");
+        return Task.CompletedTask;
+    }
+
+    public static bool Available => false;
+}

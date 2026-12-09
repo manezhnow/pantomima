@@ -1,0 +1,237 @@
+using Pantomima.Model;
+
+namespace Pantomima.Client.CTrader;
+
+/// The 15 gate scenarios of docs/benchmark/baseline-2026-12-08.md, read-only. A scenario that trades in
+/// cTrader.UITests (4–8, 10) reads the same controls and values here and never presses them; the login
+/// scenario (1) reads the signed-in account instead of typing a password. Each scenario leaves cTrader as
+/// it found it. Every result is read back (G8, G9): a click that returned "ok" proves nothing.
+[TestFixture]
+[Category("ctrader")]
+[NonParallelizable]
+public sealed class GateScenarios : Scenario
+{
+    [TearDown]
+    public async Task BackToTrade()
+    {
+        // Whatever a scenario did, the next one starts in Trade with Watchlists and Positions.
+        if (!Safety.Armed || App is null) return;
+        try
+        {
+            await Click(Id(Ids.TradeTab));
+            await Click(Id(Ids.Watchlists));
+            await Click(Id(Ids.PositionsTab));
+        }
+        catch (PantomimaException e)
+        {
+            TestContext.Progress.WriteLine($"teardown: {e.Kind}: {e.Message}");
+        }
+    }
+
+    [Test, Order(1)]
+    public Task S01_Signed_in_account_is_readable() => Run("C218453", "cTID account is signed in (read-only)", async () =>
+    {
+        var t = await Read();
+        Assert.Multiple(() =>
+        {
+            Assert.That(Tree.Text(t, Ids.AccountType), Is.EqualTo("Demo"));
+            Assert.That(Tree.Text(t, Ids.AccountNumber), Is.Not.Null.And.Not.Empty);
+            Assert.That(Tree.Money(Tree.Text(t, Ids.AccountDetails)), Is.Not.Null, "balance in the account selector");
+        });
+    });
+
+    [Test, Order(2)]
+    public Task S02_Trade_to_Algo_and_back() => Run("C289876", "Trade → Algo → Trade", async () =>
+    {
+        await Click(Id(Ids.AlgoTab));
+        await Id(Ids.CBotsTab).ExpectVisibleAsync(Timeout);
+        await Click(Id(Ids.TradeTab));
+        await Id(Ids.Search).ExpectVisibleAsync(Timeout);
+        await Id(Ids.CBotsTab).ExpectHiddenAsync(Timeout);
+    });
+
+    [Test, Order(3)]
+    public Task S03_Search_symbol_in_Market_Watch() => Run("C238847", "Search a symbol in Market Watch", async () =>
+    {
+        try
+        {
+            await Id(Ids.Search).FillAsync("EURUSD", Timeout);
+            await Id(Ids.Search).ExpectTextAsync("EURUSD", Timeout);
+            // The result rows: 2 expected by the UITest (EURUSD and EURUSD-like). Baseline: no row is in the UIA tree.
+            await App.Locator(new Selector(Role: Role.Listitem, Text: "EURUSD")).ExpectVisibleAsync(Timeout);
+        }
+        finally
+        {
+            await Id(Ids.Search).FillAsync("", Timeout);
+        }
+    });
+
+    [Test, Order(4)]
+    public Task S04_New_order_window_opens_and_closes() => Run("C218710", "Order window opens and closes without an order", async () =>
+    {
+        // The window must be closed by a key, so the scenario stops before opening it when keys are missing.
+        if (!Keys.Available) await Keys.Press(App, "Escape");
+        await Click(Id(Ids.NewOrder));
+        await App.GetByText("Place order").ExpectVisibleAsync(Timeout);
+        await Keys.Press(App, "Escape");
+        await App.GetByText("Place order").ExpectHiddenAsync(Timeout);
+    });
+
+    [Test, Order(5)]
+    public Task S05_Quick_trade_prices_are_readable() => Run("C229131", "Sell and Buy prices read as numbers (no order)", async () =>
+    {
+        var t = await Read();
+        decimal? Price(string button) => Tree.ById(t, button).Select(b =>
+            Tree.Money(string.Concat(b.Children.Where(c => c.TestId == Ids.QuickTradePrice).Select(c => c.Name)))).FirstOrDefault();
+        var sell = Price(Ids.Sell);
+        var buy = Price(Ids.Buy);
+        Assert.That(sell, Is.Not.Null, "Sell price");
+        Assert.That(buy, Is.Not.Null, "Buy price");
+        Assert.That(buy!.Value, Is.GreaterThanOrEqualTo(sell!.Value), "Buy ≥ Sell (spread)");
+    });
+
+    [Test, Order(6)]
+    public Task S06_Positions_show_SL_and_TP() => Run("C218661", "Positions grid has SL/TP columns and rows (no modify)", async () =>
+    {
+        await Click(Id(Ids.PositionsTab));
+        await App.Locator(new Selector(Name: "SL")).ExpectVisibleAsync(Timeout);
+        await App.Locator(new Selector(Name: "TP")).ExpectVisibleAsync(Timeout);
+        var t = await Read();
+        var tab = Tree.ById(t, Ids.PositionsTab).First();
+        var n = int.Parse(tab.Children.FirstOrDefault(c => c.TestId == Ids.TabCount)?.Name ?? "0", System.Globalization.CultureInfo.InvariantCulture);
+        var grid = Tree.ById(t, Ids.PositionsGrid).Single();
+        var rows = Tree.All(grid).Count(x => x.Role == Role.Row);
+        Assert.That(rows, Is.EqualTo(n), $"the tab says {n} positions; rows in the tree");
+    });
+
+    [Test, Order(7)]
+    public Task S07_Each_position_has_a_close_button() => Run("C218664", "Close button per position is present (not pressed)", async () =>
+    {
+        await Click(Id(Ids.PositionsTab));
+        var t = await Read();
+        var n = int.Parse(Tree.ById(t, Ids.PositionsTab).First().Children.FirstOrDefault(c => c.TestId == Ids.TabCount)?.Name ?? "0",
+            System.Globalization.CultureInfo.InvariantCulture);
+        if (n == 0) Assert.Inconclusive("no open positions on the demo account; nothing to read");
+        // One per row; the header has none of its own in 5.10 but carries one template copy.
+        Assert.That(Tree.ById(t, Ids.ClosePosition).Count(), Is.GreaterThanOrEqualTo(n));
+    });
+
+    [Test, Order(8)]
+    public Task S08_Balance_and_equity_are_numbers() => Run("C219628", "Balance and equity read as numbers", async () =>
+    {
+        var t = await Read();
+        var balance = Tree.Money(Tree.BalanceValue(t, "Balance"));
+        var equity = Tree.Money(Tree.BalanceValue(t, "Equity"));
+        var selector = Tree.Money(Tree.Text(t, Ids.AccountDetails)?.Split('•')[0]);
+        Assert.Multiple(() =>
+        {
+            Assert.That(balance, Is.Not.Null, "Balance");
+            Assert.That(equity, Is.Not.Null, "Equity");
+            Assert.That(selector, Is.EqualTo(balance), "the account selector shows the same balance");
+        });
+    });
+
+    [Test, Order(9)]
+    public Task S09_History_tab_has_rows() => Run("SRE_History", "History tab shows rows", async () =>
+    {
+        await Click(Id(Ids.HistoryTab));
+        await App.GetByRole(Role.Row).ExpectVisibleAsync(Timeout);
+        Assert.That(await App.GetByRole(Role.Row).CountAsync(), Is.GreaterThan(0));
+    });
+
+    [Test, Order(10)]
+    public Task S10_Chart_limit_controls_are_readable() => Run("SRE_LimitViaChart", "Chart limit-order controls and volume read (no order)", async () =>
+    {
+        await Id(Ids.SellLimit).ExpectVisibleAsync(Timeout);
+        await Id(Ids.BuyLimit).ExpectVisibleAsync(Timeout);
+        var t = await Read();
+        var lots = Tree.ById(t, Ids.SellLimit).SelectMany(Tree.All).Select(x => x.Name).FirstOrDefault(s => s?.Contains("Lots", StringComparison.Ordinal) == true);
+        Assert.That(Tree.Money(lots), Is.GreaterThan(0m), $"volume on the limit button: '{lots}'");
+    });
+
+    [Test, Order(11)]
+    public Task S11_Change_chart_period_and_restore() => Run("C219419", "Change chart period, then restore it", async () =>
+    {
+        var t = await Read();
+        var letter = Tree.Text(t, Ids.TimeframeLetter);
+        var number = Tree.Text(t, Ids.TimeframeNumber);
+        var (toLetter, toNumber) = letter == "h" && number == "1" ? ("m", "15") : ("h", "1");
+        try
+        {
+            await Click(Id(Ids.Timeframe));
+            await Click(Id(Ids.TimeframeOption, Option(toLetter, toNumber)));
+            await Id(Ids.TimeframeLetter).ExpectTextAsync(toLetter, Timeout);
+            await Id(Ids.TimeframeNumber).ExpectTextAsync(toNumber, Timeout);
+        }
+        finally
+        {
+            if (letter is not null && number is not null)
+            {
+                await Click(Id(Ids.Timeframe));
+                await Click(Id(Ids.TimeframeOption, Option(letter, number)));
+                await Id(Ids.TimeframeLetter).ExpectTextAsync(letter, Timeout);
+            }
+        }
+
+        static string Option(string l, string n) => $"ChartFrameTextIcon {{ SubType = {l}, Duration = {n} }}";
+    });
+
+    [Test, Order(12)]
+    public Task S12_Switch_colour_theme_and_back() => Run("C218896", "Switch colour theme, then back", async () =>
+    {
+        var before = await Luminance();
+        await Click(Id(Ids.SwitchTheme));
+        double after = before;
+        try
+        {
+            // The theme has no text in the tree; the window's brightness must move by at least 20 of 255.
+            for (var i = 0; i < 10 && Math.Abs(after - before) < 20; i++)
+            {
+                await Task.Delay(200);
+                after = await Luminance();
+            }
+            Assert.That(Math.Abs(after - before), Is.GreaterThanOrEqualTo(20), $"mean luminance {before:F0} → {after:F0}");
+        }
+        finally
+        {
+            await Click(Id(Ids.SwitchTheme));
+        }
+    });
+
+    [Test, Order(13)]
+    public Task S13_cBot_list_offers_add_instance() => Run("C219044", "Algo cBots list shows Add instance (not added)", async () =>
+    {
+        await Click(Id(Ids.AlgoTab));
+        await Click(Id(Ids.CBotsTab));
+        await Id(Ids.AlgoSearch).ExpectVisibleAsync(Timeout);
+        await Id(Ids.AddInstance).ExpectVisibleAsync(Timeout);
+    });
+
+    [Test, Order(14)]
+    public Task S14_All_symbols_category_expands_and_collapses() => Run("C239439", "All symbols: a category expands and collapses", async () =>
+    {
+        await Click(Id(Ids.AllSymbols));
+        await App.Locator(new Selector(Role: Role.Text, Name: "Forex")).ExpectVisibleAsync(Timeout);
+        var closed = await App.GetByText("EURUSD").CountAsync();
+        await Safety.ClickCategory(App, "Forex");
+        try
+        {
+            await App.Locator(new Selector(Text: "EURUSD")).ExpectVisibleAsync(Timeout);
+            Assert.That(await App.GetByText("EURUSD").CountAsync(), Is.GreaterThan(closed), "rows under Forex appear");
+        }
+        finally
+        {
+            await Safety.ClickCategory(App, "Forex");
+        }
+        Assert.That(await App.GetByText("EURUSD").CountAsync(), Is.EqualTo(closed), "rows go away again");
+    });
+
+    [Test, Order(15)]
+    public Task S15_Hotkey_hides_and_shows_main_menu() => Run("C249043", "Ctrl+Q hides and shows the main menu", async () =>
+    {
+        await Keys.Press(App, "Control+Q");
+        await Id(Ids.TradeTab).ExpectHiddenAsync(Timeout);
+        await Keys.Press(App, "Control+Q");
+        await Id(Ids.TradeTab).ExpectVisibleAsync(Timeout);
+    });
+}

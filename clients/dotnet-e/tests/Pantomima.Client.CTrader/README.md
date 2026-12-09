@@ -1,0 +1,36 @@
+# cTrader gate scenarios (phase 2, read-only)
+
+The 15 scenarios of [the baseline](../../../../docs/benchmark/baseline-2026-12-08.md) through the C# client of E,
+against a cTrader that is already running and signed in to a **demo** account. On Windows:
+`pwsh clients/dotnet-e/tests/Pantomima.Client.CTrader/run.ps1 -Rounds 1` publishes the NativeAOT driver and runs
+them; each round writes `ctrader-results.json` (time, outcome, focus per scenario) and a `.trx`.
+
+Without `PANTOMIMA_CTRADER=1` every scenario is ignored, so CI only builds them.
+
+Read-only by construction:
+
+- before any click the suite reads the account type in the top-right selector and stops unless it is `Demo`;
+- scenarios click only by AutomationId through `Safety.Click`, which refuses every control that places, modifies or
+  closes an order or a position (`Safety.Forbidden`); Market Watch categories are clicked by exact name only;
+- the trading UITests (4–8, 10) become reads of the same controls and values, the login test (1) reads the
+  signed-in account; every scenario that changes the view (period, theme, tabs) restores it.
+
+| # | UITest | Here |
+| --- | --- | --- |
+| 1 | C218453 login | account type, number and balance are readable |
+| 2 | C289876 Algo app | Trade → Algo → Trade, checked in the tree |
+| 3 | C238847 search | fill `EURUSD`, a result row is visible, clear |
+| 4 | C218710 Sell market | order window opens and closes by Escape, nothing placed |
+| 5 | C229131 Buy via ASP | Sell and Buy prices read as numbers, Buy ≥ Sell |
+| 6 | C218661 SL/TP | SL and TP columns, one row per position |
+| 7 | C218664 close from window | a close button per position, not pressed |
+| 8 | C219628 balance | Balance and Equity are numbers, the selector shows the same balance |
+| 9 | SRE History | History tab has rows |
+| 10 | SRE limit via chart | limit buttons and their volume read |
+| 11 | C219419 period | change the period, read it back, restore |
+| 12 | C218896 theme | switch the theme (window brightness moves), switch back |
+| 13 | C219044 cBot | Algo → cBots shows Add instance, nothing added |
+| 14 | C239439 categories | All symbols: Forex expands and collapses |
+| 15 | C249043 menu hotkey | Ctrl+Q hides and shows the main menu |
+
+Scenarios 4 and 15 need keys; until the E client has them they end as inconclusive before touching anything.
