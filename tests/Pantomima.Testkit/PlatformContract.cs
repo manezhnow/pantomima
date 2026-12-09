@@ -356,6 +356,43 @@ public abstract class PlatformContract
         Assert.That(r.GetProperty("effect").GetString(), Is.EqualTo("unverified"), "a pointer click has no proof");
     }
 
+    /// Rule 15, `within`: the search runs inside the one on-screen parent; two parents on screen is
+    /// strict at once, naming the parent and its candidates.
+    [Test]
+    public void Within_scopes_the_search_and_two_parents_are_strict()
+    {
+        var form = Launch();
+        var r = _s.Call("locator.click", $$$"""{"appId":"{{{form}}}","selector":{"testId":"save","within":{"role":"window"}},"via":"semantic","timeoutMs":5000}""");
+        Assert.That(r.GetProperty("route").GetString(), Is.EqualTo("invoke"));
+        _s.Call("locator.expect", $$$"""{"appId":"{{{form}}}","selector":{"testId":"status"},"condition":"text","expected":"Saved: ","timeoutMs":3000}""");
+        var count = _s.Call("locator.count", $$$$"""{"appId":"{{{{form}}}}","selector":{"role":"button","within":{"role":"window"}}}""");
+        Assert.That(count.GetProperty("count").GetInt32(), Is.EqualTo(3));
+
+        var effects = Launch("effects");
+        var picked = _s.Call("locator.click", $$$"""{"appId":"{{{effects}}}","selector":{"role":"listitem","name":"Beta","within":{"testId":"picker"}},"via":"semantic","timeoutMs":5000}""");
+        Assert.That(picked.GetProperty("route").GetString(), Is.EqualTo("select"));
+        var e = Assert.Throws<RpcErrorException>(() =>
+            _s.Call("locator.click", $$$"""{"appId":"{{{effects}}}","selector":{"testId":"anything","within":{"role":"listitem"}},"timeoutMs":60000}"""));
+        Assert.That(e!.Kind, Is.EqualTo("strict"));
+        Assert.That(e.Message, Does.Contain("role=listitem"));
+    }
+
+    /// Rule 15, `has`: only elements with a matching descendant; with `within`, it picks the parent
+    /// among look-alikes by what it holds (cTrader's charts by their symbol text).
+    [Test]
+    public void Has_keeps_the_elements_that_hold_a_match()
+    {
+        var app = Launch("effects");
+        int Count(string selector) => _s.Call("locator.count", "{\"appId\":\"" + app + "\",\"selector\":" + selector + "}").GetProperty("count").GetInt32();
+        Assert.That(Count("""{"role":"list","has":{"name":"Beta"}}"""), Is.EqualTo(1));
+        Assert.That(Count("""{"role":"list","has":{"name":"Gamma"}}"""), Is.Zero);
+        var r = _s.Call("locator.click", $$$$"""{"appId":"{{{{app}}}}","selector":{"role":"listitem","name":"Beta","within":{"role":"list","has":{"name":"Alpha"}}},"via":"semantic","timeoutMs":5000}""");
+        Assert.That(r.GetProperty("route").GetString(), Is.EqualTo("select"));
+        var e = Assert.Throws<RpcErrorException>(() =>
+            _s.Call("locator.count", $$$$$"""{"appId":"{{{{{app}}}}}","selector":{"role":"list","has":{"name":"Beta","within":{"testId":"picker"}}}}"""));
+        Assert.That(e!.Code, Is.EqualTo(-32602));
+    }
+
     /// Rule 14, success without effect (fact win.uia.invoke-silent-noop): the item's Select answers
     /// yes and selects nothing. `auto` repeats the idempotent route by the pointer and proves it by
     /// the same proof; `semantic` never clicks and says the effect is unverified.

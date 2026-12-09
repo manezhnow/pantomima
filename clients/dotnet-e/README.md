@@ -20,6 +20,32 @@ await app.GetByRole(Role.Button, "Save").ClickAsync();
 await app.GetByTestId("status").ExpectTextAsync("Saved: hello");
 ```
 
+## Scoped locators (`within`)
+
+A locator built from another one searches inside it: `within` on the wire, rule 15. The parent must be exactly
+one element on screen. When there is none yet, the call waits for it within its timeout. Two or more on screen is
+a strict error that names the parent and lists its candidates. Hidden copies of the parent (offscreen, empty
+bounds) do not count. Chains nest. The shared examples are in `protocol/selectors.corpus.json`.
+
+```csharp
+var chart = app.Locator(new Selector(TestId: "ChartView_AId", Name: "GBPUSD"));
+await chart.GetByTestId("TimeframeSelectorButton_AId").ClickAsync();
+```
+
+`Has(selector)` keeps only the matches that have a descendant matching `selector` (`has` on the wire), on screen or
+not. With `within`, it picks one parent among look-alikes by what the parent holds. For example, cTrader's charts
+are all `ChartContainerViewModel`, and only the symbol text inside each one tells them apart:
+
+```csharp
+var chart = app.GetByName("cTrader.ViewModels.Charts.Detached.Container.ChartContainerViewModel")
+    .Has(new Selector(TestId: "SymbolSelectorControlTextBlock_AId", Name: "GBPUSD"));
+await chart.GetByTestId("TimeframeSelectorButton_AId").ClickAsync();
+```
+
+`has` cannot have its own `within`. Rows left unread off screen (`contentUnread`) have no descendants to match.
+
+There is no `nth`: an index into the matches breaks when the layout changes.
+
 ## Clicks and their effect
 
 `ClickAsync()` (via `Auto`) takes the element's semantic route and checks its effect where the route has a proof:

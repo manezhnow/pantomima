@@ -172,6 +172,7 @@ public sealed class Automation : IAutomation
         var lookUp = items is not null && (Decisions.CountsItems(selector) || Decisions.CanLookUp(selector));
         var fields = Decisions.Needs(selector) | (lookUp ? ReadField.ItemContainer : ReadField.None);
         var raw = ReadRetryingBusy(app, Decisions.LocatorSpec(selector, fields), Begin(), deadline);
+        ThrowIfStrictParent(selector, raw);
         var count = Decisions.FindAll(selector, raw).Count;
         if (!lookUp || items is null) return new CountResult(count);
 
@@ -233,6 +234,7 @@ public sealed class Automation : IAutomation
             try
             {
                 var raw = ReadApp(app, spec, Begin(), deadline);
+                ThrowIfStrictParent(selector, raw);
                 var matches = Decisions.FindAll(selector, raw);
                 switch (Decisions.DecideExpect(condition, expected, matches))
                 {
@@ -315,6 +317,7 @@ public sealed class Automation : IAutomation
         return epoch =>
         {
             var raw = ReadApp(app, spec, epoch, deadline);
+            ThrowIfStrictParent(selector, raw);
             var matches = Decisions.FindAll(selector, raw);
             if (items is not null && !realized && Decisions.ShouldLookUp(matches)
                 && RealizeItem(items, Decisions.Containers(raw), selector, deadline))
@@ -693,6 +696,12 @@ public sealed class Automation : IAutomation
     private static void RequireSelector(Selector selector)
     {
         if (selector is null || selector.IsEmpty) throw new InvalidParamsException("selector needs at least one of role, name, testId, text");
+    }
+
+    /// `within` with two or more parents on screen: strict at once, naming the parent (rule 15).
+    private static void ThrowIfStrictParent(Selector selector, RawTree raw)
+    {
+        if (Decisions.ScopeOf(selector, raw) is Decisions.Scope.Strict s) throw StrictError(s.Parent, s.Candidates);
     }
 
     private static DriverException StrictError(Selector selector, IReadOnlyList<Candidate> candidates) =>

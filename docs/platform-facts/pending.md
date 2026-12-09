@@ -31,5 +31,6 @@
 | win.uia.events-cost | Порта событий (`IChanges`) | Фаза 2, без владельца |
 | common.wait.notifications-first | Порта событий (`IChanges`) | Фаза 2, без владельца |
 | common.text-vs-name | Селекторов по тексту (`hasText`, `getByText`) | Фаза 2, без владельца |
+| win.ctrader.history-grid-no-peer | cTrader на раннере CI: проверяет проба сценариев cTrader на машине с cTrader | Сценарии cTrader, вручную |
 | win.webview2.uia | WebView2-окна в сцене; проверяет dogfood | Фаза 2, dogfood |
 | common.snapshot-cap | Снимка для MCP | Фаза 3 |

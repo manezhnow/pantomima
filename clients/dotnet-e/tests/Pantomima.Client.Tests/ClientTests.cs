@@ -37,6 +37,28 @@ public sealed class ClientTests
         await _app.GetByTestId("status").ExpectTextAsync("Saved: hello");
     }
 
+    /// Rule 15: the builder makes the selectors of the shared corpus (protocol/selectors.corpus.json),
+    /// and a scoped locator acts through the engine.
+    [Test]
+    public async Task Scoped_locators_build_the_corpus_selectors_and_act()
+    {
+        var root = new DirectoryInfo(AppContext.BaseDirectory);
+        while (!File.Exists(Path.Combine(root.FullName, "Pantomima.E.slnx"))) root = root.Parent!;
+        using var corpus = JsonDocument.Parse(File.ReadAllText(Path.Combine(root.FullName, "protocol", "selectors.corpus.json")));
+        string Text(string name) => corpus.RootElement.GetProperty("cases").EnumerateArray()
+            .Single(c => c.GetProperty("name").GetString() == name).GetProperty("text").GetString()!;
+
+        Assert.That(_app.Locator(new Selector(TestId: "chart", Name: "GBPUSD")).GetByTestId("tf").Selector.ToString(), Is.EqualTo(Text("within one chart")));
+        Assert.That(_app.Locator(new Selector(TestId: "chart", Name: "GBPUSD")).GetByTestId("dialog").GetByTestId("ok").Selector.ToString(),
+            Is.EqualTo(Text("within chains")));
+        Assert.That(_app.GetByRole(Role.Group).GetByTestId("x").Selector.Within, Is.EqualTo(new Selector(Role: Role.Group)));
+        Assert.That(_app.GetByName("ChartContainerViewModel").Has(new Selector(TestId: "sym", Name: "GBPUSD")).GetByTestId("tf").Selector.ToString(),
+            Is.EqualTo(Text("has: the chart whose symbol is GBPUSD")));
+
+        var click = await _app.GetByRole(Role.Window).GetByTestId("wrap").ClickAsync();
+        Assert.That(click, Is.EqualTo(new ActionResult(Route.Toggle, Effect.Confirmed)));
+    }
+
     [Test]
     public async Task Click_on_a_checkbox_is_confirmed_by_the_engine()
     {
