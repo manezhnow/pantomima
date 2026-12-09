@@ -22,8 +22,8 @@ public sealed class WindowsContractTests : PlatformContract
         return new ProcessSession(E2E.Driver);
     }
 
-    protected override string LaunchSceneParams =>
-        $$"""{"path":{{JsonSerializer.Serialize(_scene)}},"args":["--screen","form"]}""";
+    protected override string LaunchParams(string screen) =>
+        $$"""{"path":{{JsonSerializer.Serialize(_scene)}},"args":["--screen",{{JsonSerializer.Serialize(screen)}}]}""";
 
     protected override string ExpectedPlatform => "windows";
 }

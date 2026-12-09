@@ -1,0 +1,117 @@
+using Pantomima.Model;
+using Pantomima.Ports;
+
+namespace Pantomima.Testkit;
+
+/// One element of a simulated screen, built afresh on every read.
+internal sealed record SceneEl(string Key, Role Role, string? Name, string? TestId)
+{
+    public string? Value { get; init; }
+    public bool Enabled { get; init; } = true;
+    public bool? Checked { get; init; }
+    public Bounds Bounds { get; init; } = new(0, 0, 100, 24);
+
+    /// Outside the visible area of its window or list, as the adapters report it.
+    public bool Offscreen { get; init; }
+
+    public List<SceneEl> Children { get; } = [];
+}
+
+/// One simulated copy of a screen of the scene (fixtures/scene/scene.json). The window shows 100 ms
+/// after launch, as in the real scene. Time comes from the clock the engine uses, so a fake clock
+/// makes it deterministic.
+internal abstract class SceneScreen(int pid, IClock clock)
+{
+    private readonly TimeSpan _born = clock.Now;
+
+    public int Pid { get; } = pid;
+
+    protected IClock Clock { get; } = clock;
+
+    protected TimeSpan Age => Clock.Now - _born;
+
+    public bool HasWindow => Age >= TimeSpan.FromMilliseconds(100);
+
+    public abstract string Title { get; }
+
+    public abstract SceneEl Build();
+
+    /// The element with this key in the current UI, or null when it is not there (any more).
+    public virtual SceneEl? Find(string key)
+    {
+        var stack = new Stack<SceneEl>();
+        stack.Push(Build());
+        while (stack.Count > 0)
+        {
+            var e = stack.Pop();
+            if (e.Key == key) return e;
+            foreach (var c in e.Children) stack.Push(c);
+        }
+        return null;
+    }
+
+    public virtual Delivered Activate(NodeId node, SceneEl el) =>
+        throw new PlatformException(PlatformFailure.NoSemanticRoute, $"{el.Role.WireName()} \"{el.Name}\" has no Invoke or Toggle pattern");
+
+    public virtual Delivered SetValue(NodeId node, SceneEl el, string value) =>
+        throw new PlatformException(PlatformFailure.NoSemanticRoute, $"{el.Role.WireName()} \"{el.Name}\" has no Value pattern");
+
+    /// Builds the screen named by `--screen` (default form).
+    public static SceneScreen Open(int pid, IClock clock, IReadOnlyList<string> args)
+    {
+        var at = -1;
+        for (var i = 0; i < args.Count - 1; i++)
+            if (args[i] == "--screen") at = i + 1;
+        var screen = at < 0 ? "form" : args[at];
+        return screen switch
+        {
+            "form" => new SceneForm(pid, clock),
+            "rows" => new SceneRows(pid, clock),
+            _ => throw new PlatformException(PlatformFailure.Other, $"the scene has no screen {screen}"),
+        };
+    }
+}
+
+/// Screen "rows": a virtualized table of 10 000 rows with one column. As on WPF, only the rows around
+/// the visible ones are realized (in the tree); the rows past the bottom of the list are realized but
+/// off screen.
+internal sealed class SceneRows(int pid, IClock clock) : SceneScreen(pid, clock)
+{
+    public const int RowCount = 10000;
+    public const int VisibleRows = 20;
+
+    /// Realized rows past the visible ones (WPF's virtualization cache).
+    public const int BufferRows = 6;
+
+    private const int RowHeight = 20;
+
+    /// The first visible row, 0-based.
+    public int Top { get; set; }
+
+    public override string Title => "Pantomima Scene: rows";
+
+    public static string CellText(int index) => $"Row {index + 1:D5}";
+
+    public override SceneEl Build()
+    {
+        var window = new SceneEl("window", Role.Window, Title, null) { Bounds = new Bounds(100, 100, 320, 480) };
+        var table = new SceneEl("rows", Role.Table, "Rows", "rows") { Bounds = new Bounds(116, 116, 288, 420) };
+        var last = Math.Min(RowCount, Top + VisibleRows + BufferRows);
+        for (var i = Top; i < last; i++)
+        {
+            var slot = i - Top;
+            var offscreen = slot >= VisibleRows;
+            var bounds = new Bounds(117, 136 + slot * RowHeight, 286, RowHeight);
+            var row = new SceneEl($"row:{i}", Role.Row, CellText(i), null) { Bounds = bounds, Offscreen = offscreen };
+            row.Children.Add(new SceneEl($"cell:{i}", Role.Cell, CellText(i), null) { Bounds = bounds, Offscreen = offscreen });
+            table.Children.Add(row);
+        }
+        window.Children.Add(table);
+        window.Children.Add(new SceneEl("rows-status", Role.Text, $"{RowCount} rows", "rows-status")
+        {
+            Value = $"{RowCount} rows",
+            Bounds = new Bounds(116, 544, 200, 20),
+        });
+        return window;
+    }
+}
