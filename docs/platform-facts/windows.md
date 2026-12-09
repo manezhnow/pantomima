@@ -15,7 +15,7 @@
 ### win.input.foreground-lock
 - **Факт:** если последний ввод был у другого процесса, `SetForegroundWindow` (и вместе с `AttachThreadInput`) окно вперёд не выводит, и UIA `SetFocus` на окне тоже. Выводит пустой `SendInput` (нулевое движение мыши) и повтор. `SetFocus` на элементе выводит окно, но двигает клавиатурный фокус.
 - **Источник:** A, `docs/mvp-windows-run.md:697-711` (таблица замеров); B `Interop/WindowActivation.cs`. В спайке N тесты фокуса оставались Inconclusive, пока фикстура не могла выйти вперёд из-за этой блокировки (`aot-focus-2026-12-09.md`).
-- **Проверка:** e2e на WPF-сцене: фоновая сцена, другое окно с последним вводом; явное `app.activate` (или подготовка к вводу на переднем плане) выводит сцену вперёд за ≤ 1 с; без пустого ввода не выводит.
+- **Проверка:** e2e на WPF-сцене: фоновая сцена, другое окно с последним вводом; явное `app.activate` (или подготовка к вводу на переднем плане) выводит сцену вперёд за ≤ 1 с; без пустого ввода не выводит. В E это `locator.focus` (пустой `SendInput`, затем UIA `SetFocus`, движок подтверждает фокус перечитыванием): `KeyboardLayoutTests` и контракт-тесты клавиатуры на WPF-сцене.
 - **Статус:** из истории (A), косвенно подтверждён 9 декабря.
 
 ### win.input.semantic-no-cursor
@@ -68,7 +68,7 @@
 - **Факт:** ячейки строки Win32-списка (SysListView32) прокси строит по сообщению на свойство; чтение ячеек всех строк папки 7-Zip на 4665 файлов стоило около 80 с на запрос. Строка вне экрана (`IsOffscreen`) читается без детей, сама строка с именем доступна селекторам.
 - **Источник:** D `uia.rs:376-384` (`is_offscreen_win32_row`); dogfood 3 декабря, блокер 2 (`count()` 75–84 с).
 - **Проверка:** e2e на 7-Zip в dogfood и тест `contentUnread` на сцене (Win32-список в WPF-сцене не воспроизводится, поэтому факт проверяет dogfood).
-- **В E:** `ReadSpec.ContentUnread`; адаптер не спускается в строку вне экрана (видимость по границам). Тесты: `AdapterTests.A_content_unread_read_leaves_the_cells_of_off_screen_rows_out` и контракт `Snapshot_leaves_the_cells_of_off_screen_rows_unread`. Экономия на Win32-списке (чтение ячеек всё ещё идёт в одном CacheRequest) не замерена.
+- **В E:** `ReadSpec.ContentUnread`; адаптер не спускается в строку вне экрана (видимость по границам). Тесты: `AdapterTests.A_content_unread_read_leaves_the_cells_of_off_screen_rows_out` и контракт `Snapshot_leaves_the_cells_of_off_screen_rows_unread`. Экономия на Win32-списке (чтение ячеек всё ещё идёт в одном CacheRequest) не замерена; замер в бэклоге (pending.md, dogfood на 7-Zip).
 - **Статус:** подтверждён 3 декабря.
 
 ### win.wpf.virtualized-rows
@@ -93,7 +93,7 @@
 ### win.uia.raw-view-only-content
 - **Факт:** у части WPF-интерфейсов (вид Algo в cTrader) содержимое есть только в raw view: имена, значения и кнопки отсутствуют в control view, у многих `IsOffscreen = true`, хотя они на экране, а рядом в raw view лежат скрытые копии списков других вкладок с нулевыми границами. Видимость надо определять по границам и пересечению с окном, а не только по `IsOffscreen`.
 - **Источник:** проба Algo 9 декабря (`docs/probes/algo-visibility.md`, условие 2; дампы `docs/probes/algo/windows/`).
-- **Проверка:** WPF-сцена с элементом, который виден только в raw view и врёт `IsOffscreen`, и со скрытой копией с нулевыми границами; селектор находит видимый, `expect.visible` верен для обоих. Пока в E: адаптер читает raw view (`AdapterTests.Reads_the_raw_view_where_template_text_lives`: подпись кнопки WPF есть только там) и считает видимость по границам и пересечению с окном (`VisibilityTests`); элемента, который врёт `IsOffscreen`, в сцене ещё нет.
+- **Проверка:** WPF-сцена с элементом, который виден только в raw view и врёт `IsOffscreen`, и со скрытой копией с нулевыми границами; селектор находит видимый, `expect.visible` верен для обоих. Пока в E: адаптер читает raw view (`AdapterTests.Reads_the_raw_view_where_template_text_lives`: подпись кнопки WPF есть только там) и считает видимость по границам и пересечению с окном (`VisibilityTests`); элемента, который врёт `IsOffscreen`, в сцене ещё нет. Строгость, действия и `expect` visible/enabled/text при нескольких совпадениях смотрят только на те, что на экране (`Decisions.Visible`): скрытые копии не делают селектор неоднозначным; `count` считает все. Тесты движка `Hidden_copies_do_not_make_a_selector_strict` и `Two_visible_matches_stay_strict_and_only_hidden_ones_are_waited_for`.
 - **Статус:** подтверждён 9 декабря (cTrader 5.10.22, XTR20220809).
 
 ### win.webview2.uia
@@ -133,6 +133,7 @@
 - **Источник:** D `uia.rs:45-49, 166-170`; B `WindowsDriver.cs:28, 42-43` (2 с); ADR 0006, правило 21.
 - **Проверка:** контракт-тест правила 21 на сцене с инъекцией зависания: вызов укладывается в таймаут вызова + 500 мс и возвращает `Busy`, а не `Gone`.
 - **Статус:** из истории (B, D).
+- **В E:** адаптер ставит ConnectionTimeout и TransactionTimeout (`IUIAutomation2`) из `Budget` перед каждым вызовом. Контракт-тест `Calls_on_a_hung_app_end_within_their_timeout` (экран faults, кнопка hang): expect, click и fill с таймаутом 1 с возвращают `timeout` не позже 1,5 с.
 
 ### win.uia.error-codes
 - **Факт:** элемент пропал: `UIA_E_ELEMENTNOTAVAILABLE` 0x80040201, `ERROR_INVALID_WINDOW_HANDLE` 0x80070578, `RPC_E_DISCONNECTED` 0x80010108, `RPC_S_SERVER_UNAVAILABLE` 0x800706BA и `E_UNEXPECTED` 0x8000FFFF после выхода процесса (Store-Блокнот). `UIA_E_ELEMENTNOTENABLED` 0x80040200 значит «элемент недоступен», а не пропал. Двусмысленный код при `IsWindow(root) == false` — тоже пропал.
@@ -157,7 +158,7 @@
 ### win.input.layout
 - **Факт:** символ переводится в клавишу через раскладку окна на переднем плане (`VkKeyScanEx`, `ToUnicodeEx` с её HKL); символ, которого в раскладке нет, отправляется как `KEYEVENTF_UNICODE`. Аккорды задаются физическими клавишами, иначе на AZERTY и русской раскладке `Mod+A` попадает не туда.
 - **Источник:** B `KeySendDecision.cs`, `ForegroundKeyboardLayout.cs`; ADR 0006, правило 17.
-- **Проверка:** e2e правила 17 на сцене с русской и AZERTY раскладками: `press('Control+A')` выделяет всё, `fill` печатает строку без искажений.
+- **Проверка:** e2e правила 17 на сцене с русской и AZERTY раскладками: `press('Control+A')` выделяет всё, `fill` печатает строку без искажений. Тест: `KeyboardLayoutTests` в `tests/Pantomima.Platform.Windows.Contract` (экран faults, `switch-layout`, затем `locator.type`, `Mod+A` и `keyboard.type` через NativeAOT-драйвер; лог ввода сцены показывает `key-down vk:0x41 mods:ctrl` и ни одного `text ф`).
 - **Статус:** из истории (B).
 
 ### win.input.double-click-merge
@@ -171,21 +172,21 @@
 - **Источник:** D `uia.rs:394-397`; A проверял 100/125/150% (`docs/mvp-windows-run.md:133-176`).
 - **Проверка:** e2e на сцене при масштабе 150%: клик указателем по центру кнопки попадает в неё.
 - **Статус:** из истории (A, D); в D нет теста на нескольких DPI.
-- **В E:** клик указателем: SetCursorPos + SendInput в физических пикселях, как границы UIA. Контракт-тест `Pointer_click_reaches_the_app_as_mouse_input` (лог ввода сцены видит mouse-down и mouse-up); при 100 % на windows-latest, 150 % не проверены.
+- **В E:** клик указателем: SetCursorPos + SendInput в физических пикселях, как границы UIA. Контракт-тест `Pointer_click_reaches_the_app_as_mouse_input` (лог ввода сцены видит mouse-down и mouse-up); при 100 % на windows-latest. Масштаб 150 %: **гипотеза**, не проверено в E (на раннерах windows-latest масштаб 100 % и не меняется без перезахода в сессию); драйвер при старте включает per-monitor-v2 (`SetProcessDpiAwarenessContext`), поэтому границы UIA и `SetCursorPos` оба в физических пикселях и клик должен попадать. Проверить на машине с 150 % (dogfood) до того, как считать фактом.
 
 ### win.uia.invoke-silent-noop
 - **Факт:** `Invoke` и `LegacyIAccessible.DoDefaultAction` могут вернуть успех и ничего не сделать (пункт Algo в боковом меню cTrader), `SelectionItem.Select` — тоже (строки экземпляров). Такие элементы достижимы только кликом указателем по центру видимых границ.
 - **Источник:** проба Algo 9 декабря, условия 1 и 3.
 - **Проверка:** WPF-сцена с кнопкой, у которой Invoke — no-op, а клик работает (инъекция сбоя): движок видит отсутствие эффекта, возвращает `SuspectedNoop` и, если указатель разрешён, кликает и подтверждает эффект.
 - **Статус:** подтверждён 9 декабря (cTrader).
-- **В E:** `locator.click` с `via: "pointer"` (в клиенте `ClickAsync(ClickVia.Pointer)`) кликает указателем в центр видимых границ; `via: "auto"` переходит на указатель только при `NoSemanticRoute`. Распознавание «успех без эффекта» без proof ещё не сделано: для Invoke движку нечего перечитать.
+- **В E:** `via: "auto"` повторяет кликом указателя в центр видимых границ идемпотентный маршрут, чей proof не подтвердился в окне эффекта: `SelectionItem.Select` и `ExpandCollapse` (proof несёт нужное состояние). Ответ `route: "pointer"`, эффект проверяет тот же proof. Invoke и Toggle не повторяются: они не идемпотентны, а у Invoke нет proof, так что «успех без эффекта» на нём движок не видит; для таких элементов клиент явно просит `via: "pointer"` (`ClickAsync(ClickVia.Pointer)`). `via: "semantic"` не кликает никогда. Fill не повторяется: клик не вводит значение. Контракт-тест `A_select_without_effect_is_repeated_by_the_pointer_and_proven` на экране сцены effects (Select у элементов списка — no-op, клик выбирает).
 
 ### win.window.transparent-overlay
 - **Факт:** прозрачное окно уведомлений поверх приложения (`PopupNotificationWindow` в cTrader) перехватывает клик указателем по цели под ним, хотя визуально цель свободна.
 - **Источник:** проба Algo 9 декабря, «Находки».
 - **Проверка:** сцена «окно поверх цели» с прозрачным окном: hit-test перед кликом находит чужое окно, действие возвращает `NotActionable` с подсказкой, а не клик в перекрытие.
 - **Статус:** подтверждён 9 декабря (cTrader).
-- **В E:** перед кликом указателем движок спрашивает `IPointerInput.HitTest` (ElementFromPoint и подъём по raw view до цели); если сверху другое, поднимает окна приложения без активации и проверяет снова, а потом ждёт до дедлайна и отказывает `not_actionable` с описанием того, что сверху (правило 16). Контракт-тест `Pointer_click_on_a_covered_target_is_refused_with_what_covers_it` на экране faults.
+- **В E:** перед кликом указателем движок спрашивает `IPointerInput.HitTest` (ElementFromPoint и подъём по raw view до цели); если сверху другое, поднимает окна приложения без активации и проверяет снова, а потом ждёт до дедлайна и отказывает `not_actionable` с описанием того, что сверху (правило 16). Перекрытием считается только другое окно верхнего уровня: если `WindowFromPoint` даёт окно, внутри которого цель, клик идёт, даже когда `ElementFromPoint` ответил соседом (в cTrader 9 декабря он отвечал элементом `other` того же окна над вкладкой Algo, и клик ложно отказывал). Контракт-тест `Pointer_click_on_a_covered_target_is_refused_with_what_covers_it` на экране faults.
 
 ## Окна и процессы
 

@@ -12,7 +12,7 @@
     "windowTitlePrefix": "Pantomima Scene"
   },
   "implementations": {
-    "wpf": { "os": "windows", "path": "fixtures/scene/wpf", "screens": ["form", "rows", "faults"] },
+    "wpf": { "os": "windows", "path": "fixtures/scene/wpf", "screens": ["form", "rows", "faults", "effects"] },
     "appkit": { "os": "macos", "path": "fixtures/scene/macos", "screens": ["form", "rows", "faults"] },
     "avalonia": { "os": ["windows", "macos"], "path": "fixtures/scene/avalonia", "screens": ["form"] }
   },
@@ -54,6 +54,17 @@
         { "testid": "input-target", "role": "textbox", "name": "Input target" },
         { "testid": "input-log", "role": "textbox", "name": "Input log", "does": "read-only; one line per input event the window received, see README" },
         { "testid": "clear-log", "role": "button", "name": "Clear log" },
+        { "testid": "status", "role": "text", "name": "Ready" }
+      ]
+    },
+    {
+      "id": "effects",
+      "title": "Pantomima Scene: effects",
+      "about": "Actions whose semantic route answers success and changes nothing (fact win.uia.invoke-silent-noop, rule 14): only a pointer click has the effect.",
+      "elements": [
+        { "testid": "picker", "role": "list", "name": "Picker" },
+        { "testid": "pick-alpha", "role": "listitem", "name": "Alpha", "does": "SelectionItem.Select (AX: AXSelected) answers success and selects nothing; a left click selects it, status = 'Picked: Alpha'" },
+        { "testid": "pick-beta", "role": "listitem", "name": "Beta", "does": "as pick-alpha; status = 'Picked: Beta'" },
         { "testid": "status", "role": "text", "name": "Ready" }
       ]
     },

@@ -150,6 +150,100 @@ public abstract class PlatformContract
         return default;
     }
 
+    // --- focus and keys (rules 7, 16 and 17) ----------------------------------------------------------
+
+    private string Editor(string app) =>
+        Find(_s.Call("snapshot", $$$"""{"appId":"{{{app}}}","props":["testId","value"]}""").GetProperty("tree"), "editor") is { } n
+        && n.TryGetProperty("value", out var v) ? v.GetString()! : "";
+
+    /// Rule 7 inside the contract: a platform without the keyboard does not declare its methods and
+    /// refuses them at once; one with it runs the keyboard tests below.
+    private bool KeyboardOrUnsupported(string app)
+    {
+        var caps = _s.Call("hello").GetProperty("capabilities").EnumerateArray().Select(c => c.GetString()).ToList();
+        if (caps.Contains("keyboard.type")) return true;
+        var e = Assert.Throws<RpcErrorException>(() => _s.Call("keyboard.type", $$$"""{"appId":"{{{app}}}","text":"x"}"""));
+        Assert.That(e!.Kind, Is.EqualTo("unsupported"));
+        return false;
+    }
+
+    [Test]
+    public void Focus_is_confirmed_by_a_re_read()
+    {
+        var app = Launch();
+        var r = _s.Call("locator.focus", $$$"""{"appId":"{{{app}}}","selector":{"testId":"editor"}}""");
+        Assert.That(r.GetProperty("route").GetString(), Is.EqualTo("focus"));
+        var editor = Find(_s.Call("snapshot", $$$"""{"appId":"{{{app}}}","props":["testId","focused"]}""").GetProperty("tree"), "editor");
+        Assert.That(editor!.Value.GetProperty("focused").GetBoolean(), Is.True);
+    }
+
+    [Test]
+    public void Keys_reach_the_focused_editor_and_Mod_A_selects_all()
+    {
+        var app = Launch();
+        if (!KeyboardOrUnsupported(app)) return;
+        _s.Call("locator.type", $$$"""{"appId":"{{{app}}}","selector":{"testId":"editor"},"text":"hello"}""");
+        _s.Call("locator.expect", $$$"""{"appId":"{{{app}}}","selector":{"testId":"editor"},"condition":"text","expected":"hello"}""");
+        var r = _s.Call("locator.press", $$$"""{"appId":"{{{app}}}","selector":{"testId":"editor"},"key":"Mod+A"}""");
+        Assert.That(r.GetProperty("route").GetString(), Is.EqualTo("keys"));
+        _s.Call("keyboard.type", $$$"""{"appId":"{{{app}}}","text":"bye"}""");
+        _s.Call("keyboard.press", $$$"""{"appId":"{{{app}}}","key":"Backspace"}""");
+        _s.Call("locator.expect", $$$"""{"appId":"{{{app}}}","selector":{"testId":"editor"},"condition":"text","expected":"by"}""");
+        _s.Call("locator.click", $$$"""{"appId":"{{{app}}}","selector":{"testId":"save"}}""");
+        _s.Call("locator.expect", $$$"""{"appId":"{{{app}}}","selector":{"testId":"status"},"condition":"text","expected":"Saved: by"}""");
+    }
+
+    /// Rule 16: keys to an app that does not have the keyboard focus are refused, and nothing is typed.
+    [Test]
+    public void Keys_to_an_app_without_the_focus_are_refused()
+    {
+        var launched = _s.Call("app.launch", LaunchSceneParams);
+        var driven = launched.GetProperty("appId").GetString()!;
+        if (!KeyboardOrUnsupported(driven)) return;
+        _ = Launch(); // the cover copy
+        NotInFront(launched.GetProperty("pid").GetInt32());
+        var e = Assert.Throws<RpcErrorException>(() => _s.Call("keyboard.type", $$$"""{"appId":"{{{driven}}}","text":"stray"}"""));
+        Assert.Multiple(() =>
+        {
+            Assert.That(e!.Kind, Is.EqualTo("not_focused"));
+            Assert.That(Editor(driven), Is.Empty, "no key reached the app");
+        });
+    }
+
+    /// Rule 17: a chord names keys by their Latin label; a character of a layout is not a key name.
+    [TestCase("ф")]
+    [TestCase("Mod+ф")]
+    [TestCase("Control+")]
+    [TestCase("Hyper+A")]
+    public void A_key_that_is_not_a_key_name_is_invalid_params(string key)
+    {
+        var app = Launch();
+        if (!KeyboardOrUnsupported(app)) return;
+        var e = Assert.Throws<RpcErrorException>(() =>
+            _s.Call("keyboard.press", $$$"""{"appId":"{{{app}}}","key":{{{JsonSerializer.Serialize(key)}}}}"""));
+        Assert.That(e!.Code, Is.EqualTo(-32602));
+    }
+
+    /// Probe: a combobox's option is its selection, not its name (the name is its label).
+    [Test]
+    public void Expect_text_of_a_combobox_is_its_selected_option()
+    {
+        var app = Launch();
+        _s.Call("locator.expect", $$$"""{"appId":"{{{app}}}","selector":{"testId":"size"},"condition":"text","expected":"Small","timeoutMs":5000}""");
+        var e = Assert.Throws<RpcErrorException>(() =>
+            _s.Call("locator.expect", $$$"""{"appId":"{{{app}}}","selector":{"testId":"size"},"condition":"text","expected":"Large","timeoutMs":300}"""));
+        Assert.That(e!.Kind, Is.EqualTo("timeout"));
+    }
+
+    /// Probe: a text box's content through its text pattern, the same text fill set.
+    [Test]
+    public void Expect_text_of_a_text_box_is_its_content()
+    {
+        var app = Launch();
+        _s.Call("locator.fill", $$$"""{"appId":"{{{app}}}","selector":{"testId":"editor"},"value":"probe me"}""");
+        _s.Call("locator.expect", $$$"""{"appId":"{{{app}}}","selector":{"testId":"editor"},"condition":"text","expected":"probe me","timeoutMs":3000}""");
+    }
+
     // --- rows: a virtualized table of 10 000 rows ------------------------------------------------
 
     private static IEnumerable<JsonElement> Nodes(JsonElement node)
@@ -262,6 +356,28 @@ public abstract class PlatformContract
         Assert.That(r.GetProperty("effect").GetString(), Is.EqualTo("unverified"), "a pointer click has no proof");
     }
 
+    /// Rule 14, success without effect (fact win.uia.invoke-silent-noop): the item's Select answers
+    /// yes and selects nothing. `auto` repeats the idempotent route by the pointer and proves it by
+    /// the same proof; `semantic` never clicks and says the effect is unverified.
+    [Test]
+    public void A_select_without_effect_is_repeated_by_the_pointer_and_proven()
+    {
+        var app = Launch("effects");
+        var semantic = _s.Call("locator.click", $$$"""{"appId":"{{{app}}}","selector":{"testId":"pick-alpha"},"via":"semantic","timeoutMs":5000}""");
+        Assert.That(semantic.GetProperty("route").GetString(), Is.EqualTo("select"));
+        Assert.That(semantic.GetProperty("effect").GetString(), Is.EqualTo("unverified"), "the route said yes and nothing changed");
+        _s.Call("locator.expect", $$$"""{"appId":"{{{app}}}","selector":{"testId":"status"},"condition":"text","expected":"Ready","timeoutMs":1000}""");
+        var auto = _s.Call("locator.click", $$$"""{"appId":"{{{app}}}","selector":{"testId":"pick-beta"},"timeoutMs":5000}""");
+        if (!HasPointer)
+        {
+            Assert.That((auto.GetProperty("route").GetString(), auto.GetProperty("effect").GetString()), Is.EqualTo(("select", "unverified")));
+            return;
+        }
+        Assert.That(auto.GetProperty("route").GetString(), Is.EqualTo("pointer"));
+        Assert.That(auto.GetProperty("effect").GetString(), Is.EqualTo("confirmed"), "the select proof holds after the click");
+        _s.Call("locator.expect", $$$"""{"appId":"{{{app}}}","selector":{"testId":"status"},"condition":"text","expected":"Picked: Beta","timeoutMs":3000}""");
+    }
+
     /// The click is real input: the app's own input log sees the press and the release.
     [Test]
     public void Pointer_click_reaches_the_app_as_mouse_input()
@@ -294,6 +410,36 @@ public abstract class PlatformContract
         // The semantic route does not go through the screen: it still reaches the covered target.
         _s.Call("locator.click", $$$"""{"appId":"{{{app}}}","selector":{"testId":"overlay-target"},"via":"semantic","timeoutMs":5000}""");
         _s.Call("locator.expect", $$$"""{"appId":"{{{app}}}","selector":{"testId":"status"},"condition":"text","expected":"Target pressed","timeoutMs":3000}""");
+    }
+
+    // --- rule 21: the call's deadline reaches the platform ----------------------------------------
+
+    /// The hang button blocks the app's UI thread for 5 s. Every call with a 1 s timeout must come
+    /// back as a timeout within 1 s + 500 ms: the adapter set its UIA timeouts from the budget instead
+    /// of waiting on the app (fact win.uia.timeouts).
+    [Test]
+    public void Calls_on_a_hung_app_end_within_their_timeout()
+    {
+        var app = Launch("faults");
+        try
+        {
+            _s.Call("locator.click", $$$"""{"appId":"{{{app}}}","selector":{"testId":"hang"},"via":"semantic","timeoutMs":1000}""");
+        }
+        catch (RpcErrorException e) when (e.Kind == "timeout")
+        {
+            // A provider that runs the click inside Invoke hangs the click itself: that is rule 21 too.
+        }
+        void Within(string method, string paramsJson)
+        {
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            var e = Assert.Throws<RpcErrorException>(() => _s.Call(method, paramsJson), method);
+            watch.Stop();
+            Assert.That(e!.Kind, Is.EqualTo("timeout"), $"{method}: {e.Message}");
+            Assert.That(watch.Elapsed, Is.LessThanOrEqualTo(TimeSpan.FromMilliseconds(1500)), $"{method} took {watch.ElapsedMilliseconds} ms");
+        }
+        Within("locator.expect", $$$"""{"appId":"{{{app}}}","selector":{"testId":"status"},"condition":"text","expected":"never","timeoutMs":1000}""");
+        Within("locator.click", $$$"""{"appId":"{{{app}}}","selector":{"testId":"clear-log"},"via":"semantic","timeoutMs":1000}""");
+        Within("locator.fill", $$$"""{"appId":"{{{app}}}","selector":{"testId":"input-target"},"value":"x","timeoutMs":1000}""");
     }
 
     [Test]

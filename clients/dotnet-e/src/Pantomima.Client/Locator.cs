@@ -28,7 +28,8 @@ public sealed class Locator
         _app.Call<ActionResult>(Wire.Click, new ClickParams(_app.Id, ToWire(Selector), Desktop.Ms(timeout)), ct);
 
     /// Clicks through the chosen route: `Pointer` for elements whose semantic action succeeds without
-    /// an effect (cTrader's Algo tab), `Semantic` to never touch the pointer.
+    /// an effect (cTrader's Algo tab), `Semantic` to never touch the pointer. `Auto` repeats only a
+    /// select or expand whose proof did not hold by the pointer; an invoke is never repeated.
     public Task<ActionResult> ClickAsync(ClickVia via, TimeSpan? timeout = null, CancellationToken ct = default) =>
         _app.Call<ActionResult>(Wire.Click, new ClickParams(_app.Id, ToWire(Selector), Desktop.Ms(timeout),
             via switch { ClickVia.Semantic => "semantic", ClickVia.Pointer => "pointer", _ => null }), ct);
@@ -38,6 +39,25 @@ public sealed class Locator
     {
         ArgumentNullException.ThrowIfNull(value);
         return _app.Call<ActionResult>(Wire.Fill, new FillParams(_app.Id, ToWire(Selector), value, Desktop.Ms(timeout)), ct);
+    }
+
+    /// Waits for exactly one actionable match and gives it the keyboard focus, confirmed by a re-read.
+    /// Its window comes to the front.
+    public Task<ActionResult> FocusAsync(TimeSpan? timeout = null, CancellationToken ct = default) =>
+        _app.Call<ActionResult>(Wire.Focus, new ClickParams(_app.Id, ToWire(Selector), Desktop.Ms(timeout)), ct);
+
+    /// Focuses the match, then presses a chord (`Mod+A`, `Control+Shift+ArrowLeft`, `Enter`).
+    public Task<ActionResult> PressAsync(string key, TimeSpan? timeout = null, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(key);
+        return _app.Call<ActionResult>(Wire.Press, new PressParams(_app.Id, ToWire(Selector), key, Desktop.Ms(timeout)), ct);
+    }
+
+    /// Focuses the match, then types text key by key through the current keyboard layout.
+    public Task<ActionResult> TypeAsync(string text, TimeSpan? timeout = null, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        return _app.Call<ActionResult>(Wire.Type, new TypeParams(_app.Id, ToWire(Selector), text, Desktop.Ms(timeout)), ct);
     }
 
     /// Waits in the engine until <paramref name="condition"/> holds; throws with kind `timeout` and

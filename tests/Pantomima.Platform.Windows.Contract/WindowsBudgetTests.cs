@@ -19,6 +19,12 @@ public sealed class WindowsBudgetTests : PerfBudgets
 
     protected override string BudgetKey => "windowsWpf";
 
+    /// p95 of 20 calls after 10 warm-up calls: the first calls after launch are still slow on the
+    /// runner. Every sample, the median and p90 are in the log.
+    protected override int Samples => 20;
+
+    protected override int WarmUp => 10;
+
     /// Every row, not only the realized ones: count goes through the grid's row count (IItemLookup).
     protected override int? ExpectedRowCount => 10_000;
 }

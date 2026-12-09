@@ -123,7 +123,7 @@ internal partial interface IUIAutomation2 : IUIAutomation
 [Guid("D22108AA-8AC5-49A5-837B-37BBB3D7591E")]
 internal partial interface IUIAutomationElement
 {
-    void Reserved03();
+    void SetFocus(); // 3
     void Reserved04();
     void Reserved05();
     void Reserved06();
@@ -253,6 +253,41 @@ internal partial interface IUIAutomationExpandCollapsePattern
 internal partial interface IUIAutomationValuePattern
 {
     void SetValue([MarshalAs(UnmanagedType.BStr)] string value); // 3
+}
+
+[GeneratedComInterface]
+[Guid("5ED5202E-B2AC-47A6-B638-4B0BF140D78E")]
+internal partial interface IUIAutomationSelectionPattern
+{
+    IUIAutomationElementArray? GetCurrentSelection(); // 3
+}
+
+[GeneratedComInterface]
+[Guid("32EBA289-3583-42C9-9C59-3B6D9A1E9B6A")]
+internal partial interface IUIAutomationTextPattern
+{
+    void Reserved03();
+    void Reserved04();
+    void Reserved05();
+    void Reserved06();
+    IUIAutomationTextRange GetDocumentRange(); // 7
+}
+
+[GeneratedComInterface]
+[Guid("A543CC6A-F4AE-494B-8239-C814481187A8")]
+internal partial interface IUIAutomationTextRange
+{
+    void Reserved03();
+    void Reserved04();
+    void Reserved05();
+    void Reserved06();
+    void Reserved07();
+    void Reserved08();
+    void Reserved09();
+    void Reserved10();
+    void Reserved11();
+    [return: MarshalAs(UnmanagedType.BStr)]
+    string GetText(int maxLength); // 12
 }
 
 [GeneratedComInterface]

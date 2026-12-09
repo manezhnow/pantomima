@@ -20,5 +20,21 @@ await app.GetByRole(Role.Button, "Save").ClickAsync();
 await app.GetByTestId("status").ExpectTextAsync("Saved: hello");
 ```
 
+## Clicks and their effect
+
+`ClickAsync()` (via `Auto`) takes the element's semantic route and checks its effect where the route has a proof:
+a select, an expand, a toggle (`ActionResult.Effect` is `Confirmed` or `Unverified`). When a select or expand said
+yes and its proof did not hold within the effect window, the engine repeats it once with a pointer click at the
+centre of the visible bounds and checks the same proof (`Route.Pointer`). It never repeats an invoke or a toggle:
+they are not idempotent, and an invoke has no proof, so an invoke that succeeds without an effect (cTrader's Algo
+tab) looks like any other invoke. For such elements ask for the pointer yourself:
+
+```csharp
+await app.GetByRole(Role.Tab, "Algo").ClickAsync(ClickVia.Pointer);
+```
+
+`ClickVia.Semantic` never touches the pointer. A pointer click on a covered element is `not_actionable`, naming
+what covers it.
+
 Tests: `dotnet test clients/dotnet-e/tests/Pantomima.Client.Tests`. They start `tests/Pantomima.Testkit.Host`, a
 driver process with every ring of E on the in-memory scene and the fake clock, so they run on any OS.

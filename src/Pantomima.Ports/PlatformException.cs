@@ -31,6 +31,9 @@ public enum PlatformFailure
     /// The asked option does not exist (a combobox item, a menu entry).
     NoSuchOption,
 
+    /// Keyboard input refused: the window it was meant for does not have the keyboard focus.
+    NotFocused,
+
     /// Anything else the OS reported.
     Other,
 }

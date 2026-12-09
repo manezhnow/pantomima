@@ -58,9 +58,9 @@ public sealed class InProcessSession : DriverSession
     }
 
     /// Every ring over the in-memory scene.
-    public static InProcessSession OnScene(FakeClock clock, bool capture = true)
+    public static InProcessSession OnScene(FakeClock clock, bool capture = true, bool keyboard = true)
     {
-        var scene = new ScenePlatform(clock, capture);
+        var scene = new ScenePlatform(clock, capture, keyboard);
         return new InProcessSession(scene, scene, clock);
     }
 
