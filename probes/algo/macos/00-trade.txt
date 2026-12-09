@@ -1,0 +1,944 @@
+# probes/algo/macos/00-trade | 2026-12-09T15:10:40Z | <masked> cTrader 0.1 (227) | 825 nodes, 581 with AXIdentifier, 6244 ms
+AXWindow[AXStandardWindow] #MainWindow title='<masked> cTrader 0.1.227' (274,30 1468x960) actions=Raise focused children=6  @
+  AXSplitGroup #_NS:49 (274,30 1468x960) children=18  @0
+    AXImage #MergedMenuItem_RootStackView desc='IconTrade' (295,106 26x26)  @0/0
+    AXStaticText #MergedMenuItem_HeaderTitle value='Trade' (341,110 306x18)  @0/1
+    AXRadioGroup #MarketWatch_SegmentedControl value='<element AXRadioButton>' (281,145 358x26) children=2  @0/2
+      AXRadioButton[AXSegment] desc='Watchlists' value='1' (282,147 179x24) actions=Press  @0/2/0
+      AXRadioButton[AXSegment] desc='All symbols' value='0' (461,147 179x24) actions=Press  @0/2/1
+    AXTextField[AXSearchField] #MarketWatch_SearchField (281,179 212x26) actions=ShowMenu,Confirm children=1  @0/3
+      AXButton desc='search' (285,180 21x24) actions=Press  @0/3/0
+    AXStaticText #MarketWatch_BidHeaderLabel value='Bid' (494,184 72x16)  @0/4
+    AXStaticText #MarketWatch_AskHeaderLabel value='Ask' (567,184 72x16)  @0/5
+    AXUnknown #MarketWatch_WatchlistsView (274,214 380x620) children=1  @0/6
+      AXScrollArea #HubCloudWatchlists_ScrollView (274,214 364x620) actions=ScrollLeftByPage,ScrollRightByPage,ScrollUpByPage,ScrollDownByPage children=1  @0/6/0
+        AXOutline #_NS:8 (273,213 382x622) RowsCount=10 VisibleRowsCount=10 SelectedRowsCount=0 ColumnsCount=4 children=14  @0/6/0/0
+          AXRow[AXOutlineRow] (274,214 380x44) actions=ShowDefaultUI,ShowAlternateUI VisibleChildrenCount=4 children=1  @0/6/0/0/0
+            AXCell (274,214 380x44) focused children=1  @0/6/0/0/0/0
+              AXGroup #DynamicWatchlistCell_BackgroundBox (283,214 369x36) children=4  @0/6/0/0/0/0/0
+                AXImage #DynamicWatchlistCell_DraggableImageView desc='DragVertical18' (291,222 8x20)  @0/6/0/0/0/0/0/0
+                AXStaticText #DynamicWatchlistCell_TitleLabel value='Popular markets' (305,223 283x18)  @0/6/0/0/0/0/0/1
+                AXCheckBox[AXToggle] #DynamicWatchlistCell_AddButton value='0' (594,221 22x22) actions=Press  @0/6/0/0/0/0/0/2
+                AXCheckBox[AXToggle] #DynamicWatchlistCell_DisclosureImageButton value='1' (622,221 22x22) actions=Press  @0/6/0/0/0/0/0/3
+          AXRow[AXOutlineRow] (274,258 380x28) actions=ShowDefaultUI,ShowAlternateUI VisibleChildrenCount=4 children=4  @0/6/0/0/1
+            AXCell (275,258 152x28) focused children=3  @0/6/0/0/1/0
+              AXImage #DynamicWatchlistSymbolCell_DragImageView desc='DragVertical18' (290,258 8x20)  @0/6/0/0/1/0/0
+              AXImage #DynamicWatchlistSymbolCell_imageView desc='selected' help='Symbol is open for trading' (304,259 18x18)  @0/6/0/0/1/0/1
+              AXStaticText #DynamicWatchlistSymbolCell_textField value='EURUSD' help='EURUSD' (328,260 100x16)  @0/6/0/0/1/0/2
+            AXCell (430,258 90x28) focused children=1  @0/6/0/0/1/1
+              AXStaticText #DynamicWatchlistSymbolDailyChangeCell_textField value='+20.0 (+0.18%)' (429,260 92x16)  @0/6/0/0/1/1/0
+            AXCell (523,258 70x28) focused children=1  @0/6/0/0/1/2
+              AXStaticText #DynamicWatchlistSymbolBidCell_textField value='1.08848' (522,260 72x16)  @0/6/0/0/1/2/0
+            AXCell (596,258 56x28) focused children=1  @0/6/0/0/1/3
+              AXStaticText #DynamicWatchlistSymbolAskCell_textField value='1.08849' (595,260 58x16)  @0/6/0/0/1/3/0
+          AXRow[AXOutlineRow] (274,286 380x28) actions=ShowDefaultUI,ShowAlternateUI VisibleChildrenCount=4 children=4  @0/6/0/0/2
+            AXCell (275,286 152x28) focused children=3  @0/6/0/0/2/0
+              AXImage #DynamicWatchlistSymbolCell_DragImageView desc='DragVertical18' (290,286 8x20)  @0/6/0/0/2/0/0
+              AXImage #DynamicWatchlistSymbolCell_imageView desc='selected' help='Symbol is open for trading' (304,287 18x18)  @0/6/0/0/2/0/1
+              AXStaticText #DynamicWatchlistSymbolCell_textField value='GBPUSD' help='GBPUSD' (328,288 100x16)  @0/6/0/0/2/0/2
+            AXCell (430,286 90x28) focused children=1  @0/6/0/0/2/1
+              AXStaticText #DynamicWatchlistSymbolDailyChangeCell_textField value='+42.4 (+0.33%)' (429,288 92x16)  @0/6/0/0/2/1/0
+            AXCell (523,286 70x28) focused children=1  @0/6/0/0/2/2
+              AXStaticText #DynamicWatchlistSymbolBidCell_textField value='1.30574' (522,288 72x16)  @0/6/0/0/2/2/0
+            AXCell (596,286 56x28) focused children=1  @0/6/0/0/2/3
+              AXStaticText #DynamicWatchlistSymbolAskCell_textField value='1.30575' (595,288 58x16)  @0/6/0/0/2/3/0
+          AXRow[AXOutlineRow] (274,314 380x28) actions=ShowDefaultUI,ShowAlternateUI VisibleChildrenCount=4 children=4  @0/6/0/0/3
+            AXCell (275,314 152x28) focused children=3  @0/6/0/0/3/0
+              AXImage #DynamicWatchlistSymbolCell_DragImageView desc='DragVertical18' (290,314 8x20)  @0/6/0/0/3/0/0
+              AXImage #DynamicWatchlistSymbolCell_imageView desc='selected' help='Symbol is open for trading' (304,315 18x18)  @0/6/0/0/3/0/1
+              AXStaticText #DynamicWatchlistSymbolCell_textField value='EURJPY' help='EURJPY' (328,316 100x16)  @0/6/0/0/3/0/2
+            AXCell (430,314 90x28) focused children=1  @0/6/0/0/3/1
+              AXStaticText #DynamicWatchlistSymbolDailyChangeCell_textField value='+79.8 (+0.46%)' (429,316 92x16)  @0/6/0/0/3/1/0
+            AXCell (523,314 70x28) focused children=1  @0/6/0/0/3/2
+              AXStaticText #DynamicWatchlistSymbolBidCell_textField value='175.441' (522,316 72x16)  @0/6/0/0/3/2/0
+            AXCell (596,314 56x28) focused children=1  @0/6/0/0/3/3
+              AXStaticText #DynamicWatchlistSymbolAskCell_textField value='175.444' (595,316 58x16)  @0/6/0/0/3/3/0
+          AXRow[AXOutlineRow] (274,342 380x28) actions=ShowDefaultUI,ShowAlternateUI VisibleChildrenCount=4 children=4  @0/6/0/0/4
+            AXCell (275,342 152x28) focused children=3  @0/6/0/0/4/0
+              AXImage #DynamicWatchlistSymbolCell_DragImageView desc='DragVertical18' (290,342 8x20)  @0/6/0/0/4/0/0
+              AXImage #DynamicWatchlistSymbolCell_imageView desc='selected' help='Symbol is open for trading' (304,343 18x18)  @0/6/0/0/4/0/1
+              AXStaticText #DynamicWatchlistSymbolCell_textField value='USDJPY' help='USDJPY' (328,344 100x16)  @0/6/0/0/4/0/2
+            AXCell (430,342 90x28) focused children=1  @0/6/0/0/4/1
+              AXStaticText #DynamicWatchlistSymbolDailyChangeCell_textField value='+43.7 (+0.27%)' (429,344 92x16)  @0/6/0/0/4/1/0
+            AXCell (523,342 70x28) focused children=1  @0/6/0/0/4/2
+              AXStaticText #DynamicWatchlistSymbolBidCell_textField value='161.179' (522,344 72x16)  @0/6/0/0/4/2/0
+            AXCell (596,342 56x28) focused children=1  @0/6/0/0/4/3
+              AXStaticText #DynamicWatchlistSymbolAskCell_textField value='161.179' (595,344 58x16)  @0/6/0/0/4/3/0
+          AXRow[AXOutlineRow] (274,370 380x28) actions=ShowDefaultUI,ShowAlternateUI VisibleChildrenCount=4 children=4  @0/6/0/0/5
+            AXCell (275,370 152x28) focused children=3  @0/6/0/0/5/0
+              AXImage #DynamicWatchlistSymbolCell_DragImageView desc='DragVertical18' (290,370 8x20)  @0/6/0/0/5/0/0
+              AXImage #DynamicWatchlistSymbolCell_imageView desc='selected' help='Symbol is open for trading' (304,371 18x18)  @0/6/0/0/5/0/1
+              AXStaticText #DynamicWatchlistSymbolCell_textField value='USDCHF' help='USDCHF' (328,372 100x16)  @0/6/0/0/5/0/2
+            AXCell (430,370 90x28) focused children=1  @0/6/0/0/5/1
+              AXStaticText #DynamicWatchlistSymbolDailyChangeCell_textField value='-19.1 (-0.22%)' (429,372 92x16)  @0/6/0/0/5/1/0
+            AXCell (523,370 70x28) focused children=1  @0/6/0/0/5/2
+              AXStaticText #DynamicWatchlistSymbolBidCell_textField value='0.85396' (522,372 72x16)  @0/6/0/0/5/2/0
+            AXCell (596,370 56x28) focused children=1  @0/6/0/0/5/3
+              AXStaticText #DynamicWatchlistSymbolAskCell_textField value='0.85398' (595,372 58x16)  @0/6/0/0/5/3/0
+          AXRow[AXOutlineRow] (274,398 380x28) actions=ShowDefaultUI,ShowAlternateUI VisibleChildrenCount=4 children=4  @0/6/0/0/6
+            AXCell (275,398 152x28) focused children=3  @0/6/0/0/6/0
+              AXImage #DynamicWatchlistSymbolCell_DragImageView desc='DragVertical18' (290,398 8x20)  @0/6/0/0/6/0/0
+              AXImage #DynamicWatchlistSymbolCell_imageView desc='selected' help='Symbol is open for trading' (304,399 18x18)  @0/6/0/0/6/0/1
+              AXStaticText #DynamicWatchlistSymbolCell_textField value='BTCEUR' help='BTCEUR' (328,400 100x16)  @0/6/0/0/6/0/2
+            AXCell (430,398 90x28) focused children=1  @0/6/0/0/6/1
+              AXStaticText #DynamicWatchlistSymbolDailyChangeCell_textField (429,400 92x16)  @0/6/0/0/6/1/0
+            AXCell (523,398 70x28) focused children=1  @0/6/0/0/6/2
+              AXStaticText #DynamicWatchlistSymbolBidCell_textField value='46400.17' (522,400 72x16)  @0/6/0/0/6/2/0
+            AXCell (596,398 56x28) focused children=1  @0/6/0/0/6/3
+              AXStaticText #DynamicWatchlistSymbolAskCell_textField value='46434.22' (595,400 58x16)  @0/6/0/0/6/3/0
+          AXRow[AXOutlineRow] (274,426 380x28) actions=ShowDefaultUI,ShowAlternateUI VisibleChildrenCount=4 children=4  @0/6/0/0/7
+            AXCell (275,426 152x28) focused children=3  @0/6/0/0/7/0
+              AXImage #DynamicWatchlistSymbolCell_DragImageView desc='DragVertical18' (290,426 8x20)  @0/6/0/0/7/0/0
+              AXImage #DynamicWatchlistSymbolCell_imageView desc='selected' help='Symbol is open for trading' (304,427 18x18)  @0/6/0/0/7/0/1
+              AXStaticText #DynamicWatchlistSymbolCell_textField value='BTCUSD' help='BTCUSD' (328,428 100x16)  @0/6/0/0/7/0/2
+            AXCell (430,426 90x28) focused children=1  @0/6/0/0/7/1
+              AXStaticText #DynamicWatchlistSymbolDailyChangeCell_textField (429,428 92x16)  @0/6/0/0/7/1/0
+            AXCell (523,426 70x28) focused children=1  @0/6/0/0/7/2
+              AXStaticText #DynamicWatchlistSymbolBidCell_textField value='50513.16' (522,428 72x16)  @0/6/0/0/7/2/0
+            AXCell (596,426 56x28) focused children=1  @0/6/0/0/7/3
+              AXStaticText #DynamicWatchlistSymbolAskCell_textField value='50534.28' (595,428 58x16)  @0/6/0/0/7/3/0
+          AXRow[AXOutlineRow] (274,454 380x44) actions=ShowDefaultUI,ShowAlternateUI VisibleChildrenCount=4 children=1  @0/6/0/0/8
+            AXCell (274,454 380x44) focused children=1  @0/6/0/0/8/0
+              AXGroup #DynamicWatchlistCell_BackgroundBox (283,454 369x36) children=4  @0/6/0/0/8/0/0
+                AXImage #DynamicWatchlistCell_DraggableImageView desc='DragVertical18' (291,462 8x20)  @0/6/0/0/8/0/0/0
+                AXStaticText #DynamicWatchlistCell_TitleLabel value='My Watchlist' (305,463 283x18)  @0/6/0/0/8/0/0/1
+                AXCheckBox[AXToggle] #DynamicWatchlistCell_AddButton value='0' (594,461 22x22) actions=Press  @0/6/0/0/8/0/0/2
+                AXCheckBox[AXToggle] #DynamicWatchlistCell_DisclosureImageButton value='0' (622,461 22x22) actions=Press  @0/6/0/0/8/0/0/3
+          AXRow[AXOutlineRow] (274,498 380x36) actions=ShowDefaultUI,ShowAlternateUI VisibleChildrenCount=4 children=1  @0/6/0/0/9
+            AXCell (274,498 380x36) focused children=1  @0/6/0/0/9/0
+              AXButton #CreateNewWatchlistPlaceholderCell_CreateWatchlistButton title='Create new watchlist' help='Create new watchlist' (282,497 371x30) actions=Press  @0/6/0/0/9/0/0
+          AXColumn #SymbolColumn (274,214 155x620) RowsCount=10 VisibleRowsCount=10  @0/6/0/0/10
+          AXColumn #DailyChangeColumn (429,214 93x620) RowsCount=10 VisibleRowsCount=10  @0/6/0/0/11
+          AXColumn #BidColumn (522,214 73x620) RowsCount=10 VisibleRowsCount=10  @0/6/0/0/12
+          AXColumn #AskColumn (595,214 59x620) RowsCount=10 VisibleRowsCount=10  @0/6/0/0/13
+    AXImage #MergedMenuItem_RootStackView desc='IconCopy' (295,840 26x26)  @0/7
+    AXStaticText #MergedMenuItem_HeaderTitle value='Copy' (341,844 306x18)  @0/8
+    AXImage #MergedMenuItem_RootStackView desc='IconBot' (295,878 26x26)  @0/9
+    AXStaticText #MergedMenuItem_HeaderTitle value='Algo' (341,882 306x18)  @0/10
+    AXImage #MergedMenuItem_RootStackView desc='InviteAppIcon' (295,916 26x26)  @0/11
+    AXStaticText #MergedMenuItem_HeaderTitle value='Invite' (341,920 306x18)  @0/12
+    AXImage #MergedMenuItem_RootStackView desc='IconAnalyze' (295,954 26x26)  @0/13
+    AXStaticText #MergedMenuItem_HeaderTitle value='Analyze' (341,958 306x18)  @0/14
+    AXSplitter value='379.5' (653,98 0x892) disabled collapsed  @0/15
+    AXGroup #AppController_TabView (654,98 1088x860) children=1  @0/16
+      AXUnknown #AppController_CTraderAppViewControllerProxy (654,98 1088x860) children=3  @0/16/0
+        AXSplitGroup #_NS:141 (654,98 1088x860) children=3  @0/16/0/0
+          AXSplitGroup #_NS:97 (654,98 737x860) children=3  @0/16/0/0/0
+            AXUnknown #CTraderApp_ChartGroupContainerView (654,98 737x444) children=2  @0/16/0/0/0/0
+              AXUnknown #ChartGroupContainerWrapper_Chart (654,98 737x404) children=2  @0/16/0/0/0/0/0
+                AXGroup #ChartGroupContainer_LayoutModesTabView (654,98 700x404) children=1  @0/16/0/0/0/0/0/0
+                  AXUnknown #ChartGroupContainer_MultiChartModePanel (654,98 700x404) children=1  @0/16/0/0/0/0/0/0/0
+                    AXList[AXCollectionList] #MultiChartModeViewController title='MultiChartModeViewControllerProxy' desc='MultiChartModeViewControllerProxy' (654,98 700x404) disabled VisibleChildrenCount=1 children=1  @0/16/0/0/0/0/0/0/0/0
+                      AXList[AXSectionList] (654,98 0x0) actions=ScrollToVisible disabled collapsed VisibleChildrenCount=3 children=3  @0/16/0/0/0/0/0/0/0/0/0
+                        AXGroup (654,98 0x0) disabled collapsed  @0/16/0/0/0/0/0/0/0/0/0/0
+                        AXGroup (654,98 700x404) disabled collapsed children=2  @0/16/0/0/0/0/0/0/0/0/0/1
+                          AXGroup #MultiChartModeCollectionViewItem_FrameContainerTab (654,131 700x371) children=1  @0/16/0/0/0/0/0/0/0/0/0/1/0
+                            AXUnknown #ChartContainer_ChartViewProxy (654,131 700x371) children=3  @0/16/0/0/0/0/0/0/0/0/0/1/0/0
+                              AXImage #Chart_BackgroundImageView (653,130 702x373)  @0/16/0/0/0/0/0/0/0/0/0/1/0/0/0
+                              AXScrollArea #Chart_ChartScrollView (654,131 700x371) actions=ScrollLeftByPage,ScrollRightByPage,ScrollUpByPage,ScrollDownByPage children=1  @0/16/0/0/0/0/0/0/0/0/0/1/0/0/1
+                                AXScrollBar #_NS:49 value='0.9999325168948774' (653,489 702x15) children=5  @0/16/0/0/0/0/0/0/0/0/0/1/0/0/1/0
+                                  AXValueIndicator value='0.9999325168948774' (1196,493 155x7)  @0/16/0/0/0/0/0/0/0/0/0/1/0/0/1/0/0
+                                  AXButton[AXIncrementArrow] (654,490 0x0) actions=Press  @0/16/0/0/0/0/0/0/0/0/0/1/0/0/1/0/1
+                                  AXButton[AXDecrementArrow] (654,490 0x0) actions=Press  @0/16/0/0/0/0/0/0/0/0/0/1/0/0/1/0/2
+                                  AXButton[AXIncrementPage] (1351,493 0x7) actions=Press  @0/16/0/0/0/0/0/0/0/0/0/1/0/0/1/0/3
+                                  AXButton[AXDecrementPage] (657,493 538x7) actions=Press  @0/16/0/0/0/0/0/0/0/0/0/1/0/0/1/0/4
+                              AXSplitGroup #_NS:62 (654,131 700x360) children=13  @0/16/0/0/0/0/0/0/0/0/0/1/0/0/2
+                                AXUnknown #MainPanel_MainAreaContainerView (654,131 645x266)  @0/16/0/0/0/0/0/0/0/0/0/1/0/0/2/0
+                                AXGroup #MainPanel_YAxis value='1.077235;1.10317' (1299,131 54x287)  @0/16/0/0/0/0/0/0/0/0/0/1/0/0/2/1
+                                AXGroup #_NS:151 (654,131 700x266) children=2  @0/16/0/0/0/0/0/0/0/0/0/1/0/0/2/2
+                                  AXGroup #AskPriceLine desc='1.08847' (654,273 700x16) collapsed children=1  @0/16/0/0/0/0/0/0/0/0/0/1/0/0/2/2/0
+                                    AXStaticText desc='1.08847' value='1.08847' (1309,275 38x12) collapsed  @0/16/0/0/0/0/0/0/0/0/0/1/0/0/2/2/0/0
+                                  AXGroup #BidPriceLine desc='1.08847' (654,273 700x16) collapsed children=1  @0/16/0/0/0/0/0/0/0/0/0/1/0/0/2/2/1
+                                    AXStaticText desc='1.08847' value='1.08847' (1309,275 38x12) collapsed  @0/16/0/0/0/0/0/0/0/0/0/1/0/0/2/2/1/0
+                                AXUnknown #MainPanel_MainPanelContextMenuProxy (654,131 700x287)  @0/16/0/0/0/0/0/0/0/0/0/1/0/0/2/3
+                                AXUnknown #MainPanel_ChartTradeItemsViewProxy (654,131 700x266)  @0/16/0/0/0/0/0/0/0/0/0/1/0/0/2/4
+                                AXUnknown #MainPanel_TargetViewControllerProxy (654,131 700x266)  @0/16/0/0/0/0/0/0/0/0/0/1/0/0/2/5
+                                AXUnknown #MainPanel_FreeSpaceSplitter (654,131 645x287) children=2  @0/16/0/0/0/0/0/0/0/0/0/1/0/0/2/6
+                                  AXImage #FreeSpaceSplitter_ImageView (1223,392 6x16)  @0/16/0/0/0/0/0/0/0/0/0/1/0/0/2/6/0
+                                  AXStaticText #FreeSpaceSplitter_Label value='49:19' (1229,392 36x15)  @0/16/0/0/0/0/0/0/0/0/0/1/0/0/2/6/1
+                                AXUnknown #MainPanel_TopFloatingViewProxy (654,131 645x266) children=6  @0/16/0/0/0/0/0/0/0/0/0/1/0/0/2/7
+                                  AXStaticText #IndicatorToolsPanel_IndicatorToolsPanelView value='Simple Moving Average (Close, 14, 0)' (658,138 187x16)  @0/16/0/0/0/0/0/0/0/0/0/1/0/0/2/7/0
+                                  AXStaticText value='1.08696' (847,138 2x16)  @0/16/0/0/0/0/0/0/0/0/0/1/0/0/2/7/1
+                                  AXUnknown #ChartQuickTrade_QuantityOrVolumeView (875,139 204x24) children=5  @0/16/0/0/0/0/0/0/0/0/0/1/0/0/2/7/2
+                                    AXMenuButton #QuantityOrVolume_VolumePopUpButton (874,138 26x26) actions=ShowMenu,Press  @0/16/0/0/0/0/0/0/0/0/0/1/0/0/2/7/2/0
+                                    AXTextField #QuantityOrVolume_VolumeTextField value='1.00' (874,138 206x26) actions=ShowMenu,Confirm  @0/16/0/0/0/0/0/0/0/0/0/1/0/0/2/7/2/1
+                                    AXButton #QuantityOrVolume_UpButton (874,138 22x14) actions=Press  @0/16/0/0/0/0/0/0/0/0/0/1/0/0/2/7/2/2
+                                    AXButton #QuantityOrVolume_DownButton (874,150 22x14) actions=Press  @0/16/0/0/0/0/0/0/0/0/0/1/0/0/2/7/2/3
+                                    AXButton #QuantityOrVolume_VolumePopUpPerformerButton (1054,138 26x26) actions=Press  @0/16/0/0/0/0/0/0/0/0/0/1/0/0/2/7/2/4
+                                  AXButton #ChartQuickTrade_SellButton title='Sell 1.08847' desc='Down-right diagonal arrow' (874,170 102x25) actions=Press  @0/16/0/0/0/0/0/0/0/0/0/1/0/0/2/7/3
+                                  AXButton #ChartQuickTrade_BuyButton title='Buy 1.08847' desc='Down-right diagonal arrow' (978,170 102x25) actions=Press  @0/16/0/0/0/0/0/0/0/0/0/1/0/0/2/7/4
+                                  AXUnknown #ChartQuickTrade_MarketSentiments (875,202 204x6) children=2  @0/16/0/0/0/0/0/0/0/0/0/1/0/0/2/7/5
+                                    AXGroup #MarketSentiment_LeftBar (875,202 40x6)  @0/16/0/0/0/0/0/0/0/0/0/1/0/0/2/7/5/0
+                                    AXGroup #MarketSentiment_RightBar (919,202 159x6)  @0/16/0/0/0/0/0/0/0/0/0/1/0/0/2/7/5/1
+                                AXSplitter value='287' (654,418 700x1) disabled collapsed  @0/16/0/0/0/0/0/0/0/0/0/1/0/0/2/8
+                                AXStaticText #IndicatorToolsPanel_IndicatorToolsPanelView value='Aroon (25)' (658,426 58x16)  @0/16/0/0/0/0/0/0/0/0/0/1/0/0/2/9
+                                AXStaticText value='92' (718,426 20x16)  @0/16/0/0/0/0/0/0/0/0/0/1/0/0/2/10
+                                AXStaticText value='0' (740,426 13x16)  @0/16/0/0/0/0/0/0/0/0/0/1/0/0/2/11
+                                AXButton #IndicatorPanel_IndicatorPanelView help='Close indicator' (1328,423 22x22) actions=Press  @0/16/0/0/0/0/0/0/0/0/0/1/0/0/2/12
+                          AXUnknown #MultiChartModeCollectionViewItem_ClickArea (654,98 700x32) children=5  @0/16/0/0/0/0/0/0/0/0/0/1/1
+                            AXButton #FrameContainerHeader_CloseChartButton desc='Close' (661,103 22x22) actions=Press disabled  @0/16/0/0/0/0/0/0/0/0/0/1/1/0
+                            AXUnknown #FrameContainerHeader_SymbolSelectorMenuViewProxy (686,102 80x24) children=2  @0/16/0/0/0/0/0/0/0/0/0/1/1/1
+                              AXStaticText #SymbolSelectorMenu_SymbolNameLabel value='EURUSD' help='EURUSD' (689,105 54x18)  @0/16/0/0/0/0/0/0/0/0/0/1/1/1/0
+                              AXDisclosureTriangle #SymbolSelectorMenu_TogglePopoverButton value='0' (745,103 22x22) actions=Press  @0/16/0/0/0/0/0/0/0/0/0/1/1/1/1
+                            AXUnknown #FrameContainerHeader_ChartFrameMenuViewProxy (775,102 40x24) children=3  @0/16/0/0/0/0/0/0/0/0/0/1/1/2
+                              AXStaticText #ChartFrameMenu_BorderlessStyleTypeLabel value='h' (778,105 10x18)  @0/16/0/0/0/0/0/0/0/0/0/1/1/2/0
+                              AXStaticText #ChartFrameMenu_ChartFrameDurationLabel value='1' (786,114 6x12)  @0/16/0/0/0/0/0/0/0/0/0/1/1/2/1
+                              AXDisclosureTriangle #ChartFrameMenu_TogglePopoverButton value='0' (794,103 22x22) actions=Press  @0/16/0/0/0/0/0/0/0/0/0/1/1/2/2
+                            AXDisclosureTriangle #FrameContainerHeader_LinkedChartColorSelectorButton value='0' (1301,103 22x22) actions=Press  @0/16/0/0/0/0/0/0/0/0/0/1/1/3
+                            AXCheckBox[AXToggle] #FrameContainerHeader_DetachOrReattachButton value='0' (1325,103 22x22) actions=Press disabled  @0/16/0/0/0/0/0/0/0/0/0/1/1/4
+                        AXGroup (654,98 0x0) disabled collapsed  @0/16/0/0/0/0/0/0/0/0/0/2
+                AXUnknown #ChartGroupContainer_LstPanel (1355,98 36x404) children=22  @0/16/0/0/0/0/0/1
+                  AXImage #LstPanel_DragHandleView desc='DragHorizontal18' (1362,105 22x8)  @0/16/0/0/0/0/0/1/0
+                  AXCheckBox[AXToggle] value='1' help='Cursor' (1362,115 22x22) actions=Press  @0/16/0/0/0/0/0/1/1
+                  AXCheckBox[AXToggle] value='0' help='Crosshair' (1362,139 22x22) actions=Press  @0/16/0/0/0/0/0/1/2
+                  AXCheckBox[AXToggle] value='0' help='Synchronised crosshair' (1362,163 22x22) actions=Press  @0/16/0/0/0/0/0/1/3
+                  AXCheckBox[AXToggle] value='0' help='Market snapshot' (1362,187 22x22) actions=Press  @0/16/0/0/0/0/0/1/4
+                  AXCheckBox[AXToggle] desc='Ruler with measurement marks' value='0' help='Measure' (1362,211 22x22) actions=Press  @0/16/0/0/0/0/0/1/5
+                  AXPopUpButton value='Vertical line' help='Trend line' (1362,241 22x22) actions=ShowMenu,Press  @0/16/0/0/0/0/0/1/6
+                  AXCheckBox[AXToggle] value='0' help='Pencil' (1362,265 22x22) actions=Press  @0/16/0/0/0/0/0/1/7
+                  AXCheckBox[AXToggle] value='0' help='Equidistant price channel' (1362,289 22x22) actions=Press  @0/16/0/0/0/0/0/1/8
+                  AXCheckBox[AXToggle] value='0' help='Andrews pitchfork' (1362,313 22x22) actions=Press  @0/16/0/0/0/0/0/1/9
+                  AXPopUpButton value='Fibonacci retracement' help='Fibonacci expansion' (1362,337 22x22) actions=ShowMenu,Press  @0/16/0/0/0/0/0/1/10
+                  AXPopUpButton value='Gann fan' help='Gann fan' (1362,361 22x22) actions=ShowMenu,Press  @0/16/0/0/0/0/0/1/11
+                  AXPopUpButton value='Elliott impulse wave (1-2-3-4-5)' help='Elliott impulse wave (1-2-3-4-5)' (1362,385 22x22) actions=ShowMenu,Press  @0/16/0/0/0/0/0/1/12
+                  AXPopUpButton value='Rectangle' help='Rectangle' (1362,409 22x22) actions=ShowMenu,Press  @0/16/0/0/0/0/0/1/13
+                  AXPopUpButton value='Up arrow' help='Up triangle' (1362,433 22x22) actions=ShowMenu,Press  @0/16/0/0/0/0/0/1/14
+                  AXPopUpButton value='Risk-reward buy' help='Risk-reward buy' (1362,457 22x22) actions=ShowMenu,Press  @0/16/0/0/0/0/0/1/15
+                  AXCheckBox[AXToggle] value='0' help='Text' (1362,481 22x22) actions=Press  @0/16/0/0/0/0/0/1/16
+                  AXPopUpButton value='Disabled' help='Magnet' (1362,511 22x22) actions=ShowMenu,Press  @0/16/0/0/0/0/0/1/17
+                  AXCheckBox[AXToggle] desc='lock' value='0' help='Stay in drawing mode' (1362,571 22x22) actions=Press  @0/16/0/0/0/0/0/1/18
+                  AXCheckBox[AXToggle] value='0' help='Chartshot' (1362,601 22x22) actions=Press  @0/16/0/0/0/0/0/1/19
+                  AXCheckBox[AXToggle] value='0' help='Price alert' (1362,631 22x22) actions=Press  @0/16/0/0/0/0/0/1/20
+                  AXCheckBox[AXToggle] value='0' help='Market Replay' (1362,661 22x22) actions=Press  @0/16/0/0/0/0/0/1/21
+              AXUnknown #ChartGroupContainerWrapper_GoToDate (654,502 737x40) children=3  @0/16/0/0/0/0/1
+                AXGroup #GoToDate_SegmentedControl (661,509 330x26) children=8  @0/16/0/0/0/0/1/0
+                  AXButton[AXSegment] desc='1D' help='1D' (663,511 39x24) actions=Press  @0/16/0/0/0/0/1/0/0
+                  AXButton[AXSegment] desc='5D' help='5D' (702,511 41x24) actions=Press  @0/16/0/0/0/0/1/0/1
+                  AXButton[AXSegment] desc='1M' help='1M' (744,511 41x24) actions=Press  @0/16/0/0/0/0/1/0/2
+                  AXButton[AXSegment] desc='3M' help='3M' (785,511 43x24) actions=Press  @0/16/0/0/0/0/1/0/3
+                  AXButton[AXSegment] desc='6M' help='6M' (829,511 43x24) actions=Press  @0/16/0/0/0/0/1/0/4
+                  AXButton[AXSegment] desc='1Y' help='1Y' (872,511 38x24) actions=Press  @0/16/0/0/0/0/1/0/5
+                  AXButton[AXSegment] desc='5Y' help='5Y' (911,511 40x24) actions=Press  @0/16/0/0/0/0/1/0/6
+                  AXButton[AXSegment] desc='All' help='All' (951,511 39x24) actions=Press  @0/16/0/0/0/0/1/0/7
+                AXButton #GoToDate_SelectDateDropdownButton desc='date and time' help='Go to the specific date on the chart' (997,509 42x26) actions=Press  @0/16/0/0/0/0/1/1
+                AXStaticText #GoToDate_CurrentTrendBarLabel (1382,514 2x15)  @0/16/0/0/0/0/1/2
+            AXSplitter value='444' (654,542 737x1) disabled collapsed  @0/16/0/0/0/1
+            AXUnknown #CTraderApp_TradeWatch (654,543 737x415) children=3  @0/16/0/0/0/2
+              AXUnknown #TradeWatch_TabsCollectionView (654,543 737x32) children=1  @0/16/0/0/0/2/0
+                AXScrollArea #TabCollection_ScrollView (654,543 737x32) actions=ScrollLeftByPage,ScrollRightByPage,ScrollUpByPage,ScrollDownByPage children=2  @0/16/0/0/0/2/0/0
+                  AXList[AXCollectionList] #_NS:55 (654,543 720x32) VisibleChildrenCount=1 children=1  @0/16/0/0/0/2/0/0/0
+                    AXList[AXSectionList] (654,543 0x0) actions=ScrollToVisible disabled collapsed VisibleChildrenCount=9 children=9  @0/16/0/0/0/2/0/0/0/0
+                      AXGroup (654,543 0x0) disabled collapsed  @0/16/0/0/0/2/0/0/0/0/0
+                      AXGroup (654,543 91x32) disabled collapsed children=1  @0/16/0/0/0/2/0/0/0/0/1
+                        AXUnknown #TradeWatchTabViewItem_FrameContainerHeaderView (654,543 91x32) children=1  @0/16/0/0/0/2/0/0/0/0/1/0
+                          AXStaticText #TradeWatchTabHeader_StackView value='Positions' (661,550 77x18)  @0/16/0/0/0/2/0/0/0/0/1/0/0
+                      AXGroup (745,543 91x32) disabled collapsed children=1  @0/16/0/0/0/2/0/0/0/0/2
+                        AXUnknown #TradeWatchTabViewItem_FrameContainerHeaderView (745,543 91x32) children=1  @0/16/0/0/0/2/0/0/0/0/2/0
+                          AXStaticText #TradeWatchTabHeader_StackView value='Orders' (752,550 77x18)  @0/16/0/0/0/2/0/0/0/0/2/0/0
+                      AXGroup (836,543 91x32) disabled collapsed children=1  @0/16/0/0/0/2/0/0/0/0/3
+                        AXUnknown #TradeWatchTabViewItem_FrameContainerHeaderView (836,543 91x32) children=1  @0/16/0/0/0/2/0/0/0/0/3/0
+                          AXStaticText #TradeWatchTabHeader_StackView value='History' (843,550 77x18)  @0/16/0/0/0/2/0/0/0/0/3/0/0
+                      AXGroup (927,543 91x32) disabled collapsed children=1  @0/16/0/0/0/2/0/0/0/0/4
+                        AXUnknown #TradeWatchTabViewItem_FrameContainerHeaderView (927,543 91x32) children=1  @0/16/0/0/0/2/0/0/0/0/4/0
+                          AXStaticText #TradeWatchTabHeader_StackView value='Price alerts' (934,550 77x18)  @0/16/0/0/0/2/0/0/0/0/4/0/0
+                      AXGroup (1018,543 94x32) disabled collapsed children=1  @0/16/0/0/0/2/0/0/0/0/5
+                        AXUnknown #TradeWatchTabViewItem_FrameContainerHeaderView (1018,543 94x32) children=1  @0/16/0/0/0/2/0/0/0/0/5/0
+                          AXStaticText #TradeWatchTabHeader_StackView value='Transactions' (1025,550 80x18)  @0/16/0/0/0/2/0/0/0/0/5/0/0
+                      AXGroup (1112,543 91x32) disabled collapsed children=1  @0/16/0/0/0/2/0/0/0/0/6
+                        AXUnknown #TradeWatchTabViewItem_FrameContainerHeaderView (1112,543 91x32) children=1  @0/16/0/0/0/2/0/0/0/0/6/0
+                          AXStaticText #TradeWatchTabHeader_StackView value='Journal' (1119,550 77x18)  @0/16/0/0/0/2/0/0/0/0/6/0/0
+                      AXGroup (1203,543 91x32) disabled collapsed children=1  @0/16/0/0/0/2/0/0/0/0/7
+                        AXUnknown #TradeWatchTabViewItem_FrameContainerHeaderView (1203,543 91x32) children=1  @0/16/0/0/0/2/0/0/0/0/7/0
+                          AXStaticText #TradeWatchTabHeader_StackView value='Algo' (1210,550 77x18)  @0/16/0/0/0/2/0/0/0/0/7/0/0
+                      AXGroup (654,543 0x0) disabled collapsed  @0/16/0/0/0/2/0/0/0/0/8
+                  AXScrollBar #_NS:78 value='0' (1389,542 19x51) disabled  @0/16/0/0/0/2/0/0/1
+              AXGroup #TradeWatch_TabView (662,588 721x304) children=5  @0/16/0/0/0/2/1
+                AXTextField[AXSearchField] #PositionList_SearchField (661,587 182x26) actions=ShowMenu,Confirm children=1  @0/16/0/0/0/2/1/0
+                  AXButton desc='search' (665,588 21x24) actions=Press  @0/16/0/0/0/2/1/0/0
+                AXMenuButton #PositionList_TradeSideDropDownButton title='All directions (default)' value='All directions (default)' (849,587 183x26) actions=ShowMenu,Press  @0/16/0/0/0/2/1/1
+                AXButton #PositionList_NewOrderButton title='New order' (1143,587 89x26) actions=Press  @0/16/0/0/0/2/1/2
+                AXButton #PositionList_ClosePositionsButton title='Nothing to close' help='Nothing to close' (1238,589 146x22) actions=Press  @0/16/0/0/0/2/1/3
+                AXScrollArea #PositionList_ScrollView (662,624 721x268) actions=ScrollLeftByPage,ScrollRightByPage,ScrollUpByPage,ScrollDownByPage children=1  @0/16/0/0/0/2/1/4
+                  AXTable #_NS:93 (661,651 723x242) actions=ShowMenu RowsCount=0 VisibleRowsCount=0 SelectedRowsCount=0 ColumnsCount=10 children=11  @0/16/0/0/0/2/1/4/0
+                    AXColumn #LeftFrozenColumnCell (662,652 59x240) RowsCount=0 VisibleRowsCount=0  @0/16/0/0/0/2/1/4/0/0
+                    AXColumn #PositionItemTextCell (721,652 94x240) RowsCount=0 VisibleRowsCount=0  @0/16/0/0/0/2/1/4/0/1
+                    AXColumn #PositionItemTextCell (815,652 42x240) RowsCount=0 VisibleRowsCount=0  @0/16/0/0/0/2/1/4/0/2
+                    AXColumn #PositionItemTextCell (857,652 45x240) RowsCount=0 VisibleRowsCount=0  @0/16/0/0/0/2/1/4/0/3
+                    AXColumn #EntryPriceCell (902,652 46x240) RowsCount=0 VisibleRowsCount=0  @0/16/0/0/0/2/1/4/0/4
+                    AXColumn #PositionItemTextCell (948,652 46x240) RowsCount=0 VisibleRowsCount=0  @0/16/0/0/0/2/1/4/0/5
+                    AXColumn #PositionItemStopLossCell (994,652 46x240) RowsCount=0 VisibleRowsCount=0  @0/16/0/0/0/2/1/4/0/6
+                    AXColumn #PositionItemTextCell (1040,652 46x240) RowsCount=0 VisibleRowsCount=0  @0/16/0/0/0/2/1/4/0/7
+                    AXColumn #PositionItemNetProfitCell (1086,652 216x240) RowsCount=0 VisibleRowsCount=0  @0/16/0/0/0/2/1/4/0/8
+                    AXColumn #RightFrozenColumnCell (1302,652 81x240) RowsCount=0 VisibleRowsCount=0  @0/16/0/0/0/2/1/4/0/9
+                    AXGroup #_NS:98 (662,624 721x28) actions=ShowMenu children=10  @0/16/0/0/0/2/1/4/0/10
+                      AXButton[AXSortButton] (662,624 59x28) actions=Press  @0/16/0/0/0/2/1/4/0/10/0
+                      AXButton[AXSortButton] title='Symbol' (721,624 94x28) actions=Press  @0/16/0/0/0/2/1/4/0/10/1
+                      AXButton[AXSortButton] title='Quantity' (815,624 42x28) actions=Press  @0/16/0/0/0/2/1/4/0/10/2
+                      AXButton[AXSortButton] title='Direction' (857,624 45x28) actions=Press  @0/16/0/0/0/2/1/4/0/10/3
+                      AXButton[AXSortButton] title='Entry price' (902,624 46x28) actions=Press  @0/16/0/0/0/2/1/4/0/10/4
+                      AXButton[AXSortButton] title='TP' (948,624 46x28) actions=Press  @0/16/0/0/0/2/1/4/0/10/5
+                      AXButton[AXSortButton] title='SL' (994,624 46x28) actions=Press  @0/16/0/0/0/2/1/4/0/10/6
+                      AXButton[AXSortButton] title='Opened (UTC+4:30)' (1040,624 46x28) actions=Press  @0/16/0/0/0/2/1/4/0/10/7
+                      AXButton[AXSortButton] title='Net €' (1086,624 216x28) actions=Press  @0/16/0/0/0/2/1/4/0/10/8
+                      AXButton[AXSortButton] (1302,624 81x28) actions=Press  @0/16/0/0/0/2/1/4/0/10/9
+              AXUnknown #TradeWatch_BalanceLine (662,901 721x49) children=2  @0/16/0/0/0/2/2
+                AXScrollArea #BalanceLine_ScrollView (662,901 689x49) actions=ScrollLeftByPage,ScrollRightByPage,ScrollUpByPage,ScrollDownByPage children=7  @0/16/0/0/0/2/2/0
+                  AXUnknown #BalanceLine_BalanceItem (662,901 78x49) children=1  @0/16/0/0/0/2/2/0/0
+                    AXGroup #BalanceLineElementViewController title='BalanceLineElementViewControllerProxy' desc='BalanceLineElementViewControllerProxy' (662,901 78x49) children=3  @0/16/0/0/0/2/2/0/0/0
+                      AXStaticText #BalanceLineElement_TitleLabel value='Balance' help='Account balance after deal execution' (661,905 47x16)  @0/16/0/0/0/2/2/0/0/0/0
+                      AXImage #BalanceLineElement_TooltipImage desc='TooltipCircle' help='Account balance after deal execution' (710,902 22x22)  @0/16/0/0/0/2/2/0/0/0/1
+                      AXStaticText #BalanceLineElement_BottomTextField value='€ 90 847.83' help='€ 90 847.83' (664,930 66x16)  @0/16/0/0/0/2/2/0/0/0/2
+                  AXUnknown #BalanceLine_EquityItem (740,901 78x49) children=1  @0/16/0/0/0/2/2/0/1
+                    AXGroup #BalanceLineElementViewController title='BalanceLineElementViewControllerProxy' desc='BalanceLineElementViewControllerProxy' (740,901 78x49) children=3  @0/16/0/0/0/2/2/0/1/0
+                      AXStaticText #BalanceLineElement_TitleLabel value='Equity' help='Equity = balance + unrealised net profit and loss + bonus' (743,905 39x16)  @0/16/0/0/0/2/2/0/1/0/0
+                      AXImage #BalanceLineElement_TooltipImage desc='TooltipCircle' help='Equity = balance + unrealised net profit and loss + bonus' (784,902 22x22)  @0/16/0/0/0/2/2/0/1/0/1
+                      AXStaticText #BalanceLineElement_BottomTextField value='€ 90 847.83' help='€ 90 847.83' (742,930 66x16)  @0/16/0/0/0/2/2/0/1/0/2
+                  AXUnknown #BalanceLine_MarginUsedItem (818,901 103x49) children=1  @0/16/0/0/0/2/2/0/2
+                    AXGroup #BalanceLineElementViewController title='BalanceLineElementViewControllerProxy' desc='BalanceLineElementViewControllerProxy' (818,901 103x49) children=3  @0/16/0/0/0/2/2/0/2/0
+                      AXStaticText #BalanceLineElement_TitleLabel value='Used margin' help='For hedging accounts, this is the total max margin between the sum of all buy and sell positions per symbol.⏎For netting…' (817,905 72x16)  @0/16/0/0/0/2/2/0/2/0/0
+                      AXImage #BalanceLineElement_TooltipImage desc='TooltipCircle' help='For hedging accounts, this is the total max margin between the sum of all buy and sell positions per symbol.⏎For netting…' (892,902 22x22)  @0/16/0/0/0/2/2/0/2/0/1
+                      AXStaticText #BalanceLineElement_BottomTextField value='€ 0.00' help='€ 0.00' (848,930 36x16)  @0/16/0/0/0/2/2/0/2/0/2
+                  AXUnknown #BalanceLine_FreeMarginItem (922,901 100x49) children=1  @0/16/0/0/0/2/2/0/3
+                    AXGroup #BalanceLineElementViewController title='BalanceLineElementViewControllerProxy' desc='BalanceLineElementViewControllerProxy' (922,901 100x49) children=3  @0/16/0/0/0/2/2/0/3/0
+                      AXStaticText #BalanceLineElement_TitleLabel value='Free margin' help='Free margin = equity - margin used' (921,905 68x16)  @0/16/0/0/0/2/2/0/3/0/0
+                      AXImage #BalanceLineElement_TooltipImage desc='TooltipCircle' help='Free margin = equity - margin used' (992,902 22x22)  @0/16/0/0/0/2/2/0/3/0/1
+                      AXStaticText #BalanceLineElement_BottomTextField value='€ 90 847.83' help='€ 90 847.83' (935,930 66x16)  @0/16/0/0/0/2/2/0/3/0/2
+                  AXUnknown #BalanceLine_MarginLevelItem (1022,901 100x49) children=1  @0/16/0/0/0/2/2/0/4
+                    AXGroup #BalanceLineElementViewController title='BalanceLineElementViewControllerProxy' desc='BalanceLineElementViewControllerProxy' (1022,901 100x49) children=3  @0/16/0/0/0/2/2/0/4/0
+                      AXStaticText #BalanceLineElement_TitleLabel value='Margin level' help='Margin level = (equity - estimated closing commission) / margin used expressed as a percentage⏎When your Margin Level is…' (1021,905 69x16)  @0/16/0/0/0/2/2/0/4/0/0
+                      AXImage #BalanceLineElement_TooltipImage desc='TooltipCircle' help='Margin level = (equity - estimated closing commission) / margin used expressed as a percentage⏎When your Margin Level is…' (1093,902 22x22)  @0/16/0/0/0/2/2/0/4/0/1
+                      AXStaticText #BalanceLineElement_BottomTextField value='N/A' help='N/A' (1058,930 21x16)  @0/16/0/0/0/2/2/0/4/0/2
+                  AXUnknown #BalanceLine_SmartStopOutItem (1123,901 125x49) children=1  @0/16/0/0/0/2/2/0/5
+                    AXGroup #BalanceLineElementViewController title='BalanceLineElementViewControllerProxy' desc='BalanceLineElementViewControllerProxy' (1123,901 125x49) children=3  @0/16/0/0/0/2/2/0/5/0
+                      AXStaticText #BalanceLineElement_TitleLabel value='Stop out (Smart)' help='If the margin level (shown on the left) is below the stop-out level, position closing will start with the one that has t…' (1122,905 94x16)  @0/16/0/0/0/2/2/0/5/0/0
+                      AXImage #BalanceLineElement_TooltipImage desc='TooltipCircle' help='If the margin level (shown on the left) is below the stop-out level, position closing will start with the one that has t…' (1218,902 22x22)  @0/16/0/0/0/2/2/0/5/0/1
+                      AXStaticText #BalanceLineElement_BottomTextField value='30.00%' help='30.00%' (1159,930 43x16)  @0/16/0/0/0/2/2/0/5/0/2
+                  AXUnknown #BalanceLine_UnrealizedNetItem (1248,901 103x49) children=1  @0/16/0/0/0/2/2/0/6
+                    AXGroup #BalanceLineElementViewController title='BalanceLineElementViewControllerProxy' desc='BalanceLineElementViewControllerProxy' (1248,901 103x49) children=3  @0/16/0/0/0/2/2/0/6/0
+                      AXStaticText #BalanceLineElement_TitleLabel value='Unr. net P&L' help='Current profit and loss for all open positions, including deducted or added expenses (swaps, commissions, etc.)' (1247,905 72x16)  @0/16/0/0/0/2/2/0/6/0/0
+                      AXImage #BalanceLineElement_TooltipImage desc='TooltipCircle' help='Current profit and loss for all open positions, including deducted or added expenses (swaps, commissions, etc.)' (1321,902 22x22)  @0/16/0/0/0/2/2/0/6/0/1
+                      AXStaticText #BalanceLineElement_BottomTextField value='€ 0.00' help='€ 0.00' (1277,930 36x16)  @0/16/0/0/0/2/2/0/6/0/2
+                AXButton #BalanceLine_SettingsButton (1358,916 18x18) actions=ShowMenu,Press  @0/16/0/0/0/2/2/1
+          AXSplitter value='737' (1391,98 1x860) disabled collapsed  @0/16/0/0/1
+          AXUnknown #CTraderApp_ActiveSymbolPanelView (1392,98 350x860) children=2  @0/16/0/0/2
+            AXUnknown #ActiveSymbolPanel_TabsCollectionView (1392,98 350x32) children=3  @0/16/0/0/2/0
+              AXButton #TabCollection_ScrollBackwardButton desc='go back' (1391,97 30x34) actions=Press disabled  @0/16/0/0/2/0/0
+              AXScrollArea #TabCollection_ScrollView (1421,98 292x32) actions=ScrollLeftByPage,ScrollRightByPage,ScrollUpByPage,ScrollDownByPage children=2  @0/16/0/0/2/0/1
+                AXList[AXCollectionList] #_NS:55 (1421,98 422x32) VisibleChildrenCount=1 children=1  @0/16/0/0/2/0/1/0
+                  AXList[AXSectionList] (1421,98 0x0) actions=ScrollToVisible disabled collapsed VisibleChildrenCount=7 children=7  @0/16/0/0/2/0/1/0/0
+                    AXGroup (1421,98 0x0) disabled collapsed  @0/16/0/0/2/0/1/0/0/0
+                    AXGroup (1421,98 62x32) disabled collapsed children=1  @0/16/0/0/2/0/1/0/0/1
+                      AXUnknown #ActiveSymbolPanelCollectionViewItem_FrameContainerHeaderView (1421,98 62x32) children=1  @0/16/0/0/2/0/1/0/0/1/0
+                        AXStaticText #ActiveSymbolPanelTabHeader_TitleLabel value='Symbol' (1424,105 56x18)  @0/16/0/0/2/0/1/0/0/1/0/0
+                    AXGroup (1483,98 62x32) disabled collapsed children=1  @0/16/0/0/2/0/1/0/0/2
+                      AXUnknown #ActiveSymbolPanelCollectionViewItem_FrameContainerHeaderView (1483,98 62x32) children=1  @0/16/0/0/2/0/1/0/0/2/0
+                        AXStaticText #ActiveSymbolPanelTabHeader_TitleLabel value='DoM' (1486,105 56x18)  @0/16/0/0/2/0/1/0/0/2/0/0
+                    AXGroup (1545,98 62x32) disabled collapsed children=1  @0/16/0/0/2/0/1/0/0/3
+                      AXUnknown #ActiveSymbolPanelCollectionViewItem_FrameContainerHeaderView (1545,98 62x32) children=1  @0/16/0/0/2/0/1/0/0/3/0
+                        AXStaticText #ActiveSymbolPanelTabHeader_TitleLabel value='News' (1548,105 56x18)  @0/16/0/0/2/0/1/0/0/3/0/0
+                    AXGroup (1607,98 65x32) disabled collapsed children=1  @0/16/0/0/2/0/1/0/0/4
+                      AXUnknown #ActiveSymbolPanelCollectionViewItem_FrameContainerHeaderView (1607,98 65x32) children=1  @0/16/0/0/2/0/1/0/0/4/0
+                        AXStaticText #ActiveSymbolPanelTabHeader_TitleLabel value='Calendar' (1610,105 59x18)  @0/16/0/0/2/0/1/0/0/4/0/0
+                    AXGroup (1672,98 84x32) disabled collapsed children=1  @0/16/0/0/2/0/1/0/0/5
+                      AXUnknown #ActiveSymbolPanelCollectionViewItem_FrameContainerHeaderView (1672,98 84x32) children=1  @0/16/0/0/2/0/1/0/0/5/0
+                        AXStaticText #ActiveSymbolPanelTabHeader_TitleLabel value='Autochartist' (1675,105 78x18)  @0/16/0/0/2/0/1/0/0/5/0/0
+                    AXGroup (1421,98 0x0) disabled collapsed  @0/16/0/0/2/0/1/0/0/6
+                AXScrollBar #_NS:78 value='0' (1711,97 19x51) disabled  @0/16/0/0/2/0/1/1
+              AXButton #TabCollection_ScrollForwardButton desc='go forward' (1713,97 30x34) actions=Press  @0/16/0/0/2/0/2
+            AXGroup #ActiveSymbolPanel_PagesTabView (1392,131 350x827) children=3  @0/16/0/0/2/1
+              AXUnknown #ActiveSymbolPanelOrderTab_SymbolSelectorProxy (1400,143 290x24) children=2  @0/16/0/0/2/1/0
+                AXStaticText #SymbolSelectorParameter_Label value='EURUSD' (1399,142 292x26)  @0/16/0/0/2/1/0/0
+                AXDisclosureTriangle #SymbolSelectorParameter_TogglePopoverButton value='0' (1669,144 22x22) actions=Press  @0/16/0/0/2/1/0/1
+              AXButton #ActiveSymbolPanelOrderTab_CreateNewChartButton help='Open a new chart for EURUSD' (1697,142 38x26) actions=Press  @0/16/0/0/2/1/1
+              AXScrollArea #ActiveSymbolPanelOrderTab_ScrollView (1392,179 350x779) actions=ScrollLeftByPage,ScrollRightByPage,ScrollUpByPage,ScrollDownByPage children=2  @0/16/0/0/2/1/2
+                AXOutline #_NS:43 (1391,178 335x1929) RowsCount=17 VisibleRowsCount=5 SelectedRowsCount=0 ColumnsCount=1 children=18  @0/16/0/0/2/1/2/0
+                  AXRow[AXOutlineRow] (1392,179 333x44) actions=ShowDefaultUI,ShowAlternateUI VisibleChildrenCount=1 children=1  @0/16/0/0/2/1/2/0/0
+                    AXCell (1392,179 333x44) focused children=1  @0/16/0/0/2/1/2/0/0/0
+                      AXGroup #OrderableItemCell_BackgroundBox (1400,179 316x36) children=3  @0/16/0/0/2/1/2/0/0/0/0
+                        AXImage #OrderableItemCell_DraggableImageView desc='DragVertical18' (1408,187 8x20)  @0/16/0/0/2/1/2/0/0/0/0/0
+                        AXStaticText #OrderableItemCell_TitleLabel value='New order' (1420,188 262x18)  @0/16/0/0/2/1/2/0/0/0/0/1
+                        AXCheckBox[AXToggle] #OrderableItemCell_DisclosureImageButton value='1' (1686,186 22x22) actions=Press  @0/16/0/0/2/1/2/0/0/0/0/2
+                  AXRow[AXOutlineRow] (1392,223 333x547) actions=ShowDefaultUI,ShowAlternateUI VisibleChildrenCount=1 children=1  @0/16/0/0/2/1/2/0/1
+                    AXCell (1392,223 333x547) focused children=6  @0/16/0/0/2/1/2/0/1/0
+                      AXImage #NewOrderSectionCell_SelectedSymbolStatusImage desc='selected' (1407,225 16x11)  @0/16/0/0/2/1/2/0/1/0/0
+                      AXStaticText #NewOrderSectionCell_SelectedSymbolDescriptionLabel value='Euro vs US Dollar' help='Euro vs US Dollar' (1429,222 194x17)  @0/16/0/0/2/1/2/0/1/0/1
+                      AXStaticText #NewOrderSectionCell_SelectedSymbolDailyChangeLabel value='+19.9 (+0.18%)' help='+19.9 (+0.18%)' (1629,222 94x17)  @0/16/0/0/2/1/2/0/1/0/2
+                      AXRadioGroup #ActiveSymbolPanel_Orders_SegmentedControl_SegmentedControl value='<element AXRadioButton>' (1407,245 316x26) children=4  @0/16/0/0/2/1/2/0/1/0/3
+                        AXRadioButton[AXSegment] desc='Market' value='1' (1408,247 77x24) actions=Press  @0/16/0/0/2/1/2/0/1/0/3/0
+                        AXRadioButton[AXSegment] desc='Limit' value='0' (1485,247 77x24) actions=Press  @0/16/0/0/2/1/2/0/1/0/3/1
+                        AXRadioButton[AXSegment] desc='Stop' value='0' (1562,247 77x24) actions=Press  @0/16/0/0/2/1/2/0/1/0/3/2
+                        AXRadioButton[AXSegment] desc='Stop-limit' value='0' (1640,247 84x24) actions=Press  @0/16/0/0/2/1/2/0/1/0/3/3
+                      AXGroup #NewOrderSectionCell_PagesTabView (1400,278 322x452) children=8  @0/16/0/0/2/1/2/0/1/0/4
+                        AXUnknown #AspNewMarketOrder_SellButton (1408,278 153x40) children=2  @0/16/0/0/2/1/2/0/1/0/4/0
+                          AXStaticText #TradeButton_FirstLineLabel value='Sell' (1407,281 155x18)  @0/16/0/0/2/1/2/0/1/0/4/0/0
+                          AXStaticText #TradeButton_SecondLineLabel value='1.08847 ± 0 pip(s)' (1407,297 155x18)  @0/16/0/0/2/1/2/0/1/0/4/0/1
+                        AXUnknown #AspNewMarketOrder_BuyButton (1569,278 153x40) children=2  @0/16/0/0/2/1/2/0/1/0/4/1
+                          AXStaticText #TradeButton_FirstLineLabel value='Buy' (1568,281 155x18)  @0/16/0/0/2/1/2/0/1/0/4/1/0
+                          AXStaticText #TradeButton_SecondLineLabel value='1.08847 ± 0 pip(s)' (1568,297 155x18)  @0/16/0/0/2/1/2/0/1/0/4/1/1
+                        AXUnknown #AspNewMarketOrder_MarketSentimentView (1408,326 314x6) children=2  @0/16/0/0/2/1/2/0/1/0/4/2
+                          AXGroup #MarketSentiment_LeftBar (1408,326 64x6)  @0/16/0/0/2/1/2/0/1/0/4/2/0
+                          AXGroup #MarketSentiment_RightBar (1476,326 246x6)  @0/16/0/0/2/1/2/0/1/0/4/2/1
+                        AXStaticText #AspNewMarketOrder_SpreadInfoLabel value='Spread: 0.0; High: 1.08897; Low: 1.08513' (1407,339 316x18)  @0/16/0/0/2/1/2/0/1/0/4/3
+                        AXUnknown #AspNewMarketOrder_OrderQuantityView (1408,372 153x74) children=4  @0/16/0/0/2/1/2/0/1/0/4/4
+                          AXStaticText #OrderQuantity_HeaderLabel value='Quantity' (1407,371 137x18)  @0/16/0/0/2/1/2/0/1/0/4/4/0
+                          AXUnknown #OrderQuantity_QuantityOrVolume (1408,398 135x24) children=5  @0/16/0/0/2/1/2/0/1/0/4/4/1
+                            AXMenuButton #QuantityOrVolume_VolumePopUpButton (1407,397 26x26) actions=ShowMenu,Press  @0/16/0/0/2/1/2/0/1/0/4/4/1/0
+                            AXTextField #QuantityOrVolume_VolumeTextField value='1.00' (1407,397 137x26) actions=ShowMenu,Confirm  @0/16/0/0/2/1/2/0/1/0/4/4/1/1
+                            AXButton #QuantityOrVolume_UpButton (1407,397 22x14) actions=Press  @0/16/0/0/2/1/2/0/1/0/4/4/1/2
+                            AXButton #QuantityOrVolume_DownButton (1407,409 22x14) actions=Press  @0/16/0/0/2/1/2/0/1/0/4/4/1/3
+                            AXButton #QuantityOrVolume_VolumePopUpPerformerButton (1518,397 26x26) actions=Press  @0/16/0/0/2/1/2/0/1/0/4/4/1/4
+                          AXUnknown #OrderQuantity_ValueHint (1408,432 135x14) children=3  @0/16/0/0/2/1/2/0/1/0/4/4/2
+                            AXStaticText #HintTextBlockWithSandglass_HeaderLabel value='Est. Buy margin' help='Est. Buy margin' (1407,431 62x16)  @0/16/0/0/2/1/2/0/1/0/4/4/2/0
+                            AXStaticText #HintTextBlockWithSandglass_ColonLabel value=':' (1471,431 5x16)  @0/16/0/0/2/1/2/0/1/0/4/4/2/1
+                            AXStaticText #HintTextBlockWithSandglass_ValueLabel value='€ 10 000.00' help='€ 10 000.00' (1479,431 65x16)  @0/16/0/0/2/1/2/0/1/0/4/4/2/2
+                          AXStaticText #OrderQuantity_RightPipsLabel value='Lots' (1550,402 12x16)  @0/16/0/0/2/1/2/0/1/0/4/4/3
+                        AXUnknown #AspNewMarketOrder_MarketRangeView (1569,372 153x74) children=5  @0/16/0/0/2/1/2/0/1/0/4/5
+                          AXStaticText #MarketRange_PipsLabel value='Pips' help='Pips' (1568,402 12x16)  @0/16/0/0/2/1/2/0/1/0/4/5/0
+                          AXCheckBox #MarketRange_MarketRangeCheckbox title='Market range' value='1' help='Select the maximum deviation from the price you see in the platform at which your order can be filled' (1586,371 113x18) actions=Press  @0/16/0/0/2/1/2/0/1/0/4/5/1
+                          AXImage #MarketRange_MarketRangeInfoImage desc='TooltipCircle' help='Select the maximum deviation from the price you see in the platform at which your order can be filled' (1705,371 18x18)  @0/16/0/0/2/1/2/0/1/0/4/5/2
+                          AXUnknown #MarketRange_MarketRangeNumericUpDown (1587,398 135x24) children=3  @0/16/0/0/2/1/2/0/1/0/4/5/3
+                            AXTextField #MarketRange_MarketRangeNumericUpDown_TextField value='0' (1586,397 137x26) actions=ShowMenu,Confirm  @0/16/0/0/2/1/2/0/1/0/4/5/3/0
+                            AXButton #MarketRange_MarketRangeNumericUpDown_ButtonUp (1701,397 22x14) actions=Press  @0/16/0/0/2/1/2/0/1/0/4/5/3/1
+                            AXButton #MarketRange_MarketRangeNumericUpDown_ButtonDown (1701,409 22x14) actions=Press  @0/16/0/0/2/1/2/0/1/0/4/5/3/2
+                          AXUnknown #MarketRange_ValueHint (1587,432 87x14) children=2  @0/16/0/0/2/1/2/0/1/0/4/5/4
+                            AXStaticText #HintTextBlockWithSandglass_HeaderLabel value='Pip value:' help='Pip value:' (1586,431 53x16)  @0/16/0/0/2/1/2/0/1/0/4/5/4/0
+                            AXStaticText #HintTextBlockWithSandglass_ValueLabel value='€ 9.18' help='€ 9.18' (1641,431 34x16)  @0/16/0/0/2/1/2/0/1/0/4/5/4/1
+                        AXUnknown #AspNewMarketOrder_StopLossTakeProfitView (1408,462 314x192) children=20  @0/16/0/0/2/1/2/0/1/0/4/6
+                          AXCheckBox #StopLossTakeProfit_StopLossCheckbox title='Stop loss' value='0' help='Place a stop-loss order to limit potential losses. Stop loss is entered in pips.' (1407,461 137x18) actions=Press  @0/16/0/0/2/1/2/0/1/0/4/6/0
+                          AXUnknown #StopLossTakeProfit_StopLossPipsInput (1408,486 135x24) children=3  @0/16/0/0/2/1/2/0/1/0/4/6/1
+                            AXTextField #StopLossTakeProfit_StopLossPipsInput_TextField (1407,485 137x26) actions=Confirm disabled  @0/16/0/0/2/1/2/0/1/0/4/6/1/0
+                            AXButton #StopLossTakeProfit_StopLossPipsInput_ButtonUp (1522,485 22x14) actions=Press disabled  @0/16/0/0/2/1/2/0/1/0/4/6/1/1
+                            AXButton #StopLossTakeProfit_StopLossPipsInput_ButtonDown (1522,497 22x14) actions=Press disabled  @0/16/0/0/2/1/2/0/1/0/4/6/1/2
+                          AXUnknown #StopLossTakeProfit_StopLossPriceInput (1408,518 135x24) children=4  @0/16/0/0/2/1/2/0/1/0/4/6/2
+                            AXTextField #StopLossTakeProfit_StopLossPriceInput_TextField (1407,517 137x26) actions=Confirm disabled  @0/16/0/0/2/1/2/0/1/0/4/6/2/0
+                            AXButton #StopLossTakeProfit_StopLossPriceInput_ButtonUp (1522,517 22x14) actions=Press disabled  @0/16/0/0/2/1/2/0/1/0/4/6/2/1
+                            AXButton #StopLossTakeProfit_StopLossPriceInput_ButtonDown (1522,529 22x14) actions=Press disabled  @0/16/0/0/2/1/2/0/1/0/4/6/2/2
+                            AXStaticText #NumericUpDown_Prefix value='≈' help='≈' (1412,522 9x16)  @0/16/0/0/2/1/2/0/1/0/4/6/2/3
+                          AXUnknown #StopLossTakeProfit_StopLossBalanceInput (1408,550 135x24) children=3  @0/16/0/0/2/1/2/0/1/0/4/6/3
+                            AXStaticText #StopLossTakeProfit_StopLossBalanceInput_TextField (1407,549 137x26) disabled  @0/16/0/0/2/1/2/0/1/0/4/6/3/0
+                            AXStaticText #NumericUpDown_Prefix value='≈' help='≈' (1412,554 9x16)  @0/16/0/0/2/1/2/0/1/0/4/6/3/1
+                            AXStaticText #NumericUpDown_Suffix value='%' (1424,554 12x16)  @0/16/0/0/2/1/2/0/1/0/4/6/3/2
+                          AXUnknown #StopLossTakeProfit_StopLossProfitInput (1408,582 135x24) children=2  @0/16/0/0/2/1/2/0/1/0/4/6/4
+                            AXStaticText #StopLossTakeProfit_StopLossProfitInput_TextField (1407,581 137x26) disabled  @0/16/0/0/2/1/2/0/1/0/4/6/4/0
+                            AXStaticText #NumericUpDown_Prefix value='~€' help='~€' (1412,586 16x16)  @0/16/0/0/2/1/2/0/1/0/4/6/4/1
+                          AXStaticText #StopLossTakeProfit_PipsLabel value='Pips' help='Pips' (1550,489 2x16)  @0/16/0/0/2/1/2/0/1/0/4/6/5
+                          AXStaticText #StopLossTakeProfit_PriceLabel value='Est. Price' help='Est. Price' (1550,519 2x16)  @0/16/0/0/2/1/2/0/1/0/4/6/6
+                          AXStaticText #StopLossTakeProfit_BalanceLabel value='Est. Balance' help='Est. Balance' (1550,549 2x16)  @0/16/0/0/2/1/2/0/1/0/4/6/7
+                          AXStaticText #StopLossTakeProfit_ProfitLabel value='Est. Profit' help='Est. Profit' (1550,579 2x16)  @0/16/0/0/2/1/2/0/1/0/4/6/8
+                          AXImage #StopLossTakeProfit_PipsInfoTooltip desc='TooltipCircle' help='The amount of Pips away from the Entry Price of your Position that the Stop Loss or Take Profit will be placed at, after…' (1558,486 22x22)  @0/16/0/0/2/1/2/0/1/0/4/6/9
+                          AXImage #StopLossTakeProfit_PriceTooltip desc='TooltipCircle' help='Price at which your stop loss or take profit will be placed' (1558,516 22x22)  @0/16/0/0/2/1/2/0/1/0/4/6/10
+                          AXImage #StopLossTakeProfit_BalanceTooltip desc='TooltipCircle' help='Percentage of your account balance that you win or lose if your stop loss or take profit is triggered' (1558,546 22x22)  @0/16/0/0/2/1/2/0/1/0/4/6/11
+                          AXImage #StopLossTakeProfit_ProfitTooltip desc='TooltipCircle' help='Amount in your account currency that you win or lose if your stop loss or take profit is triggered' (1558,576 22x22)  @0/16/0/0/2/1/2/0/1/0/4/6/12
+                          AXCheckBox #StopLossTakeProfit_TakeProfitCheckbox title='Take profit 1' value='0' help='Place a take-profit order to secure profits. Take profit is entered in pips.' (1586,461 137x18) actions=Press  @0/16/0/0/2/1/2/0/1/0/4/6/13
+                          AXUnknown #StopLossTakeProfit_TakeProfitPipsInput (1587,486 135x24) children=3  @0/16/0/0/2/1/2/0/1/0/4/6/14
+                            AXTextField #StopLossTakeProfit_TakeProfitPipsInput_TextField (1586,485 137x26) actions=Confirm disabled  @0/16/0/0/2/1/2/0/1/0/4/6/14/0
+                            AXButton #StopLossTakeProfit_TakeProfitPipsInput_ButtonUp (1701,485 22x14) actions=Press disabled  @0/16/0/0/2/1/2/0/1/0/4/6/14/1
+                            AXButton #StopLossTakeProfit_TakeProfitPipsInput_ButtonDown (1701,497 22x14) actions=Press disabled  @0/16/0/0/2/1/2/0/1/0/4/6/14/2
+                          AXUnknown #StopLossTakeProfit_TakeProfitPriceInput (1587,518 135x24) children=4  @0/16/0/0/2/1/2/0/1/0/4/6/15
+                            AXTextField #StopLossTakeProfit_TakeProfitPriceInput_TextField (1586,517 137x26) actions=Confirm disabled  @0/16/0/0/2/1/2/0/1/0/4/6/15/0
+                            AXButton #StopLossTakeProfit_TakeProfitPriceInput_ButtonUp (1701,517 22x14) actions=Press disabled  @0/16/0/0/2/1/2/0/1/0/4/6/15/1
+                            AXButton #StopLossTakeProfit_TakeProfitPriceInput_ButtonDown (1701,529 22x14) actions=Press disabled  @0/16/0/0/2/1/2/0/1/0/4/6/15/2
+                            AXStaticText #NumericUpDown_Prefix value='≈' help='≈' (1591,522 9x16)  @0/16/0/0/2/1/2/0/1/0/4/6/15/3
+                          AXUnknown #StopLossTakeProfit_TakeProfitBalanceInput (1587,550 135x24) children=3  @0/16/0/0/2/1/2/0/1/0/4/6/16
+                            AXStaticText #StopLossTakeProfit_TakeProfitBalanceInput_TextField (1586,549 137x26) disabled  @0/16/0/0/2/1/2/0/1/0/4/6/16/0
+                            AXStaticText #NumericUpDown_Prefix value='≈' help='≈' (1591,554 9x16)  @0/16/0/0/2/1/2/0/1/0/4/6/16/1
+                            AXStaticText #NumericUpDown_Suffix value='%' (1603,554 12x16)  @0/16/0/0/2/1/2/0/1/0/4/6/16/2
+                          AXUnknown #StopLossTakeProfit_TakeProfitProfitInput (1587,582 135x24) children=2  @0/16/0/0/2/1/2/0/1/0/4/6/17
+                            AXStaticText #StopLossTakeProfit_TakeProfitProfitInput_TextField (1586,581 137x26) disabled  @0/16/0/0/2/1/2/0/1/0/4/6/17/0
+                            AXStaticText #NumericUpDown_Prefix value='~€' help='~€' (1591,586 16x16)  @0/16/0/0/2/1/2/0/1/0/4/6/17/1
+                          AXCheckBox #StopLossTakeProfit_TrailingStopLoss title='Trailing Stop' value='0' help='Select to convert your stop loss to a trailing stop loss. The trailing stop loss will remain fixed a set number of pips …' (1407,613 202x18) actions=Press disabled  @0/16/0/0/2/1/2/0/1/0/4/6/18
+                          AXCheckBox #StopLossTakeProfit_BreakEvenSwitch title='Break-even' value='0' (1407,637 202x18) actions=Press  @0/16/0/0/2/1/2/0/1/0/4/6/19
+                        AXTextField #AspNewMarketOrder_CommentField (1407,669 316x62) actions=ShowMenu,Confirm  @0/16/0/0/2/1/2/0/1/0/4/7
+                      AXButton #NewOrderSectionCell_PlaceOrderButton title='Place order' (1407,737 316x26) actions=Press  @0/16/0/0/2/1/2/0/1/0/5
+                  AXRow[AXOutlineRow] (1392,770 333x44) actions=ShowDefaultUI,ShowAlternateUI VisibleChildrenCount=1 children=1  @0/16/0/0/2/1/2/0/2
+                    AXCell (1392,770 333x44) focused children=1  @0/16/0/0/2/1/2/0/2/0
+                      AXGroup #OrderableItemCell_BackgroundBox (1400,770 316x36) children=3  @0/16/0/0/2/1/2/0/2/0/0
+                        AXImage #OrderableItemCell_DraggableImageView desc='DragVertical18' (1408,778 8x20)  @0/16/0/0/2/1/2/0/2/0/0/0
+                        AXStaticText #OrderableItemCell_TitleLabel value='Depth of market (standard)' (1420,779 262x18)  @0/16/0/0/2/1/2/0/2/0/0/1
+                        AXCheckBox[AXToggle] #OrderableItemCell_DisclosureImageButton value='1' (1686,777 22x22) actions=Press  @0/16/0/0/2/1/2/0/2/0/0/2
+                  AXRow[AXOutlineRow] (1392,814 333x108) actions=ShowDefaultUI,ShowAlternateUI VisibleChildrenCount=1 children=1  @0/16/0/0/2/1/2/0/3
+                    AXCell (1392,814 333x108) focused children=16  @0/16/0/0/2/1/2/0/3/0
+                      AXStaticText #MarketDepthItem_LeftLabel value='1.00 Lots' (1411,816 57x18)  @0/16/0/0/2/1/2/0/3/0/0
+                      AXStaticText #MarketDepthItem_RightLabel value='1.08847' (1499,816 51x18)  @0/16/0/0/2/1/2/0/3/0/1
+                      AXStaticText #MarketDepthItem_LeftLabel value='15.00 Lots' (1411,842 64x18)  @0/16/0/0/2/1/2/0/3/0/2
+                      AXStaticText #MarketDepthItem_RightLabel value='1.08845' (1498,842 52x18)  @0/16/0/0/2/1/2/0/3/0/3
+                      AXStaticText #MarketDepthItem_LeftLabel value='30.00 Lots' (1411,868 67x18)  @0/16/0/0/2/1/2/0/3/0/4
+                      AXStaticText #MarketDepthItem_RightLabel value='1.08842' (1498,868 52x18)  @0/16/0/0/2/1/2/0/3/0/5
+                      AXStaticText #MarketDepthItem_LeftLabel value='50.00 Lots' (1411,894 66x18)  @0/16/0/0/2/1/2/0/3/0/6
+                      AXStaticText #MarketDepthItem_RightLabel value='1.08841' (1500,894 50x18)  @0/16/0/0/2/1/2/0/3/0/7
+                      AXStaticText #MarketDepthItem_LeftLabel value='1.08847' (1573,816 51x18)  @0/16/0/0/2/1/2/0/3/0/8
+                      AXStaticText #MarketDepthItem_RightLabel value='1.00 Lots' (1656,816 57x18)  @0/16/0/0/2/1/2/0/3/0/9
+                      AXStaticText #MarketDepthItem_LeftLabel value='1.08849' (1573,842 52x18)  @0/16/0/0/2/1/2/0/3/0/10
+                      AXStaticText #MarketDepthItem_RightLabel value='15.00 Lots' (1648,842 64x18)  @0/16/0/0/2/1/2/0/3/0/11
+                      AXStaticText #MarketDepthItem_LeftLabel value='1.08852' (1573,868 51x18)  @0/16/0/0/2/1/2/0/3/0/12
+                      AXStaticText #MarketDepthItem_RightLabel value='30.00 Lots' (1646,868 67x18)  @0/16/0/0/2/1/2/0/3/0/13
+                      AXStaticText #MarketDepthItem_LeftLabel value='1.08853' (1573,894 52x18)  @0/16/0/0/2/1/2/0/3/0/14
+                      AXStaticText #MarketDepthItem_RightLabel value='50.00 Lots' (1646,894 66x18)  @0/16/0/0/2/1/2/0/3/0/15
+                  AXRow[AXOutlineRow] (1392,922 333x44) actions=ShowDefaultUI,ShowAlternateUI VisibleChildrenCount=1 children=1  @0/16/0/0/2/1/2/0/4
+                    AXCell (1392,922 333x44) focused children=1  @0/16/0/0/2/1/2/0/4/0
+                      AXGroup #OrderableItemCell_BackgroundBox (1400,922 316x36) children=3  @0/16/0/0/2/1/2/0/4/0/0
+                        AXImage #OrderableItemCell_DraggableImageView desc='DragVertical18' (1408,930 8x20)  @0/16/0/0/2/1/2/0/4/0/0/0
+                        AXStaticText #OrderableItemCell_TitleLabel value='Autochartist' (1420,931 262x18)  @0/16/0/0/2/1/2/0/4/0/0/1
+                        AXCheckBox[AXToggle] #OrderableItemCell_DisclosureImageButton value='1' (1686,929 22x22) actions=Press  @0/16/0/0/2/1/2/0/4/0/0/2
+                  AXRow[AXOutlineRow] (1392,966 333x88) actions=ShowDefaultUI,ShowAlternateUI VisibleChildrenCount=0 children=1  @0/16/0/0/2/1/2/0/5
+                    AXCell (1392,966 333x88) focused children=1  @0/16/0/0/2/1/2/0/5/0
+                      AXUnknown #AutochartistSectionCell_ProxyView (1408,966 308x80) children=2  @0/16/0/0/2/1/2/0/5/0/0
+                        AXImage desc='AutochartistNoPatterns' (1547,970 29x29)  @0/16/0/0/2/1/2/0/5/0/0/0
+                        AXStaticText #ActiveSymbolPanel_AutochartistResources__TextBlock_NoPatterns_AId value='No patterns' (1528,1002 68x16)  @0/16/0/0/2/1/2/0/5/0/0/1
+                  AXRow[AXOutlineRow] (1392,1054 333x44) actions=ShowDefaultUI,ShowAlternateUI VisibleChildrenCount=0 children=1  @0/16/0/0/2/1/2/0/6
+                    AXCell (1392,1054 333x44) focused children=1  @0/16/0/0/2/1/2/0/6/0
+                      AXGroup #OrderableItemCell_BackgroundBox (1400,1054 316x36) children=3  @0/16/0/0/2/1/2/0/6/0/0
+                        AXImage #OrderableItemCell_DraggableImageView desc='DragVertical18' (1408,1062 8x20)  @0/16/0/0/2/1/2/0/6/0/0/0
+                        AXStaticText #OrderableItemCell_TitleLabel value='Calendar' (1420,1063 262x18)  @0/16/0/0/2/1/2/0/6/0/0/1
+                        AXCheckBox[AXToggle] #OrderableItemCell_DisclosureImageButton value='1' (1686,1061 22x22) actions=Press  @0/16/0/0/2/1/2/0/6/0/0/2
+                  AXRow[AXOutlineRow] (1392,1098 333x516) actions=ShowDefaultUI,ShowAlternateUI VisibleChildrenCount=0 children=1  @0/16/0/0/2/1/2/0/7
+                    AXCell (1392,1098 333x516) focused children=62  @0/16/0/0/2/1/2/0/7/0
+                      AXImage #EconomicCalendarEvent_ClockImageView desc='ClockIcon' (1415,1105 22x22)  @0/16/0/0/2/1/2/0/7/0/0
+                      AXStaticText #EconomicCalendarEvent_NewsTimeTextLabel value='19:30' (1443,1107 36x18)  @0/16/0/0/2/1/2/0/7/0/1
+                      AXStaticText #EconomicCalendarEvent_UtcOffsetTextLabel value='(UTC+4:30)' (1485,1107 75x18)  @0/16/0/0/2/1/2/0/7/0/2
+                      AXStaticText #EconomicCalendarEvent_TimeLabel value='Time:' (1566,1107 36x18)  @0/16/0/0/2/1/2/0/7/0/3
+                      AXStaticText #EconomicCalendarEvent_TimeDifferenceLabel value='10m ago' (1608,1107 46x18)  @0/16/0/0/2/1/2/0/7/0/4
+                      AXStaticText #EconomicCalendarEvent_CountryLabel value='🇺🇸USD' help='US - USD' (1668,1107 48x18)  @0/16/0/0/2/1/2/0/7/0/5
+                      AXStaticText #EconomicCalendarEvent_NewsNameLabel value='Wholesale Inventories' help='Wholesale Inventories' (1415,1133 302x18)  @0/16/0/0/2/1/2/0/7/0/6
+                      AXImage #EconomicCalendarEvent_VolatilityImageView desc='ImpactIcon1' help='🟢 Low' (1434,1163 26x20)  @0/16/0/0/2/1/2/0/7/0/7
+                      AXStaticText #EconomicCalendarEvent_ImpactLabel value='Impact' help='🟢 Low' (1425,1185 44x18)  @0/16/0/0/2/1/2/0/7/0/8
+                      AXStaticText #EconomicCalendarEvent_ActualResultLabel value='1%' help='1%' (1516,1164 20x18)  @0/16/0/0/2/1/2/0/7/0/9
+                      AXStaticText #EconomicCalendarEvent_ActualResultHeaderLabel value='Actual' help='Actual' (1506,1184 40x18)  @0/16/0/0/2/1/2/0/7/0/10
+                      AXStaticText #EconomicCalendarEvent_ConsensusResultLabel value='0.9%' help='0.9%' (1589,1164 33x18)  @0/16/0/0/2/1/2/0/7/0/11
+                      AXStaticText #EconomicCalendarEvent_ConsensusHeaderLabel value='Consensus' help='Consensus' (1573,1184 64x18)  @0/16/0/0/2/1/2/0/7/0/12
+                      AXStaticText #EconomicCalendarEvent_PreviousResultLabel value='0.9%' help='0.9%' (1668,1164 33x18)  @0/16/0/0/2/1/2/0/7/0/13
+                      AXStaticText #EconomicCalendarEvent_PreviousResultHeaderLabel value='Previous' help='Previous' (1657,1184 54x18)  @0/16/0/0/2/1/2/0/7/0/14
+                      AXStaticText #EconomicCalendarEvent_UserTimeIndicatorContainerView value='19:40' (1365,1107 36x18)  @0/16/0/0/2/1/2/0/7/0/15
+                      AXImage #EconomicCalendarEvent_ClockImageView desc='ClockIcon' (1415,1224 22x22)  @0/16/0/0/2/1/2/0/7/0/16
+                      AXStaticText #EconomicCalendarEvent_NewsTimeTextLabel value='22:30' (1443,1226 37x18)  @0/16/0/0/2/1/2/0/7/0/17
+                      AXStaticText #EconomicCalendarEvent_UtcOffsetTextLabel value='(UTC+4:30)' (1486,1226 75x18)  @0/16/0/0/2/1/2/0/7/0/18
+                      AXStaticText #EconomicCalendarEvent_TimeLabel value='Time:' (1567,1226 36x18)  @0/16/0/0/2/1/2/0/7/0/19
+                      AXStaticText #EconomicCalendarEvent_TimeDifferenceLabel value='in 2h 49m' (1609,1226 46x18)  @0/16/0/0/2/1/2/0/7/0/20
+                      AXStaticText #EconomicCalendarEvent_CountryLabel value='🇪🇺EUR' help='EMU - EUR' (1670,1226 47x18)  @0/16/0/0/2/1/2/0/7/0/21
+                      AXStaticText #EconomicCalendarEvent_NewsNameLabel value='ECB's Escrivá speech' help='ECB's Escrivá speech' (1415,1252 302x18)  @0/16/0/0/2/1/2/0/7/0/22
+                      AXImage #EconomicCalendarEvent_VolatilityImageView desc='ImpactIcon2' help='🟡 Moderate' (1434,1282 26x20)  @0/16/0/0/2/1/2/0/7/0/23
+                      AXStaticText #EconomicCalendarEvent_ImpactLabel value='Impact' help='🟡 Moderate' (1425,1304 44x18)  @0/16/0/0/2/1/2/0/7/0/24
+                      AXStaticText #EconomicCalendarEvent_ActualResultLabel value='-' help='-' (1522,1283 8x18)  @0/16/0/0/2/1/2/0/7/0/25
+                      AXStaticText #EconomicCalendarEvent_ActualResultHeaderLabel value='Actual' help='Actual' (1506,1303 40x18)  @0/16/0/0/2/1/2/0/7/0/26
+                      AXStaticText #EconomicCalendarEvent_ConsensusResultLabel value='-' help='-' (1601,1283 8x18)  @0/16/0/0/2/1/2/0/7/0/27
+                      AXStaticText #EconomicCalendarEvent_ConsensusHeaderLabel value='Consensus' help='Consensus' (1573,1303 64x18)  @0/16/0/0/2/1/2/0/7/0/28
+                      AXStaticText #EconomicCalendarEvent_PreviousResultLabel value='-' help='-' (1680,1283 8x18)  @0/16/0/0/2/1/2/0/7/0/29
+                      AXStaticText #EconomicCalendarEvent_PreviousResultHeaderLabel value='Previous' help='Previous' (1657,1303 54x18)  @0/16/0/0/2/1/2/0/7/0/30
+                      AXImage #EconomicCalendarEvent_ClockImageView desc='ClockIcon' (1415,1343 22x22)  @0/16/0/0/2/1/2/0/7/0/31
+                      AXStaticText #EconomicCalendarEvent_NewsTimeTextLabel value='22:30' (1443,1345 37x18)  @0/16/0/0/2/1/2/0/7/0/32
+                      AXStaticText #EconomicCalendarEvent_UtcOffsetTextLabel value='(UTC+4:30)' (1486,1345 75x18)  @0/16/0/0/2/1/2/0/7/0/33
+                      AXStaticText #EconomicCalendarEvent_TimeLabel value='Time:' (1567,1345 36x18)  @0/16/0/0/2/1/2/0/7/0/34
+                      AXStaticText #EconomicCalendarEvent_TimeDifferenceLabel value='in 2h 49m' (1609,1345 46x18)  @0/16/0/0/2/1/2/0/7/0/35
+                      AXStaticText #EconomicCalendarEvent_CountryLabel value='🇪🇺EUR' help='EMU - EUR' (1670,1345 47x18)  @0/16/0/0/2/1/2/0/7/0/36
+                      AXStaticText #EconomicCalendarEvent_NewsNameLabel value='ECB's Nagel speech' help='ECB's Nagel speech' (1415,1371 302x18)  @0/16/0/0/2/1/2/0/7/0/37
+                      AXImage #EconomicCalendarEvent_VolatilityImageView desc='ImpactIcon2' help='🟡 Moderate' (1434,1401 26x20)  @0/16/0/0/2/1/2/0/7/0/38
+                      AXStaticText #EconomicCalendarEvent_ImpactLabel value='Impact' help='🟡 Moderate' (1425,1423 44x18)  @0/16/0/0/2/1/2/0/7/0/39
+                      AXStaticText #EconomicCalendarEvent_ActualResultLabel value='-' help='-' (1522,1402 8x18)  @0/16/0/0/2/1/2/0/7/0/40
+                      AXStaticText #EconomicCalendarEvent_ActualResultHeaderLabel value='Actual' help='Actual' (1506,1422 40x18)  @0/16/0/0/2/1/2/0/7/0/41
+                      AXStaticText #EconomicCalendarEvent_ConsensusResultLabel value='-' help='-' (1601,1402 8x18)  @0/16/0/0/2/1/2/0/7/0/42
+                      AXStaticText #EconomicCalendarEvent_ConsensusHeaderLabel value='Consensus' help='Consensus' (1573,1422 64x18)  @0/16/0/0/2/1/2/0/7/0/43
+                      AXStaticText #EconomicCalendarEvent_PreviousResultLabel value='-' help='-' (1680,1402 8x18)  @0/16/0/0/2/1/2/0/7/0/44
+                      AXStaticText #EconomicCalendarEvent_PreviousResultHeaderLabel value='Previous' help='Previous' (1657,1422 54x18)  @0/16/0/0/2/1/2/0/7/0/45
+                      AXImage #EconomicCalendarEvent_ClockImageView desc='ClockIcon' (1415,1462 22x22)  @0/16/0/0/2/1/2/0/7/0/46
+                      AXStaticText #EconomicCalendarEvent_NewsTimeTextLabel value='22:30' (1443,1464 37x18)  @0/16/0/0/2/1/2/0/7/0/47
+                      AXStaticText #EconomicCalendarEvent_UtcOffsetTextLabel value='(UTC+4:30)' (1486,1464 75x18)  @0/16/0/0/2/1/2/0/7/0/48
+                      AXStaticText #EconomicCalendarEvent_TimeLabel value='Time:' (1567,1464 36x18)  @0/16/0/0/2/1/2/0/7/0/49
+                      AXStaticText #EconomicCalendarEvent_TimeDifferenceLabel value='in 2h 49m' (1609,1464 46x18)  @0/16/0/0/2/1/2/0/7/0/50
+                      AXStaticText #EconomicCalendarEvent_CountryLabel value='🇪🇺EUR' help='EMU - EUR' (1670,1464 47x18)  @0/16/0/0/2/1/2/0/7/0/51
+                      AXStaticText #EconomicCalendarEvent_NewsNameLabel value='ECB's Elderson speech' help='ECB's Elderson speech' (1415,1490 302x18)  @0/16/0/0/2/1/2/0/7/0/52
+                      AXImage #EconomicCalendarEvent_VolatilityImageView desc='ImpactIcon2' help='🟡 Moderate' (1434,1520 26x20)  @0/16/0/0/2/1/2/0/7/0/53
+                      AXStaticText #EconomicCalendarEvent_ImpactLabel value='Impact' help='🟡 Moderate' (1425,1542 44x18)  @0/16/0/0/2/1/2/0/7/0/54
+                      AXStaticText #EconomicCalendarEvent_ActualResultLabel value='-' help='-' (1522,1521 8x18)  @0/16/0/0/2/1/2/0/7/0/55
+                      AXStaticText #EconomicCalendarEvent_ActualResultHeaderLabel value='Actual' help='Actual' (1506,1541 40x18)  @0/16/0/0/2/1/2/0/7/0/56
+                      AXStaticText #EconomicCalendarEvent_ConsensusResultLabel value='-' help='-' (1601,1521 8x18)  @0/16/0/0/2/1/2/0/7/0/57
+                      AXStaticText #EconomicCalendarEvent_ConsensusHeaderLabel value='Consensus' help='Consensus' (1573,1541 64x18)  @0/16/0/0/2/1/2/0/7/0/58
+                      AXStaticText #EconomicCalendarEvent_PreviousResultLabel value='-' help='-' (1680,1521 8x18)  @0/16/0/0/2/1/2/0/7/0/59
+                      AXStaticText #EconomicCalendarEvent_PreviousResultHeaderLabel value='Previous' help='Previous' (1657,1541 54x18)  @0/16/0/0/2/1/2/0/7/0/60
+                      AXButton #EconomicCalendarSectionCell_OpenCalendarButton title='Show more' (1515,1581 94x26) actions=Press  @0/16/0/0/2/1/2/0/7/0/61
+                  AXRow[AXOutlineRow] (1392,1614 333x44) actions=ShowDefaultUI,ShowAlternateUI VisibleChildrenCount=0 children=1  @0/16/0/0/2/1/2/0/8
+                    AXCell (1392,1614 333x44) focused children=1  @0/16/0/0/2/1/2/0/8/0
+                      AXGroup #OrderableItemCell_BackgroundBox (1400,1614 316x36) children=3  @0/16/0/0/2/1/2/0/8/0/0
+                        AXImage #OrderableItemCell_DraggableImageView desc='DragVertical18' (1408,1622 8x20)  @0/16/0/0/2/1/2/0/8/0/0/0
+                        AXStaticText #OrderableItemCell_TitleLabel value='Market hours' (1420,1623 262x18)  @0/16/0/0/2/1/2/0/8/0/0/1
+                        AXCheckBox[AXToggle] #OrderableItemCell_DisclosureImageButton value='1' (1686,1621 22x22) actions=Press  @0/16/0/0/2/1/2/0/8/0/0/2
+                  AXRow[AXOutlineRow] (1392,1658 333x184) actions=ShowDefaultUI,ShowAlternateUI VisibleChildrenCount=0 children=1  @0/16/0/0/2/1/2/0/9
+                    AXCell (1392,1658 333x184) focused children=1  @0/16/0/0/2/1/2/0/9/0
+                      AXScrollArea #OverviewMarketHoursSectionCell_scrollView (1408,1658 308x176) actions=ScrollLeftByPage,ScrollRightByPage,ScrollUpByPage,ScrollDownByPage children=1  @0/16/0/0/2/1/2/0/9/0/0
+                        AXTable #_NS:13 (1407,1657 310x178) RowsCount=7 VisibleRowsCount=0 SelectedRowsCount=0 ColumnsCount=7 children=14  @0/16/0/0/2/1/2/0/9/0/0/0
+                          AXRow[AXTableRow] (1408,1658 308x24) VisibleChildrenCount=0 children=7  @0/16/0/0/2/1/2/0/9/0/0/0/0
+                            AXCell (1412,1658 25x24) focused children=1  @0/16/0/0/2/1/2/0/9/0/0/0/0/0
+                              AXStaticText #SymbolTradingIntervalTextCell_textField value='Sun' help='Sun' (1411,1661 27x16)  @0/16/0/0/2/1/2/0/9/0/0/0/0/0/0
+                            AXCell (1445,1658 56x24) focused children=1  @0/16/0/0/2/1/2/0/9/0/0/0/0/1
+                              AXStaticText #SymbolTradingIntervalTextCell_textField value='04:30:00' help='04:30:00' (1444,1661 58x16)  @0/16/0/0/2/1/2/0/9/0/0/0/0/1/0
+                            AXCell (1510,1658 17x24) focused children=1  @0/16/0/0/2/1/2/0/9/0/0/0/0/2
+                              AXStaticText #SymbolTradingIntervalDashCell_TitleLabel value='—' (1509,1662 19x16)  @0/16/0/0/2/1/2/0/9/0/0/0/0/2/0
+                            AXCell (1535,1658 25x24) focused children=1  @0/16/0/0/2/1/2/0/9/0/0/0/0/3
+                              AXStaticText #SymbolTradingIntervalTextCell_textField value='Mon' help='Mon' (1534,1661 27x16)  @0/16/0/0/2/1/2/0/9/0/0/0/0/3/0
+                            AXCell (1569,1658 56x24) focused children=1  @0/16/0/0/2/1/2/0/9/0/0/0/0/4
+                              AXStaticText #SymbolTradingIntervalTextCell_textField value='04:29:55' help='04:29:55' (1568,1661 58x16)  @0/16/0/0/2/1/2/0/9/0/0/0/0/4/0
+                            AXCell (1633,1658 50x24) focused children=1  @0/16/0/0/2/1/2/0/9/0/0/0/0/5
+                              AXStaticText #SymbolTradingIntervalTextCell_textField (1632,1661 52x16)  @0/16/0/0/2/1/2/0/9/0/0/0/0/5/0
+                            AXCell (1692,1658 20x24) focused  @0/16/0/0/2/1/2/0/9/0/0/0/0/6
+                          AXRow[AXTableRow] (1408,1682 308x24) VisibleChildrenCount=0 children=7  @0/16/0/0/2/1/2/0/9/0/0/0/1
+                            AXCell (1412,1682 25x24) focused children=1  @0/16/0/0/2/1/2/0/9/0/0/0/1/0
+                              AXStaticText #SymbolTradingIntervalTextCell_textField value='Mon' help='Mon' (1411,1685 27x16)  @0/16/0/0/2/1/2/0/9/0/0/0/1/0/0
+                            AXCell (1445,1682 56x24) focused children=1  @0/16/0/0/2/1/2/0/9/0/0/0/1/1
+                              AXStaticText #SymbolTradingIntervalTextCell_textField value='04:30:00' help='04:30:00' (1444,1685 58x16)  @0/16/0/0/2/1/2/0/9/0/0/0/1/1/0
+                            AXCell (1510,1682 17x24) focused children=1  @0/16/0/0/2/1/2/0/9/0/0/0/1/2
+                              AXStaticText #SymbolTradingIntervalDashCell_TitleLabel value='—' (1509,1686 19x16)  @0/16/0/0/2/1/2/0/9/0/0/0/1/2/0
+                            AXCell (1535,1682 25x24) focused children=1  @0/16/0/0/2/1/2/0/9/0/0/0/1/3
+                              AXStaticText #SymbolTradingIntervalTextCell_textField value='Tue' help='Tue' (1534,1685 27x16)  @0/16/0/0/2/1/2/0/9/0/0/0/1/3/0
+                            AXCell (1569,1682 56x24) focused children=1  @0/16/0/0/2/1/2/0/9/0/0/0/1/4
+                              AXStaticText #SymbolTradingIntervalTextCell_textField value='04:29:55' help='04:29:55' (1568,1685 58x16)  @0/16/0/0/2/1/2/0/9/0/0/0/1/4/0
+                            AXCell (1633,1682 50x24) focused children=1  @0/16/0/0/2/1/2/0/9/0/0/0/1/5
+                              AXStaticText #SymbolTradingIntervalTextCell_textField (1632,1685 52x16)  @0/16/0/0/2/1/2/0/9/0/0/0/1/5/0
+                            AXCell (1692,1682 20x24) focused  @0/16/0/0/2/1/2/0/9/0/0/0/1/6
+                          AXRow[AXTableRow] (1408,1706 308x24) VisibleChildrenCount=0 children=7  @0/16/0/0/2/1/2/0/9/0/0/0/2
+                            AXCell (1412,1706 25x24) focused children=1  @0/16/0/0/2/1/2/0/9/0/0/0/2/0
+                              AXStaticText #SymbolTradingIntervalTextCell_textField value='Tue' help='Tue' (1411,1709 27x16)  @0/16/0/0/2/1/2/0/9/0/0/0/2/0/0
+                            AXCell (1445,1706 56x24) focused children=1  @0/16/0/0/2/1/2/0/9/0/0/0/2/1
+                              AXStaticText #SymbolTradingIntervalTextCell_textField value='04:30:00' help='04:30:00' (1444,1709 58x16)  @0/16/0/0/2/1/2/0/9/0/0/0/2/1/0
+                            AXCell (1510,1706 17x24) focused children=1  @0/16/0/0/2/1/2/0/9/0/0/0/2/2
+                              AXStaticText #SymbolTradingIntervalDashCell_TitleLabel value='—' (1509,1710 19x16)  @0/16/0/0/2/1/2/0/9/0/0/0/2/2/0
+                            AXCell (1535,1706 25x24) focused children=1  @0/16/0/0/2/1/2/0/9/0/0/0/2/3
+                              AXStaticText #SymbolTradingIntervalTextCell_textField value='Wed' help='Wed' (1534,1709 27x16)  @0/16/0/0/2/1/2/0/9/0/0/0/2/3/0
+                            AXCell (1569,1706 56x24) focused children=1  @0/16/0/0/2/1/2/0/9/0/0/0/2/4
+                              AXStaticText #SymbolTradingIntervalTextCell_textField value='04:29:55' help='04:29:55' (1568,1709 58x16)  @0/16/0/0/2/1/2/0/9/0/0/0/2/4/0
+                            AXCell (1633,1706 50x24) focused children=1  @0/16/0/0/2/1/2/0/9/0/0/0/2/5
+                              AXStaticText #SymbolTradingIntervalTextCell_textField (1632,1709 52x16)  @0/16/0/0/2/1/2/0/9/0/0/0/2/5/0
+                            AXCell (1692,1706 20x24) focused  @0/16/0/0/2/1/2/0/9/0/0/0/2/6
+                          AXRow[AXTableRow] (1408,1730 308x24) VisibleChildrenCount=0 children=7  @0/16/0/0/2/1/2/0/9/0/0/0/3
+                            AXCell (1412,1730 25x24) focused children=1  @0/16/0/0/2/1/2/0/9/0/0/0/3/0
+                              AXStaticText #SymbolTradingIntervalTextCell_textField value='Wed' help='Wed' (1411,1733 27x16)  @0/16/0/0/2/1/2/0/9/0/0/0/3/0/0
+                            AXCell (1445,1730 56x24) focused children=1  @0/16/0/0/2/1/2/0/9/0/0/0/3/1
+                              AXStaticText #SymbolTradingIntervalTextCell_textField value='04:30:00' help='04:30:00' (1444,1733 58x16)  @0/16/0/0/2/1/2/0/9/0/0/0/3/1/0
+                            AXCell (1510,1730 17x24) focused children=1  @0/16/0/0/2/1/2/0/9/0/0/0/3/2
+                              AXStaticText #SymbolTradingIntervalDashCell_TitleLabel value='—' (1509,1734 19x16)  @0/16/0/0/2/1/2/0/9/0/0/0/3/2/0
+                            AXCell (1535,1730 25x24) focused children=1  @0/16/0/0/2/1/2/0/9/0/0/0/3/3
+                              AXStaticText #SymbolTradingIntervalTextCell_textField value='Thu' help='Thu' (1534,1733 27x16)  @0/16/0/0/2/1/2/0/9/0/0/0/3/3/0
+                            AXCell (1569,1730 56x24) focused children=1  @0/16/0/0/2/1/2/0/9/0/0/0/3/4
+                              AXStaticText #SymbolTradingIntervalTextCell_textField value='04:29:55' help='04:29:55' (1568,1733 58x16)  @0/16/0/0/2/1/2/0/9/0/0/0/3/4/0
+                            AXCell (1633,1730 50x24) focused children=1  @0/16/0/0/2/1/2/0/9/0/0/0/3/5
+                              AXStaticText #SymbolTradingIntervalTextCell_textField value='(Closes in 08:49:14)' help='(Closes in 08:49:14)' (1632,1733 52x16)  @0/16/0/0/2/1/2/0/9/0/0/0/3/5/0
+                            AXCell (1692,1730 20x24) focused children=1  @0/16/0/0/2/1/2/0/9/0/0/0/3/6
+                              AXImage #SymbolTradingIntervalEllipseCell_IndicatorImageView desc='Circle' (1691,1738 10x10)  @0/16/0/0/2/1/2/0/9/0/0/0/3/6/0
+                          AXRow[AXTableRow] (1408,1754 308x24) VisibleChildrenCount=0 children=7  @0/16/0/0/2/1/2/0/9/0/0/0/4
+                            AXCell (1412,1754 25x24) focused children=1  @0/16/0/0/2/1/2/0/9/0/0/0/4/0
+                              AXStaticText #SymbolTradingIntervalTextCell_textField value='Thu' help='Thu' (1411,1757 27x16)  @0/16/0/0/2/1/2/0/9/0/0/0/4/0/0
+                            AXCell (1445,1754 56x24) focused children=1  @0/16/0/0/2/1/2/0/9/0/0/0/4/1
+                              AXStaticText #SymbolTradingIntervalTextCell_textField value='04:30:00' help='04:30:00' (1444,1757 58x16)  @0/16/0/0/2/1/2/0/9/0/0/0/4/1/0
+                            AXCell (1510,1754 17x24) focused children=1  @0/16/0/0/2/1/2/0/9/0/0/0/4/2
+                              AXStaticText #SymbolTradingIntervalDashCell_TitleLabel value='—' (1509,1758 19x16)  @0/16/0/0/2/1/2/0/9/0/0/0/4/2/0
+                            AXCell (1535,1754 25x24) focused children=1  @0/16/0/0/2/1/2/0/9/0/0/0/4/3
+                              AXStaticText #SymbolTradingIntervalTextCell_textField value='Fri' help='Fri' (1534,1757 27x16)  @0/16/0/0/2/1/2/0/9/0/0/0/4/3/0
+                            AXCell (1569,1754 56x24) focused children=1  @0/16/0/0/2/1/2/0/9/0/0/0/4/4
+                              AXStaticText #SymbolTradingIntervalTextCell_textField value='04:29:55' help='04:29:55' (1568,1757 58x16)  @0/16/0/0/2/1/2/0/9/0/0/0/4/4/0
+                            AXCell (1633,1754 50x24) focused children=1  @0/16/0/0/2/1/2/0/9/0/0/0/4/5
+                              AXStaticText #SymbolTradingIntervalTextCell_textField (1632,1757 52x16)  @0/16/0/0/2/1/2/0/9/0/0/0/4/5/0
+                            AXCell (1692,1754 20x24) focused  @0/16/0/0/2/1/2/0/9/0/0/0/4/6
+                          AXRow[AXTableRow] (1408,1778 308x24) VisibleChildrenCount=0 children=7  @0/16/0/0/2/1/2/0/9/0/0/0/5
+                            AXCell (1412,1778 25x24) focused children=1  @0/16/0/0/2/1/2/0/9/0/0/0/5/0
+                              AXStaticText #SymbolTradingIntervalTextCell_textField value='Fri' help='Fri' (1411,1781 27x16)  @0/16/0/0/2/1/2/0/9/0/0/0/5/0/0
+                            AXCell (1445,1778 56x24) focused children=1  @0/16/0/0/2/1/2/0/9/0/0/0/5/1
+                              AXStaticText #SymbolTradingIntervalTextCell_textField value='04:30:00' help='04:30:00' (1444,1781 58x16)  @0/16/0/0/2/1/2/0/9/0/0/0/5/1/0
+                            AXCell (1510,1778 17x24) focused children=1  @0/16/0/0/2/1/2/0/9/0/0/0/5/2
+                              AXStaticText #SymbolTradingIntervalDashCell_TitleLabel value='—' (1509,1782 19x16)  @0/16/0/0/2/1/2/0/9/0/0/0/5/2/0
+                            AXCell (1535,1778 25x24) focused children=1  @0/16/0/0/2/1/2/0/9/0/0/0/5/3
+                              AXStaticText #SymbolTradingIntervalTextCell_textField value='Sat' help='Sat' (1534,1781 27x16)  @0/16/0/0/2/1/2/0/9/0/0/0/5/3/0
+                            AXCell (1569,1778 56x24) focused children=1  @0/16/0/0/2/1/2/0/9/0/0/0/5/4
+                              AXStaticText #SymbolTradingIntervalTextCell_textField value='04:29:55' help='04:29:55' (1568,1781 58x16)  @0/16/0/0/2/1/2/0/9/0/0/0/5/4/0
+                            AXCell (1633,1778 50x24) focused children=1  @0/16/0/0/2/1/2/0/9/0/0/0/5/5
+                              AXStaticText #SymbolTradingIntervalTextCell_textField (1632,1781 52x16)  @0/16/0/0/2/1/2/0/9/0/0/0/5/5/0
+                            AXCell (1692,1778 20x24) focused  @0/16/0/0/2/1/2/0/9/0/0/0/5/6
+                          AXRow[AXTableRow] (1408,1802 308x24) VisibleChildrenCount=0 children=7  @0/16/0/0/2/1/2/0/9/0/0/0/6
+                            AXCell (1412,1802 25x24) focused children=1  @0/16/0/0/2/1/2/0/9/0/0/0/6/0
+                              AXStaticText #SymbolTradingIntervalTextCell_textField value='Sat' help='Sat' (1411,1805 27x16)  @0/16/0/0/2/1/2/0/9/0/0/0/6/0/0
+                            AXCell (1445,1802 56x24) focused children=1  @0/16/0/0/2/1/2/0/9/0/0/0/6/1
+                              AXStaticText #SymbolTradingIntervalTextCell_textField value='04:30:00' help='04:30:00' (1444,1805 58x16)  @0/16/0/0/2/1/2/0/9/0/0/0/6/1/0
+                            AXCell (1510,1802 17x24) focused children=1  @0/16/0/0/2/1/2/0/9/0/0/0/6/2
+                              AXStaticText #SymbolTradingIntervalDashCell_TitleLabel value='—' (1509,1806 19x16)  @0/16/0/0/2/1/2/0/9/0/0/0/6/2/0
+                            AXCell (1535,1802 25x24) focused children=1  @0/16/0/0/2/1/2/0/9/0/0/0/6/3
+                              AXStaticText #SymbolTradingIntervalTextCell_textField value='Sun' help='Sun' (1534,1805 27x16)  @0/16/0/0/2/1/2/0/9/0/0/0/6/3/0
+                            AXCell (1569,1802 56x24) focused children=1  @0/16/0/0/2/1/2/0/9/0/0/0/6/4
+                              AXStaticText #SymbolTradingIntervalTextCell_textField value='04:29:55' help='04:29:55' (1568,1805 58x16)  @0/16/0/0/2/1/2/0/9/0/0/0/6/4/0
+                            AXCell (1633,1802 50x24) focused children=1  @0/16/0/0/2/1/2/0/9/0/0/0/6/5
+                              AXStaticText #SymbolTradingIntervalTextCell_textField (1632,1805 52x16)  @0/16/0/0/2/1/2/0/9/0/0/0/6/5/0
+                            AXCell (1692,1802 20x24) focused  @0/16/0/0/2/1/2/0/9/0/0/0/6/6
+                          AXColumn #SymbolTradingIntervalTextCell (1408,1658 33x176) RowsCount=7 VisibleRowsCount=0  @0/16/0/0/2/1/2/0/9/0/0/0/7
+                          AXColumn #SymbolTradingIntervalTextCell (1441,1658 64x176) RowsCount=7 VisibleRowsCount=0  @0/16/0/0/2/1/2/0/9/0/0/0/8
+                          AXColumn #SymbolTradingIntervalDashCell (1506,1658 25x176) RowsCount=7 VisibleRowsCount=0  @0/16/0/0/2/1/2/0/9/0/0/0/9
+                          AXColumn #SymbolTradingIntervalTextCell (1531,1658 33x176) RowsCount=7 VisibleRowsCount=0  @0/16/0/0/2/1/2/0/9/0/0/0/10
+                          AXColumn #SymbolTradingIntervalTextCell (1565,1658 64x176) RowsCount=7 VisibleRowsCount=0  @0/16/0/0/2/1/2/0/9/0/0/0/11
+                          AXColumn #SymbolTradingIntervalTextCell (1629,1658 58x176) RowsCount=7 VisibleRowsCount=0  @0/16/0/0/2/1/2/0/9/0/0/0/12
+                          AXColumn #SymbolTradingIntervalEllipseCell (1688,1658 28x176) RowsCount=7 VisibleRowsCount=0  @0/16/0/0/2/1/2/0/9/0/0/0/13
+                  AXRow[AXOutlineRow] (1392,1842 333x44) actions=ShowDefaultUI,ShowAlternateUI VisibleChildrenCount=0 children=1  @0/16/0/0/2/1/2/0/10
+                    AXCell (1392,1842 333x44) focused children=1  @0/16/0/0/2/1/2/0/10/0
+                      AXGroup #OrderableItemCell_BackgroundBox (1400,1842 316x36) children=3  @0/16/0/0/2/1/2/0/10/0/0
+                        AXImage #OrderableItemCell_DraggableImageView desc='DragVertical18' (1408,1850 8x20)  @0/16/0/0/2/1/2/0/10/0/0/0
+                        AXStaticText #OrderableItemCell_TitleLabel value='Inverted rate' (1420,1851 262x18)  @0/16/0/0/2/1/2/0/10/0/0/1
+                        AXCheckBox[AXToggle] #OrderableItemCell_DisclosureImageButton value='1' (1686,1849 22x22) actions=Press  @0/16/0/0/2/1/2/0/10/0/0/2
+                  AXRow[AXOutlineRow] (1392,1886 333x52) actions=ShowDefaultUI,ShowAlternateUI VisibleChildrenCount=0 children=1  @0/16/0/0/2/1/2/0/11
+                    AXCell (1392,1886 333x52) focused children=5  @0/16/0/0/2/1/2/0/11/0
+                      AXStaticText #QuickInfoInvertedRateSectionCell_BidHeaderLabel value='Bid' (1468,1885 114x18)  @0/16/0/0/2/1/2/0/11/0/0
+                      AXStaticText #QuickInfoInvertedRateSectionCell_AskHeaderLabel value='Ask' (1588,1885 114x18)  @0/16/0/0/2/1/2/0/11/0/1
+                      AXStaticText #QuickInfoInvertedRateSectionCell_CurrencyLabel value='EURUSD' (1407,1913 55x18)  @0/16/0/0/2/1/2/0/11/0/2
+                      AXStaticText #QuickInfoInvertedRateSectionCell_BidValueLabel value='0.9187377' (1468,1913 114x18)  @0/16/0/0/2/1/2/0/11/0/3
+                      AXStaticText #QuickInfoInvertedRateSectionCell_AskValueLabel value='0.9187461' (1588,1913 114x18)  @0/16/0/0/2/1/2/0/11/0/4
+                  AXRow[AXOutlineRow] (1392,1922 333x44) actions=ShowDefaultUI,ShowAlternateUI VisibleChildrenCount=0 children=1  @0/16/0/0/2/1/2/0/12
+                    AXCell (1392,1922 333x44) focused children=1  @0/16/0/0/2/1/2/0/12/0
+                      AXGroup #OrderableItemCell_BackgroundBox (1400,1922 127x36) children=3  @0/16/0/0/2/1/2/0/12/0/0
+                        AXImage #OrderableItemCell_DraggableImageView desc='DragVertical18' (1408,1930 8x20)  @0/16/0/0/2/1/2/0/12/0/0/0
+                        AXStaticText #OrderableItemCell_TitleLabel value='Symbol info' (1420,1931 73x18)  @0/16/0/0/2/1/2/0/12/0/0/1
+                        AXCheckBox[AXToggle] #OrderableItemCell_DisclosureImageButton value='1' (1497,1929 22x22) actions=Press  @0/16/0/0/2/1/2/0/12/0/0/2
+                  AXRow[AXOutlineRow] (1392,1958 333x8) actions=ShowDefaultUI,ShowAlternateUI VisibleChildrenCount=0 children=1  @0/16/0/0/2/1/2/0/13
+                    AXCell (1392,1958 333x8) focused children=42  @0/16/0/0/2/1/2/0/13/0
+                      AXStaticText #SymbolProperty_KeyLabel value='Base asset' help='Base asset' (1407,1961 87x16) actions=ShowMenu  @0/16/0/0/2/1/2/0/13/0/0
+                      AXStaticText #SymbolProperty_ValueLabel value='EUR' (1500,1961 24x16) actions=ShowMenu  @0/16/0/0/2/1/2/0/13/0/1
+                      AXStaticText #SymbolProperty_KeyLabel value='Quote asset' help='Quote asset' (1407,1987 86x16) actions=ShowMenu  @0/16/0/0/2/1/2/0/13/0/2
+                      AXStaticText #SymbolProperty_ValueLabel value='USD' (1499,1987 25x16) actions=ShowMenu  @0/16/0/0/2/1/2/0/13/0/3
+                      AXStaticText #SymbolProperty_KeyLabel value='Min change' help='Min change' (1407,2013 67x16) actions=ShowMenu  @0/16/0/0/2/1/2/0/13/0/4
+                      AXStaticText #SymbolProperty_ValueLabel value='0.00001' (1480,2013 45x16) actions=ShowMenu  @0/16/0/0/2/1/2/0/13/0/5
+                      AXStaticText #SymbolProperty_KeyLabel value='Pip position' help='Pip position' (1407,2039 102x16) actions=ShowMenu  @0/16/0/0/2/1/2/0/13/0/6
+                      AXStaticText #SymbolProperty_ValueLabel value='4' (1515,2039 9x16) actions=ShowMenu  @0/16/0/0/2/1/2/0/13/0/7
+                      AXStaticText #SymbolProperty_KeyLabel value='Lot size' help='Lot size' (1407,2065 56x16) actions=ShowMenu  @0/16/0/0/2/1/2/0/13/0/8
+                      AXStaticText #SymbolProperty_ValueLabel value='€ 100 000' (1469,2065 55x16) actions=ShowMenu  @0/16/0/0/2/1/2/0/13/0/9
+                      AXStaticText #SymbolProperty_KeyLabel value='Commission' help='Commission' (1407,2091 103x16) actions=ShowMenu  @0/16/0/0/2/1/2/0/13/0/10
+                      AXStaticText #SymbolProperty_ValueLabel value='0' (1516,2091 9x16) actions=ShowMenu  @0/16/0/0/2/1/2/0/13/0/11
+                      AXStaticText #SymbolProperty_KeyLabel value='P&L conversion fee rate' help='P&L conversion fee rate' (1407,2117 73x16) actions=ShowMenu  @0/16/0/0/2/1/2/0/13/0/12
+                      AXStaticText #SymbolProperty_ValueLabel value='0.00 %' (1486,2117 39x16) actions=ShowMenu  @0/16/0/0/2/1/2/0/13/0/13
+                      AXStaticText #SymbolProperty_KeyLabel value='Min trade quantity' help='Min trade quantity' (1407,2143 62x16) actions=ShowMenu  @0/16/0/0/2/1/2/0/13/0/14
+                      AXStaticText #SymbolProperty_ValueLabel value='0.01 Lots' (1475,2143 49x16) actions=ShowMenu  @0/16/0/0/2/1/2/0/13/0/15
+                      AXStaticText #SymbolProperty_KeyLabel value='Max trade quantity' help='Max trade quantity' (1407,2169 55x16) actions=ShowMenu  @0/16/0/0/2/1/2/0/13/0/16
+                      AXStaticText #SymbolProperty_ValueLabel value='10.00 Lots' (1468,2169 56x16) actions=ShowMenu  @0/16/0/0/2/1/2/0/13/0/17
+                      AXStaticText #SymbolProperty_KeyLabel value='Min stop-loss distance' help='Min stop-loss distance' (1407,2195 68x16) actions=ShowMenu  @0/16/0/0/2/1/2/0/13/0/18
+                      AXStaticText #SymbolProperty_ValueLabel value='0.0 pips' (1481,2195 44x16) actions=ShowMenu  @0/16/0/0/2/1/2/0/13/0/19
+                      AXStaticText #SymbolProperty_KeyLabel value='Min take-profit distance' help='Min take-profit distance' (1407,2221 68x16) actions=ShowMenu  @0/16/0/0/2/1/2/0/13/0/20
+                      AXStaticText #SymbolProperty_ValueLabel value='0.0 pips' (1481,2221 44x16) actions=ShowMenu  @0/16/0/0/2/1/2/0/13/0/21
+                      AXStaticText #SymbolProperty_KeyLabel value='Swap (long)' help='Swap (long)' (1407,2247 68x16) actions=ShowMenu  @0/16/0/0/2/1/2/0/13/0/22
+                      AXStaticText #SymbolProperty_ValueLabel value='0.5 pips' (1481,2247 44x16) actions=ShowMenu  @0/16/0/0/2/1/2/0/13/0/23
+                      AXStaticText #SymbolProperty_KeyLabel value='Swap (short)' help='Swap (short)' (1407,2273 69x16) actions=ShowMenu  @0/16/0/0/2/1/2/0/13/0/24
+                      AXStaticText #SymbolProperty_ValueLabel value='0.1 pips' (1482,2273 42x16) actions=ShowMenu  @0/16/0/0/2/1/2/0/13/0/25
+                      AXStaticText #SymbolProperty_KeyLabel value='3-day swaps' help='3-day swaps' (1407,2299 49x16) actions=ShowMenu  @0/16/0/0/2/1/2/0/13/0/26
+                      AXStaticText #SymbolProperty_ValueLabel value='Wednesday' (1462,2299 63x16) actions=ShowMenu  @0/16/0/0/2/1/2/0/13/0/27
+                      AXStaticText #SymbolProperty_KeyLabel value='Weekend swaps' help='Weekend swaps' (1407,2325 64x16) actions=ShowMenu  @0/16/0/0/2/1/2/0/13/0/28
+                      AXStaticText #SymbolProperty_ValueLabel value='Disabled' (1477,2325 48x16) actions=ShowMenu  @0/16/0/0/2/1/2/0/13/0/29
+                      AXStaticText #SymbolProperty_KeyLabel value='Swap time' help='Swap time' (1407,2351 80x16) actions=ShowMenu  @0/16/0/0/2/1/2/0/13/0/30
+                      AXStaticText #SymbolProperty_ValueLabel value='01:29' (1493,2351 31x16) actions=ShowMenu  @0/16/0/0/2/1/2/0/13/0/31
+                      AXStaticText #SymbolProperty_KeyLabel value='Swap period, hours' help='Swap period, hours' (1407,2377 96x16) actions=ShowMenu  @0/16/0/0/2/1/2/0/13/0/32
+                      AXStaticText #SymbolProperty_ValueLabel value='24' (1509,2377 16x16) actions=ShowMenu  @0/16/0/0/2/1/2/0/13/0/33
+                      AXStaticText #SymbolProperty_KeyLabel value='Grace periods' help='Grace periods' (1407,2403 103x16) actions=ShowMenu  @0/16/0/0/2/1/2/0/13/0/34
+                      AXStaticText #SymbolProperty_ValueLabel value='0' (1516,2403 9x16) actions=ShowMenu  @0/16/0/0/2/1/2/0/13/0/35
+                      AXStaticText #SymbolProperty_KeyLabel value='Buy positions' help='Buy positions' (1407,2429 42x16) actions=ShowMenu  @0/16/0/0/2/1/2/0/13/0/36
+                      AXStaticText #SymbolProperty_ValueLabel value='0 (0.00 Lots)' (1455,2429 70x16) actions=ShowMenu  @0/16/0/0/2/1/2/0/13/0/37
+                      AXStaticText #SymbolProperty_KeyLabel value='Sell positions' help='Sell positions' (1407,2455 42x16) actions=ShowMenu  @0/16/0/0/2/1/2/0/13/0/38
+                      AXStaticText #SymbolProperty_ValueLabel value='0 (0.00 Lots)' (1455,2455 70x16) actions=ShowMenu  @0/16/0/0/2/1/2/0/13/0/39
+                      AXStaticText #SymbolProperty_KeyLabel value='FIX Symbol ID' help='FIX Symbol ID' (1407,2481 104x16) actions=ShowMenu  @0/16/0/0/2/1/2/0/13/0/40
+                      AXStaticText #SymbolProperty_ValueLabel value='1' (1517,2481 7x16) actions=ShowMenu  @0/16/0/0/2/1/2/0/13/0/41
+                  AXRow[AXOutlineRow] (1392,2508 333x44) actions=ShowDefaultUI,ShowAlternateUI VisibleChildrenCount=0 children=1  @0/16/0/0/2/1/2/0/14
+                    AXCell (1392,2508 333x44) focused children=1  @0/16/0/0/2/1/2/0/14/0
+                      AXGroup #OrderableItemCell_BackgroundBox (1400,2508 149x36) children=3  @0/16/0/0/2/1/2/0/14/0/0
+                        AXImage #OrderableItemCell_DraggableImageView desc='DragVertical18' (1408,2516 8x20)  @0/16/0/0/2/1/2/0/14/0/0/0
+                        AXStaticText #OrderableItemCell_TitleLabel value='Trade statistics' (1420,2517 95x18)  @0/16/0/0/2/1/2/0/14/0/0/1
+                        AXCheckBox[AXToggle] #OrderableItemCell_DisclosureImageButton value='0' (1519,2515 22x22) actions=Press  @0/16/0/0/2/1/2/0/14/0/0/2
+                  AXRow[AXOutlineRow] (1392,2552 333x36) actions=ShowDefaultUI,ShowAlternateUI VisibleChildrenCount=0 children=1  @0/16/0/0/2/1/2/0/15
+                    AXCell (1392,2552 333x36) focused children=1  @0/16/0/0/2/1/2/0/15/0
+                      AXGroup #OrderableItemCell_BackgroundBox (1400,2544 111x36) children=3  @0/16/0/0/2/1/2/0/15/0/0
+                        AXImage #OrderableItemCell_DraggableImageView desc='DragVertical18' (1408,2552 8x20)  @0/16/0/0/2/1/2/0/15/0/0/0
+                        AXStaticText #OrderableItemCell_TitleLabel value='Leverage' (1420,2553 57x18)  @0/16/0/0/2/1/2/0/15/0/0/1
+                        AXCheckBox[AXToggle] #OrderableItemCell_DisclosureImageButton value='1' (1481,2551 22x22) actions=Press  @0/16/0/0/2/1/2/0/15/0/0/2
+                  AXRow[AXOutlineRow] (1392,2588 333x36) actions=ShowDefaultUI,ShowAlternateUI VisibleChildrenCount=0 children=1  @0/16/0/0/2/1/2/0/16
+                    AXCell (1392,2588 333x36) focused children=1  @0/16/0/0/2/1/2/0/16/0
+                      AXScrollArea #AspOverviewLeverageSectionCell_ScrollView (1400,2580 0x52) actions=ScrollLeftByPage,ScrollRightByPage,ScrollUpByPage,ScrollDownByPage children=1  @0/16/0/0/2/1/2/0/16/0/0
+                        AXTable #_NS:37 (1407,2607 231x26) RowsCount=1 VisibleRowsCount=0 SelectedRowsCount=0 ColumnsCount=2 children=4  @0/16/0/0/2/1/2/0/16/0/0/0
+                          ?  @0/16/0/0/2/1/2/0/16/0/0/0/0
+                          AXColumn #LeverageTextCell (0,1056 115x24) RowsCount=1 VisibleRowsCount=0  @0/16/0/0/2/1/2/0/16/0/0/0/1
+                          AXColumn #LeverageTextCell (0,1056 114x24) RowsCount=1 VisibleRowsCount=0  @0/16/0/0/2/1/2/0/16/0/0/0/2
+                          AXGroup #_NS:40 (1408,2580 229x28) children=2  @0/16/0/0/2/1/2/0/16/0/0/0/3
+                            AXButton[AXSortButton] title='Volume' (1408,2580 115x28) actions=Press  @0/16/0/0/2/1/2/0/16/0/0/0/3/0
+                            AXButton[AXSortButton] title='Leverage' (1523,2580 114x28) actions=Press  @0/16/0/0/2/1/2/0/16/0/0/0/3/1
+                  AXColumn #AutomaticTableColumnIdentifier.0 (1392,179 333x2453) RowsCount=17 VisibleRowsCount=5  @0/16/0/0/2/1/2/0/17
+                AXScrollBar #_NS:88 value='0' (1724,178 19x781) children=5  @0/16/0/0/2/1/2/1
+                  AXValueIndicator value='0' (1728,182 11x245)  @0/16/0/0/2/1/2/1/0
+                  AXButton[AXIncrementArrow] (1725,179 0x0) actions=Press  @0/16/0/0/2/1/2/1/1
+                  AXButton[AXDecrementArrow] (1725,179 0x0) actions=Press  @0/16/0/0/2/1/2/1/2
+                  AXButton[AXIncrementPage] (1728,429 11x525) actions=Press  @0/16/0/0/2/1/2/1/3
+                  AXButton[AXDecrementPage] (1728,182 11x0) actions=Press  @0/16/0/0/2/1/2/1/4
+        AXButton #CTraderApp_AspToggleFloatingStackView (1387,510 10x36) actions=Press  @0/16/0/1
+        AXButton #CTraderApp_TradeWatchToggleFloatingStackView (1004,538 36x10) actions=Press  @0/16/0/2
+    AXUnknown #AppController_StatusBarViewProxy (654,958 1088x32) children=6  @0/17
+      AXImage #StatusBar_TradingSessionImageView desc='Circle' (663,969 10x10)  @0/17/0
+      AXStaticText #StatusBar_TitleLabel value='Trading sessions: London, New York' (679,966 176x15)  @0/17/1
+      AXStaticText #StatusBar_CurrentTrendBarLabel (861,966 2x15)  @0/17/2
+      AXUnknown #StatusBar_UserTimeView (1394,967 171x13) children=2  @0/17/3
+        AXStaticText #UserTime_TitleLabel value='Current time:' help='Set your local time in cTrader by selecting your country's time shift' (1393,966 66x15)  @0/17/3/0
+        AXStaticText #UserTime_ValueLabel value='09/12/2026 19:40:46' (1462,966 104x15)  @0/17/3/1
+      AXUnknown #StatusBar_UserTimeOffsetView (1573,964 78x20) children=2  @0/17/4
+        AXStaticText #UserTimeOffset_SelectedItemLabel value='UTC+4:30' help='Set your local time in cTrader by selecting your country's time shift' (1572,966 52x15)  @0/17/4/0
+        AXImage #UserTimeOffset_ImageView desc='ChevronDownSquare' (1630,963 22x22)  @0/17/4/1
+      AXStaticText #StatusBar_ConnectionStatusLabel value='1.8 ms / 5 ms' (1667,966 65x15)  @0/17/5
+  AXToolbar (274,62 1468x36) actions=ShowMenu children=26  @1
+    AXButton #QuickTradeSettingsMergedMenuToolbarItemIdentifier desc='Quick Trade' help='Quick Trade' (398,62 36x36) actions=Press,Name:Move next
+Target:0x0
+Selector:(null)  @1/0
+    AXButton #HotkeysSettingsMergedMenuToolbarItemIdentifier desc='Hotkeys' help='Hotkeys' (434,62 36x36) actions=Press,Name:Move next
+Target:0x0
+Selector:(null)  @1/1
+    AXButton #SwitchThemeMergedMenuToolbarItemIdentifier desc='Switch colour theme' help='Switch colour theme' (470,62 36x36) actions=Press,Name:Move next
+Target:0x0
+Selector:(null)  @1/2
+    AXCheckBox #SwitchSoundMergedMenuToolbarItemIdentifier desc='Sound is on' value='1' help='Sound is on' (506,62 36x36) actions=Press,Name:Move next
+Target:0x0
+Selector:(null)  @1/3
+    AXButton #RunningPluginsMergedMenuToolbarItemIdentifier desc='Running plugins: 0' help='Running plugins: 0' (542,62 36x36) actions=Press,Name:Move next
+Target:0x0
+Selector:(null)  @1/4
+    AXMenuButton #LanguageSelectorMergedMenuToolbarItemIdentifier (578,62 36x36) actions=ShowMenu,Press,Name:Move next
+Target:0x0
+Selector:(null)  @1/5
+    AXButton #PartnerCenterButton_AId desc='Partner Centre' help='Partner Centre' (614,62 36x36) actions=Press,Name:Move next
+Target:0x0
+Selector:(null)  @1/6
+    AXButton #NewOrderCommandToolbarMenuItemIdentifier desc='New order' help='Place new order' (658,62 82x36) actions=Press,Name:Move next
+Target:0x0
+Selector:(null),Name:Remove from toolbar
+Target:0x0
+Selector:(null)  @1/7
+    AXButton #WorkspaceChartGroupMenuItemIdentifier desc='Workspaces' help='Workspaces' (740,62 36x36) actions=Press,Name:Move previous
+Target:0x0
+Selector:(null),Name:Move next
+Target:0x0
+Selector:(null),Name:Remove from toolbar
+Target:0x0
+Selector:(null)  @1/8
+    AXMenuButton #TradeLayoutModeSwitcherChartGroupMenuItemIdentifier desc='Switch layout mode' help='Switch layout mode' (776,62 36x36) actions=ShowMenu,Press,Name:Move previous
+Target:0x0
+Selector:(null),Name:Move next
+Target:0x0
+Selector:(null),Name:Remove from toolbar
+Target:0x0
+Selector:(null)  @1/9
+    AXMenuButton #ChartLayoutModeDropdownViewModelIdentifier desc='Chart type' help='Chart type' (812,62 36x36) actions=ShowMenu,Press,Name:Move previous
+Target:0x0
+Selector:(null),Name:Move next
+Target:0x0
+Selector:(null),Name:Remove from toolbar
+Target:0x0
+Selector:(null)  @1/10
+    AXGroup help='Open new chart' (848,62 40x36) actions=Name:Move previous
+Target:0x0
+Selector:(null),Name:Move next
+Target:0x0
+Selector:(null),Name:Remove from toolbar
+Target:0x0
+Selector:(null) children=1  @1/11
+      AXUnknown #AddNewChartChartGroupMenuItemIdentifier title='AddNewChartToolbarMenuViewController' desc='AddNewChartToolbarMenuViewController' (858,64 24x24) children=1  @1/11/0
+        AXButton #AddNewChartSelector_TogglePopoverButton (859,65 22x22) actions=Press  @1/11/0/0
+    AXGroup (888,62 52x36) actions=Name:Move previous
+Target:0x0
+Selector:(null),Name:Move next
+Target:0x0
+Selector:(null),Name:Remove from toolbar
+Target:0x0
+Selector:(null) children=1  @1/12
+      AXUnknown #ZoomerChartGroupToolbarMenu_ZoomerViewControllerProxy desc='Zoom' (888,64 48x24) children=3  @1/12/0
+        AXButton #Zoomer_ZoomOutButton (887,63 26x26) actions=Press  @1/12/0/0
+        AXButton #Zoomer_ZoomInButton (911,63 26x26) actions=Press  @1/12/0/1
+        AXImage desc='GroupArrowRightIcon' (932,84 5x5)  @1/12/0/2
+    AXMenuButton #ChartGroupToolbarTrendBarPlotTypeMenuItemIdentifier desc='Chart type' help='Chart type' (940,62 36x36) actions=ShowMenu,Press,Name:Move previous
+Target:0x0
+Selector:(null),Name:Move next
+Target:0x0
+Selector:(null),Name:Remove from toolbar
+Target:0x0
+Selector:(null)  @1/13
+    AXButton #IndicatorChartGroupToolbarMenuItemIdentifier desc='Indicator' help='Add indicator' (976,62 36x36) actions=Press,Name:Move previous
+Target:0x0
+Selector:(null),Name:Move next
+Target:0x0
+Selector:(null),Name:Remove from toolbar
+Target:0x0
+Selector:(null)  @1/14
+    AXButton #RobotChartGroupToolbarMenuItemIdentifier desc='cBot' help='Add cBot' (1012,62 36x36) actions=Press,Name:Move previous
+Target:0x0
+Selector:(null),Name:Move next
+Target:0x0
+Selector:(null),Name:Remove from toolbar
+Target:0x0
+Selector:(null)  @1/15
+    AXButton #WebPluginsTopToolbarMenuItemIdentifier desc='WebView plugins' help='WebView plugins' (1048,62 36x36) actions=Press,Name:Move previous
+Target:0x0
+Selector:(null),Name:Move next
+Target:0x0
+Selector:(null),Name:Remove from toolbar
+Target:0x0
+Selector:(null)  @1/16
+    AXMenuButton #ObjectManagerChartGroupMenuItemIdentifier desc='Object manager' help='Object manager' (1084,62 36x36) actions=ShowMenu,Press,Name:Move previous
+Target:0x0
+Selector:(null),Name:Move next
+Target:0x0
+Selector:(null),Name:Remove from toolbar
+Target:0x0
+Selector:(null)  @1/17
+    AXCheckBox #HideItemsChartGroupToolbarMenuItemIdentifier desc='Hide all drawings' value='1' help='Hide all drawings (⌥h)' (1120,62 36x36) actions=Press,Name:Move previous
+Target:0x0
+Selector:(null),Name:Move next
+Target:0x0
+Selector:(null),Name:Remove from toolbar
+Target:0x0
+Selector:(null)  @1/18
+    AXCheckBox #LockAllDrawingsChartGroupToolbarMenuItemIdentifier desc='Lock all drawings' value='0' help='Lock all drawings' (1156,62 36x36) actions=Press,Name:Move previous
+Target:0x0
+Selector:(null),Name:Move next
+Target:0x0
+Selector:(null),Name:Remove from toolbar
+Target:0x0
+Selector:(null)  @1/19
+    AXGroup (1192,62 44x36) actions=Name:Move previous
+Target:0x0
+Selector:(null),Name:Move next
+Target:0x0
+Selector:(null),Name:Remove from toolbar
+Target:0x0
+Selector:(null) children=2  @1/20
+      AXButton desc='undo' (1198,70 17x11) actions=Press disabled  @1/20/0
+      AXButton desc='redo' (1213,70 17x11) actions=Press disabled  @1/20/1
+    AXButton #ChartTemplatesChartGroupToolbarMenuItemIdentifier desc='Template' help='Template' (1236,62 36x36) actions=Press,Name:Move previous
+Target:0x0
+Selector:(null),Name:Move next
+Target:0x0
+Selector:(null),Name:Remove from toolbar
+Target:0x0
+Selector:(null)  @1/21
+    AXButton #DepositToolbarMenuItemIdentifier desc='Deposit' help='Deposit' (1280,62 36x36) actions=Press,Name:Move previous
+Target:0x0
+Selector:(null),Name:Move next
+Target:0x0
+Selector:(null),Name:Remove from toolbar
+Target:0x0
+Selector:(null)  @1/22
+    AXButton #WithdrawalToolbarMenuItemIdentifier desc='Withdrawal' help='Withdrawal' (1316,62 36x36) actions=Press,Name:Move previous
+Target:0x0
+Selector:(null),Name:Move next
+Target:0x0
+Selector:(null),Name:Remove from toolbar
+Target:0x0
+Selector:(null)  @1/23
+    AXGroup (1352,62 317x36) actions=Name:Move previous
+Target:0x0
+Selector:(null),Name:Remove from toolbar
+Target:0x0
+Selector:(null) children=8  @1/24
+      AXStaticText desc='Trading accounts' value='<masked>' (1365,68 69x16)  @1/24/0
+      AXStaticText value=' • ' (1432,68 14x16)  @1/24/1
+      AXStaticText value='Demo' (1444,68 33x16)  @1/24/2
+      AXStaticText value=' • ' (1475,68 14x16)  @1/24/3
+      AXStaticText value='#######' (1487,68 47x16)  @1/24/4
+      AXStaticText value=' • ' (1532,68 14x16)  @1/24/5
+      AXStaticText value='€ 90 847.83 • 1:10' (1544,68 98x16)  @1/24/6
+      AXDisclosureTriangle #AccountSelectorControl_RootView desc='Trading accounts' value='0' (1644,65 22x22) actions=Press  @1/24/7
+    AXPopUpButton desc='more toolbar items' (1704,61 30x30) actions=ShowMenu,Press  @1/25
+  AXButton[AXCloseButton] (282,38 16x16) actions=Press  @2
+  AXButton[AXFullScreenButton] help='this button also has an action to zoom the window' (328,38 16x16) actions=Press,ZoomWindow,ShowMenu children=1  @3
+    AXGroup (329,39 14x14)  @3/0
+  AXButton[AXMinimizeButton] (305,38 16x16) actions=Press  @4
+  AXStaticText value='<masked> cTrader 0.1.227' (667,38 191x16)  @5
