@@ -1,0 +1,141 @@
+using System.Runtime.InteropServices;
+
+namespace Pantomima.Platform.Windows.Native;
+
+internal static unsafe partial class User32
+{
+    private const string Lib = "user32.dll";
+
+    internal const uint WM_CLOSE = 0x0010;
+    internal const uint GW_OWNER = 4;
+    internal const uint PW_RENDERFULLCONTENT = 2;
+    internal static readonly IntPtr DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 = -4;
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct RECT
+    {
+        public int Left, Top, Right, Bottom;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct POINT
+    {
+        public int X, Y;
+    }
+
+    [LibraryImport(Lib, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool EnumWindows(delegate* unmanaged<IntPtr, IntPtr, int> callback, IntPtr lParam);
+
+    [LibraryImport(Lib)] internal static partial uint GetWindowThreadProcessId(IntPtr hwnd, out uint pid);
+
+    [LibraryImport(Lib)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool IsWindowVisible(IntPtr hwnd);
+
+    [LibraryImport(Lib)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool IsIconic(IntPtr hwnd);
+
+    [LibraryImport(Lib)] internal static partial IntPtr GetWindow(IntPtr hwnd, uint cmd);
+
+    [LibraryImport(Lib, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool PostMessageW(IntPtr hwnd, uint msg, nuint wParam, nint lParam);
+
+    [LibraryImport(Lib)] internal static partial IntPtr GetForegroundWindow();
+    [LibraryImport(Lib)] internal static partial int GetWindowTextLengthW(IntPtr hwnd);
+    [LibraryImport(Lib)] internal static partial int GetWindowTextW(IntPtr hwnd, char* text, int max);
+
+    [LibraryImport(Lib, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool GetCursorPos(out POINT point);
+
+    [LibraryImport(Lib, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool GetWindowRect(IntPtr hwnd, out RECT rect);
+
+    [LibraryImport(Lib, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool PrintWindow(IntPtr hwnd, IntPtr hdc, uint flags);
+
+    [LibraryImport(Lib)] internal static partial IntPtr GetDC(IntPtr hwnd);
+    [LibraryImport(Lib)] internal static partial int ReleaseDC(IntPtr hwnd, IntPtr hdc);
+
+    [LibraryImport(Lib)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool SetProcessDpiAwarenessContext(IntPtr value);
+}
+
+internal static unsafe partial class Gdi32
+{
+    private const string Lib = "gdi32.dll";
+
+    internal const uint DIB_RGB_COLORS = 0;
+    internal const uint BI_RGB = 0;
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct BITMAPINFOHEADER
+    {
+        public uint biSize;
+        public int biWidth, biHeight;
+        public ushort biPlanes, biBitCount;
+        public uint biCompression, biSizeImage;
+        public int biXPelsPerMeter, biYPelsPerMeter;
+        public uint biClrUsed, biClrImportant;
+    }
+
+    [LibraryImport(Lib)] internal static partial IntPtr CreateCompatibleDC(IntPtr hdc);
+    [LibraryImport(Lib)] internal static partial IntPtr CreateCompatibleBitmap(IntPtr hdc, int width, int height);
+    [LibraryImport(Lib)] internal static partial IntPtr SelectObject(IntPtr hdc, IntPtr obj);
+
+    [LibraryImport(Lib)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool DeleteObject(IntPtr obj);
+
+    [LibraryImport(Lib)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool DeleteDC(IntPtr hdc);
+
+    [LibraryImport(Lib)] internal static partial int GetDIBits(IntPtr hdc, IntPtr bitmap, uint start, uint lines, void* bits, BITMAPINFOHEADER* info, uint usage);
+}
+
+/// Top-level windows of a process, in z-order (topmost first), through EnumWindows.
+internal static unsafe class TopLevel
+{
+    public static List<IntPtr> VisibleUnownedWindows(int pid)
+    {
+        var all = new List<IntPtr>();
+        var handle = GCHandle.Alloc(all);
+        try
+        {
+            User32.EnumWindows(&Collect, GCHandle.ToIntPtr(handle));
+        }
+        finally
+        {
+            handle.Free();
+        }
+        // Owned windows (dialogs) are not roots: UI Automation shows them under their owner.
+        return all.Where(h => User32.GetWindowThreadProcessId(h, out var p) != 0 && p == (uint)pid
+                              && User32.IsWindowVisible(h) && User32.GetWindow(h, User32.GW_OWNER) == IntPtr.Zero).ToList();
+    }
+
+    [UnmanagedCallersOnly]
+    private static int Collect(IntPtr hwnd, IntPtr lParam)
+    {
+        ((List<IntPtr>)GCHandle.FromIntPtr(lParam).Target!).Add(hwnd);
+        return 1;
+    }
+
+    public static string Title(IntPtr hwnd)
+    {
+        var len = User32.GetWindowTextLengthW(hwnd);
+        if (len <= 0) return "";
+        var buffer = new char[len + 1];
+        fixed (char* p = buffer)
+        {
+            var n = User32.GetWindowTextW(hwnd, p, buffer.Length);
+            return new string(p, 0, Math.Max(0, n));
+        }
+    }
+}

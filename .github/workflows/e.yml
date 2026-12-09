@@ -40,7 +40,9 @@ jobs:
 
       - name: Format
         if: matrix.os == 'ubuntu-latest'
-        run: dotnet format Pantomima.E.slnx --verify-no-changes
+        run: |
+          dotnet format Pantomima.E.slnx --verify-no-changes
+          dotnet format tests/Pantomima.Platform.Windows.Contract --verify-no-changes
 
       - name: Build (warnings are errors)
         run: dotnet build Pantomima.E.slnx -c Release
@@ -65,3 +67,48 @@ jobs:
         with:
           name: e-trx-${{ matrix.os }}
           path: ${{ runner.temp }}/trx
+
+  windows-e2e:
+    # The Windows adapter on the WPF scene through the release shape: the NativeAOT win-x64 driver over
+    # stdio (phase 1 gate). Rule 13: the suite is switched on, so a missing driver or scene fails, and
+    # the TRX must show executed tests. Rule 22 runs here (no focus steal).
+    name: E windows e2e (NativeAOT driver, WPF scene)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build the WPF scene
+        run: dotnet build fixtures/scene/wpf -c Release
+
+      # Fact win.dotnet.aot-toolchain: NU1903 on the ILCompiler package must not fail the restore, and the
+      # link step needs vswhere.exe on PATH.
+      - name: Publish the driver with NativeAOT (win-x64)
+        run: |
+          export PATH="$PATH:/c/Program Files (x86)/Microsoft Visual Studio/Installer"
+          dotnet publish src/Pantomima.Driver -c Release -r win-x64 -p:PublishAot=true -p:WarningsNotAsErrors=NU1903 -o "$RUNNER_TEMP/driver"
+          ls -la "$RUNNER_TEMP/driver"
+
+      - name: Test (e2e)
+        env:
+          PANTOMIMA_E2E_PLATFORM: windows
+        run: |
+          export PANTOMIMA_DRIVER="$RUNNER_TEMP/driver/pantomima-driver.exe"
+          export PANTOMIMA_SCENE_WPF="$PWD/fixtures/scene/wpf/bin/Release/net10.0-windows/PantomimaSceneWpf.exe"
+          dotnet test tests/Pantomima.Platform.Windows.Contract -c Release --logger trx --logger "console;verbosity=normal" --results-directory "$RUNNER_TEMP/trx-e2e"
+
+      - name: Rule 13, more than zero tests ran
+        if: always()
+        run: python3 scripts/e/check-trx.py "$RUNNER_TEMP/trx-e2e" Pantomima.Platform.Windows.Contract
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e-trx-windows-e2e
+          path: ${{ runner.temp }}/trx-e2e

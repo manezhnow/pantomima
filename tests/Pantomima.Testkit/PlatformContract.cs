@@ -99,6 +99,54 @@ public abstract class PlatformContract
         Assert.That(e!.Kind, Is.EqualTo("timeout"));
     }
 
+    /// Rule 22 of ADR 0006: semantic actions do not steal focus. Two copies of the scene: the driven one
+    /// is launched first and the cover copy last, so the driven copy is not in front. Whatever is in
+    /// front then (the cover copy, or another window when the OS's foreground lock keeps the new copy
+    /// behind) must still be in front after each fill, click and toggle, and the cursor must not move.
+    [Test]
+    public void Actions_on_a_background_app_keep_the_foreground_and_the_cursor()
+    {
+        var launched = _s.Call("app.launch", LaunchSceneParams);
+        var driven = launched.GetProperty("appId").GetString()!;
+        var drivenPid = launched.GetProperty("pid").GetInt32();
+        _ = Launch(); // the cover copy
+        var before = NotInFront(drivenPid);
+
+        void Check(string action)
+        {
+            var now = _s.Call("system.foreground");
+            Assert.Multiple(() =>
+            {
+                Assert.That(now.GetProperty("pid").GetInt32(), Is.EqualTo(before.Pid), $"the foreground moved after {action}");
+                Assert.That((now.GetProperty("cursorX").GetInt32(), now.GetProperty("cursorY").GetInt32()), Is.EqualTo((before.X, before.Y)),
+                    $"the cursor moved after {action}");
+            });
+        }
+
+        _s.Call("locator.fill", $$$"""{"appId":"{{{driven}}}","selector":{"testId":"editor"},"value":"background"}""");
+        Check("fill");
+        _s.Call("locator.click", $$$"""{"appId":"{{{driven}}}","selector":{"testId":"save"}}""");
+        Check("click");
+        _s.Call("locator.click", $$$"""{"appId":"{{{driven}}}","selector":{"testId":"wrap"}}""");
+        Check("toggle");
+        _s.Call("locator.expect", $$$"""{"appId":"{{{driven}}}","selector":{"testId":"status"},"condition":"text","expected":"Word wrap: on"}""");
+    }
+
+    /// The foreground once the driven app is not in it; inconclusive when it stays in front, because
+    /// then a steal cannot be told from no steal.
+    private (int Pid, int X, int Y) NotInFront(int drivenPid)
+    {
+        for (var i = 0; i < 50; i++)
+        {
+            var f = _s.Call("system.foreground");
+            var pid = f.GetProperty("pid").GetInt32();
+            if (pid != drivenPid && pid != 0) return (pid, f.GetProperty("cursorX").GetInt32(), f.GetProperty("cursorY").GetInt32());
+            Thread.Sleep(100);
+        }
+        Assert.Inconclusive($"the driven app (pid {drivenPid}) stayed in front");
+        return default;
+    }
+
     [Test]
     public void Launch_of_a_missing_app_is_app_not_found()
     {

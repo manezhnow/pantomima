@@ -1,0 +1,29 @@
+using System.Text.Json;
+using Pantomima.Testkit;
+
+namespace Pantomima.Platform.Windows.Contract;
+
+/// The platform contract on the WPF scene's form screen, through the published driver over stdio:
+/// the release shape (NativeAOT win-x64 in CI). Includes rule 22 (no focus steal).
+[TestFixture]
+[Category("e2e")]
+[NonParallelizable]
+[Fact("win.uia.auto-set-focus")]
+[Fact("win.input.semantic-no-cursor")]
+[Fact("win.uia.titlebar-chrome")]
+[Fact("win.wpf.slider-parts")]
+public sealed class WindowsContractTests : PlatformContract
+{
+    private string _scene = "";
+
+    protected override DriverSession Open()
+    {
+        _scene = E2E.Scene;
+        return new ProcessSession(E2E.Driver);
+    }
+
+    protected override string LaunchSceneParams =>
+        $$"""{"path":{{JsonSerializer.Serialize(_scene)}},"args":["--screen","form"]}""";
+
+    protected override string ExpectedPlatform => "windows";
+}
