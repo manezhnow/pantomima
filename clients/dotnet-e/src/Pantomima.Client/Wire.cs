@@ -9,6 +9,7 @@ internal static class Wire
 {
     public static readonly MethodSpec Hello = Get("hello");
     public static readonly MethodSpec Launch = Get("app.launch");
+    public static readonly MethodSpec Activate = Get("app.activate");
     public static readonly MethodSpec Attach = Get("app.attach");
     public static readonly MethodSpec Close = Get("app.close");
     public static readonly MethodSpec Snapshot = Get("snapshot");
@@ -26,7 +27,7 @@ internal static class Wire
     public static readonly MethodSpec Stats = Get("driver.stats");
 
     public static IReadOnlyList<MethodSpec> All { get; } =
-        [Hello, Launch, Attach, Close, Snapshot, Count, Click, Fill, Expect, Focus, Press, Type, KeyboardPress, KeyboardType, Screenshot, Foreground, Stats];
+        [Hello, Launch, Activate, Attach, Close, Snapshot, Count, Click, Fill, Expect, Focus, Press, Type, KeyboardPress, KeyboardType, Screenshot, Foreground, Stats];
 
     private static MethodSpec Get(string name) =>
         Registry.Find(name) ?? throw new InvalidOperationException($"the protocol registry has no method {name}");

@@ -13,25 +13,55 @@ internal sealed class SceneNodeId(int pid, string key) : NodeId
 
 /// An in-memory platform that simulates the scene's screens (no processes, no OS), so the engine, the
 /// protocol and the contract suite run on any machine. Test-only: the release driver never references
-/// it (rule 1). It is its own process table too. It does what the real adapters do and no more
-/// (rule 20): it filters reads like a UIA CacheRequest TreeFilter and leaves off-screen rows unread.
-public sealed class ScenePlatform(IClock clock, bool capture = true, bool keyboard = true) : IPlatform, IProcesses, ICapture, IKeyboard, IItemLookup, IPointerInput
+/// it (rule 1). Its processes are a <see cref="FakeProcesses"/> table: every process of the scene
+/// (launched, activated or opened by the "user") shows a screen. It does what the real adapters do and
+/// no more (rule 20): it filters reads like a UIA CacheRequest TreeFilter and leaves off-screen rows unread.
+public sealed class ScenePlatform : IPlatform, ICapture, IKeyboard, IItemLookup, IPointerInput
 {
-    /// The launch path this platform recognizes; any other path is "app not found".
+    /// The launch path of the scene; any other path is "app not found".
     public const string ScenePath = "pantomima-scene";
 
+    /// The scene as a packaged app (app.activate).
+    public const string SceneAumid = "Pantomima.Scene_test!App";
+
+    /// A launch stub that hands over to the packaged scene and exits (calc.exe on Windows 11).
+    public const string StubPath = "pantomima-scene-stub";
+
+    public const string ProcessName = "PantomimaScene";
+
+    private readonly IClock _clock;
+    private readonly bool _capture;
+    private readonly bool _keyboard;
     private readonly Dictionary<int, SceneScreen> _apps = [];
-    private int _nextPid = 4000;
     private int _front;
+
+    public ScenePlatform(IClock clock, bool capture = true, bool keyboard = true, bool packaged = true)
+    {
+        _keyboard = keyboard;
+        _clock = clock;
+        _capture = capture;
+        Processes = new FakeProcesses(clock, packaged);
+        Processes.AddExecutable(ScenePath, ProcessName);
+        Processes.AddPackage(SceneAumid, ProcessName);
+        Processes.AddStub(StubPath, "PantomimaSceneStub", SceneAumid);
+        Processes.Started = (pid, name, args) =>
+        {
+            if (name != ProcessName) return;
+            _apps[pid] = SceneScreen.Open(pid, clock, args);
+            _front = pid;
+        };
+    }
+
+    public FakeProcesses Processes { get; }
 
     public Conventions Conventions { get; } = new("fake", ModifierKey.Control, CoordinateUnits.PhysicalPixels);
 
-    public ICapture? Capture => capture ? this : null;
+    public ICapture? Capture => _capture ? this : null;
 
     /// Declared by the Windows adapter too (rule 20): focus moves the window to the front, keys reach
     /// only the front window, and the form's editor knows Control+A, Backspace and typed text, as a WPF
     /// TextBox does. No layouts: a fake layout would prove nothing about rule 17.
-    public IKeyboard? Keyboard => keyboard ? this : null;
+    public IKeyboard? Keyboard => _keyboard ? this : null;
 
     public IItemLookup? Items => this;
 
@@ -44,30 +74,8 @@ public sealed class ScenePlatform(IClock clock, bool capture = true, bool keyboa
     /// The oldest epoch the engine still holds, from its last Release call.
     public Epoch? ReleasedBelow { get; private set; }
 
-    /// Pids of apps that are running now.
-    public IReadOnlyCollection<int> Running => _apps.Keys;
-
     /// Nodes the last Read returned, the root included.
     public int LastReadNodes { get; private set; }
-
-    public int Start(string path, IReadOnlyList<string> args)
-    {
-        if (path != ScenePath) throw new PlatformException(PlatformFailure.AppNotFound, $"no such file: {path}");
-        var pid = ++_nextPid;
-        _apps[pid] = SceneScreen.Open(pid, clock, args);
-        _front = pid;
-        return pid;
-    }
-
-    public bool IsRunning(int pid) => _apps.ContainsKey(pid);
-
-    public string Name(int pid) => _apps.ContainsKey(pid) ? "PantomimaScene" : throw new PlatformException(PlatformFailure.AppNotFound, $"pid {pid} is not running");
-
-    public void RequestClose(int pid) => _apps.Remove(pid);
-
-    public void Kill(int pid) => _apps.Remove(pid);
-
-    public SelfStats Self() => new(0, null);
 
     public IReadOnlyList<NodeId> Roots(int pid, Epoch e, Budget b) =>
         App(pid).HasWindow ? [new SceneNodeId(pid, "window")] : [];
@@ -193,26 +201,26 @@ public sealed class ScenePlatform(IClock clock, bool capture = true, bool keyboa
     }
 
     /// No desktop here: the last launched app is "in front" and the cursor never moves.
-    public ForegroundInfo Foreground() => new(_front, _apps.TryGetValue(_front, out var a) ? a.Title : "", 0, 0);
+    public ForegroundInfo Foreground() => new(_front, Processes.IsRunning(_front) && _apps.TryGetValue(_front, out var a) ? a.Title : "", 0, 0);
 
     /// Like UIA with its transaction timeout set from the budget: a call into a hung app waits at
     /// most the budget and then fails as Busy (rule 21).
     private void Answer(SceneScreen app, Budget b)
     {
         if (!app.Hung) return;
-        var left = app.HungUntil - clock.Now;
+        var left = app.HungUntil - _clock.Now;
         var wait = left < b.Remaining ? left : b.Remaining;
-        if (wait > TimeSpan.Zero) clock.Sleep(wait);
+        if (wait > TimeSpan.Zero) _clock.Sleep(wait);
         if (app.Hung) throw new PlatformException(PlatformFailure.Busy, "UIA_E_TIMEOUT: the app's UI thread did not answer within the budget");
     }
 
     private SceneScreen App(int pid) =>
-        _apps.TryGetValue(pid, out var app) ? app : throw new PlatformException(PlatformFailure.AppNotFound, $"pid {pid} is not running");
+        Processes.IsRunning(pid) && _apps.TryGetValue(pid, out var app) ? app : throw new PlatformException(PlatformFailure.AppNotFound, $"pid {pid} is not running");
 
     private (SceneScreen App, SceneEl El) Resolve(NodeId node)
     {
         var id = (SceneNodeId)node;
-        if (!_apps.TryGetValue(id.Pid, out var app)) throw new PlatformException(PlatformFailure.Gone, "the app is gone");
+        if (!Processes.IsRunning(id.Pid) || !_apps.TryGetValue(id.Pid, out var app)) throw new PlatformException(PlatformFailure.Gone, "the app is gone");
         var el = app.Find(id.Key) ?? throw new PlatformException(PlatformFailure.Gone, $"element {id.Key} is gone");
         return (app, el);
     }

@@ -224,6 +224,53 @@
         ]
       }
     },
+    "app.activate": {
+      "summary": "Start a packaged app by its AUMID and wait for its first window.",
+      "needs": "packaged-apps",
+      "params": {
+        "type": "object",
+        "properties": {
+          "aumid": {
+            "type": "string"
+          },
+          "args": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "default": null
+          },
+          "timeoutMs": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "default": null
+          }
+        },
+        "required": [
+          "aumid"
+        ]
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "appId": {
+            "type": "string"
+          },
+          "pid": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "appId",
+          "pid"
+        ]
+      }
+    },
     "app.attach": {
       "summary": "Drive a running process without owning it.",
       "params": {

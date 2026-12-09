@@ -108,6 +108,11 @@ jobs:
         run: |
           export PANTOMIMA_DRIVER="$RUNNER_TEMP/driver/pantomima-driver.exe"
           export PANTOMIMA_SCENE_WPF="$PWD/fixtures/scene/wpf/bin/Release/net10.0-windows/PantomimaSceneWpf.exe"
+          # Rule 18, app.activate on a real packaged app when the runner has one (Calculator); the test
+          # is ignored otherwise and the unknown-AUMID test still drives IApplicationActivationManager.
+          AUMID=$(powershell -NoProfile -Command "(Get-StartApps | Where-Object { \$_.AppID -like 'Microsoft.WindowsCalculator*' } | Select-Object -First 1).AppID" | tr -d '\r' || true)
+          echo "packaged app for app.activate: ${AUMID:-none}"
+          if [ -n "$AUMID" ]; then export PANTOMIMA_E2E_AUMID="$AUMID"; fi
           dotnet test tests/Pantomima.Platform.Windows.Contract -c Release --logger trx --logger "console;verbosity=normal" --results-directory "$RUNNER_TEMP/trx-e2e"
 
       - name: Test the C# client (e2e)

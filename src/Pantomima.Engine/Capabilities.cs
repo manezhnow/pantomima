@@ -18,10 +18,12 @@ public static class Capabilities
     /// `locator.click` with `via: pointer`, and the pointer fallback of `via: auto`.
     public const string PointerInput = "pointer";
 
-    public static IReadOnlyList<string> Of(IPlatform platform)
+    public static IReadOnlyList<string> Of(IPlatform platform, IProcesses processes)
     {
         ArgumentNullException.ThrowIfNull(platform);
+        ArgumentNullException.ThrowIfNull(processes);
         var caps = new List<string>(Always);
+        if (processes.Packaged is not null) caps.Add("app.activate");
         if (platform.Capture is not null) caps.Add("window.screenshot");
         if (platform.Keyboard is not null) caps.AddRange(Keyboard);
         if (platform.Pointer is not null) caps.Add(PointerInput);

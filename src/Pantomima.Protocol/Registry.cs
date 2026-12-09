@@ -21,6 +21,7 @@ public static class Registry
     [
         new("hello", J.NoParams, J.HelloResult, null, "Driver name, version, platform and capabilities."),
         new("app.launch", J.LaunchParams, J.LaunchResult, null, "Start an app and wait for its first window."),
+        new("app.activate", J.ActivateParams, J.LaunchResult, "packaged-apps", "Start a packaged app by its AUMID and wait for its first window."),
         new("app.attach", J.AttachParams, J.AttachResult, null, "Drive a running process without owning it."),
         new("app.close", J.CloseParams, J.EmptyResult, null, "Close an app this driver launched."),
         new("snapshot", J.SnapshotParams, J.SnapshotResult, null, "The app's accessibility tree."),

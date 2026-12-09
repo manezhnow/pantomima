@@ -12,13 +12,13 @@ public sealed class AdapterTests
 {
     private static readonly Budget Budget = new(TimeSpan.FromSeconds(5));
     private readonly WindowsProcesses _processes = new();
-    private readonly List<int> _started = [];
+    private readonly List<LaunchedProcess> _started = [];
     private Epoch _epoch = Epoch.First;
 
     [TearDown]
     public void TearDown()
     {
-        foreach (var pid in _started) _processes.Kill(pid);
+        foreach (var p in _started) _processes.Kill(p);
         _started.Clear();
     }
 
@@ -131,8 +131,9 @@ public sealed class AdapterTests
 
     private int Launch(WindowsPlatform platform, string screen = "form")
     {
-        var pid = _processes.Start(E2E.Scene, ["--screen", screen]);
-        _started.Add(pid);
+        var launched = _processes.Start(E2E.Scene, ["--screen", screen]);
+        _started.Add(launched);
+        var pid = launched.Pid;
         bool HasWindow() => platform.Roots(pid, _epoch, Budget).Count > 0;
         for (var i = 0; i < 100 && !HasWindow(); i++) Thread.Sleep(100);
         Assert.That(HasWindow(), Is.True, "the scene showed no window in 10 s");

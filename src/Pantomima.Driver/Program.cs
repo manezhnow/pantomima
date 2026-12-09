@@ -35,11 +35,7 @@ public static class Program
             Version = typeof(Program).Assembly.GetName().Version?.ToString(3) ?? "0.1.0",
         };
         var automation = new Automation(platform, processes, new SystemClock(), options);
-
-        using var stdin = Console.OpenStandardInput();
-        using var stdout = Console.OpenStandardOutput();
-        new JsonRpcServer(automation, stdin, stdout, Console.Error).Run();
-        return 0;
+        return StdioHost.Run(automation, "pantomima-driver");
     }
 
     /// The adapter choice: the only place that asks which OS this is (rule 5). The macOS (AX) adapter

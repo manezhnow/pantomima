@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Every ring in one process over the wire protocol: the registry, JSON-RPC errors and the platform
-       contract on the in-memory scene. No OS, no real time. -->
+  <!-- Every ring in one process over the wire protocol: the registry, JSON-RPC errors (FsCheck, rule 19),
+       process ownership (rule 18) and the platform contract on the in-memory scene. No OS, no real time;
+       DriverProcessTests start the stdio host as a process for stdin close, signals and crashes. -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <IsPackable>false</IsPackable>
@@ -11,6 +12,7 @@
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
     <PackageReference Include="NUnit" Version="4.3.2" />
     <PackageReference Include="NUnit3TestAdapter" Version="5.0.0" />
+    <PackageReference Include="FsCheck" Version="3.3.1" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/Pantomima.Model/Pantomima.Model.csproj" />
@@ -19,5 +21,13 @@
     <ProjectReference Include="../../src/Pantomima.Protocol/Pantomima.Protocol.csproj" />
     <ProjectReference Include="../../src/Pantomima.Rpc/Pantomima.Rpc.csproj" />
     <ProjectReference Include="../Pantomima.Testkit/Pantomima.Testkit.csproj" />
+    <!-- Built first, started as a process (the driver's stdio host on the scene); not linked. -->
+    <ProjectReference Include="../Pantomima.Testkit.Host/Pantomima.Testkit.Host.csproj" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+  <ItemGroup>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>TestHost</_Parameter1>
+      <_Parameter2>$(MSBuildThisFileDirectory)../Pantomima.Testkit.Host/bin/$(Configuration)/net10.0/pantomima-testkit-host.dll</_Parameter2>
+    </AssemblyAttribute>
   </ItemGroup>
 </Project>

@@ -11,6 +11,9 @@ public interface IAutomation
 
     LaunchResult Launch(string path, IReadOnlyList<string> args, int? timeoutMs);
 
+    /// Starts a packaged app by its AUMID (needs <c>IProcesses.Packaged</c>); never takes a running copy.
+    LaunchResult Activate(string appUserModelId, IReadOnlyList<string> args, int? timeoutMs);
+
     AttachResult Attach(int pid);
 
     void Close(string appId, int? timeoutMs);
@@ -49,6 +52,7 @@ public interface IAutomation
 
     StatsResult Stats();
 
-    /// Closes every app this driver launched (graceful, then kill). Called when stdin closes.
-    void Shutdown();
+    /// Closes every app this driver launched (graceful, then kill) and returns how many. Called when
+    /// stdin closes and on SIGINT, SIGTERM and SIGHUP.
+    int Shutdown();
 }
