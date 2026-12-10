@@ -153,6 +153,7 @@ public sealed class CapabilityTests
     }
 
     [Test]
+    [Fact("win.ctrader.deep-tree")]
     public void A_snapshot_200_levels_deep_crosses_the_wire()
     {
         // cTrader with allowautomation=true is about 40 levels deep; at 2 JSON levels per node that broke the

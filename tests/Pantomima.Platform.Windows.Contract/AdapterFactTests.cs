@@ -49,6 +49,7 @@ public sealed class AdapterFactTests
 
     [Test]
     [Fact("win.uia.property-cost")]
+    [Fact("win.wpf.collapsed-stale-bounds")]
     public void Reads_cache_only_the_properties_the_spec_asks_for()
     {
         var everything = Enum.GetValues<ReadField>().Aggregate(ReadField.None, (a, f) => a | f);
