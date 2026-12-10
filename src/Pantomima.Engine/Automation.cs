@@ -247,7 +247,7 @@ public sealed class Automation : IAutomation
         var app = _apps.Get(appId);
         var deadline = StartDeadline(null);
         var items = _platform.Items;
-        var lookUp = items is not null && (Decisions.CountsItems(selector) || Decisions.CanLookUp(selector));
+        var lookUp = items is not null && (Decisions.CountsItems(selector) || Decisions.LooksUpItems(selector, items));
         var fields = Decisions.Needs(selector) | (lookUp ? ReadField.ItemContainer : ReadField.None);
         var raw = ReadRetryingBusy(app, Decisions.LocatorSpec(selector, fields), Begin(), deadline);
         ThrowIfStrictParent(selector, raw);
@@ -388,7 +388,7 @@ public sealed class Automation : IAutomation
     /// which means "read again at once".
     private Func<Epoch, IReadOnlyList<RawNode>?> Locate(AppEntry app, Selector selector, Deadline deadline, ReadField extra)
     {
-        var items = Decisions.CanLookUp(selector) ? _platform.Items : null;
+        var items = _platform.Items is { } lookup && Decisions.LooksUpItems(selector, lookup) ? lookup : null;
         var spec = Decisions.LocatorSpec(selector, Decisions.ActionNeeds(selector) | extra
             | (items is null ? ReadField.None : ReadField.ItemContainer));
         var realized = false;

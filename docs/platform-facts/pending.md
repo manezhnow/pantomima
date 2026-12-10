@@ -15,23 +15,17 @@
 
 | Факт | Чего нет | Кто и когда |
 | --- | --- | --- |
-| mac.tcc.responsible-process | Стенда без права Accessibility: на macos-latest право у раннера уже есть | Фаза 4, Tart-VM |
-| mac.tcc.cdhash | Подписанной сборки драйвера и профиля PPPC в e2e | Фаза 4, подпись |
-| mac.ax.press-unknown-outcome | Кнопок сцены, открывающих модалку, лист и меню (код адаптера есть: `MacPlatform.Press`) | Фаза 4, AppKit-сцена |
-| mac.ax.press-silent-noop | Кнопки сцены с AXPress без эффекта | Фаза 4, AppKit-сцена |
-| mac.ax.no-action-items | Элемента сцены без действий AX и ввода указателем | Фаза 4, ввод macOS |
+| mac.tcc.responsible-process | Стенда без права Accessibility: на macos-latest право у раннера уже есть | гейт на Tart-VM |
+| mac.tcc.cdhash | Подписанной сборки драйвера, профиля PPPC и сброса TCC: на CI-раннере TCC не управляется | гейт на Tart-VM |
 | mac.input.event-processed | Клавиатурного ввода на macOS | Фаза 4, ввод macOS |
 | mac.input.event-flags | Клавиатурного ввода на macOS | Фаза 4, ввод macOS |
 | mac.input.layout | Клавиатурного ввода на macOS | Фаза 4, ввод macOS |
 | mac.menu.click-after-key | Клавиатурного ввода и ввода указателем на macOS | Фаза 4, ввод macOS |
-| mac.ax.value-fill | Поля сцены, которое фильтрует список по событию изменения текста | Фаза 4, AppKit-сцена |
-| mac.ax.roots-all-apps | Фикстуры зависшего соседнего приложения на Tart-VM | Фаза 4, Tart-VM |
-| mac.ax.focused-application | Способа вызвать -25204 у AXFocusedApplication в тесте (запасной путь есть: `MacPlatform.FrontApp`) | Фаза 4, AX-адаптер |
-| mac.ax.nodes-vanish | Таблицы сцены, которая меняет строки по таймеру | Фаза 4, AppKit-сцена |
-| mac.ax.manual-accessibility | Electron-приложения на Tart-VM | Бэклог, dogfood |
-| mac.ax.windows-without-tree | Окна сцены на другом Space (Tart-VM) | Фаза 4, Tart-VM |
-| mac.ax.identifier-not-unique | Элементов сцены с общим AXIdentifier | Фаза 4, AppKit-сцена |
-| mac.ax.webview-partial-text | WKWebView с редактором в dogfood | Бэклог, dogfood |
+| mac.ax.roots-all-apps | Фикстуры зависшего соседнего приложения: на CI-раннере нет управляемого второго GUI-приложения | гейт на Tart-VM |
+| mac.ax.focused-application | Способа вызвать -25204 у AXFocusedApplication: нужно зависшее переднее приложение (запасной путь есть: `MacPlatform.FrontApp`) | гейт на Tart-VM |
+| mac.ax.manual-accessibility | Electron-приложения | гейт на Tart-VM |
+| mac.ax.windows-without-tree | Окна сцены на другом Space: на CI-раннере Spaces не управляются | гейт на Tart-VM |
+| mac.ax.webview-partial-text | WKWebView с редактором (cTrader, dogfood) | гейт на Tart-VM |
 | mac.menu.bar-on-app | Корня строки меню приложения в `Roots` | Фаза 4, AX-адаптер |
 | mac.menu.layer-101 | Контекстного меню на сцене и проверки готовности по слою 101 | Фаза 4, AX-адаптер |
 | mac.menu.options-only-open | `selectOption` в протоколе E | Фаза 4, AX-адаптер |

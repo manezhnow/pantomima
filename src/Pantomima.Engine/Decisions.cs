@@ -208,6 +208,17 @@ public static class Decisions
         return selector.Within is null && selector.Has is null && (selector.Name is not null || selector.TestId is not null);
     }
 
+    /// Whether a lookup in the item containers is worth it for this selector. A platform that finds items off
+    /// screen without scrolling looks for anything named; one that cannot (macOS: fact
+    /// mac.ax.offscreen-text-needs-view) only for a selector of an item role, so that an element that is
+    /// simply absent is not looked for page by page in every table, nor refused as off screen.
+    public static bool LooksUpItems(Selector selector, IItemLookup items)
+    {
+        ArgumentNullException.ThrowIfNull(selector);
+        ArgumentNullException.ThrowIfNull(items);
+        return CanLookUp(selector) && (items.FindsOffScreen || selector.Role is { } r && ReadSpec.IsRow(r));
+    }
+
     /// `{role: row}` or `{role: listitem}` and nothing else: what a container's item count answers.
     public static bool CountsItems(Selector selector)
     {
