@@ -94,6 +94,7 @@ public sealed class BehaviourScenarios : Scenario
         var search = Id(Ids.Search);
         try
         {
+            await PointerClick(search); // cTrader refuses UIA SetFocus on this field (S24); a click gives it the focus
             await Type(search, "gbpjpy");
             var t = await ReadUntil(x => Hits(x) > 0);
             var value = Tree.VisibleById(t, Ids.Search).Value;
@@ -191,12 +192,21 @@ public sealed class BehaviourScenarios : Scenario
     });
 
     [Test, Order(24)]
-    public Task S24_Focus_moves_and_the_tree_shows_where() => Run("S24", "focus: give the search field the focus, then a tab, and read where it is", async () =>
+    public Task S24_Focus_refused_is_reported_and_a_click_gives_it() => Run("S24", "focus: SetFocus refused on the search field fails at once naming it; a click gives the focus; a tab takes it", async () =>
     {
         var search = Id(Ids.Search);
-        await Focus(search);
+        var watch = Stopwatch.StartNew();
+        var refused = Assert.ThrowsAsync<PantomimaException>(async () => await Focus(search));
+        Note("focusRefusedMs", watch.ElapsedMilliseconds);
+        Note("focusRefused", refused!.Message);
+        Assert.Multiple(() =>
+        {
+            Assert.That(refused.Kind, Is.EqualTo(ErrorKind.NotActionable), "a refusal, not a timeout");
+            Assert.That(watch.Elapsed, Is.LessThan(Timeout), "refused at once, not after the whole timeout");
+        });
+        await PointerClick(search);
         var t = await ReadUntil(x => Tree.ById(x, Ids.Search).Any(n => Tree.Visible(n) && n.Focused == true));
-        Assert.That(Tree.ById(t, Ids.Search).Any(n => Tree.Visible(n) && n.Focused == true), Is.True, "the search field has the focus");
+        Assert.That(Tree.ById(t, Ids.Search).Any(n => Tree.Visible(n) && n.Focused == true), Is.True, "the click gave the search field the focus");
         await Focus(Id(Ids.Watchlists));
         t = await ReadUntil(x => !Tree.ById(x, Ids.Search).Any(n => n.Focused == true));
         Assert.That(Tree.ById(t, Ids.Search).Any(n => n.Focused == true), Is.False, "the focus left the search field");
@@ -244,7 +254,7 @@ public sealed class BehaviourScenarios : Scenario
         {
             if (StopLossOn(await Read()) == true) await Click(stopLoss);
             await Keys.PressOn(stopLoss, "Escape");
-            if (!await Gone(BehaviourIds.PlaceOrder)) await Click(window.GetByTestId(BehaviourIds.WindowClose));
+            if (!await Gone(BehaviourIds.PlaceOrder)) await PointerClick(window.GetByTestId(BehaviourIds.WindowClose)); // its Invoke closes nothing
         }
         Assert.That(await Gone(BehaviourIds.PlaceOrder), Is.True, "the order window closed");
     });
