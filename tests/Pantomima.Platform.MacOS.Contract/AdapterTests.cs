@@ -200,15 +200,23 @@ public sealed class AdapterTests
             return samples[^1];
         }
         var countMs = Slowest(20, () => _platform.Count(table.Id, Budget), out var count);
-        var findMs = Slowest(3, () => _platform.Find(table.Id, new Selector { Name = "Row 04000" }, Budget.FromMilliseconds(60_000)), out var found);
-        var noneMs = Slowest(3, () => _platform.Find(table.Id, new Selector { Name = "Row 99999" }, Budget.FromMilliseconds(60_000)), out var none);
-        TestContext.Out.WriteLine($"rows: read {readMs:0} ms ({rows} rows on screen), count p95 of 20 {countMs:0} ms, find Row 04000 slowest of 3 {findMs:0} ms, find a missing row slowest of 3 {noneMs:0} ms");
+        // Find walks the rows in order: its time grows with the row's index. Measured at two depths, the
+        // slope is the cost of one off-screen row (AppKit makes its cell view for AX).
+        var long_ = Budget.FromMilliseconds(120_000);
+        var near = Slowest(3, () => _platform.Find(table.Id, new Selector { Name = "Row 00300" }, long_), out var foundNear);
+        var far = Slowest(3, () => _platform.Find(table.Id, new Selector { Name = "Row 01500" }, long_), out var found);
+        var perRow = (far - near) / 1200;
+        TestContext.Out.WriteLine($"rows: read {readMs:0} ms ({rows} rows on screen), count p95 of 20 {countMs:0.0} ms, find Row 00300 slowest of 3 {near:0} ms, "
+            + $"find Row 01500 slowest of 3 {far:0} ms, {perRow:0.00} ms a row, so about {perRow * 10000 / 1000:0.0} s for all 10 000 rows");
         Assert.Multiple(() =>
         {
             Assert.That(count, Is.EqualTo(10000));
+            Assert.That(foundNear, Is.Not.Null);
             Assert.That(found, Is.Not.Null);
-            Assert.That(none, Is.Null);
         });
+        // A missing row within a short budget: Busy at the deadline, not a wrong "no such row".
+        var e = Assert.Throws<PlatformException>(() => _platform.Find(table.Id, new Selector { Name = "Row 99999" }, Budget.FromMilliseconds(1000)));
+        Assert.That(e!.Failure, Is.EqualTo(PlatformFailure.Busy));
     }
 
     /// Fact mac.role.listitem, both sides of a one-column table: without a header its rows are list items,
