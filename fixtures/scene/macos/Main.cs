@@ -31,7 +31,7 @@ namespace PantomimaSceneMac
     /// Command line of every scene implementation; scene.json documents it under app.launch.
     public sealed record SceneOptions(string Screen, int HangMs, int SlowMs, int OverlayDelayMs, string Layout)
     {
-        public static readonly string[] Screens = ["form", "rows", "faults", "effects", "list"];
+        public static readonly string[] Screens = ["form", "rows", "faults", "effects", "list", "quirks"];
 
         public static SceneOptions Parse(string[] args)
         {
@@ -78,6 +78,9 @@ namespace PantomimaSceneMac
                     break;
                 case "effects":
                     content = Screens.Effects();
+                    break;
+                case "quirks":
+                    content = Screens.Quirks();
                     break;
                 default:
                     _faults = new Faults(options);
@@ -236,6 +239,118 @@ namespace PantomimaSceneMac
             }
             return Ui.Column(picker, status);
         }
+        /// Screen "quirks" of scene.json (AppKit only): buttons whose AXPress opens a sheet or a modal
+        /// (fact mac.ax.press-unknown-outcome), a button whose AXPress does nothing (mac.ax.press-silent-noop),
+        /// a field whose change handler a write of AXValue does not reach (mac.ax.value-fill), two buttons with
+        /// one AXIdentifier (mac.ax.identifier-not-unique) and a table whose rows change every 20 ms
+        /// (mac.ax.nodes-vanish).
+        public static NSView Quirks()
+        {
+            var status = Ui.Status();
+
+            var sheet = Ui.Button("open-sheet", "Open sheet");
+            sheet.Activated += (_, _) =>
+            {
+                var alert = new NSAlert { MessageText = "Sheet" };
+                alert.AddButton("OK").Identifier = "sheet-ok";
+                status.StringValue = "Sheet open";
+                alert.BeginSheetForResponse(sheet.Window!, _ => status.StringValue = "Sheet closed");
+            };
+
+            var modal = Ui.Button("open-modal", "Open modal");
+            modal.Activated += (_, _) =>
+            {
+                var alert = new NSAlert { MessageText = "Modal" };
+                alert.AddButton("OK").Identifier = "modal-ok";
+                status.StringValue = "Modal open";
+                alert.RunModal();
+                status.StringValue = "Modal closed";
+            };
+
+            var silent = new SilentButton("Silent").Id("silent");
+            silent.Clicked += () => status.StringValue = "Silent clicked";
+
+            var filter = Ui.TextField("filter", "Filter", 200);
+            filter.Changed += (_, _) => status.StringValue = "Filter: " + filter.StringValue;
+
+            var twinA = Ui.Button("twin", "Twin A");
+            twinA.Activated += (_, _) => status.StringValue = "Twin A";
+            var twinB = Ui.Button("twin", "Twin B");
+            twinB.Activated += (_, _) => status.StringValue = "Twin B";
+
+            var churn = new NSTableView().Id("churn", "Churn");
+            churn.AddColumn(new NSTableColumn("item") { Width = 200, Title = "Item" });
+            var source = new ChurnSource();
+            churn.DataSource = source;
+            churn.Delegate = new ChurnDelegate(source);
+            var scroll = new NSScrollView { DocumentView = churn, HasVerticalScroller = true };
+            scroll.WidthAnchor.ConstraintEqualTo(220).Active = true;
+            scroll.HeightAnchor.ConstraintEqualTo(160).Active = true;
+            NSTimer.CreateRepeatingScheduledTimer(0.02, _ =>
+            {
+                source.Shift();
+                churn.ReloadData();
+            });
+
+            return Ui.Column(sheet, modal, silent, filter, twinA, twinB, scroll, status);
+        }
+
+        /// Items that move on: every tick drops the first and adds one at the end.
+        private sealed class ChurnSource : NSTableViewDataSource
+        {
+            private int _first = 1;
+
+            public string this[nint row] => $"Item {_first + row}";
+
+            public void Shift() => _first++;
+
+            public override nint GetRowCount(NSTableView tableView) => 30;
+        }
+
+        private sealed class ChurnDelegate(ChurnSource source) : NSTableViewDelegate
+        {
+            public override NSView GetViewForItem(NSTableView tableView, NSTableColumn tableColumn, nint row) =>
+                NSTextField.CreateLabel(source[row]);
+        }
+    }
+
+    /// A button in AX (AXButton with AXPress) whose AXPress answers success and does nothing, the fault of
+    /// fact mac.ax.press-silent-noop. A click works.
+    public sealed class SilentButton : NSView
+    {
+        public event Action? Clicked;
+
+        public SilentButton(string title)
+        {
+            var label = NSTextField.CreateLabel(title);
+            label.AccessibilityElement = false;
+            label.TranslatesAutoresizingMaskIntoConstraints = false;
+            AddSubview(label);
+            label.LeadingAnchor.ConstraintEqualTo(LeadingAnchor, 8).Active = true;
+            label.CenterYAnchor.ConstraintEqualTo(CenterYAnchor).Active = true;
+            WidthAnchor.ConstraintEqualTo(120).Active = true;
+            HeightAnchor.ConstraintEqualTo(26).Active = true;
+            AccessibilityElement = true;
+            AccessibilityRole = "AXButton";
+            AccessibilityLabel = title;
+        }
+
+        public override NSObject[]? AccessibilityChildren
+        {
+            get => [];
+            set { }
+        }
+
+        /// Success without effect: the fault this button injects.
+        public override bool AccessibilityPerformPress() => true;
+
+        public override bool IsAccessibilitySelectorAllowed(Selector selector) => true;
+
+        public override NSView? HitTest(CGPoint point) => Frame.Contains(point) ? this : null;
+
+        public override bool AcceptsFirstMouse(NSEvent? theEvent) => true;
+
+        public override void MouseDown(NSEvent theEvent) => Clicked?.Invoke();
     }
 
     /// The list of the effects screen: an AXList whose children are its items.

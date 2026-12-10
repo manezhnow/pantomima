@@ -8,7 +8,7 @@
 | Реализация | Где | Экраны | ОС и API доступности |
 | --- | --- | --- | --- |
 | WPF | [`wpf/`](wpf) | form, rows, faults, effects | Windows, UIA |
-| AppKit (.NET for macOS) | [`macos/`](macos) | form, rows, faults, effects, list | macOS, AX |
+| AppKit (.NET for macOS) | [`macos/`](macos) | form, rows, faults, effects, list, quirks | macOS, AX |
 | Avalonia | [`avalonia/`](avalonia) | form | Windows (UIA) и macOS (AX) |
 
 Avalonia реализует один экран: это тулкит графиков cTrader, и сцене достаточно показать, что его
@@ -50,6 +50,12 @@ view-based `NSTableView`, который создаёт ячейки тольк�
 **effects.** Список `picker` с пунктами `pick-alpha` и `pick-beta`: семантический выбор (UIA Select,
 AX-запись `AXSelected`) отвечает успехом и ничего не выбирает, выбирает только клик левой кнопкой
 (статус `Picked: <имя>`). На AppKit это `AXList` с детьми `AXGroup`: роль `listitem` им даёт родитель.
+
+**quirks.** Только AppKit: поведения AX из фактов `docs/platform-facts/macos.md`. Кнопки `open-sheet` и
+`open-modal` открывают лист и модальное окно (AXPress, который их открыл, отвечает -25204/-25205);
+`silent` — кнопка, у которой AXPress отвечает успехом и ничего не делает (действует только клик);
+`filter` пишет в статус каждое изменение текста, о котором сообщает поле; две кнопки с одним test id
+`twin`; таблица `churn` из 30 строк, где каждые 20 мс первая строка уходит, а в конце появляется новая.
 
 **faults.** Инъекция сбоев:
 
