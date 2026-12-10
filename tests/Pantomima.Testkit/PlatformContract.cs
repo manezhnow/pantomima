@@ -321,10 +321,37 @@ public abstract class PlatformContract
         _s.Call("locator.expect", $$$"""{"appId":"{{{app}}}","selector":{"testId":"rows"},"condition":"visible","timeoutMs":5000}""");
         var all = _s.Call("locator.count", $$$"""{"appId":"{{{app}}}","selector":{"role":"row"}}""").GetProperty("count").GetInt32();
         Assert.That(all, Is.EqualTo(10000));
+    }
+
+    /// IItemLookup with `offscreen-items`: a row that is not realized is counted by name without a scroll,
+    /// a missing one is not. A platform without it says so in hello (macOS: fact
+    /// mac.ax.offscreen-text-needs-view).
+    [Test]
+    public void Count_by_name_finds_a_row_that_is_not_realized()
+    {
+        if (NoItemLookup is { } gap) Assert.Ignore(gap);
+        if (!HasCapability("offscreen-items")) Assert.Ignore("this platform does not declare offscreen-items: it finds rows by name only on screen");
+        var app = Launch("rows");
+        _s.Call("locator.expect", $$$"""{"appId":"{{{app}}}","selector":{"testId":"rows"},"condition":"visible","timeoutMs":5000}""");
         var far = _s.Call("locator.count", $$$"""{"appId":"{{{app}}}","selector":{"role":"row","name":"Row 04000"}}""").GetProperty("count").GetInt32();
         Assert.That(far, Is.EqualTo(1), "a row that is not realized is found by the container");
         var none = _s.Call("locator.count", $$$"""{"appId":"{{{app}}}","selector":{"role":"row","name":"Row 99999"}}""").GetProperty("count").GetInt32();
         Assert.That(none, Is.Zero);
+    }
+
+    /// Without `offscreen-items` (rule 7: declared is implemented), a count by name of a row off screen is
+    /// refused with a hint, not answered with a wrong zero and not left to time out.
+    [Test]
+    public void Count_by_name_off_screen_is_refused_where_the_platform_cannot_see_it()
+    {
+        if (NoItemLookup is { } gap) Assert.Ignore(gap);
+        if (HasCapability("offscreen-items")) Assert.Ignore("this platform declares offscreen-items");
+        var app = Launch("rows");
+        _s.Call("locator.expect", $$$"""{"appId":"{{{app}}}","selector":{"testId":"rows"},"condition":"visible","timeoutMs":5000}""");
+        var e = Assert.Throws<RpcErrorException>(() =>
+            _s.Call("locator.count", $$$"""{"appId":"{{{app}}}","selector":{"role":"row","name":"Row 04000"}}"""));
+        Assert.That(e!.Kind, Is.EqualTo("not_actionable"));
+        Assert.That(e.Message, Does.Contain("on screen"));
     }
 
     /// IItemLookup: an action on a row far below realizes it, scrolls it into view and acts on it.
@@ -342,7 +369,9 @@ public abstract class PlatformContract
 
     // --- the pointer (IPointerInput) ---------------------------------------------------------------
 
-    private bool HasPointer => _s.Call("hello").GetProperty("capabilities").EnumerateArray().Any(c => c.GetString() == "pointer");
+    private bool HasPointer => HasCapability("pointer");
+
+    private bool HasCapability(string name) => _s.Call("hello").GetProperty("capabilities").EnumerateArray().Any(c => c.GetString() == name);
 
     /// Rule 7: a platform without pointer input refuses `via: pointer` at once, before any waiting.
     [Test]

@@ -166,12 +166,14 @@ public sealed class AdapterTests
         }
     }
 
-    /// A table's read holds its header and the rows on screen only; every row is counted from AXRows and an
-    /// off-screen row is found by name in ranges of AXRows. Prints the timings.
+    /// A table's read holds its header and the rows on screen only; every row is counted from AXRows. A row
+    /// is found by name only on screen: off screen it has no text until AppKit makes its view, so Find says
+    /// OffScreen and Reveal (the path of actions) pages to it with AXScrollToVisible. Prints the timings.
     [Test]
     [Fact("mac.ax.offscreen-rows")]
     [Fact("mac.ax.no-row-virtualization")]
-    public void Rows_are_counted_and_found_without_reading_every_row()
+    [Fact("mac.ax.offscreen-text-needs-view")]
+    public void Rows_are_counted_at_once_and_found_on_screen_or_by_paging()
     {
         var epoch = Epoch.First;
         var window = Window("rows", ref epoch);
@@ -184,6 +186,7 @@ public sealed class AdapterTests
         Assert.That(table.ItemContainer, Is.True);
         Assert.That(rows, Is.InRange(1, 100), "only the rows on screen are read");
         Assert.That(Nodes(table).Where(n => n.Role is Role.Row or Role.Listitem).All(n => n.Offscreen == false), Is.True);
+        Assert.That(_platform.FindsOffScreen, Is.False);
 
         // The slowest of n calls (with n = 20, the p95).
         double Slowest(int n, Func<object?> call, out object? last)
@@ -200,23 +203,21 @@ public sealed class AdapterTests
             return samples[^1];
         }
         var countMs = Slowest(20, () => _platform.Count(table.Id, Budget), out var count);
-        // Find walks the rows in order: its time grows with the row's index. Measured at two depths, the
-        // slope is the cost of one off-screen row (AppKit makes its cell view for AX).
-        var long_ = Budget.FromMilliseconds(120_000);
-        var near = Slowest(3, () => _platform.Find(table.Id, new Selector { Name = "Row 00300" }, long_), out var foundNear);
-        var far = Slowest(3, () => _platform.Find(table.Id, new Selector { Name = "Row 01500" }, long_), out var found);
-        var perRow = (far - near) / 1200;
-        TestContext.Out.WriteLine($"rows: read {readMs:0} ms ({rows} rows on screen), count p95 of 20 {countMs:0.0} ms, find Row 00300 slowest of 3 {near:0} ms, "
-            + $"find Row 01500 slowest of 3 {far:0} ms, {perRow:0.00} ms a row, so about {perRow * 10000 / 1000:0.0} s for all 10 000 rows");
+        var onScreenMs = Slowest(20, () => _platform.Find(table.Id, new Selector { Name = "Row 00002" }, Budget), out var onScreen);
+        var offScreen = Assert.Throws<PlatformException>(() => _platform.Find(table.Id, new Selector { Name = "Row 04000" }, Budget));
+        var revealMs = Slowest(3, () => _platform.Reveal(table.Id, new Selector { Name = "Row 04000" }, Budget.FromMilliseconds(60_000)), out var revealed);
+        var missingMs = Slowest(1, () => _platform.Reveal(table.Id, new Selector { Name = "Row 99999" }, Budget.FromMilliseconds(120_000)), out var missing);
+        TestContext.Out.WriteLine($"rows: read {readMs:0} ms ({rows} rows on screen), count p95 of 20 {countMs:0.0} ms, find on screen p95 of 20 {onScreenMs:0.0} ms, "
+            + $"reveal Row 04000 by paging slowest of 3 {revealMs:0} ms, reveal of a missing row (every page) {missingMs:0} ms");
         Assert.Multiple(() =>
         {
             Assert.That(count, Is.EqualTo(10000));
-            Assert.That(foundNear, Is.Not.Null);
-            Assert.That(found, Is.Not.Null);
+            Assert.That(onScreen, Is.Not.Null);
+            Assert.That(offScreen!.Failure, Is.EqualTo(PlatformFailure.OffScreen));
+            Assert.That(offScreen.Hint, Does.Contain("mac.ax.offscreen-text-needs-view"));
+            Assert.That(revealed, Is.Not.Null);
+            Assert.That(missing, Is.Null);
         });
-        // A missing row within a short budget: Busy at the deadline, not a wrong "no such row".
-        var e = Assert.Throws<PlatformException>(() => _platform.Find(table.Id, new Selector { Name = "Row 99999" }, Budget.FromMilliseconds(1000)));
-        Assert.That(e!.Failure, Is.EqualTo(PlatformFailure.Busy));
     }
 
     /// Fact mac.role.listitem, both sides of a one-column table: without a header its rows are list items,
@@ -234,9 +235,9 @@ public sealed class AdapterTests
         Assert.That(items.Select(n => n.Role).Distinct(), Is.EqualTo(new[] { expected }));
         Assert.That(items[0].Name, Is.EqualTo("Row 00001"));
 
-        // A row below the screen: the list's last, the rows table's hundredth (Find walks the rows in order).
+        // A row below the screen, the way an action reaches it: the list's last, the rows table's hundredth.
         var below = Math.Min(_platform.Count(table.Id, Budget)!.Value, 100);
-        var found = _platform.Find(table.Id, new Selector { Name = $"Row {below:D5}" }, Budget);
+        var found = _platform.Reveal(table.Id, new Selector { Name = $"Row {below:D5}" }, Budget);
         Assert.That(found, Is.Not.Null);
         Assert.That(_platform.Read(found!, All, epoch, Budget).Root.Role, Is.EqualTo(expected), "a re-read keeps the role the table gave");
     }

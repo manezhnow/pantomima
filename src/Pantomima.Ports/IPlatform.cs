@@ -65,8 +65,24 @@ public interface IPlatform
 public interface IItemLookup
 {
     /// The container's item, matched on the selector's name, else its testId, whether or not it is in
-    /// the tree now. Does not scroll or change the UI. Null: no such item.
+    /// the tree now. Does not scroll or change the UI. Null: no such item. Where
+    /// <see cref="FindsOffScreen"/> is false, an item that is not on screen fails with
+    /// <see cref="PlatformFailure.OffScreen"/>, since telling it from no item would need a scroll.
     NodeId? Find(NodeId container, Selector item, Budget b);
+
+    /// Whether <see cref="Find"/> finds items off screen without scrolling (UIA ItemContainer). macOS AX
+    /// does not: an AppKit row has no text until it has a view (fact mac.ax.offscreen-text-needs-view).
+    /// Reported in hello.capabilities as `offscreen-items` (rule 7).
+    bool FindsOffScreen => true;
+
+    /// Finds the item and brings it into the tree and into view, scrolling the container if it must: the
+    /// path of actions. Null: no such item.
+    NodeId? Reveal(NodeId container, Selector item, Budget b)
+    {
+        var found = Find(container, item, b);
+        if (found is not null) Realize(found, b);
+        return found;
+    }
 
     /// Brings a found item into the tree and into view (VirtualizedItem.Realize, then
     /// ScrollItem.ScrollIntoView). Changes what the list shows: only actions call it.

@@ -5,60 +5,162 @@ using Pantomima.Platform.MacOS.Native;
 namespace Pantomima.Platform.MacOS;
 
 /// Rows of AppKit tables that a read leaves out because they are off screen (facts mac.ax.offscreen-rows,
-/// mac.ax.no-row-virtualization). A container is a table read with ReadField.ItemContainer.
+/// mac.ax.no-row-virtualization, mac.ax.offscreen-text-needs-view). A container is a table read with
+/// ReadField.ItemContainer. AXRows counts every row at once, but a row's text exists only once AppKit made
+/// its view: asking an off-screen row for it costs about 10 ms. So Find looks at the rows on screen and
+/// says OffScreen for the rest, and Reveal (the path of actions) pages through the table with
+/// AXScrollToVisible, reading only the rows each page shows.
 public sealed partial class MacPlatform
 {
-    /// Rows asked for in one AXUIElementCopyAttributeValues call.
-    private const int RowBatch = 256;
-
     private readonly CFRef _rowNames = CF.Array([AX.Identifier, AX.Title, AX.Description, AX.Children]);
     private readonly CFRef _textNames = CF.Array([AX.Role, AX.Title, AX.Description, AX.Value, AX.Children]);
     private readonly CFRef _shapeNames = CF.Array([AX.Header, AX.Columns]);
+    private readonly CFRef _visibleNames = CF.Array([AX.VisibleRows]);
+
+    /// Fact mac.ax.offscreen-text-needs-view: no name or test id of a row off screen without a scroll.
+    public bool FindsOffScreen => false;
 
     /// AXUIElementGetAttributeValueCount of AXRows: the count without the rows.
     public int? Count(NodeId container, Budget b) => _thread.Run(() =>
     {
         SetTimeout(b);
-        var e = Node(container).Element.Handle;
-        nint count = 0;
-        var code = Ax.Code("AXUIElementGetAttributeValueCount AXRows", () => AX.AXUIElementGetAttributeValueCount(e, AX.Rows, out count));
-        if (code is AXError.NoValue or AXError.AttributeUnsupported) return (int?)null;
-        if (code != AXError.Success) throw Ax.Translate("AXUIElementGetAttributeValueCount AXRows", code);
-        return (int)count;
+        return RowCount(Node(container).Element.Handle);
     });
 
-    /// The first row whose AXIdentifier is the selector's testId, or whose name (its title, else its first
-    /// text) is the selector's name. Rows come in ranges of AXRows; each row is one message with its
-    /// identifier, names and children, its cells one more each until a text is found. Busy when the
-    /// budget ends before the rows do.
+    /// The row on screen whose AXIdentifier is the selector's testId, or whose name (its title, else its
+    /// first text) is the selector's name. Null when every row is on screen and none matches; OffScreen
+    /// when rows off screen could hold it.
     public NodeId? Find(NodeId container, Selector item, Budget b) => _thread.Run(() =>
     {
         ArgumentNullException.ThrowIfNull(item);
-        if (item.Name is null && item.TestId is null) throw new PlatformException(PlatformFailure.Other, "an item is found by name or testId");
+        RequireKey(item);
         SetTimeout(b);
         var id = Node(container);
         var table = id.Element.Handle;
         var deadline = AxTreeReader.Deadline.After(b);
-        var context = IsListTable(table) ? ItemContext.ListTable : ItemContext.None;
-        for (nint start = 0; ; start += RowBatch)
+        using var visible = VisibleRows(table);
+        if (Match(visible.Items, item, deadline, id) is { } row) return Row(id, table, row);
+        if (RowCount(table) is { } count && count > visible.Items.Length)
+            throw new PlatformException(PlatformFailure.OffScreen,
+                $"{item} is not among the {visible.Items.Length} rows of {id.Describe()} on screen, and the other {count - visible.Items.Length} have no text until they are scrolled into view",
+                "macOS AX gives a row's text only once it is on screen (fact mac.ax.offscreen-text-needs-view): an action scrolls to it, count and expect see the rows on screen");
+        return (NodeId?)null;
+    });
+
+    /// Pages through the table from the top with AXScrollToVisible until a page shows the row, then
+    /// scrolls the row itself into view. Each page is checked to have moved before it is read; Busy when
+    /// the budget ends first.
+    public NodeId? Reveal(NodeId container, Selector item, Budget b) => _thread.Run(() =>
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        RequireKey(item);
+        SetTimeout(b);
+        var id = Node(container);
+        var table = id.Element.Handle;
+        var deadline = AxTreeReader.Deadline.After(b);
+        IntPtr found;
+        using (var visible = VisibleRows(table))
         {
-            var rowsRef = IntPtr.Zero;
-            var from = start;
-            var code = Ax.Code("AXUIElementCopyAttributeValues AXRows", () => AX.AXUIElementCopyAttributeValues(table, AX.Rows, from, RowBatch, out rowsRef));
-            if (code is AXError.NoValue or AXError.AttributeUnsupported) return (NodeId?)null;
-            if (code == AXError.IllegalArgument && start > 0) return null; // past the last row
-            if (code != AXError.Success) throw Ax.Translate("AXUIElementCopyAttributeValues AXRows", code);
-            using var rows = new CFRef(rowsRef);
-            var batch = CF.Items(rowsRef);
-            foreach (var row in batch)
-            {
-                if (deadline.Passed)
-                    throw new PlatformException(PlatformFailure.Busy, $"looking for {item} among the rows of {id.Describe()} outlived the call's budget (at row {start})");
-                if (Matches(row, item)) return new AxNodeId(id.Pid, CFRef.Retain(row), "AXRow", null, default, context);
-            }
-            if (batch.Length < RowBatch) return null;
+            found = Match(visible.Items, item, deadline, id);
+            if (found != IntPtr.Zero) return Scrolled(id, table, found);
+        }
+        if (RowCount(table) is not { } count) return (NodeId?)null;
+        var page = 1;
+        using (var visible = VisibleRows(table)) page = Math.Max(1, visible.Items.Length - 1);
+        for (var last = Math.Min(page, count - 1); ; last = Math.Min(last + page, count - 1))
+        {
+            using var target = RowAt(table, last);
+            if (target is null) return null;
+            Press(target.Handle, AX.ScrollToVisible, "AXScrollToVisible");
+            using var shown = PageShowing(table, target.Handle, deadline, id, last);
+            found = Match(shown.Items, item, deadline, id);
+            if (found != IntPtr.Zero) return Scrolled(id, table, found);
+            if (last >= count - 1) return null;
         }
     });
+
+    /// AXScrollToVisible of the realized row: an action's target in view.
+    public void Realize(NodeId item, Budget b) => _thread.Run(() =>
+    {
+        SetTimeout(b);
+        var e = Node(item).Element.Handle;
+        Press(e, AX.ScrollToVisible, "AXScrollToVisible");
+    });
+
+    private static void RequireKey(Selector item)
+    {
+        if (item.Name is null && item.TestId is null) throw new PlatformException(PlatformFailure.Other, "an item is found by name or testId");
+    }
+
+    private AxNodeId Scrolled(AxNodeId table, IntPtr tableElement, IntPtr row)
+    {
+        Press(row, AX.ScrollToVisible, "AXScrollToVisible");
+        return Row(table, tableElement, row);
+    }
+
+    private AxNodeId Row(AxNodeId table, IntPtr tableElement, IntPtr row) =>
+        new(table.Pid, CFRef.Retain(row), "AXRow", null, default, IsListTable(tableElement) ? ItemContext.ListTable : ItemContext.None);
+
+    /// AXVisibleRows once AXScrollToVisible of row `index` reached the app: the page holds the row.
+    private Rows PageShowing(IntPtr table, IntPtr target, AxTreeReader.Deadline deadline, AxNodeId id, int index)
+    {
+        while (true)
+        {
+            var visible = VisibleRows(table);
+            if (visible.Items.Any(r => CF.CFEqual(r, target))) return visible;
+            visible.Dispose();
+            if (deadline.Passed)
+                throw new PlatformException(PlatformFailure.Busy, $"row {index} of {id.Describe()} did not come into view before the call's budget ended");
+            // pacing: AppKit lays the table out after AXScrollToVisible returns; the next look is a page later.
+            System.Threading.Thread.Sleep(10);
+        }
+    }
+
+    private static int? RowCount(IntPtr table)
+    {
+        nint count = 0;
+        var code = Ax.Code("AXUIElementGetAttributeValueCount AXRows", () => AX.AXUIElementGetAttributeValueCount(table, AX.Rows, out count));
+        if (code is AXError.NoValue or AXError.AttributeUnsupported) return null;
+        if (code != AXError.Success) throw Ax.Translate("AXUIElementGetAttributeValueCount AXRows", code);
+        return (int)count;
+    }
+
+    /// Row `index` of AXRows, retained with the reply that holds it.
+    private static CFRef? RowAt(IntPtr table, int index)
+    {
+        var rowsRef = IntPtr.Zero;
+        var code = Ax.Code("AXUIElementCopyAttributeValues AXRows", () => AX.AXUIElementCopyAttributeValues(table, AX.Rows, index, 1, out rowsRef));
+        if (code is AXError.NoValue or AXError.AttributeUnsupported or AXError.IllegalArgument) return null;
+        if (code != AXError.Success) throw Ax.Translate("AXUIElementCopyAttributeValues AXRows", code);
+        using var rows = new CFRef(rowsRef);
+        var items = CF.Items(rowsRef);
+        return items.Length == 0 || !AX.IsElement(items[0]) ? null : CFRef.Retain(items[0]);
+    }
+
+    /// AXVisibleRows, borrowed from the reply this holds.
+    private Rows VisibleRows(IntPtr table)
+    {
+        var (values, v) = Multiple(table, _visibleNames);
+        return new Rows(values, v is null ? [] : CF.Items(v[0]).Where(AX.IsElement).ToArray());
+    }
+
+    private sealed class Rows(CFRef? reply, IntPtr[] items) : IDisposable
+    {
+        public IntPtr[] Items { get; } = items;
+
+        public void Dispose() => reply?.Dispose();
+    }
+
+    private IntPtr Match(IntPtr[] rows, Selector item, AxTreeReader.Deadline deadline, AxNodeId id)
+    {
+        foreach (var row in rows)
+        {
+            if (deadline.Passed)
+                throw new PlatformException(PlatformFailure.Busy, $"looking for {item} among the rows of {id.Describe()} outlived the call's budget");
+            if (Matches(row, item)) return row;
+        }
+        return IntPtr.Zero;
+    }
 
     /// One column and no header: the rows are list items (fact mac.role.listitem), as the tree read says.
     private bool IsListTable(IntPtr table)
@@ -74,12 +176,12 @@ public sealed partial class MacPlatform
         using (values)
         {
             if (v is null) return false;
-            if (item.TestId is { } testId) return CF.ToStringOrNull(v[0]) == testId && (item.Name is null || NameOf(v, row) == item.Name);
-            return NameOf(v, row) == item.Name;
+            if (item.TestId is { } testId) return CF.ToStringOrNull(v[0]) == testId && (item.Name is null || NameOf(v) == item.Name);
+            return NameOf(v) == item.Name;
         }
     }
 
-    private string? NameOf(IntPtr[] v, IntPtr row) =>
+    private string? NameOf(IntPtr[] v) =>
         NonEmpty(CF.ToStringOrNull(v[1])) ?? NonEmpty(CF.ToStringOrNull(v[2])) ?? FirstText(v[3], 3);
 
     /// Fact mac.ax.name-chain: a row is named by its first text, depth first.
@@ -114,12 +216,4 @@ public sealed partial class MacPlatform
     }
 
     private static string? NonEmpty(string? s) => string.IsNullOrEmpty(s) ? null : s;
-
-    /// AXScrollToVisible: the row into view (fact mac.ax.offscreen-rows). Selects nothing.
-    public void Realize(NodeId item, Budget b) => _thread.Run(() =>
-    {
-        SetTimeout(b);
-        var e = Node(item).Element.Handle;
-        Press(e, AX.ScrollToVisible, "AXScrollToVisible");
-    });
 }

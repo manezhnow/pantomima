@@ -142,6 +142,12 @@
 - **Проверка:** AppKit-сцена с несколькими элементами одного id: `getByTestId` даёт ошибку strict с кандидатами, уникальный селектор для кандидата включает имя.
 - **Статус:** подтверждён 9 декабря (cTrader).
 
+### mac.ax.offscreen-text-needs-view
+- **Факт:** текст и `AXIdentifier` строки view-based `NSTableView` вне экрана AX отдаёт только после того, как AppKit создаст для неё view, а каждое такое чтение стоит около 10 мс (на CI: Row 00300 за 818 мс, Row 01500 за 13,1 с при чтении по порядку; вся таблица в 10 000 строк ≈ 100 с). Пакетного чтения атрибутов разных элементов в AX нет. Поэтому поиск строки по имени без прокрутки адаптер делает только среди видимых строк (`AXVisibleRows`), на строку вне экрана отвечает OffScreen с подсказкой и не объявляет возможность `offscreen-items` (правило 7). Действие доходит до такой строки, листая таблицу страницами `AXScrollToVisible` и читая только строки, которые страница показала (`IItemLookup.Reveal`). Число строк без имени (`count` по `role=row`) берётся из `AXUIElementGetAttributeValueCount(AXRows)` за одно сообщение (p95 из 20 — 96,5 мс).
+- **Источник:** замеры PR 127 на macos-latest (AppKit-сцена, экран `rows`); решение ведущего треда фазы 4 (10 декабря): чтение без действия не листает, действие листает.
+- **Проверка:** `AdapterTests.Rows_are_counted_at_once_and_found_on_screen_or_by_paging` (пишет замеры в лог); контрактные `Count_by_name_off_screen_is_refused_where_the_platform_cannot_see_it` и `Click_on_a_row_far_below_brings_it_into_view_and_selects_it`.
+- **Статус:** подтверждён 10 декабря (CI macos-latest).
+
 ### mac.ax.no-row-virtualization
 - **Факт:** у `NSTableView` и `NSOutlineView` виртуализации на уровне AX нет: при `AXRows = 126` и `AXVisibleRows = 10` все 126 строк в дереве с именами. Видимость строки определяется через `AXVisibleRows`, а не по наличию в дереве.
 - **Источник:** проба Algo 9 декабря, «Длинные списки».

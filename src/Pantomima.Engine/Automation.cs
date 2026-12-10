@@ -666,7 +666,7 @@ public sealed class Automation : IAutomation
             NodeId? item;
             try
             {
-                item = items.Find(c.Id, selector, deadline.Budget(_options.MinCallBudget));
+                item = items.Reveal(c.Id, selector, deadline.Budget(_options.MinCallBudget));
             }
             catch (PlatformException e) when (e.Failure is PlatformFailure.Other or PlatformFailure.NoSemanticRoute or PlatformFailure.Unsupported)
             {
@@ -675,7 +675,6 @@ public sealed class Automation : IAutomation
                 continue;
             }
             if (item is null) continue;
-            items.Realize(item, deadline.Budget(_options.MinCallBudget));
             return true;
         }
         return false;
