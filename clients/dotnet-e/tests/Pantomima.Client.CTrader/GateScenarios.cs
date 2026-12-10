@@ -59,14 +59,14 @@ public sealed class GateScenarios : Scenario
         var before = Hits(await Read());
         try
         {
-            await Id(Ids.Search).FillAsync("EURUSD", Timeout);
+            await Fill(Id(Ids.Search), "EURUSD");
             await Id(Ids.Search).ExpectTextAsync("EURUSD", Timeout);
             var after = Hits(await ReadUntil(t => Hits(t) > before));
             Assert.That(after, Is.GreaterThan(before), "visible EURUSD rows in the search results");
         }
         finally
         {
-            await Id(Ids.Search).FillAsync("", Timeout);
+            await Fill(Id(Ids.Search), "");
         }
     });
 
