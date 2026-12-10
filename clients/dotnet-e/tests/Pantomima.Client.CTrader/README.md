@@ -52,6 +52,20 @@ Read-only by construction:
 
 Keys: only Escape, Control+Q, Control+A and Backspace, through the client's focus-confirmed `PressAsync` (`Keys` in `Scenario.cs`).
 
+## Two paths (ADR 0009)
+
+This suite is the **UI-test path**: it drives cTrader as a user does, so a scenario cannot pass on something a user
+could not do. Every click is a real pointer click (`Safety.Click`, `via: pointer`): the engine checks that the target is
+what is under the point before it clicks and, after it, that a toggle flipped or an item got selected (otherwise the
+effect is `unverified` and the scenario's own read-back decides). Text goes in as keys: `Safety.Fill` clicks into the
+field, presses Control+A and types (`keyboard.type`), Backspace for an empty value. `Keys.PressOn` gives the focus by a
+click too. No scenario calls Invoke, Toggle, SetValue or SetFocus, except S24, which checks that cTrader's refusal of
+SetFocus comes back at once.
+The cursor moves and cTrader comes to the front, so `focusStolen` and `cursorMoved` in the results are expected here.
+
+The **agent path** runs the same scenarios through MCP (`scripts/e/ctrader-mcp-gate.py`): clicks by the semantic
+route only, `no_semantic_route` where cTrader has none (docs/mcp-e.md).
+
 ## Behaviour scenarios (S16–S30)
 
 `BehaviourScenarios` (category `ctrader`) checks one class of engine behaviour per scenario on the same cTrader:

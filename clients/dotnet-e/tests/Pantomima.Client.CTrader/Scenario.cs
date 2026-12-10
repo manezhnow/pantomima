@@ -62,9 +62,6 @@ public abstract class Scenario : PantomimaTest
 
     protected static Task<ActionResult> Fill(Locator l, string value) => Safety.Fill(l, value);
 
-    /// For controls whose Invoke succeeds and does nothing (fact: the Algo item of the side menu).
-    protected static Task<ActionResult> PointerClick(Locator l) => Safety.Click(l, ClickVia.Pointer);
-
     protected static async Task<Node> Read() => (await App.SnapshotAsync()).Tree;
 
     /// Reads the tree until <paramref name="ok"/> holds or the timeout passes, and returns the last tree. The engine
@@ -101,9 +98,9 @@ public abstract class Scenario : PantomimaTest
     }
 }
 
-/// Keys go through the E client (keyboard.press, focus-confirmed). Safety: no chord here may trade; the
-/// suite sends only Escape, Control+Q (show or hide the main menu), and Control+A and Backspace, which the
-/// behaviour scenarios press only into the Market Watch search field.
+/// Keys go through the E client (keyboard.press: SendInput or CGEvent into the focused window, refused without the
+/// focus). Safety: no chord here may trade; the suite sends only Escape, Control+Q (show or hide the main menu), and
+/// Control+A and Backspace, which <see cref="Safety.Fill"/> and the behaviour scenarios press only into a text field.
 public static class Keys
 {
     private static readonly HashSet<string> Allowed = new(StringComparer.Ordinal) { "Escape", "Control+Q", "Control+A", "Backspace" };
@@ -115,13 +112,12 @@ public static class Keys
         return await app.PressAsync(chord);
     }
 
-    /// Focuses <paramref name="target"/> (an AutomationId the deny-list allows), then presses.
+    /// Gives <paramref name="target"/> the focus as a user does, by a pointer click (<see cref="Safety.Click"/>), then
+    /// presses. The target must be one whose click changes nothing else: a text field, the tab already shown.
     public static async Task<ActionResult> PressOn(Locator target, string chord)
     {
         if (!Allowed.Contains(chord)) Assert.Fail($"{chord}: not on the suite's list of harmless keys");
-        if (target.Selector.TestId is not { } id || Safety.Forbidden.Contains(id) || Safety.AccountControls.Contains(id))
-            Assert.Fail($"{target}: not a harmless focus target");
-        await Safety.RequireDemoAsync(Safety.Recheck);
-        return await target.PressAsync(chord, Scenario.Timeout);
+        await Safety.Click(target);
+        return await Press(CTrader.App, chord);
     }
 }

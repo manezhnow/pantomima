@@ -18,7 +18,7 @@ public sealed class BehaviourScenarios : Scenario
         if (!Safety.Armed || App is null) return;
         try
         {
-            await PointerClick(Id(Ids.TradeTab));
+            await Click(Id(Ids.TradeTab));
             await Click(Id(Ids.Watchlists));
             await Click(Id(Ids.PositionsTab));
         }
@@ -94,7 +94,7 @@ public sealed class BehaviourScenarios : Scenario
         var search = Id(Ids.Search);
         try
         {
-            await PointerClick(search); // cTrader refuses UIA SetFocus on this field (S24); a click gives it the focus
+            await Click(search); // cTrader refuses UIA SetFocus on this field (S24); a click gives it the focus
             await Type(search, "gbpjpy");
             var t = await ReadUntil(x => Hits(x) > 0);
             var value = Tree.VisibleById(t, Ids.Search).Value;
@@ -172,7 +172,7 @@ public sealed class BehaviourScenarios : Scenario
         Assert.That(symbol, Is.Not.Null, "a chart");
         var button = Chart(symbol!).GetByTestId(BehaviourIds.SymbolButton);
         // The button's Toggle turns it on without opening the list (silent no-op), so the pointer.
-        await PointerClick(button);
+        await Click(button);
         try
         {
             await Id(BehaviourIds.SymbolPopupSearch).ExpectVisibleAsync(Timeout);
@@ -185,7 +185,7 @@ public sealed class BehaviourScenarios : Scenario
         finally
         {
             await Keys.PressOn(Id(BehaviourIds.SymbolPopupSearch), "Escape");
-            if (!await Gone(BehaviourIds.SymbolPopupSearch)) await PointerClick(button);
+            if (!await Gone(BehaviourIds.SymbolPopupSearch)) await Click(button);
         }
         Assert.That(await Gone(BehaviourIds.SymbolPopupSearch), Is.True, "the popup closed");
         Assert.That(Checked(await Read(), symbol!, BehaviourIds.SymbolButton), Is.Not.True, "the symbol button is off again");
@@ -204,7 +204,7 @@ public sealed class BehaviourScenarios : Scenario
             Assert.That(refused.Kind, Is.EqualTo(ErrorKind.NotActionable), "a refusal, not a timeout");
             Assert.That(watch.Elapsed, Is.LessThan(Timeout), "refused at once, not after the whole timeout");
         });
-        await PointerClick(search);
+        await Click(search);
         var t = await ReadUntil(x => Tree.ById(x, Ids.Search).Any(n => Tree.Visible(n) && n.Focused == true));
         Assert.That(Tree.ById(t, Ids.Search).Any(n => Tree.Visible(n) && n.Focused == true), Is.True, "the click gave the search field the focus");
         await Focus(Id(Ids.Watchlists));
@@ -253,8 +253,8 @@ public sealed class BehaviourScenarios : Scenario
         finally
         {
             if (StopLossOn(await Read()) == true) await Click(stopLoss);
-            await Keys.PressOn(stopLoss, "Escape");
-            if (!await Gone(BehaviourIds.PlaceOrder)) await PointerClick(window.GetByTestId(BehaviourIds.WindowClose)); // its Invoke closes nothing
+            await Keys.Press(App, "Escape"); // the order window has the focus since the clicks on its SL box
+            if (!await Gone(BehaviourIds.PlaceOrder)) await Click(window.GetByTestId(BehaviourIds.WindowClose)); // its Invoke closes nothing
         }
         Assert.That(await Gone(BehaviourIds.PlaceOrder), Is.True, "the order window closed");
     });
@@ -354,12 +354,13 @@ public sealed class BehaviourScenarios : Scenario
     private static async Task<bool> Gone(string testId) =>
         !Tree.ById(await ReadUntil(x => !Tree.ById(x, testId).Any(Tree.Visible)), testId).Any(Tree.Visible);
 
-    /// Key by key into a field, only by AutomationId and only into a field the deny-lists allow (text by value goes
-    /// through <see cref="Scenario"/>'s Fill).
+    /// Key by key into a field as a user does: a pointer click gives it the focus, then keyboard.type. Only by
+    /// AutomationId and only into a field the deny-lists allow (Safety.Fill also selects what was there first).
     private static async Task<ActionResult> Type(Locator field, string text)
     {
         await Guard(field);
-        return await field.TypeAsync(text, Timeout);
+        await Safety.Click(field);
+        return await App.TypeAsync(text);
     }
 
     private static async Task<ActionResult> Focus(Locator target)
