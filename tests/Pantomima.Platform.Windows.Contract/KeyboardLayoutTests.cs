@@ -54,6 +54,37 @@ public sealed class KeyboardLayoutTests
         return null;
     }
 
+    [Test]
+    public void Probe_fresh_layout_load_each_run()
+    {
+        var scene = JsonSerializer.Serialize(E2E.Scene);
+        var bad = 0;
+        const int runs = 50;
+        for (var i = 0; i < runs; i++)
+        {
+            foreach (var hkl in Layouts().Except(_layoutsBefore)) User32.UnloadKeyboardLayout(hkl);
+            var app = _s.Call("app.launch", $$$"""{"path":{{{scene}}},"args":["--screen","faults","--layout","ru"]}""")
+                .GetProperty("appId").GetString()!;
+            Call("locator.click", app, """ "selector":{"testId":"switch-layout"} """);
+            Call("locator.expect", app, """ "selector":{"testId":"status"},"condition":"text","expected":"Layout: 00000419" """);
+            Call("locator.click", app, """ "selector":{"testId":"clear-log"} """);
+            const string text = "привет, мир! abc";
+            Call("locator.type", app, $$$""" "selector":{"testId":"input-target"},"text":{{{JsonSerializer.Serialize(text)}}} """);
+            var got = Value(app, "input-target");
+            for (var w = 0; got != text && w < 20; w++) { Thread.Sleep(100); got = Value(app, "input-target"); }
+            if (got != text)
+            {
+                bad++;
+                TestContext.Out.WriteLine($"PROBE run {i}: got '{Esc(got)}'\n" + Esc(Value(app, "input-log")));
+            }
+            _s.Call("app.close", $$$"""{"appId":"{{{app}}}"}""");
+        }
+        TestContext.Out.WriteLine($"PROBE bad runs: {bad} of {runs}");
+        Assert.That(bad, Is.Zero);
+    }
+
+    private static string Esc(string s) => string.Concat(s.Select(c => c < 128 ? c.ToString() : $"\\u{(int)c:x4}"));
+
     // Russian: Cyrillic through the layout's own keys, Latin as Unicode. French (AZERTY): digits need
     // Shift, and the A and Q keys trade places.
     [TestCase("ru", "00000419", "привет, мир! abc", "ёжик 42")]
