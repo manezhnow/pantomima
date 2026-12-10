@@ -1,7 +1,106 @@
 {
-  "$comment": "Пороги гейта 0.1.0 G1-G13 (ADR 0009, приняты Roman 10 декабря 2026; поле was — номер по нумерации 8 декабря) и бюджеты правила 11 ADR 0006. Пороги одинаковы для Windows и macOS. Порог или бюджет меняется только отдельным PR.",
+  "$comment": "Гейты 0.1.0 по ADR 0009 (приняты Roman 10 декабря 2026): G1-G10 на сцене fixtures/scene в CI на каждом PR, A1-A2 приёмка на cTrader перед тегом и принятием фазы. Одинаково для Windows и macOS. Порог меняется только отдельным PR; пороги calls задаёт PR, который вводит счётчик вызовов провайдера.",
   "adr": "docs/adr/0009-release-gates.md",
   "baselineDate": "2026-12-08",
+  "measurement": {
+    "$comment": "Время: от отправки RPC клиентом до ответа, сравнивается p95. Вызовы: обращения адаптера к UIA или AX, сравнивается максимум.",
+    "warmup": 10,
+    "samples": 50
+  },
+  "gates": {
+    "G1": {
+      "metric": "PlatformContract on the scene, same test set on both OS, no Ignore",
+      "gate": {
+        "allPass": true,
+        "executedMoreThan": 0
+      }
+    },
+    "G2": {
+      "metric": "locator.click on load-toggle, via pointer and semantic, effect: load-state text changed",
+      "screen": "load",
+      "gate": {
+        "p95Ms": 150,
+        "effectConfirmed": "50/50"
+      }
+    },
+    "G3": {
+      "metric": "resolve {testId} value-01..value-20 on load, no cache between calls",
+      "screen": "load",
+      "gate": {
+        "p95Ms": 100
+      }
+    },
+    "G4": {
+      "metric": "snapshot of the scene window on load, no depth or node limit",
+      "screen": "load",
+      "gate": {
+        "p95Ms": 300,
+        "nodesEqualSpec": true
+      }
+    },
+    "G5": {
+      "metric": "count and findByName on the 10 000-row list",
+      "screen": "list",
+      "gate": {
+        "budgets": "budgets.list10k"
+      }
+    },
+    "G6": {
+      "metric": "rule 22: another window in front; foreground, keyboard focus and cursor after every semantic action; no semantic route gives NoSemanticRoute",
+      "gate": {
+        "changes": 0
+      }
+    },
+    "G7": {
+      "metric": "faults and effects screens: no-op, slow effect, covered and hidden target, unknown option",
+      "screen": [
+        "faults",
+        "effects"
+      ],
+      "gate": {
+        "okWithoutEffect": 0
+      }
+    },
+    "G8": {
+      "metric": "value-01..value-20 and the form values read as text equal scene.json, no capture call",
+      "screen": [
+        "load",
+        "form"
+      ],
+      "gate": {
+        "allEqual": true
+      }
+    },
+    "G9": {
+      "metric": "soak 1000 snapshots + 1000 clicks on load; driver memory and handles (macOS: ports, fds) between iteration 100 and 1000; processes left after the driver exits",
+      "screen": "load",
+      "gate": {
+        "maxGrowth": 0.1,
+        "leftoverProcesses": 0
+      }
+    },
+    "G10": {
+      "metric": "every MCP tool on the scene through pantomima-driver mcp (NativeAOT) gives the same result as RPC",
+      "gate": {
+        "allMatch": true
+      }
+    }
+  },
+  "acceptance": {
+    "$comment": "cTrader stand (docs/ctrader-stand.md), before a v* tag and a phase acceptance, by hand; pass or fail only, times go to the report",
+    "A1": {
+      "metric": "S01-S15, UI-test path, 10 rounds in a row, no retries, inconclusive is a fail",
+      "gate": {
+        "passed": 150
+      }
+    },
+    "A2": {
+      "metric": "S01-S15 through MCP (scripts/e/ctrader-mcp-gate.py), 1 round",
+      "gate": {
+        "passed": 15
+      }
+    }
+  },
   "scenarios": {
     "S01": "C218453 account type, number and balance",
     "S02": "C289876 Trade -> Algo -> Trade",
@@ -19,206 +118,14 @@
     "S14": "C239439 All symbols categories",
     "S15": "C249043 Ctrl+Q main menu"
   },
-  "gates": {
-    "G1": {
-      "metric": "15 scenarios x 10 rounds, UI-test path (live pointer and keyboard), per OS",
-      "baselineBest": "Windows 15/15 at 33%, macOS 9/15 at 87%, 1 flaky of 9",
-      "gate": {
-        "scenarios": 15,
-        "rounds": 10,
-        "passed": 150,
-        "retries": 0,
-        "inconclusiveIsFail": true
-      },
-      "path": "ui-test",
-      "was": "G1",
-      "$comment": "replaces G2 and G3 of 8 December"
-    },
-    "G2": {
-      "metric": "click until verified effect, ms, per path",
-      "baselineBest": {
-        "p50": 226,
-        "p95": 295
-      },
-      "gate": {
-        "p50": 50,
-        "p95": 150
-      },
-      "path": [
-        "ui-test",
-        "agent"
-      ],
-      "was": "G4"
-    },
-    "G3": {
-      "metric": "find element by id, ms",
-      "baselineBest": {
-        "p50": 86
-      },
-      "gate": {
-        "p50": 20,
-        "p95": 100
-      },
-      "path": [
-        "ui-test",
-        "agent"
-      ],
-      "was": "G5"
-    },
-    "G4": {
-      "metric": "full window tree snapshot, ms",
-      "baselineBest": {
-        "p50": 2800
-      },
-      "gate": {
-        "p95": 300,
-        "complete": true
-      },
-      "path": [
-        "ui-test",
-        "agent"
-      ],
-      "was": "G6"
-    },
-    "G5": {
-      "metric": "foreground, keyboard focus or cursor changed by a semantic action; no semantic route gives NoSemanticRoute, not a silent pointer click",
-      "baselineBest": 0,
-      "gate": {
-        "max": 0,
-        "tieAllowed": true
-      },
-      "path": "agent",
-      "was": "G7"
-    },
-    "G6": {
-      "metric": "action reported done without a verified effect",
-      "baselineBest": 0,
-      "gate": {
-        "max": 0,
-        "tieAllowed": true
-      },
-      "path": [
-        "ui-test",
-        "agent"
-      ],
-      "was": "G8"
-    },
-    "G7": {
-      "metric": "scenario values read from the tree as text, no screenshot",
-      "baselineBest": "none",
-      "gate": {
-        "allReadable": true
-      },
-      "path": [
-        "ui-test",
-        "agent"
-      ],
-      "values": {
-        "S01": [
-          "account type",
-          "account number",
-          "balance"
-        ],
-        "S05": [
-          "Sell price",
-          "Buy price"
-        ],
-        "S06": [
-          "SL",
-          "TP"
-        ],
-        "S08": [
-          "Balance",
-          "Equity"
-        ],
-        "S09": [
-          "History rows"
-        ],
-        "S10": [
-          "limit volume"
-        ],
-        "S11": [
-          "chart period"
-        ],
-        "S12": [
-          "colour theme"
-        ],
-        "S14": [
-          "category expanded"
-        ]
-      },
-      "was": "G9"
-    },
-    "G8": {
-      "metric": "round of 15 scenarios, seconds, first call to last, no build",
-      "baselineBest": 360,
-      "gate": {
-        "maxSeconds": 180
-      },
-      "path": "ui-test",
-      "was": "G10"
-    },
-    "G9": {
-      "metric": "agent, 10 tasks x 2; tasks, model and success criterion committed before the first measurement",
-      "baselineBest": {
-        "successRate": 0.76,
-        "p50Seconds": 40,
-        "tokensP50": 403000
-      },
-      "gate": {
-        "minSuccessRate": 0.95,
-        "p50Seconds": 15,
-        "maxTokens": 80000,
-        "repeatedOrExtraActions": 0
-      },
-      "path": "agent",
-      "was": "G11"
-    },
-    "G10": {
-      "metric": "gate suite builds on every PR and passes on the stand at the release SHA",
-      "baselineBest": "does not build on HEAD",
-      "gate": {
-        "buildsOnEveryPr": true,
-        "passesAtReleaseSha": true
-      },
-      "was": "G12"
-    },
-    "G11": {
-      "metric": "driver memory and handles over 10 rounds; processes left behind by the driver",
-      "baselineBest": "not measured",
-      "gate": {
-        "maxGrowth": 0.1,
-        "leftoverProcesses": 0
-      },
-      "path": [
-        "ui-test",
-        "agent"
-      ]
-    },
-    "G12": {
-      "metric": "the same 15 scenarios through MCP",
-      "baselineBest": "2 of 15 (phase 3)",
-      "gate": {
-        "scenarios": 15
-      },
-      "path": "agent"
-    },
-    "G13": {
-      "metric": "the published package on a clean VM runs the suite with no manual clicks; macOS permissions from the PPPC profile",
-      "baselineBest": "not measured",
-      "gate": {
-        "cleanInstallPasses": true
-      },
-      "path": "ui-test"
-    }
-  },
-  "measurement": {
-    "$comment": "G2-G4 on the cTrader stand, every sample in the run JSON",
-    "warmup": 10,
-    "minSamples": 50
-  },
+  "reportOnly": [
+    "cTrader scenario and round times",
+    "click, find and snapshot on cTrader",
+    "agent tasks 10 x 2 (claude -p, Pantomima MCP only)",
+    "comparison with the 8 December baseline"
+  ],
   "budgets": {
-    "$comment": "Правило 11: сцена со списком на 10 000 строк. Числа выведены из G3/G4 (G5/G6 по нумерации 8 декабря) и экспериментов E5/E6 (WPF-грид 5000 строк: поиск по имени вне экрана 156 мс); Roman утвердил их на гейте фазы 0 9 декабря 2026. Значения в мс, с бюджетом сравнивается p95: на fake — из 40 вызовов после 10 прогревочных; e2e: p95 из 20 после 10 прогревочных. Медиана, p90 и все замеры пишутся в лог. На гейте фазы 2 (10 декабря 2026) Roman поднял windowsWpf.findByName с 200 до 250 мс: на windows-latest p95 гулял от 199 до 236 мс при медиане 146–182 мс, в том числе на PR, которые путь поиска не трогают. Метрика осталась p95.",
+    "$comment": "Правило 11: сцена со списком на 10 000 строк. Числа выведены из G5/G6 бейзлайна 8 декабря и экспериментов E5/E6 (WPF-грид 5000 строк: поиск по имени вне экрана 156 мс); Roman утвердил их на гейте фазы 0 9 декабря 2026. Значения в мс, с бюджетом сравнивается p95: на fake — из 40 вызовов после 10 прогревочных; e2e: p95 из 20 после 10 прогревочных. Медиана, p90 и все замеры пишутся в лог. На гейте фазы 2 (10 декабря 2026) Roman поднял windowsWpf.findByName с 200 до 250 мс: на windows-latest p95 гулял от 199 до 236 мс при медиане 146–182 мс, в том числе на PR, которые путь поиска не трогают. Метрика осталась p95.",
     "status": "accepted",
     "list10k": {
       "fake": {
