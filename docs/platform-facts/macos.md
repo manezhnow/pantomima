@@ -29,7 +29,7 @@
 ### mac.ax.press-unknown-outcome
 - **Факт:** AXPress, который открыл окно, лист, меню или модалку, может вернуть -25205 (`kAXErrorCannotComplete` при построении окна) или -25204 (ответ дольше ~1,5 с). Это «исход неизвестен», а не ошибка: действие обычно выполнено. Сам вызов блокируется до таймаута сообщений AX (около 2,1 с в E1).
 - **Источник:** A `PressTrace.cs:5-35`, `AccessibilityDriver.cs:253-274`; эксперимент E1 (main: 10 из 20 нажатий сообщали «element is gone», повтор открывал второе меню; прототип: 20 из 20); бейзлайн 8 декабря (cua вернул -25205 на успешный ордер, агент открыл 3 позиции); проба Algo 9 декабря (-25205 на New, шестерёнке и AXDisclosing, действие срабатывает).
-- **Проверка:** `MacFactTests.A_press_that_opens_a_sheet_or_a_modal_is_a_press_that_happened` на экране `quirks` AppKit-сцены: кнопки `open-sheet` и `open-modal`, по три раза каждая; `click` — успех с маршрутом `press`, лист или модалка открылись ровно один раз (`sheet-ok`, `modal-ok`), повторного нажатия нет. Адаптер: `MacPlatform.Press` принимает -25204/-25205.
+- **Проверка:** `MacFactTests.A_press_that_opens_a_sheet_or_a_modal_is_a_press_that_happened` на экране `quirks` AppKit-сцены: кнопки `open-sheet` и `open-modal`, по три раза каждая; `click` — успех с маршрутом `press`, лист или модалка открылись ровно один раз (одна кнопка OK), повторного нажатия нет. Адаптер: `MacPlatform.Press` принимает -25204/-25205.
 - **Статус:** подтверждён 3 декабря (E1, macos-latest); на AppKit-сцене — CI macos-latest, 10 декабря
 
 ### mac.ax.press-silent-noop

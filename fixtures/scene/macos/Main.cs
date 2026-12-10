@@ -252,7 +252,7 @@ namespace PantomimaSceneMac
             sheet.Activated += (_, _) =>
             {
                 var alert = new NSAlert { MessageText = "Sheet" };
-                alert.AddButton("OK").Identifier = "sheet-ok";
+                alert.AddButton("OK");
                 status.StringValue = "Sheet open";
                 alert.BeginSheetForResponse(sheet.Window!, _ => status.StringValue = "Sheet closed");
             };
@@ -261,7 +261,7 @@ namespace PantomimaSceneMac
             modal.Activated += (_, _) =>
             {
                 var alert = new NSAlert { MessageText = "Modal" };
-                alert.AddButton("OK").Identifier = "modal-ok";
+                alert.AddButton("OK");
                 status.StringValue = "Modal open";
                 alert.RunModal();
                 status.StringValue = "Modal closed";

@@ -31,8 +31,20 @@ public sealed class MacFactTests
     private int Count(string app, string selector) =>
         _s.Call("locator.count", $$$"""{"appId":"{{{app}}}","selector":{{{selector}}}}""").GetProperty("count").GetInt32();
 
-    private void ExpectVisible(string app, string testId) =>
-        _s.Call("locator.expect", $$$"""{"appId":"{{{app}}}","selector":{"testId":"{{{testId}}}"},"condition":"visible","timeoutMs":5000}""");
+    /// Waits for the alert's OK button (NSAlert lays out its own buttons: they are found by role and name);
+    /// on a timeout prints the tree, so a failed run shows where the sheet or modal went.
+    private void ExpectOk(string app)
+    {
+        try
+        {
+            _s.Call("locator.expect", $$$"""{"appId":"{{{app}}}","selector":{"role":"button","name":"OK"},"condition":"visible","timeoutMs":5000}""");
+        }
+        catch (RpcErrorException)
+        {
+            TestContext.Out.WriteLine(_s.Call("snapshot", $$$"""{"appId":"{{{app}}}"}""").GetProperty("tree").ToString());
+            throw;
+        }
+    }
 
     /// An AXPress that opens a sheet or runs a modal may come back with -25204 or -25205: the press
     /// happened all the same. The click is a success with the press route, and the window it opened is
@@ -46,16 +58,16 @@ public sealed class MacFactTests
         {
             Assert.That(Click(app, """{"testId":"open-sheet"}""").GetProperty("route").GetString(), Is.EqualTo("press"), $"sheet, round {i + 1}");
             ExpectStatus(app, "Sheet open");
-            ExpectVisible(app, "sheet-ok");
-            Assert.That(Count(app, """{"testId":"sheet-ok"}"""), Is.EqualTo(1), "the sheet opened once");
-            Click(app, """{"testId":"sheet-ok"}""");
+            ExpectOk(app);
+            Assert.That(Count(app, """{"role":"button","name":"OK"}"""), Is.EqualTo(1), "the sheet opened once");
+            Click(app, """{"role":"button","name":"OK"}""");
             ExpectStatus(app, "Sheet closed");
 
             Assert.That(Click(app, """{"testId":"open-modal"}""").GetProperty("route").GetString(), Is.EqualTo("press"), $"modal, round {i + 1}");
             ExpectStatus(app, "Modal open");
-            ExpectVisible(app, "modal-ok");
-            Assert.That(Count(app, """{"testId":"modal-ok"}"""), Is.EqualTo(1), "the modal opened once");
-            Click(app, """{"testId":"modal-ok"}""");
+            ExpectOk(app);
+            Assert.That(Count(app, """{"role":"button","name":"OK"}"""), Is.EqualTo(1), "the modal opened once");
+            Click(app, """{"role":"button","name":"OK"}""");
             ExpectStatus(app, "Modal closed");
         }
     }
