@@ -17,10 +17,8 @@
 | --- | --- | --- |
 | mac.tcc.responsible-process | Стенда без права Accessibility: на macos-latest право у раннера уже есть | гейт на Tart-VM |
 | mac.tcc.cdhash | Подписанной сборки драйвера, профиля PPPC и сброса TCC: на CI-раннере TCC не управляется | гейт на Tart-VM |
-| mac.input.event-processed | Клавиатурного ввода на macOS | Фаза 4, ввод macOS |
-| mac.input.event-flags | Клавиатурного ввода на macOS | Фаза 4, ввод macOS |
-| mac.input.layout | Клавиатурного ввода на macOS | Фаза 4, ввод macOS |
-| mac.menu.click-after-key | Клавиатурного ввода и ввода указателем на macOS | Фаза 4, ввод macOS |
+| mac.menu.click-after-key | Клика указателем по пункту строки меню сцены сразу после клавиши (пауза есть: `MacPlatform.Click`) | Фаза 4, ввод macOS |
+| mac.input.first-mouse | Сцены с окном другого приложения поверх и клика указателем по неактивному окну (код есть: `MacPlatform.Click`) | Фаза 4, ввод macOS |
 | mac.ax.roots-all-apps | Фикстуры зависшего соседнего приложения: на CI-раннере нет управляемого второго GUI-приложения | гейт на Tart-VM |
 | mac.ax.focused-application | Способа вызвать -25204 у AXFocusedApplication: нужно зависшее переднее приложение (запасной путь есть: `MacPlatform.FrontApp`) | гейт на Tart-VM |
 | mac.ax.manual-accessibility | Electron-приложения | гейт на Tart-VM |
@@ -29,8 +27,7 @@
 | mac.menu.bar-on-app | Корня строки меню приложения в `Roots` | Фаза 4, AX-адаптер |
 | mac.menu.layer-101 | Контекстного меню на сцене и проверки готовности по слою 101 | Фаза 4, AX-адаптер |
 | mac.menu.options-only-open | `selectOption` в протоколе E | Фаза 4, AX-адаптер |
-| mac.process.open-a | Запуска через LaunchServices в `MacProcesses` | Фаза 4, ввод и процессы macOS |
-| mac.process.launch-gui-context | Запуска через LaunchServices в `MacProcesses` | Фаза 4, ввод и процессы macOS |
+| mac.process.launch-gui-context | Запуска драйвера из `tart exec` без GUI-сессии: на macOS-раннере GUI-сессия есть всегда (`MacProcesses` запускает через LaunchServices) | Фаза 4, ввод и процессы macOS |
 | win.input.typing-pacing | Клавиатурного ввода и лога ввода в тестах | Фаза 2, клавиатура |
 | win.input.extended-keys | Клавиатурного ввода | Фаза 2, клавиатура |
 | win.session.uipi | Клавиатурного ввода; стенда с повышенными правами | Фаза 2, клавиатура |
