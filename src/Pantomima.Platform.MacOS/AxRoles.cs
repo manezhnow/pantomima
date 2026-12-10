@@ -76,6 +76,10 @@ internal static class AxRoles
     /// Roles whose AXValue is not a value on the wire: a checked state or a tab's selection.
     public static bool HasWireValue(string? axRole) => axRole is not ("AXCheckBox" or "AXRadioButton");
 
+    /// Tables whose rows are items (AXRows, AXVisibleRows): reads take the rows on screen only and
+    /// IItemLookup answers for the rest.
+    public static bool IsItemTable(string? axRole) => axRole is "AXTable" or "AXOutline" or "AXGrid";
+
     /// Areas that clip what they contain: a descendant outside them is not on screen.
     public static bool Clips(string? axRole) => axRole is "AXScrollArea" or "AXWindow" or "AXSheet";
 }

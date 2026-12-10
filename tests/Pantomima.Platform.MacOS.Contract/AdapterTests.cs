@@ -166,6 +166,51 @@ public sealed class AdapterTests
         }
     }
 
+    /// A table's read holds its header and the rows on screen only; every row is counted from AXRows and an
+    /// off-screen row is found by name in ranges of AXRows. Prints the timings.
+    [Test]
+    [Fact("mac.ax.offscreen-rows")]
+    [Fact("mac.ax.no-row-virtualization")]
+    public void Rows_are_counted_and_found_without_reading_every_row()
+    {
+        var epoch = Epoch.First;
+        var window = Window("rows", ref epoch);
+        var spec = All.With(ReadField.ItemContainer);
+        var watch = Stopwatch.StartNew();
+        var root = _platform.Read(window, spec, epoch, Budget).Root;
+        var readMs = watch.Elapsed.TotalMilliseconds;
+        var table = Nodes(root).Single(n => n.TestId == "rows");
+        var rows = Nodes(table).Count(n => n.Role is Role.Row or Role.Listitem);
+        Assert.That(table.ItemContainer, Is.True);
+        Assert.That(rows, Is.InRange(1, 100), "only the rows on screen are read");
+        Assert.That(Nodes(table).Where(n => n.Role is Role.Row or Role.Listitem).All(n => n.Offscreen == false), Is.True);
+
+        // The slowest of n calls (with n = 20, the p95).
+        double Slowest(int n, Func<object?> call, out object? last)
+        {
+            var samples = new List<double>();
+            last = null;
+            for (var i = 0; i < n; i++)
+            {
+                var w = Stopwatch.StartNew();
+                last = call();
+                samples.Add(w.Elapsed.TotalMilliseconds);
+            }
+            samples.Sort();
+            return samples[^1];
+        }
+        var countMs = Slowest(20, () => _platform.Count(table.Id, Budget), out var count);
+        var findMs = Slowest(3, () => _platform.Find(table.Id, new Selector { Name = "Row 04000" }, Budget.FromMilliseconds(60_000)), out var found);
+        var noneMs = Slowest(3, () => _platform.Find(table.Id, new Selector { Name = "Row 99999" }, Budget.FromMilliseconds(60_000)), out var none);
+        TestContext.Out.WriteLine($"rows: read {readMs:0} ms ({rows} rows on screen), count p95 of 20 {countMs:0} ms, find Row 04000 slowest of 3 {findMs:0} ms, find a missing row slowest of 3 {noneMs:0} ms");
+        Assert.Multiple(() =>
+        {
+            Assert.That(count, Is.EqualTo(10000));
+            Assert.That(found, Is.Not.Null);
+            Assert.That(none, Is.Null);
+        });
+    }
+
     /// Without Screen Recording the OS gives an empty image, not an error: the adapter refuses with
     /// PermissionDenied instead. With it, the image is the window's.
     [Test]

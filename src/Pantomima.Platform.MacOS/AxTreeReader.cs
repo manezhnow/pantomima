@@ -66,6 +66,37 @@ internal sealed class AxTreeReader
         return l;
     }
 
+    private readonly CFRef _tableNames = CF.Array([AX.Header, AX.VisibleRows]);
+
+    /// A table's header and its rows on screen, in one message; null when the element has no
+    /// AXVisibleRows (then its AXChildren are its children).
+    internal TableChildren? VisibleRowsAndHeader(IntPtr table)
+    {
+        var valuesRef = IntPtr.Zero;
+        var names = _tableNames.Handle;
+        var code = Ax.Code("AXUIElementCopyMultipleAttributeValues AXVisibleRows", () => AX.AXUIElementCopyMultipleAttributeValues(table, names, 0, out valuesRef));
+        if (code != AXError.Success) throw Ax.Translate("AXUIElementCopyMultipleAttributeValues AXVisibleRows", code);
+        var values = new CFRef(valuesRef);
+        var v = CF.Items(valuesRef);
+        if (v.Length < 2 || !CF.IsArray(v[1]))
+        {
+            values.Dispose();
+            return null;
+        }
+        var items = new List<IntPtr>();
+        if (AX.IsElement(v[0])) items.Add(v[0]);
+        items.AddRange(CF.Items(v[1]));
+        return new TableChildren(values, items);
+    }
+
+    /// Borrowed elements, valid while the reply lives.
+    internal sealed class TableChildren(CFRef reply, IReadOnlyList<IntPtr> items) : IDisposable
+    {
+        public IReadOnlyList<IntPtr> Items { get; } = items;
+
+        public void Dispose() => reply.Dispose();
+    }
+
     /// Reads `at` and its subtree. `keep` names the element the result's root is (the caller's own id),
     /// so a re-read of a node keeps its identity. New elements are retained and handed to `track`.
     public ReadResult Read(AxNodeId at, ReadSpec spec, Epoch epoch, Budget budget, Action<CFRef> track)
@@ -180,7 +211,12 @@ internal sealed class AxTreeReader
                     node.ContentUnread = true;
                     return node;
                 }
-                foreach (var child in CF.Items(At(layout.Children)))
+                // Fact mac.ax.offscreen-rows: a table's own AXChildren holds every row, and reading each costs
+                // a message (about 10 ms for an AppKit row off screen). Its children here are its header and
+                // the rows on screen (AXVisibleRows); IItemLookup counts and finds the others.
+                using var tableChildren = AxRoles.IsItemTable(axRole) ? owner.VisibleRowsAndHeader(element) : null;
+                if (tableChildren is not null && spec.Has(ReadField.ItemContainer)) node.ItemContainer = true;
+                foreach (var child in tableChildren?.Items ?? CF.Items(At(layout.Children)))
                 {
                     if (!AX.IsElement(child)) continue;
                     if (spec.MaxNodes is { } maxNodes && _count >= maxNodes)

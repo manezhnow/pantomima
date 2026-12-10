@@ -30,7 +30,4 @@ public sealed class MacContractTests : PlatformContract
         ["effects"] = "AX has no list item role; the AppKit scene needs a decision on what `listitem` is in AX (ADR 0008)",
     };
 
-    /// Fact mac.ax.no-row-virtualization (pending): a view-based NSTableView has no cells, and so no
-    /// names, for rows off screen; finding one by name needs an IItemLookup on macOS.
-    protected override string? NoItemLookup => "no IItemLookup on macOS yet (fact mac.ax.no-row-virtualization, pending.md)";
 }
