@@ -2,19 +2,21 @@
 # Pantomima, see start-ctrader.ps1 and docs/ctrader-stand.md), started here when it does not run yet.
 # The stand is pinned to one demo account: -Account or the user variable PANTOMIMA_CTRADER_ACCOUNT. The suite reads the
 # active account before any click and again during the run, and stops unless it is that demo account.
-#   pwsh clients/dotnet-e/tests/Pantomima.Client.CTrader/run.ps1 [-Out <dir>] [-Rounds 1] [-Account <number>] [-CTraderPid <pid>]
+#   pwsh clients/dotnet-e/tests/Pantomima.Client.CTrader/run.ps1 [-Out <dir>] [-Rounds 1] [-Account <number>] [-CTraderPid <pid>] [-Restart]
 param([string]$Out = "$PWD/artifacts/ctrader", [int]$Rounds = 1, [string]$Account = '', [int]$CTraderPid = 0,
-      [string]$Build = 'consstable')
+      [string]$Build = 'consstable', [switch]$Restart)
 $ErrorActionPreference = 'Stop'
 if (-not $Account) { $Account = [Environment]::GetEnvironmentVariable('PANTOMIMA_CTRADER_ACCOUNT', 'User') }
 if (-not $Account) { $Account = $env:PANTOMIMA_CTRADER_ACCOUNT }
 if (-not $Account) {
   throw "pin the stand's demo account: -Account <number> or [Environment]::SetEnvironmentVariable('PANTOMIMA_CTRADER_ACCOUNT','<number>','User')"
 }
-if (-not $CTraderPid) { $CTraderPid = & "$PSScriptRoot/start-ctrader.ps1" -Build $Build | Select-Object -Last 1 }
+. "$PSScriptRoot/stand-login.ps1"
+# -Restart: stop the stand's own instance and start it again (with the stand's login, when it has one).
+if (-not $CTraderPid) { $CTraderPid = & "$PSScriptRoot/start-ctrader.ps1" -Build $Build -Account $Account -Restart:$Restart | Select-Object -Last 1 }
 $ct = Get-CimInstance Win32_Process -Filter "ProcessId=$CTraderPid"
 if (-not $ct -or $ct.CommandLine -notmatch 'allowautomation=true') {
-  throw "cTrader pid $CTraderPid must run with the argument allowautomation=true (fact win.ctrader.allowautomation): $($ct.CommandLine)"
+  throw "cTrader pid $CTraderPid must run with the argument allowautomation=true (fact win.ctrader.allowautomation): $(Hide-StandSecrets $ct.CommandLine)"
 }
 $env:PANTOMIMA_CTRADER_ACCOUNT = $Account
 $env:PANTOMIMA_CTRADER_PID = "$CTraderPid"
