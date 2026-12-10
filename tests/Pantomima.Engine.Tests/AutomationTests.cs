@@ -529,6 +529,24 @@ public sealed class AutomationTests
         Assert.That(items.Realizes, Is.Zero, "count never scrolls");
     }
 
+    /// cTrader: the grid of a TradeWatch tab sits inside other item containers (lists whose row count
+    /// reads 0); `count {role: row}` was -64. A row belongs to its nearest container, and a container whose
+    /// count is below the rows it shows does not count rows.
+    [Test]
+    public void Count_of_rows_inside_nested_containers_counts_each_row_once_and_never_goes_below_the_realized_rows()
+    {
+        var items = Grid(out _);
+        var grid = _platform.Window.Children.Single(e => e.Name == "Rows");
+        _platform.Window.Children.Remove(grid);
+        var outer = new FakeElement(Role.List, "Panels") { ItemContainer = true }.Add(new FakeElement(Role.Group, "Panel").Add(grid));
+        _platform.Window.Add(outer);
+        items.CountOf[outer] = 0;
+        Assert.That(_engine.Count(_app, new Selector(Role.Row)).Count, Is.EqualTo(10000), "the grid's own count, once");
+
+        items.CountOf[grid] = 0;
+        Assert.That(_engine.Count(_app, new Selector(Role.Row)).Count, Is.EqualTo(2), "a count below the realized rows is not a count of them");
+    }
+
     [Test]
     public void Without_item_lookup_no_container_is_read()
     {

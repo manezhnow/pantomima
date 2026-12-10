@@ -170,9 +170,14 @@ public sealed class GateScenarios : Scenario
     public Task S11_Change_chart_period_and_restore() => Run("C219419", "Change chart period, then restore it", async () =>
     {
         // Every chart has its own period button; the chart is picked by its symbol (within + has, rule 15).
+        // The chart's own list has minutes and hours only, so the chart is one whose period that list can put back
+        // (on the stand's workspace EURJPY is on D1, GBPUSD on h6).
         var t = await Read();
-        var symbol = Tree.All(t).Where(c => c.Name == Ids.ChartContainer && Tree.Visible(c)).SelectMany(c => Tree.ById(c, Ids.SymbolName)).Select(n => n.Name).FirstOrDefault(n => !string.IsNullOrEmpty(n));
-        Assert.That(symbol, Is.Not.Null, "a chart symbol");
+        var charts = Tree.All(t).Where(c => c.Name == Ids.ChartContainer && Tree.Visible(c)).ToList();
+        Assert.That(charts.SelectMany(c => Tree.ById(c, Ids.SymbolName)).Any(n => !string.IsNullOrEmpty(n.Name)), Is.True, "a chart symbol");
+        var symbol = charts.Where(c => Label(Tree.Text(c, Ids.TimeframeLetter) ?? "", Tree.Text(c, Ids.TimeframeNumber) ?? "") is not null)
+            .SelectMany(c => Tree.ById(c, Ids.SymbolName)).Select(n => n.Name).FirstOrDefault(n => !string.IsNullOrEmpty(n));
+        if (symbol is null) Assert.Inconclusive("no visible chart is on a period its own list can restore (minutes or hours)");
         var chart = App.GetByName(Ids.ChartContainer).Has(new Selector(TestId: Ids.SymbolName, Name: symbol));
         var button = chart.GetByTestId(Ids.Timeframe);
         string? Frame(Node tree, string id) => Tree.All(tree)

@@ -239,18 +239,28 @@ public static class Decisions
         return matches.Count == 0 || (matches.Count == 1 && !IsOnScreen(matches[0]));
     }
 
-    /// `count` over a read with virtualizing containers: the realized matches inside a container whose
-    /// items match (they are of the selector's role) are replaced by the container's item count.
+    /// `count` over a read with virtualizing containers: the realized matches of a container whose items
+    /// match (they are of the selector's role) are replaced by the container's item count. A match belongs
+    /// to its nearest container only, so nested containers never count it twice; a container whose count is
+    /// below the matches it shows does not count them (a list without a Grid pattern reads 0 rows in UIA).
     public static int CountWithItems(Selector selector, RawTree tree, IReadOnlyDictionary<RawNode, int> itemCounts)
     {
         ArgumentNullException.ThrowIfNull(tree);
         ArgumentNullException.ThrowIfNull(itemCounts);
-        var total = FindAll(selector, tree).Count;
-        foreach (var (container, count) in itemCounts)
+        var matches = FindAll(selector, tree).ToHashSet(ReferenceEqualityComparer.Instance);
+        var own = new Dictionary<RawNode, int>(ReferenceEqualityComparer.Instance);
+        var stack = new Stack<(RawNode Node, RawNode? Container)>();
+        for (var i = tree.Windows.Count - 1; i >= 0; i--) stack.Push((tree.Windows[i], null));
+        while (stack.Count > 0)
         {
-            var inside = FindAll(selector, new RawTree("", container.Children)).Count;
-            if (inside > 0) total += count - inside;
+            var (n, container) = stack.Pop();
+            if (container is not null && matches.Contains(n)) own[container] = own.GetValueOrDefault(container) + 1;
+            var next = itemCounts.ContainsKey(n) ? n : container;
+            for (var i = n.Children.Count - 1; i >= 0; i--) stack.Push((n.Children[i], next));
         }
+        var total = matches.Count;
+        foreach (var (container, count) in itemCounts)
+            if (own.TryGetValue(container, out var shown) && count >= shown) total += count - shown;
         return total;
     }
 
