@@ -234,8 +234,9 @@ public sealed class AdapterTests
         Assert.That(items.Select(n => n.Role).Distinct(), Is.EqualTo(new[] { expected }));
         Assert.That(items[0].Name, Is.EqualTo("Row 00001"));
 
-        var last = _platform.Count(table.Id, Budget)!.Value;
-        var found = _platform.Find(table.Id, new Selector { Name = $"Row {last:D5}" }, Budget);
+        // A row below the screen: the list's last, the rows table's hundredth (Find walks the rows in order).
+        var below = Math.Min(_platform.Count(table.Id, Budget)!.Value, 100);
+        var found = _platform.Find(table.Id, new Selector { Name = $"Row {below:D5}" }, Budget);
         Assert.That(found, Is.Not.Null);
         Assert.That(_platform.Read(found!, All, epoch, Budget).Root.Role, Is.EqualTo(expected), "a re-read keeps the role the table gave");
     }
