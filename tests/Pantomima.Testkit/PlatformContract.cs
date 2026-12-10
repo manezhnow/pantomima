@@ -361,7 +361,10 @@ public abstract class PlatformContract
         if (NoItemLookup is { } gap) Assert.Ignore(gap);
         var app = Launch("rows");
         _s.Call("locator.expect", $$$"""{"appId":"{{{app}}}","selector":{"testId":"rows"},"condition":"visible","timeoutMs":5000}""");
-        var r = _s.Call("locator.click", $$$"""{"appId":"{{{app}}}","selector":{"role":"row","name":"Row 04000"},"timeoutMs":5000}""");
+        // Without offscreen-items the action pages to the row (macOS: about 31 ms a page of 16 rows, 8.3 s to
+        // Row 04000; fact mac.ax.offscreen-text-needs-view), so it gets 15 s; with it, 5 s.
+        var timeoutMs = HasCapability("offscreen-items") ? 5000 : 15000;
+        var r = _s.Call("locator.click", $$$"""{"appId":"{{{app}}}","selector":{"role":"row","name":"Row 04000"},"timeoutMs":{{{timeoutMs}}}}""");
         Assert.That(r.GetProperty("route").GetString(), Is.EqualTo("select"));
         Assert.That(r.GetProperty("effect").GetString(), Is.EqualTo("confirmed"));
         _s.Call("locator.expect", $$$"""{"appId":"{{{app}}}","selector":{"role":"row","name":"Row 04000"},"condition":"visible","timeoutMs":2000}""");

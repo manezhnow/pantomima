@@ -206,9 +206,13 @@ public sealed class AdapterTests
         var onScreenMs = Slowest(20, () => _platform.Find(table.Id, new Selector { Name = "Row 00002" }, Budget), out var onScreen);
         var offScreen = Assert.Throws<PlatformException>(() => _platform.Find(table.Id, new Selector { Name = "Row 04000" }, Budget));
         var revealMs = Slowest(3, () => _platform.Reveal(table.Id, new Selector { Name = "Row 04000" }, Budget.FromMilliseconds(60_000)), out var revealed);
+        // A row known by its element (a ref) needs no paging: Realize jumps to its AXIndex at once.
+        var second = Nodes(table).First(n => n.Name == "Row 00002").Id;
+        var jumpMs = Slowest(1, () => { _platform.Realize(second, Budget); return null; }, out _);
+        var backOnScreen = _platform.Find(table.Id, new Selector { Name = "Row 00002" }, Budget);
         var missingMs = Slowest(1, () => _platform.Reveal(table.Id, new Selector { Name = "Row 99999" }, Budget.FromMilliseconds(120_000)), out var missing);
         TestContext.Out.WriteLine($"rows: read {readMs:0} ms ({rows} rows on screen), count p95 of 20 {countMs:0.0} ms, find on screen p95 of 20 {onScreenMs:0.0} ms, "
-            + $"reveal Row 04000 by paging slowest of 3 {revealMs:0} ms, reveal of a missing row (every page) {missingMs:0} ms");
+            + $"reveal Row 04000 by paging slowest of 3 {revealMs:0} ms, reveal of a missing row (every page) {missingMs:0} ms, realize of a known row from there {jumpMs:0} ms");
         Assert.Multiple(() =>
         {
             Assert.That(count, Is.EqualTo(10000));
@@ -216,6 +220,8 @@ public sealed class AdapterTests
             Assert.That(offScreen!.Failure, Is.EqualTo(PlatformFailure.OffScreen));
             Assert.That(offScreen.Hint, Does.Contain("mac.ax.offscreen-text-needs-view"));
             Assert.That(revealed, Is.Not.Null);
+            Assert.That(backOnScreen, Is.Not.Null, "Realize brought Row 00002 back in one jump");
+            Assert.That(jumpMs, Is.LessThan(1000));
             Assert.That(missing, Is.Null);
         });
     }
