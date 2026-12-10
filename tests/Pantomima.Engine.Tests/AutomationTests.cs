@@ -489,6 +489,20 @@ public sealed class AutomationTests
         Assert.That(items.Realizes, Is.Zero, "count never scrolls");
     }
 
+    /// Without lookups off screen (macOS), an element that is simply absent is not looked for in the
+    /// containers: neither a count nor a wait pages through tables or fails as off screen.
+    [Test]
+    public void Without_lookups_off_screen_only_item_selectors_use_the_containers()
+    {
+        var items = Grid(out _);
+        items.FindsOffScreen = false;
+        Assert.That(_engine.Count(_app, new Selector(TestId: "nothing")).Count, Is.Zero);
+        Fails(() => _engine.Click(_app, new Selector(TestId: "nothing"), 200));
+        Assert.That(items.Finds, Is.Zero);
+        Assert.That(_engine.Count(_app, new Selector(Role.Row, "Row 04000")).Count, Is.EqualTo(1));
+        Assert.That(items.Finds, Is.EqualTo(1));
+    }
+
     [Test]
     public void Without_item_lookup_no_container_is_read()
     {

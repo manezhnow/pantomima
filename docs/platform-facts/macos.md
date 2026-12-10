@@ -71,8 +71,8 @@
 ### mac.ax.value-fill
 - **Факт:** запись `AXValue` (после `AXUIElementIsAttributeSettable`) меняет значение поля, но не всегда вызывает обработчики изменения текста приложения: в cTrader поиск Market Watch получил значение, а список не отфильтровался.
 - **Источник:** бейк-офф 9 декабря (`RUN-macos.md`, заметки к сценарию); C `DEVIATIONS.md:12-13` (поле показывает текст через 3–37 мс).
-- **Проверка:** `MacFactTests.A_fill_changes_the_value_but_not_the_apps_change_handler`: поле `filter` экрана `quirks` пишет в статус каждое изменение текста; `fill` через AXValue подтверждён чтением значения, а статус остаётся `Ready`.
-- **Статус:** подтверждён 9 декабря (на cTrader); на AppKit-сцене — CI macos-latest, 10 декабря
+- **Проверка:** `MacFactTests.A_fill_of_an_appkit_field_reaches_its_change_handler`: у обычного `NSTextField` (поле `filter` экрана `quirks`) запись AXValue доходит и до обработчика изменения текста (статус `Filter: abc`), так что на AppKit-сцене это поведение не воспроизводится. Поле cTrader, чей обработчик запись не вызывает, проверяется в dogfood: `fill` подтверждён чтением значения, но фильтр не сработал.
+- **Статус:** подтверждён 9 декабря (на cTrader); 10 декабря (CI macos-latest): у `NSTextField` обработчик вызывается
 
 ## Чтение дерева
 

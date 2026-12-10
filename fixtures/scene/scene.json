@@ -57,7 +57,7 @@
         { "testid": "open-sheet", "role": "button", "name": "Open sheet", "does": "status = 'Sheet open'; opens a sheet with the button sheet-ok, which closes it: status = 'Sheet closed' (fact mac.ax.press-unknown-outcome)" },
         { "testid": "open-modal", "role": "button", "name": "Open modal", "does": "status = 'Modal open'; runs a modal alert with the button modal-ok; after it, status = 'Modal closed'" },
         { "testid": "silent", "role": "button", "name": "Silent", "does": "AXPress answers success and does nothing; a left click sets status = 'Silent clicked' (fact mac.ax.press-silent-noop)" },
-        { "testid": "filter", "role": "textbox", "name": "Filter", "does": "every text change the field reports sets status = 'Filter: ' + text (fact mac.ax.value-fill)" },
+        { "testid": "filter", "role": "textbox", "name": "Filter", "does": "every text change the field reports sets status = 'Filter: ' + text (fact mac.ax.value-fill: a write of AXValue reaches it in AppKit)" },
         { "testid": "churn", "role": "table", "name": "Churn", "does": "30 rows 'Item n'; every 20 ms the first goes and a new one comes at the end (fact mac.ax.nodes-vanish)" },
         { "testid": "status", "role": "text", "name": "Ready" }
       ]

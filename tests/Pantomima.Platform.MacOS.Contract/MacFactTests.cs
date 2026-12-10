@@ -31,6 +31,9 @@ public sealed class MacFactTests
     private int Count(string app, string selector) =>
         _s.Call("locator.count", $$$"""{"appId":"{{{app}}}","selector":{{{selector}}}}""").GetProperty("count").GetInt32();
 
+    private void ExpectVisible(string app, string testId) =>
+        _s.Call("locator.expect", $$$"""{"appId":"{{{app}}}","selector":{"testId":"{{{testId}}}"},"condition":"visible","timeoutMs":5000}""");
+
     /// An AXPress that opens a sheet or runs a modal may come back with -25204 or -25205: the press
     /// happened all the same. The click is a success with the press route, and the window it opened is
     /// there; three times each, without a second press.
@@ -43,12 +46,14 @@ public sealed class MacFactTests
         {
             Assert.That(Click(app, """{"testId":"open-sheet"}""").GetProperty("route").GetString(), Is.EqualTo("press"), $"sheet, round {i + 1}");
             ExpectStatus(app, "Sheet open");
+            ExpectVisible(app, "sheet-ok");
             Assert.That(Count(app, """{"testId":"sheet-ok"}"""), Is.EqualTo(1), "the sheet opened once");
             Click(app, """{"testId":"sheet-ok"}""");
             ExpectStatus(app, "Sheet closed");
 
             Assert.That(Click(app, """{"testId":"open-modal"}""").GetProperty("route").GetString(), Is.EqualTo("press"), $"modal, round {i + 1}");
             ExpectStatus(app, "Modal open");
+            ExpectVisible(app, "modal-ok");
             Assert.That(Count(app, """{"testId":"modal-ok"}"""), Is.EqualTo(1), "the modal opened once");
             Click(app, """{"testId":"modal-ok"}""");
             ExpectStatus(app, "Modal closed");
@@ -78,17 +83,17 @@ public sealed class MacFactTests
         ExpectStatus(app, "Ready", 1000);
     }
 
-    /// A write of AXValue changes the field (the proof reads it back) but does not reach the app's
-    /// handler of text changes.
+    /// A write of AXValue changes the field (the proof reads it back). In an AppKit NSTextField it reaches the
+    /// app's handler of text changes too; the cTrader field whose handler it does not reach stays a
+    /// dogfood check of the fact.
     [Test]
     [Fact("mac.ax.value-fill")]
-    public void A_fill_changes_the_value_but_not_the_apps_change_handler()
+    public void A_fill_of_an_appkit_field_reaches_its_change_handler()
     {
         var app = Launch();
         var r = _s.Call("locator.fill", $$$"""{"appId":"{{{app}}}","selector":{"testId":"filter"},"value":"abc","timeoutMs":5000}""");
         Assert.That((r.GetProperty("route").GetString(), r.GetProperty("effect").GetString()), Is.EqualTo(("value", "confirmed")));
-        _s.Call("locator.expect", $$$"""{"appId":"{{{app}}}","selector":{"testId":"filter"},"condition":"text","expected":"abc","timeoutMs":1000}""");
-        ExpectStatus(app, "Ready", 1000);
+        ExpectStatus(app, "Filter: abc", 1000);
     }
 
     /// Rows go while the tree is read: a vanished row is left out, never a failed snapshot.
@@ -111,9 +116,10 @@ public sealed class MacFactTests
     public void A_test_id_that_two_elements_share_is_strict_and_the_name_tells_them_apart()
     {
         var app = Launch();
-        var e = Assert.Throws<RpcErrorException>(() => Click(app, """{"testId":"twin"}""", 2000));
-        Assert.That(e!.Kind, Is.EqualTo("strict"));
-        Assert.That(e.Message, Does.Contain("Twin A").And.Contain("Twin B"));
+        var reply = _s.Raw($$$"""{"jsonrpc":"2.0","id":900,"method":"locator.click","params":{"appId":"{{{app}}}","selector":{"testId":"twin"},"via":"semantic","timeoutMs":2000}}""");
+        var data = reply.GetProperty("error").GetProperty("data");
+        Assert.That(data.GetProperty("kind").GetString(), Is.EqualTo("strict"));
+        Assert.That(data.GetProperty("candidates").EnumerateArray().Select(c => c.GetProperty("name").GetString()), Is.EquivalentTo(new[] { "Twin A", "Twin B" }));
         Click(app, """{"testId":"twin","name":"Twin B"}""");
         ExpectStatus(app, "Twin B");
     }

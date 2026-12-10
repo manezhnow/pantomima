@@ -253,6 +253,9 @@ public sealed class FakeItems(FakeElement grid) : IItemLookup
     /// The container answers every lookup with E_INVALIDARG (cTrader's containers for AutomationId).
     public bool Refuses { get; set; }
 
+    /// Like macOS: no lookup off screen without a scroll (fact mac.ax.offscreen-text-needs-view).
+    public bool FindsOffScreen { get; set; } = true;
+
     public NodeId? Find(NodeId container, Selector item, Budget b)
     {
         Finds++;
