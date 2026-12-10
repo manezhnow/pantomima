@@ -395,7 +395,7 @@ public static class BehaviourIds
     /// Place order in the order window (5.12); the scenarios only read it.
     public const string PlaceOrder = "Button_PlaceOrder_AId";
     /// The close button in the title bar of the order window.
-    public const string WindowClose = "TitleBar_CloseButton_AId";
+    public const string WindowClose = Safety.CloseButton;
 
     /// The page list of the order window. The main window has none, while it has a Place order of its own (the
     /// side panel's New order), so `{role: window, has: Place order}` also matches the main window, and its close
