@@ -371,6 +371,61 @@ public static class Decisions
 
     public static string Bool(bool b) => b ? "true" : "false";
 
+    /// A selector that picks `target` alone in `tree` under the action rules (on-screen copies win), or
+    /// null. Tried in order: testId, role and testId, role and name; then the same, or the role alone,
+    /// within the nearest ancestor that one of those picks alone. Pure; the tree must be a full read
+    /// (an OS-filtered read hides the nodes that would make a selector ambiguous).
+    public static Selector? UniqueSelector(RawNode target, RawTree tree)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        ArgumentNullException.ThrowIfNull(tree);
+        foreach (var s in OwnSelectors(target))
+            if (PicksOnly(s, target, tree)) return s;
+        var parents = Parents(tree);
+        for (var a = parents.GetValueOrDefault(target); a is not null; a = parents.GetValueOrDefault(a))
+        {
+            if (OwnSelectors(a).FirstOrDefault(s => PicksOnly(s, a, tree)) is not { } scope) continue;
+            foreach (var inner in OwnSelectors(target).Concat([new Selector(target.Role)]))
+            {
+                var s = inner with { Within = scope };
+                if (PicksOnly(s, target, tree)) return s;
+            }
+        }
+        return null;
+    }
+
+    // A list, not an iterator: compiled iterators read Environment.CurrentManagedThreadId (rule 2).
+    private static List<Selector> OwnSelectors(RawNode n)
+    {
+        var own = new List<Selector>(3);
+        if (!string.IsNullOrEmpty(n.TestId))
+        {
+            own.Add(new Selector(TestId: n.TestId));
+            own.Add(new Selector(n.Role, TestId: n.TestId));
+        }
+        if (!string.IsNullOrEmpty(n.Name)) own.Add(new Selector(n.Role, n.Name));
+        return own;
+    }
+
+    private static bool PicksOnly(Selector s, RawNode target, RawTree tree) =>
+        Visible(FindAll(s, tree)) is [var only] && ReferenceEquals(only, target);
+
+    private static Dictionary<RawNode, RawNode> Parents(RawTree tree)
+    {
+        var parents = new Dictionary<RawNode, RawNode>(ReferenceEqualityComparer.Instance);
+        var stack = new Stack<RawNode>(tree.Windows);
+        while (stack.Count > 0)
+        {
+            var n = stack.Pop();
+            foreach (var c in n.Children)
+            {
+                parents[c] = n;
+                stack.Push(c);
+            }
+        }
+        return parents;
+    }
+
     public static IReadOnlyList<Candidate> Candidates(IEnumerable<RawNode> matches) =>
         matches.Take(MaxCandidates).Select(ToCandidate).ToList();
 

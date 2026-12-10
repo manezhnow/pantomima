@@ -4,9 +4,19 @@ namespace Pantomima.Engine;
 
 /// What the inbound adapters (JSON-RPC, MCP) call. Only model types cross it, so rpc and mcp never
 /// see the platform port. Calls are synchronous and must not overlap: the adapters run one request at
-/// a time (ADR 0001-E).
+/// a time (ADR 0001-E), whatever session it comes from.
 public interface IAutomation
 {
+    /// A new client: its snapshot refs are its own (one per JSON-RPC connection, one per MCP session).
+    Session OpenSession();
+
+    /// The client is gone: its refs are dropped and their read generation can be released.
+    void CloseSession(Session session);
+
+    /// The same engine, calling in `session` (its refs) with `cancel` checked between OS calls: a
+    /// cancelled call fails with <c>cancelled</c> before its next OS call.
+    IAutomation Within(Session session, CancellationToken cancel = default);
+
     HelloResult Hello();
 
     LaunchResult Launch(string path, IReadOnlyList<string> args, int? timeoutMs);
@@ -45,6 +55,10 @@ public interface IAutomation
 
     /// Fill the element behind a ref of the app's latest snapshot (MCP).
     ActionResult FillRef(string appId, string reference, string value);
+
+    /// The on-screen matches of an ambiguous selector (at most five), each with a selector that picks
+    /// it alone, read from the whole tree (MCP: candidates get a unique selector, ADR 0006).
+    IReadOnlyList<CandidateSelector> UniqueSelectors(string appId, Selector selector);
 
     ScreenshotResult Screenshot(string appId);
 

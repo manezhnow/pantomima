@@ -7,32 +7,81 @@ namespace Pantomima.Engine;
 /// acts or sleeps through the clock, until the deadline. All waiting in the driver happens here.
 public sealed class Automation : IAutomation
 {
-    private readonly IPlatform _platform;
-    private readonly IProcesses _processes;
-    private readonly IClock _clock;
-    private readonly EngineOptions _options;
-    private readonly AppRegistry _apps = new();
-    private Epoch _epoch = Epoch.First;
+    /// What every session of one engine shares: the platform, the apps and the read generation.
+    private sealed class Shared(IPlatform platform, IProcesses processes, IClock clock, EngineOptions options)
+    {
+        public IPlatform Platform { get; } = platform;
+        public IProcesses Processes { get; } = processes;
+        public IClock Clock { get; } = clock;
+        public EngineOptions Options { get; } = options;
+        public AppRegistry Apps { get; } = new();
+        public Epoch Epoch { get; set; } = Epoch.First;
+        public List<Session> Sessions { get; } = [];
+        private int _sessions;
 
+        public Session Open()
+        {
+            var session = new Session("s" + (++_sessions).ToString(System.Globalization.CultureInfo.InvariantCulture));
+            Sessions.Add(session);
+            return session;
+        }
+    }
+
+    private readonly Shared _s;
+    private readonly Session _session;
+    private readonly CancellationToken _cancel;
+
+    private IPlatform _platform => _s.Platform;
+    private IProcesses _processes => _s.Processes;
+    private IClock _clock => _s.Clock;
+    private EngineOptions _options => _s.Options;
+    private AppRegistry _apps => _s.Apps;
+
+    /// An engine with one default session (the one this instance calls in) and no cancellation.
     public Automation(IPlatform platform, IProcesses processes, IClock clock, EngineOptions? options = null)
     {
-        _platform = platform ?? throw new ArgumentNullException(nameof(platform));
-        _processes = processes ?? throw new ArgumentNullException(nameof(processes));
-        _clock = clock ?? throw new ArgumentNullException(nameof(clock));
-        _options = options ?? EngineOptions.Default;
+        _s = new Shared(platform ?? throw new ArgumentNullException(nameof(platform)),
+            processes ?? throw new ArgumentNullException(nameof(processes)),
+            clock ?? throw new ArgumentNullException(nameof(clock)),
+            options ?? EngineOptions.Default);
+        _session = _s.Open();
+    }
+
+    private Automation(Shared shared, Session session, CancellationToken cancel)
+    {
+        _s = shared;
+        _session = session;
+        _cancel = cancel;
+    }
+
+    public Session OpenSession() => _s.Open();
+
+    public void CloseSession(Session session)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        _s.Sessions.Remove(session);
+    }
+
+    public IAutomation Within(Session session, CancellationToken cancel = default)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        if (!_s.Sessions.Contains(session)) throw new InvalidOperationException($"session {session} is closed or belongs to another engine");
+        return new Automation(_s, session, cancel);
     }
 
     public HelloResult Hello() =>
         new(_options.Name, _options.Version, "dotnet", _platform.Conventions.Name, Capabilities.Of(_platform, _processes));
 
     /// Starts a new read generation for one call and releases the generations nobody holds: older
-    /// than this call and than every app's latest snapshot refs.
+    /// than this call and than every session's latest snapshot refs.
     private Epoch Begin()
     {
-        _epoch = _epoch.Next();
-        var keep = _apps.OldestHeld() is { } held && held < _epoch ? held : _epoch;
+        _s.Epoch = _s.Epoch.Next();
+        var epoch = _s.Epoch;
+        var held = _s.Sessions.Select(x => x.OldestHeld()).Where(e => e is not null).Min();
+        var keep = held is { } h && h < epoch ? h : epoch;
         Ignore(() => _platform.Release(keep));
-        return _epoch;
+        return epoch;
     }
 
     public LaunchResult Launch(string path, IReadOnlyList<string> args, int? timeoutMs)
@@ -119,15 +168,16 @@ public sealed class Automation : IAutomation
             throw new DriverException(ErrorKind.NotOwned, $"{appId} was attached, not launched by this driver; it is never closed by the driver");
         var deadline = StartDeadline(timeoutMs);
         CloseGracefullyThenKill([app], deadline);
-        _apps.Remove(appId);
+        Forget(appId);
     }
 
     public int Shutdown()
     {
         var owned = _apps.Owned();
         if (owned.Count == 0) return 0;
-        CloseGracefullyThenKill(owned, Deadline.After(_clock, _options.ShutdownGrace));
-        foreach (var a in owned) _apps.Remove(a.Id);
+        // Not cancellable: the driver is ending, and its apps must not outlive it.
+        CloseGracefullyThenKill(owned, Deadline.After(_clock, _options.ShutdownGrace, CancellationToken.None));
+        foreach (var a in owned) Forget(a.Id);
         return owned.Count;
     }
 
@@ -141,7 +191,7 @@ public sealed class Automation : IAutomation
         var survivors = processes.Where(_processes.IsRunning).ToList();
         if (survivors.Count == 0) return;
         foreach (var p in survivors) Ignore(() => _processes.Kill(p));
-        var killWait = Deadline.After(_clock, _options.KillWait);
+        var killWait = Deadline.After(_clock, _options.KillWait, CancellationToken.None);
         while (survivors.Any(_processes.IsRunning) && !killWait.Passed) killWait.SleepPoll(_options.PollInterval);
     }
 
@@ -157,9 +207,9 @@ public sealed class Automation : IAutomation
         };
         var epoch = Begin();
         var raw = ReadRetryingBusy(app, spec, epoch, deadline);
-        var built = SnapshotBuilder.Build(raw, props, depth, maxNodes, app.NextRef);
-        app.Refs = built.Refs;
-        app.RefsEpoch = epoch;
+        var refs = _session.RefsOf(app.Id);
+        var built = SnapshotBuilder.Build(raw, props, depth, maxNodes, refs.NextRef);
+        refs.Replace(built.Refs, epoch);
         return new SnapshotResult(built.Tree, built.NodeCount, deadline.Elapsed.TotalMilliseconds) { Truncated = built.Truncated };
     }
 
@@ -343,7 +393,7 @@ public sealed class Automation : IAutomation
     private ActionResult ActOnRef(string appId, string reference, SemanticOp op, ClickVia via, IPointerInput? pointer)
     {
         var app = _apps.Get(appId);
-        var node = app.Resolve(reference);
+        var node = _session.RefsOf(app.Id).Resolve(app.Id, reference);
         var deadline = StartDeadline(null);
         var spec = new ReadSpec(ReadField.Enabled | ReadField.Offscreen | ReadField.Name | ReadField.TestId
             | (pointer is null ? ReadField.None : ReadField.Bounds), MaxDepth: 0);
@@ -486,7 +536,7 @@ public sealed class Automation : IAutomation
         if (target.Focused == true && FocusedWindowOf(app) is { } already) return already;
         var delivered = _platform.Invoke(target.Id, SemanticOp.Focus, deadline.Budget(_options.MinCallBudget));
         var window = deadline.Remaining < _options.EffectWindow ? deadline.Remaining : _options.EffectWindow;
-        var effectDeadline = Deadline.After(_clock, window);
+        var effectDeadline = Deadline.After(_clock, window, _cancel);
         FocusedWindow? seen = null;
         while (true)
         {
@@ -609,7 +659,7 @@ public sealed class Automation : IAutomation
     {
         if (delivered.Proofs.Count == 0) return Effect.Unverified;
         var window = deadline.Remaining < _options.EffectWindow ? deadline.Remaining : _options.EffectWindow;
-        var effectDeadline = Deadline.After(_clock, window);
+        var effectDeadline = Deadline.After(_clock, window, _cancel);
         while (true)
         {
             try
@@ -627,7 +677,28 @@ public sealed class Automation : IAutomation
         }
     }
 
+    // --- candidates (MCP) -------------------------------------------------------------------------
+
+    public IReadOnlyList<CandidateSelector> UniqueSelectors(string appId, Selector selector)
+    {
+        RequireSelector(selector);
+        var app = _apps.Get(appId);
+        var deadline = StartDeadline(null);
+        // The whole tree, not the OS-filtered read of a locator: a selector is unique only among all nodes.
+        var spec = new ReadSpec(Decisions.Needs(selector) | ReadField.Name | ReadField.TestId | ReadField.Offscreen, null, null);
+        var raw = ReadRetryingBusy(app, spec, Begin(), deadline);
+        var matches = Decisions.Visible(Decisions.FindAll(selector, raw)).Take(Decisions.MaxCandidates);
+        return matches.Select(m => new CandidateSelector(Decisions.ToCandidate(m), raw.Truncated ? null : Decisions.UniqueSelector(m, raw))).ToList();
+    }
+
     // --- helpers ---------------------------------------------------------------------------------
+
+    /// An app is gone (closed by the driver): every session forgets its refs.
+    private void Forget(string appId)
+    {
+        _apps.Remove(appId);
+        foreach (var session in _s.Sessions) session.Forget(appId);
+    }
 
     /// Every top-level window of the app, read one root at a time; `spec.MaxNodes` counts across
     /// windows. A window that closed between Roots and Read is left out.
@@ -690,7 +761,9 @@ public sealed class Automation : IAutomation
     private Deadline StartDeadline(int? timeoutMs)
     {
         if (timeoutMs < 0) throw new InvalidParamsException("timeoutMs must be >= 0");
-        return Deadline.After(_clock, timeoutMs is { } t ? TimeSpan.FromMilliseconds(t) : _options.DefaultTimeout);
+        var deadline = Deadline.After(_clock, timeoutMs is { } t ? TimeSpan.FromMilliseconds(t) : _options.DefaultTimeout, _cancel);
+        deadline.ThrowIfCancelled();
+        return deadline;
     }
 
     private static void RequireSelector(Selector selector)

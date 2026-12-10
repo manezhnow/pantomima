@@ -8,9 +8,10 @@ using Pantomima.Protocol;
 
 namespace Pantomima.Rpc;
 
-/// JSON-RPC 2.0 over newline-delimited UTF-8 (ADR 0001-E). One request at a time, in order.
-/// Never exits on bad input: every line gets an answer (except notifications).
-public sealed class JsonRpcServer(IAutomation automation, Stream input, Stream output, TextWriter log)
+/// JSON-RPC 2.0 over newline-delimited UTF-8 (ADR 0001-E). Never exits on bad input: every line
+/// gets an answer (except notifications). Requests of one connection run in order; the engine runs
+/// one call at a time across connections (<see cref="EngineHost"/>).
+public sealed class JsonRpcServer
 {
     public const int ParseError = -32700;
     public const int InvalidRequest = -32600;
@@ -19,32 +20,44 @@ public sealed class JsonRpcServer(IAutomation automation, Stream input, Stream o
     public const int InternalError = -32603;
     public const int DomainError = -32000;
 
-    // One request at a time; a signal's shutdown waits for the request in flight (StdioHost).
-    private readonly Lock _gate = new();
-    private bool _shutDown;
+    /// The call was cancelled by `$/cancel` (LSP's RequestCancelled); `data.kind` is `cancelled`.
+    public const int RequestCancelled = -32800;
+
+    /// The notification that cancels a request of the same connection: `{"id": N}`.
+    public const string CancelMethod = "$/cancel";
+
+    private readonly EngineHost _host;
+    private readonly Stream _input;
+    private readonly Stream _output;
+
+    /// A server with its own engine host, serving `input` and `output` (stdio) in <see cref="Run"/>.
+    public JsonRpcServer(IAutomation automation, Stream input, Stream output, TextWriter log)
+        : this(new EngineHost(automation, log), input, output)
+    {
+    }
+
+    /// A server over a shared engine host (the stdio connection next to the socket, or MCP).
+    public JsonRpcServer(EngineHost host, Stream input, Stream output)
+    {
+        _host = host ?? throw new ArgumentNullException(nameof(host));
+        _input = input;
+        _output = output;
+    }
+
+    public EngineHost Host => _host;
+
+    private IAutomation Automation => _host.Automation;
+
+    private TextWriter Log => _host.Log;
 
     /// Serves until input ends, then closes every launched app. An I/O failure (the client closed
     /// stdout) is not swallowed: it closes the apps and propagates, so the process exits non-zero.
     public void Run()
     {
-        var reader = new LineReader(input);
         var reason = "input closed";
         try
         {
-            while (reader.ReadLine() is { } line)
-            {
-                if (line.AsSpan().Trim(" \t"u8).IsEmpty) continue;
-                lock (_gate)
-                {
-                    if (_shutDown) return;
-                    if (Handle(line) is { } reply)
-                    {
-                        output.Write(reply);
-                        output.WriteByte((byte)'\n');
-                        output.Flush();
-                    }
-                }
-            }
+            Serve(_input, _output, cancelOnEnd: false);
         }
         catch
         {
@@ -57,32 +70,46 @@ public sealed class JsonRpcServer(IAutomation automation, Stream input, Stream o
         }
     }
 
-    /// Closes every launched app once, after the request in flight (if any) has answered; safe from
-    /// any thread. Returns how many apps it closed, or null when it gave up waiting for the request
-    /// in flight (or another thread already shut down).
-    public int? Shutdown(TimeSpan waitForRequest, string reason)
+    /// Serves one connection until its input ends; the apps stay (they belong to the driver).
+    public void Serve(Stream input, Stream output, bool cancelOnEnd) =>
+        new RpcConnection(_host, this, input, output, cancelOnEnd).Serve();
+
+    /// See <see cref="EngineHost.Shutdown"/>.
+    public int? Shutdown(TimeSpan waitForRequest, string reason, bool cancelRunning = false) =>
+        _host.Shutdown(waitForRequest, reason, cancelRunning);
+
+    /// The reply line for one request line, or null for a notification, in the engine's default
+    /// session. Not synchronized: in-process tests call it from one thread.
+    public byte[]? Handle(ReadOnlySpan<byte> line) => Handle(line, Automation);
+
+    /// The reply to a request that was cancelled before it ran, or null for a notification.
+    internal static byte[]? Cancelled(ReadOnlySpan<byte> line)
     {
-        if (!_gate.TryEnter(waitForRequest))
-        {
-            log.WriteLine($"shutdown ({reason}): a request is still running, so the apps are left to the OS (Windows: their job objects end them with the driver)");
-            return null;
-        }
         try
         {
-            if (_shutDown) return null;
-            _shutDown = true;
-            var closed = automation.Shutdown();
-            log.WriteLine($"shutdown ({reason}): closed {closed} launched app(s)");
-            return closed;
+            using var doc = JsonDocument.Parse(line.ToArray());
+            if (!doc.RootElement.TryGetProperty("id", out var id)) return null;
+            return CancelledReply(id);
         }
-        finally
+        catch (JsonException)
         {
-            _gate.Exit();
+            return null;
         }
     }
 
-    /// The reply line for one request line, or null for a notification.
-    public byte[]? Handle(ReadOnlySpan<byte> line)
+    private static byte[] CancelledReply(JsonElement? id) => Write(id, w =>
+    {
+        w.WriteStartObject("error");
+        w.WriteNumber("code", RequestCancelled);
+        w.WriteString("message", "the call was cancelled");
+        w.WritePropertyName("data");
+        JsonSerializer.Serialize(w, new ErrorData(ErrorKind.Cancelled, "the call was cancelled"), ProtocolJson.Default.ErrorData);
+        w.WriteEndObject();
+    });
+
+    /// The reply line for one request line, or null for a notification, calling `automation` (a
+    /// session's view of the engine).
+    internal byte[]? Handle(ReadOnlySpan<byte> line, IAutomation automation)
     {
         if (!System.Text.Unicode.Utf8.IsValid(line)) return Error(null, ParseError, "parse error: the line is not valid UTF-8");
         JsonDocument doc;
@@ -119,12 +146,14 @@ public sealed class JsonRpcServer(IAutomation automation, Stream input, Stream o
                 @params = pEl;
             }
 
-            var reply = Dispatch(m.GetString()!, @params, id);
+            if (m.GetString() == CancelMethod)
+                return id is null ? null : Error(id, InvalidRequest, "$/cancel is a notification: send it without an id");
+            var reply = Dispatch(automation, m.GetString()!, @params, id);
             return id is null ? null : reply;
         }
     }
 
-    private byte[] Dispatch(string method, JsonElement? @params, JsonElement? id)
+    private byte[] Dispatch(IAutomation automation, string method, JsonElement? @params, JsonElement? id)
     {
         if (!Methods.Table.TryGetValue(method, out var handler)) return Error(id, MethodNotFound, $"method not found: {method}");
         try
@@ -140,9 +169,14 @@ public sealed class JsonRpcServer(IAutomation automation, Stream input, Stream o
         {
             return Error(id, InvalidParams, e.Message);
         }
+        catch (DriverException e) when (e.Kind == ErrorKind.Cancelled)
+        {
+            Log.WriteLine($"{method}: cancelled");
+            return CancelledReply(id);
+        }
         catch (DriverException e)
         {
-            log.WriteLine($"{method}: {e.Kind}: {e.Message}");
+            Log.WriteLine($"{method}: {e.Kind}: {e.Message}");
             return Write(id, w =>
             {
                 w.WriteStartObject("error");
@@ -157,7 +191,7 @@ public sealed class JsonRpcServer(IAutomation automation, Stream input, Stream o
         catch (Exception e)
 #pragma warning restore CA1031
         {
-            log.WriteLine($"{method}: internal error: {e}");
+            Log.WriteLine($"{method}: internal error: {e}");
             return Error(id, InternalError, $"internal error: {e.GetType().Name}: {e.Message}");
         }
     }
