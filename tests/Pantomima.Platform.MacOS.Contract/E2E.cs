@@ -29,8 +29,11 @@ internal static class E2E
     /// On the faults screen the slow button delays every AX read of it by --slow-ms (1 s by default), so
     /// every read of that window would be Busy; the contract tests there are about hangs, the pointer
     /// and input, so the button answers in 20 ms.
+    /// The faults screen: a slow button of 20 ms, so that a whole-window read fits a 1 s budget, and a hang of
+    /// 10 s. The hang test makes four calls of 1 s each after the press, each allowed 1.5 s: with the
+    /// default 5 s the hang can end before the last call when the press itself waits out its second.
     public static string LaunchParams(string screen) =>
-        $$"""{"path":{{System.Text.Json.JsonSerializer.Serialize(Scene)}},"args":["--screen",{{System.Text.Json.JsonSerializer.Serialize(screen)}}{{(screen == "faults" ? ",\"--slow-ms\",\"20\"" : "")}}]}""";
+        $$"""{"path":{{System.Text.Json.JsonSerializer.Serialize(Scene)}},"args":["--screen",{{System.Text.Json.JsonSerializer.Serialize(screen)}}{{(screen == "faults" ? ",\"--slow-ms\",\"20\",\"--hang-ms\",\"10000\"" : "")}}]}""";
 
     public static DriverSession Session() => new ProcessSession(Driver);
 }

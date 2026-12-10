@@ -13,7 +13,7 @@
   },
   "implementations": {
     "wpf": { "os": "windows", "path": "fixtures/scene/wpf", "screens": ["form", "rows", "faults", "effects"] },
-    "appkit": { "os": "macos", "path": "fixtures/scene/macos", "screens": ["form", "rows", "faults"] },
+    "appkit": { "os": "macos", "path": "fixtures/scene/macos", "screens": ["form", "rows", "faults", "effects", "list"] },
     "avalonia": { "os": ["windows", "macos"], "path": "fixtures/scene/avalonia", "screens": ["form"] }
   },
   "screens": [
@@ -35,10 +35,18 @@
     {
       "id": "rows",
       "title": "Pantomima Scene: rows",
-      "about": "A virtualized table of 10 000 rows with one column, for the perf budget of rule 11 (count and snapshot).",
+      "about": "A virtualized table of 10 000 rows with one column and its header Row, for the perf budget of rule 11 (count and snapshot). With the header its rows are rows on macOS too (fact mac.role.listitem).",
       "elements": [
         { "testid": "rows", "role": "table", "name": "Rows", "rows": { "count": 10000, "role": "row", "firstCell": "Row 00001", "lastCell": "Row 10000", "cellFormat": "Row {n:D5}" } },
         { "testid": "rows-status", "role": "text", "name": "10000 rows" }
+      ]
+    },
+    {
+      "id": "list",
+      "title": "Pantomima Scene: list",
+      "about": "A table of 100 rows with one column and no header: how AppKit apps draw a plain list. macOS gives its rows the role listitem (fact mac.role.listitem); the rows screen, with a header, keeps row.",
+      "elements": [
+        { "testid": "list", "role": "table", "name": "List", "rows": { "count": 100, "role": "listitem", "firstCell": "Row 00001", "lastCell": "Row 00100", "cellFormat": "Row {n:D5}" } }
       ]
     },
     {
