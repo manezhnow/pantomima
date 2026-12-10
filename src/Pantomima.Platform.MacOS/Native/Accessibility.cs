@@ -105,6 +105,7 @@ internal static partial class AX
     internal static readonly IntPtr Main = CF.Constant("AXMain");
     internal static readonly IntPtr Windows = CF.Constant("AXWindows");
     internal static readonly IntPtr Window = CF.Constant("AXWindow");
+    internal static readonly IntPtr MenuBar = CF.Constant("AXMenuBar");
     internal static readonly IntPtr SelectedRows = CF.Constant("AXSelectedRows");
     internal static readonly IntPtr Rows = CF.Constant("AXRows");
     internal static readonly IntPtr VisibleRows = CF.Constant("AXVisibleRows");

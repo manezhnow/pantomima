@@ -12,7 +12,8 @@ public interface IPlatform
 {
     Conventions Conventions { get; }
 
-    /// The app's visible top-level windows, frontmost first.
+    /// The app's visible top-level windows, frontmost first; where menus are not inside a window (macOS),
+    /// also its open menus and its menu bar. Empty until the app has a window.
     IReadOnlyList<NodeId> Roots(int pid, Epoch e, Budget b);
 
     /// One read of the subtree at `at`, with only the fields of `spec`, in as few OS calls as the

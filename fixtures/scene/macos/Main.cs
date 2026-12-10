@@ -64,7 +64,7 @@ namespace PantomimaSceneMac
 
         public override void DidFinishLaunching(NSNotification notification)
         {
-            NSApplication.SharedApplication.MainMenu = MainMenu();
+            NSApplication.SharedApplication.MainMenu = MainMenu(() => _window!.Title += " (marked)");
             NSView content;
             switch (options.Screen)
             {
@@ -106,8 +106,9 @@ namespace PantomimaSceneMac
         public override bool ApplicationShouldTerminateAfterLastWindowClosed(NSApplication sender) => true;
 
         /// The menus every AppKit app has: text views get Command+A, C, V, X and Z from the Edit menu's key
-        /// equivalents, not from keyDown, so without them Mod+A selects nothing.
-        private static NSMenu MainMenu()
+        /// equivalents, not from keyDown, so without them Mod+A selects nothing. The Marks menu has an item
+        /// to execute from the menu bar (fact mac.menu.bar-on-app): Mark window adds " (marked)" to the title.
+        private static NSMenu MainMenu(Action mark)
         {
             static NSMenuItem Item(string title, string action, string key) => new(title, new ObjCRuntime.Selector(action), key);
             var appMenu = new NSMenu("Pantomima Scene");
@@ -120,9 +121,12 @@ namespace PantomimaSceneMac
             edit.AddItem(Item("Copy", "copy:", "c"));
             edit.AddItem(Item("Paste", "paste:", "v"));
             edit.AddItem(Item("Select All", "selectAll:", "a"));
+            var marks = new NSMenu("Marks");
+            marks.AddItem(new NSMenuItem("Mark window", (_, _) => mark()));
             var bar = new NSMenu();
             bar.AddItem(new NSMenuItem("Pantomima Scene") { Submenu = appMenu });
             bar.AddItem(new NSMenuItem("Edit") { Submenu = edit });
+            bar.AddItem(new NSMenuItem("Marks") { Submenu = marks });
             return bar;
         }
     }
@@ -302,6 +306,18 @@ namespace PantomimaSceneMac
             var twinB = Ui.Button("twin", "Twin B");
             twinB.Activated += (_, _) => status.StringValue = "Twin B";
 
+            // Fact mac.menu.layer-101: a pop-up menu is a window of layer 101 and an AXMenu of the app, not of
+            // the window. It opens after the press returns: PopUpMenu tracks the menu until it closes.
+            var menu = new NSMenu("Marks") { AutoEnablesItems = false };
+            foreach (var mark in new[] { "Mark A", "Mark B" })
+                menu.AddItem(new NSMenuItem(mark, (_, _) => status.StringValue = "Menu: " + mark));
+            var openMenu = Ui.Button("open-menu", "Open menu");
+            openMenu.Activated += (_, _) =>
+            {
+                status.StringValue = "Menu open";
+                openMenu.BeginInvokeOnMainThread(() => menu.PopUpMenu(null, new CGPoint(0, openMenu.Bounds.Height + 4), openMenu));
+            };
+
             var churn = new NSTableView().Id("churn", "Churn");
             churn.AddColumn(new NSTableColumn("item") { Width = 200, Title = "Item" });
             var source = new ChurnSource();
@@ -316,7 +332,7 @@ namespace PantomimaSceneMac
                 churn.ReloadData();
             });
 
-            return Ui.Column(sheet, modal, silent, filter, twinA, twinB, scroll, status);
+            return Ui.Column(sheet, modal, silent, filter, twinA, twinB, openMenu, scroll, status);
         }
 
         /// Items that move on: every tick drops the first and adds one at the end.

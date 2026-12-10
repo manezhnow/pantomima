@@ -71,6 +71,17 @@ internal sealed class AxTreeReader
     /// A table's header and its rows on screen, in one message, and whether it is a plain list (one column,
     /// no header: fact mac.role.listitem); null when the element has no AXVisibleRows (then its AXChildren
     /// are its children).
+    /// Fact mac.menu.bar-on-app: a menu of the menu bar is in the tree, with every item, even when closed;
+    /// reading those items costs 30-90 ms a snapshot. Only the open one (its bar item is AXSelected) is read.
+    internal static bool MenuShown(IntPtr barItem)
+    {
+        var value = IntPtr.Zero;
+        var code = Ax.Code("AXSelected of AXMenuBarItem", () => AX.AXUIElementCopyAttributeValue(barItem, AX.Selected, out value));
+        if (code != AXError.Success) return false;
+        using var v = new CFRef(value);
+        return CF.ToBool(value) == true;
+    }
+
     internal TableChildren? VisibleRowsAndHeader(IntPtr table)
     {
         var valuesRef = IntPtr.Zero;
@@ -221,6 +232,7 @@ internal sealed class AxTreeReader
                 // Fact mac.ax.offscreen-rows: a table's own AXChildren holds every row, and reading each costs
                 // a message (about 10 ms for an AppKit row off screen). Its children here are its header and
                 // the rows on screen (AXVisibleRows); IItemLookup counts and finds the others.
+                if (axRole == "AXMenuBarItem" && !MenuShown(element)) return node;
                 using var tableChildren = AxRoles.IsItemTable(axRole) ? owner.VisibleRowsAndHeader(element) : null;
                 if (tableChildren is not null && spec.Has(ReadField.ItemContainer)) node.ItemContainer = true;
                 var childContext = AxRoles.ContextOf(axRole, tableChildren?.IsList == true);

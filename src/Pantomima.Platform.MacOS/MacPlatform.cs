@@ -49,8 +49,10 @@ public sealed partial class MacPlatform : IPlatform, ICapture, IItemLookup, IDis
         Ax.Call("AXUIElementSetMessagingTimeout", () => AX.AXUIElementSetMessagingTimeout(_systemWide.Handle, seconds));
     }
 
-    /// The app's windows, frontmost first (AXWindows is ordered front to back), without minimized ones.
-    /// Only the target app is asked: never every app of the desktop (fact mac.ax.roots-all-apps).
+    /// The app's windows, frontmost first (AXWindows is ordered front to back), without minimized ones,
+    /// and, once it has a window, its menus: an open pop-up or context menu first (on top of the windows;
+    /// fact mac.menu.layer-101) and the menu bar last (fact mac.menu.bar-on-app). Only the target app is
+    /// asked: never every app of the desktop (fact mac.ax.roots-all-apps).
     public IReadOnlyList<NodeId> Roots(int pid, Epoch e, Budget b) => _thread.Run(() =>
     {
         RequireProcess(pid);
@@ -67,7 +69,29 @@ public sealed partial class MacPlatform : IPlatform, ICapture, IItemLookup, IDis
             Track(e, w);
             roots.Add(new AxNodeId(pid, w, "AXWindow", null, e));
         }
-        return (IReadOnlyList<NodeId>)roots;
+        // Without a window the app has not started yet: launch waits for one (Automation.Launch).
+        if (roots.Count == 0) return (IReadOnlyList<NodeId>)roots;
+        using var app = new CFRef(AX.AXUIElementCreateApplication(pid));
+        var menus = new List<NodeId>();
+        // The menu is an AXMenu child of the app, not of a window; the window list says whether to look.
+        if (WindowList.MenuOpen(pid))
+        {
+            using var children = Copy(app.Handle, AX.Children, "AXChildren");
+            foreach (var child in children is null ? [] : CF.Items(children.Handle).Where(AX.IsElement))
+            {
+                using var role = Copy(child, AX.Role, "AXRole");
+                if (CF.ToStringOrNull(role?.Handle ?? IntPtr.Zero) != "AXMenu") continue;
+                var menu = CFRef.Retain(child);
+                Track(e, menu);
+                menus.Add(new AxNodeId(pid, menu, "AXMenu", null, e));
+            }
+        }
+        if (Copy(app.Handle, AX.MenuBar, "AXMenuBar") is { } bar)
+        {
+            Track(e, bar);
+            roots.Add(new AxNodeId(pid, bar, "AXMenuBar", null, e));
+        }
+        return (IReadOnlyList<NodeId>)[.. menus, .. roots];
     });
 
     public ReadResult Read(NodeId at, ReadSpec spec, Epoch e, Budget b) => _thread.Run(() =>

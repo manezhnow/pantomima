@@ -135,4 +135,60 @@ public sealed class MacFactTests
         Click(app, """{"testId":"twin","name":"Twin B"}""");
         ExpectStatus(app, "Twin B");
     }
+
+    /// Runs `step`; on a failure prints the tree, so a failed run shows where the menu went.
+    private void WithTree(string app, Action step)
+    {
+        try
+        {
+            step();
+        }
+        catch (Exception)
+        {
+            TestContext.Out.WriteLine(_s.Call("snapshot", $$$"""{"appId":"{{{app}}}"}""").GetProperty("tree").ToString());
+            throw;
+        }
+    }
+
+    private void ExpectCount(string app, string selector, int count, int timeoutMs = 5000) =>
+        _s.Call("locator.expect", $$$"""{"appId":"{{{app}}}","selector":{{{selector}}},"condition":"count","expected":"{{{count}}}","timeoutMs":{{{timeoutMs}}}}""");
+
+    /// The menu bar hangs on the app, not on a window: it is a root of its own, its closed menus are not
+    /// read, and an item of it is found by role and name and executed.
+    [Test]
+    [Fact("mac.menu.bar-on-app")]
+    public void An_item_of_the_menu_bar_is_found_and_executed()
+    {
+        var app = Launch();
+        WithTree(app, () =>
+        {
+            Assert.That(Count(app, """{"role":"menubar"}"""), Is.EqualTo(1), "the menu bar is a root of the app");
+            Assert.That(Count(app, """{"role":"menuitem","name":"Marks"}"""), Is.EqualTo(1), "its menus are items of it");
+            Assert.That(Count(app, """{"role":"menuitem","name":"Mark window"}"""), Is.Zero, "a closed menu is not read");
+            // Opening a menu runs its tracking loop inside AXPress, which may then time out (fact
+            // mac.ax.press-unknown-outcome): a short budget keeps the wait short.
+            Click(app, """{"role":"menuitem","name":"Marks"}""", 3000);
+            Click(app, """{"role":"menuitem","name":"Mark window"}""");
+            _s.Call("locator.expect", $$$"""{"appId":"{{{app}}}","selector":{"role":"window","name":"Pantomima Scene: quirks (marked)"},"condition":"visible","timeoutMs":5000}""");
+            ExpectCount(app, """{"role":"menuitem","name":"Mark window"}""", 0);
+        });
+    }
+
+    /// A pop-up menu is a window of layer 101 and an AXMenu of the app: while it is open, the app's
+    /// roots have it, and its items are found and executed; closed, they are gone.
+    [Test]
+    [Fact("mac.menu.layer-101")]
+    public void An_open_pop_up_menu_is_seen_and_its_items_are_executed()
+    {
+        var app = Launch();
+        WithTree(app, () =>
+        {
+            Assert.That(Count(app, """{"role":"menuitem","name":"Mark A"}"""), Is.Zero, "no menu is open");
+            Click(app, """{"testId":"open-menu"}""");
+            _s.Call("locator.expect", $$$"""{"appId":"{{{app}}}","selector":{"role":"menuitem","name":"Mark A"},"condition":"visible","timeoutMs":5000}""");
+            Click(app, """{"role":"menuitem","name":"Mark B"}""");
+            ExpectStatus(app, "Menu: Mark B");
+            ExpectCount(app, """{"role":"menuitem","name":"Mark A"}""", 0);
+        });
+    }
 }
