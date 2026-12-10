@@ -1,0 +1,205 @@
+using System.Diagnostics;
+using Pantomima.Model;
+using Pantomima.Ports;
+using Pantomima.Testkit;
+
+namespace Pantomima.Platform.MacOS.Contract;
+
+/// The adapter in process on the AppKit scene: what the wire cannot show (AX messages per read, handles
+/// released per epoch, every port call total over every node). macOS only, category e2e.
+[TestFixture]
+[Category("e2e")]
+[NonParallelizable]
+public sealed class AdapterTests
+{
+    private MacPlatform _platform = null!;
+    private Process? _scene;
+
+    [OneTimeSetUp]
+    public void RequireMacOS() => E2E.Require();
+
+    [SetUp]
+    public void Start() => _platform = new MacPlatform();
+
+    [TearDown]
+    public void Stop()
+    {
+        if (_scene is { HasExited: false }) _scene.Kill();
+        _scene?.Dispose();
+        _scene = null;
+        _platform.Dispose();
+    }
+
+    private static readonly Budget Budget = Budget.FromMilliseconds(5000);
+
+    private static readonly ReadSpec All = new(ReadField.Name | ReadField.TestId | ReadField.Value | ReadField.Enabled | ReadField.Checked
+                                               | ReadField.Bounds | ReadField.Focused | ReadField.Offscreen | ReadField.Selected | ReadField.Expanded);
+
+    /// Starts one screen of the scene and returns its window, once AX shows it.
+    private NodeId Window(string screen, ref Epoch epoch)
+    {
+        var psi = new ProcessStartInfo(E2E.SceneExecutable) { UseShellExecute = false };
+        psi.ArgumentList.Add("--screen");
+        psi.ArgumentList.Add(screen);
+        // The slow button delays every AX read of it by --slow-ms (1 s by default); a whole-window read
+        // here is about totality, not about slowness (rule 21 has its own contract test).
+        psi.ArgumentList.Add("--slow-ms");
+        psi.ArgumentList.Add("20");
+        _scene = Process.Start(psi)!;
+        var watch = Stopwatch.StartNew();
+        while (watch.Elapsed < TimeSpan.FromSeconds(20))
+        {
+            epoch = epoch.Next();
+            try
+            {
+                if (_platform.Roots(_scene.Id, epoch, Budget) is [var w, ..]) return w;
+            }
+            catch (PlatformException e) when (e.Failure is PlatformFailure.Busy or PlatformFailure.Gone)
+            {
+                // still starting
+            }
+            Thread.Sleep(100);
+        }
+        Assert.Fail($"the scene's {screen} screen showed no window in 20 s");
+        return null!;
+    }
+
+    private static IEnumerable<RawNode> Nodes(RawNode n) => new[] { n }.Concat(n.Children.SelectMany(Nodes));
+
+    [Test]
+    [Fact("mac.ax.name-chain")]
+    [Fact("mac.appkit.nsbutton-title-from-cell")]
+    public void Names_come_from_the_title_the_description_and_the_value_of_static_text()
+    {
+        var epoch = Epoch.First;
+        var window = Window("form", ref epoch);
+        var nodes = Nodes(_platform.Read(window, All, epoch, Budget).Root).ToList();
+        string? Name(string testId) => nodes.Single(n => n.TestId == testId).Name;
+        Assert.Multiple(() =>
+        {
+            Assert.That(Name("save"), Is.EqualTo("Save"), "AXTitle");
+            Assert.That(Name("editor"), Is.EqualTo("Text editor"), "AXDescription (accessibilityLabel)");
+            Assert.That(Name("status"), Is.EqualTo("Ready"), "AXValue of a static text");
+            Assert.That(nodes.Count(n => n.Role == Role.Button), Is.EqualTo(3), "the title bar's buttons are left out");
+        });
+    }
+
+    [Test]
+    [Fact("mac.ax.batch-attributes")]
+    public void A_read_takes_one_AX_message_per_element()
+    {
+        var epoch = Epoch.First;
+        var window = Window("form", ref epoch);
+        var before = Ax.Calls;
+        var root = _platform.Read(window, All, epoch, Budget).Root;
+        var calls = Ax.Calls - before;
+        var nodes = Nodes(root).Count();
+        TestContext.Out.WriteLine($"{nodes} nodes, {calls} AX calls");
+        // One to set the messaging timeout, one per element, and one per title bar button read and left out.
+        Assert.That(calls, Is.InRange(nodes + 1, nodes + 1 + 5));
+    }
+
+    [Test]
+    public void Release_frees_the_elements_of_older_reads()
+    {
+        var epoch = Epoch.First;
+        var window = Window("form", ref epoch);
+        var root = _platform.Read(window, All, epoch, Budget).Root;
+        var save = Nodes(root).Single(n => n.TestId == "save").Id;
+        Assert.That(_platform.Held, Is.GreaterThan(1));
+        _platform.Release(epoch.Next());
+        Assert.That(_platform.Held, Is.Zero);
+        var e = Assert.Throws<PlatformException>(() => _platform.Read(save, All, epoch.Next(), Budget));
+        Assert.That(e!.Failure, Is.EqualTo(PlatformFailure.Gone));
+    }
+
+    /// Rule 4 on a real tree, as PortTotalityTests on Windows: every non-mutating port call on every
+    /// node of every scene screen ends in a result or a PlatformException, never another exception.
+    [TestCase("form")]
+    [TestCase("faults")]
+    [TestCase("rows")]
+    public void Every_port_call_on_every_node_is_total(string screen)
+    {
+        var epoch = Epoch.First;
+        var window = Window(screen, ref epoch);
+        var root = _platform.Read(window, All with { MaxNodes = 400 }, epoch, Budget).Root;
+        var leaks = new List<string>();
+        foreach (var node in Nodes(root))
+        {
+            void Try(string what, Action call)
+            {
+                try
+                {
+                    call();
+                }
+                catch (PlatformException)
+                {
+                    // a port failure is an answer
+                }
+                catch (Exception e)
+                {
+                    leaks.Add($"{what} on {node.Id}: {e.GetType().Name}: {e.Message}");
+                }
+            }
+            Try("Read", () => _platform.Read(node.Id, All with { MaxDepth = 0 }, epoch, Budget));
+            Try("Probe selected", () => _platform.Probe(node.Id, ProbeQuery.SelectedItems, Budget));
+            Try("Probe text", () => _platform.Probe(node.Id, ProbeQuery.Text, Budget));
+        }
+        Try2("Foreground", () => _platform.Foreground());
+        Try2("FocusedWindow", () => _platform.FocusedWindow());
+        Try2("Window", () => _platform.Window(_scene!.Id, Budget));
+        Assert.That(leaks, Is.Empty);
+
+        void Try2(string what, Action call)
+        {
+            try
+            {
+                call();
+            }
+            catch (PlatformException)
+            {
+            }
+            catch (Exception e)
+            {
+                leaks.Add($"{what}: {e.GetType().Name}: {e.Message}");
+            }
+        }
+    }
+
+    /// Without Screen Recording the OS gives an empty image, not an error: the adapter refuses with
+    /// PermissionDenied instead. With it, the image is the window's.
+    [Test]
+    [Fact("mac.tcc.screen-recording")]
+    [Fact("mac.capture.window-image")]
+    public void Screenshot_is_the_window_or_PermissionDenied_without_Screen_Recording()
+    {
+        var epoch = Epoch.First;
+        _ = Window("form", ref epoch);
+        var missing = _platform.MissingPermissions().Select(m => m.Permission).ToList();
+        TestContext.Out.WriteLine($"missing permissions: {string.Join(", ", missing)}");
+        Assert.That(missing, Does.Not.Contain("accessibility"), "the e2e runner reads AX, so it has Accessibility");
+        if (missing.Contains("screenRecording"))
+        {
+            var e = Assert.Throws<PlatformException>(() => _platform.Window(_scene!.Id, Budget));
+            Assert.That(e!.Failure, Is.EqualTo(PlatformFailure.PermissionDenied));
+            Assert.That(e.Hint, Does.Contain("Screen"));
+        }
+        else
+        {
+            var png = _platform.Window(_scene!.Id, Budget);
+            Assert.That((png.Width, png.Height), Is.Not.EqualTo((0, 0)));
+            Assert.That(png.Bytes.Take(4), Is.EqualTo(new byte[] { 0x89, 0x50, 0x4E, 0x47 }));
+        }
+    }
+
+    [Test]
+    public void Hello_lists_what_the_driver_lacks()
+    {
+        using var s = E2E.Session();
+        var hello = s.Call("hello");
+        var listed = hello.TryGetProperty("missingPermissions", out var m)
+            ? m.EnumerateArray().Select(p => p.GetProperty("permission").GetString()).ToList()
+            : [];
+        Assert.That(listed, Is.EquivalentTo(_platform.MissingPermissions().Select(p => p.Permission)));
+    }
+}

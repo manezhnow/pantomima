@@ -37,6 +37,11 @@ public interface IPlatform
     /// Keys go only where this says (rule 16): the engine checks it before every keyboard call.
     FocusedWindow? FocusedWindow();
 
+    /// The OS permissions this process lacks, checked at start and on every `hello` (ADR 0006: the
+    /// driver says what is missing instead of failing on the first click). Calls that need one fail
+    /// with <see cref="PlatformFailure.PermissionDenied"/>.
+    IReadOnlyList<PermissionMissing> MissingPermissions() => [];
+
     // Optional capabilities: null means "unsupported", in hello.capabilities and at once on a call,
     // before any waiting (rule 7).
 

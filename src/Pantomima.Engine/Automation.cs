@@ -91,8 +91,14 @@ public sealed class Automation : IAutomation
         return new Automation(_s, session, cancel);
     }
 
-    public HelloResult Hello() =>
-        new(_options.Name, _options.Version, "dotnet", _platform.Conventions.Name, Capabilities.Of(_platform, _processes));
+    public HelloResult Hello()
+    {
+        var missing = _platform.MissingPermissions();
+        return new(_options.Name, _options.Version, "dotnet", _platform.Conventions.Name, Capabilities.Of(_platform, _processes))
+        {
+            MissingPermissions = missing.Count == 0 ? null : missing,
+        };
+    }
 
     /// Starts a new read generation for one call and releases the generations nobody holds: older
     /// than this call and than every session's latest snapshot refs.
@@ -826,6 +832,7 @@ public sealed class Automation : IAutomation
             PlatformFailure.Gone => ErrorKind.StaleRef,
             PlatformFailure.Busy => ErrorKind.Timeout,
             PlatformFailure.NotFocused => ErrorKind.NotFocused,
+            PlatformFailure.PermissionDenied => ErrorKind.PermissionDenied,
             _ => ErrorKind.Platform,
         };
         var message = e.Message;

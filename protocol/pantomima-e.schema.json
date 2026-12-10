@@ -29,7 +29,8 @@
           "unsupported",
           "platform",
           "not_focused",
-          "cancelled"
+          "cancelled",
+          "permission_denied"
         ]
       },
       "message": {
@@ -169,6 +170,27 @@
             "type": "array",
             "items": {
               "type": "string"
+            }
+          },
+          "missingPermissions": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "object",
+              "properties": {
+                "permission": {
+                  "type": "string"
+                },
+                "hint": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "permission",
+                "hint"
+              ]
             }
           }
         },

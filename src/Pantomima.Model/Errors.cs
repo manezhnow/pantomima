@@ -23,6 +23,10 @@ public enum ErrorKind
     /// The client cancelled the call (`$/cancel`, a closed connection, an MCP cancellation). The engine
     /// stops between two OS calls; what was already delivered stays delivered.
     Cancelled,
+
+    /// The OS refused: the driver (or the app that runs it) lacks a permission, such as Accessibility or
+    /// Screen Recording on macOS. `hint` says how to grant it; `hello.missingPermissions` lists them.
+    PermissionDenied,
 }
 
 /// A match as reported in `candidates` and in a timeout's last observation.
