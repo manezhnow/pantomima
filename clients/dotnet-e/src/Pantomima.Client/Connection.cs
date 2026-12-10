@@ -143,7 +143,7 @@ internal sealed class Connection : IAsyncDisposable
         JsonDocument doc;
         try
         {
-            doc = JsonDocument.Parse(line);
+            doc = JsonDocument.Parse(line, ProtocolJson.Document);
         }
         catch (JsonException e)
         {

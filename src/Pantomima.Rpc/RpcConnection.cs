@@ -102,7 +102,7 @@ internal sealed class RpcConnection(EngineHost host, JsonRpcServer server, Strea
     {
         try
         {
-            using var doc = JsonDocument.Parse(line);
+            using var doc = JsonDocument.Parse(line, Pantomima.Protocol.ProtocolJson.Document);
             return doc.RootElement.ValueKind == JsonValueKind.Object && doc.RootElement.TryGetProperty("id", out var id)
                    && id.ValueKind is JsonValueKind.Number or JsonValueKind.String
                 ? id.GetRawText()
@@ -120,7 +120,7 @@ internal sealed class RpcConnection(EngineHost host, JsonRpcServer server, Strea
         if (line.AsSpan().IndexOf("$/cancel"u8) < 0) return null;
         try
         {
-            using var doc = JsonDocument.Parse(line);
+            using var doc = JsonDocument.Parse(line, Pantomima.Protocol.ProtocolJson.Document);
             var root = doc.RootElement;
             return root.ValueKind == JsonValueKind.Object
                    && root.TryGetProperty("method", out var m) && m.ValueKind == JsonValueKind.String && m.GetString() == JsonRpcServer.CancelMethod

@@ -33,6 +33,9 @@ public sealed class ProtocolTests
             node = new Pantomima.Model.Node { Ref = $"e{i}", Role = Pantomima.Model.Role.Group, Children = [node] };
         var json = System.Text.Json.JsonSerializer.Serialize(new Pantomima.Model.SnapshotResult(node, 101, 1), ProtocolJson.Default.SnapshotResult);
         var back = System.Text.Json.JsonSerializer.Deserialize(json, ProtocolJson.Default.SnapshotResult)!;
+        // Every reader of a reply line (the client's Connection, RpcConnection) parses it as a document first.
+        using (var line = System.Text.Json.JsonDocument.Parse($"{{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{json}}}", ProtocolJson.Document))
+            Assert.That(line.RootElement.GetProperty("result").GetProperty("nodeCount").GetInt32(), Is.EqualTo(101));
         var depth = 0;
         for (var n = back.Tree; n.Children.Count > 0; n = n.Children[0]) depth++;
         Assert.That(depth, Is.EqualTo(100));

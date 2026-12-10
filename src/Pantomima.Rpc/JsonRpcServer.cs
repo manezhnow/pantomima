@@ -87,7 +87,7 @@ public sealed class JsonRpcServer
     {
         try
         {
-            using var doc = JsonDocument.Parse(line.ToArray());
+            using var doc = JsonDocument.Parse(line.ToArray(), ProtocolJson.Document);
             if (!doc.RootElement.TryGetProperty("id", out var id)) return null;
             return CancelledReply(id);
         }
@@ -115,7 +115,7 @@ public sealed class JsonRpcServer
         JsonDocument doc;
         try
         {
-            doc = JsonDocument.Parse(line.ToArray());
+            doc = JsonDocument.Parse(line.ToArray(), ProtocolJson.Document);
         }
         catch (JsonException e)
         {

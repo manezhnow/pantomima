@@ -40,4 +40,8 @@ namespace Pantomima.Protocol;
 [JsonSerializable(typeof(ForegroundResult))]
 [JsonSerializable(typeof(StatsResult))]
 [JsonSerializable(typeof(ErrorData))]
-public sealed partial class ProtocolJson : JsonSerializerContext;
+public sealed partial class ProtocolJson : JsonSerializerContext
+{
+    /// The depth every reader of a protocol line allows; the same as the serializer's (MaxDepth above).
+    public static System.Text.Json.JsonDocumentOptions Document { get; } = new() { MaxDepth = 1024 };
+}
