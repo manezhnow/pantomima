@@ -623,14 +623,16 @@ public sealed class Automation : IAutomation
                 // The route said yes and nothing changed: once more, by the pointer. A click it may
                 // not make (covered, no bounds) leaves the semantic answer as it was.
                 if (PointerClick(pointer, target, matches, deadline, out _) is null) return new ActionResult(delivered.Route, effect);
-                return new ActionResult(Route.Pointer, CheckEffect(delivered, Begin(), deadline));
+                return new ActionResult(Route.Pointer, CheckEffect(delivered, epoch, deadline));
             }
         }
         // The pointer route: the hit test before the click (rule 16), the effect after it, proven by the
         // state the target had before (Decisions.PointerProof) like a semantic route's proof.
         var clicked = PointerClick(pointer!, target, matches, deadline, out seen);
         if (clicked is null || Decisions.PointerProof(target) is not { } proof) return clicked;
-        return new ActionResult(Route.Pointer, CheckEffect(Delivered.Proven(Route.Pointer, proof), Begin(), deadline));
+        // The proof names the target of this call's read: a new generation here would release it (on
+        // macOS its AX element is CFReleased, and every re-read would be Gone until the window ends).
+        return new ActionResult(Route.Pointer, CheckEffect(Delivered.Proven(Route.Pointer, proof), epoch, deadline));
     }
 
     /// Clicks the centre of the target's bounds when a hit test says the click lands on it; raises the
