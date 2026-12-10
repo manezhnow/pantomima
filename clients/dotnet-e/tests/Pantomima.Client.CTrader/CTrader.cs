@@ -171,7 +171,7 @@ public static class Safety
         ArgumentNullException.ThrowIfNull(value);
         if (locator.Selector.TestId is not { } id || Forbidden.Contains(id) || AccountControls.Contains(id) || id == Ids.Volume)
             Assert.Fail($"{locator}: not a harmless text field");
-        await Click(locator, timeout);
+        await Keys.ClickToFocus(locator, timeout);
         await Keys.Press(CTrader.App, "Control+A");
         return value.Length == 0 ? await Keys.Press(CTrader.App, "Backspace") : await CTrader.App.TypeAsync(value);
     }

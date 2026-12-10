@@ -56,6 +56,15 @@ public abstract class Scenario : PantomimaTest
 
     protected static Locator Id(string testId) => App.GetByTestId(testId);
 
+    /// The order window, by its page list (see <see cref="BehaviourIds.OrderPages"/>).
+    protected static Locator OrderWindow =>
+        App.Locator(new Selector(Role: Role.Window, Has: new Selector(TestId: BehaviourIds.OrderPages)));
+
+    /// Whether an order window shows: a visible window other than the main one with a visible Place order.
+    protected static bool OrderWindowOpen(Node t) => Tree.All(t).Any(w =>
+        w.Role == Role.Window && w.TestId != BehaviourIds.MainWindow && Tree.Visible(w)
+        && Tree.All(w).Any(n => n.TestId == BehaviourIds.PlaceOrder && Tree.Visible(n)));
+
     protected static Locator Id(string testId, string name) => App.Locator(new Selector(TestId: testId, Name: name));
 
     protected static Task<ActionResult> Click(Locator l) => Safety.Click(l);
@@ -63,6 +72,27 @@ public abstract class Scenario : PantomimaTest
     protected static Task<ActionResult> Fill(Locator l, string value) => Safety.Fill(l, value);
 
     protected static async Task<Node> Read() => (await App.SnapshotAsync()).Tree;
+
+    /// The view every scenario starts from: Trade with its sidebar open, Watchlists and Positions. A click on Trade
+    /// while Trade is already open folds the sidebar (5.12), so Trade is clicked only from another app, and a folded
+    /// sidebar is opened by its toggle.
+    protected static async Task BackToTradeAsync()
+    {
+        var t = await Read();
+        if (!Tree.ById(t, Ids.PositionsTab).Any(Tree.Visible))
+        {
+            await Click(Id(Ids.TradeTab));
+            await Id(Ids.PositionsTab).ExpectVisibleAsync(Timeout);
+            t = await Read();
+        }
+        if (Tree.Text(t, Ids.SidebarToggle) == Ids.SidebarClosed)
+        {
+            await Click(Id(Ids.SidebarToggle));
+            await ReadUntil(x => Tree.Text(x, Ids.SidebarToggle) == Ids.SidebarOpen);
+        }
+        await Click(Id(Ids.Watchlists));
+        await Click(Id(Ids.PositionsTab));
+    }
 
     /// Reads the tree until <paramref name="ok"/> holds or the timeout passes, and returns the last tree. The engine
     /// has no wait for "a visible match among hidden copies" or "more than N", so this one wait lives in the suite.
@@ -112,12 +142,39 @@ public static class Keys
         return await app.PressAsync(chord);
     }
 
+    /// Clicks the target and, for a text field, waits until the tree shows it focused; one more click if not. Keys
+    /// go to whatever has the focus, so a click that missed (a folded panel, a click before the view settled) would
+    /// send them to the chart, whose hotkeys change its period: without the focus the test fails and no key goes
+    /// out. A tab item takes no keyboard focus in cTrader, so a click on one is only a click.
+    public static async Task ClickToFocus(Locator locator, TimeSpan? timeout = null)
+    {
+        var id = locator.Selector.TestId!;
+        for (var attempt = 0; attempt < 2; attempt++)
+        {
+            await Safety.Click(locator, timeout);
+            Node first;
+            using (AllureSteps.Mute())
+                first = (await CTrader.App.SnapshotAsync()).Tree;
+            if (!Tree.ById(first, id).Any(n => n.Role == Role.Textbox)) return;
+            var end = DateTime.UtcNow + TimeSpan.FromSeconds(2);
+            do
+            {
+                Node tree;
+                using (AllureSteps.Mute())
+                    tree = (await CTrader.App.SnapshotAsync()).Tree;
+                if (Tree.ById(tree, id).Any(n => Tree.Visible(n) && n.Focused == true)) return;
+            }
+            while (DateTime.UtcNow < end);
+        }
+        Assert.Fail($"{locator}: two clicks did not give it the keyboard focus; no keys were sent");
+    }
+
     /// Gives <paramref name="target"/> the focus as a user does, by a pointer click (<see cref="Safety.Click"/>), then
     /// presses. The target must be one whose click changes nothing else: a text field, the tab already shown.
     public static async Task<ActionResult> PressOn(Locator target, string chord)
     {
         if (!Allowed.Contains(chord)) Assert.Fail($"{chord}: not on the suite's list of harmless keys");
-        await Safety.Click(target);
+        await ClickToFocus(target);
         return await Press(CTrader.App, chord);
     }
 }

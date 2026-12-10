@@ -18,9 +18,7 @@ public sealed class BehaviourScenarios : Scenario
         if (!Safety.Armed || App is null) return;
         try
         {
-            await Click(Id(Ids.TradeTab));
-            await Click(Id(Ids.Watchlists));
-            await Click(Id(Ids.PositionsTab));
+            await BackToTradeAsync();
         }
         catch (PantomimaException e)
         {
@@ -94,14 +92,15 @@ public sealed class BehaviourScenarios : Scenario
         var search = Id(Ids.Search);
         try
         {
-            await Click(search); // cTrader refuses UIA SetFocus on this field (S24); a click gives it the focus
             await Type(search, "gbpjpy");
             var t = await ReadUntil(x => Hits(x) > 0);
             var value = Tree.VisibleById(t, Ids.Search).Value;
             Assert.That(value, Is.EqualTo("gbpjpy").IgnoreCase, "the field holds what was typed");
             Assert.That(Hits(t), Is.GreaterThan(0), "a GBPJPY row in the results");
+            // One click into the field, then both chords: a click between them would drop the selection, and
+            // Backspace would delete one letter instead of the text.
             await Keys.PressOn(search, "Control+A");
-            await Keys.PressOn(search, "Backspace");
+            await Keys.Press(App, "Backspace");
             await search.ExpectTextAsync("", Timeout);
         }
         finally
@@ -195,6 +194,9 @@ public sealed class BehaviourScenarios : Scenario
     public Task S24_Focus_refused_is_reported_and_a_click_gives_it() => Run("S24", "focus: SetFocus refused on the search field fails at once naming it; a click gives the focus; a tab takes it", async () =>
     {
         var search = Id(Ids.Search);
+        // The engine skips SetFocus on a field that already has the focus, so the focus goes elsewhere first.
+        await Click(Id(Ids.PositionsTab));
+        await ReadUntil(x => !Tree.ById(x, Ids.Search).Any(n => n.Focused == true));
         var watch = Stopwatch.StartNew();
         var refused = Assert.ThrowsAsync<PantomimaException>(async () => await Focus(search));
         Note("focusRefusedMs", watch.ElapsedMilliseconds);
@@ -234,7 +236,7 @@ public sealed class BehaviourScenarios : Scenario
     public Task S26_Modal_form_control_enables_another() => Run("S26", "modal form: in the order window Stop loss enables its field (nothing placed)", async () =>
     {
         await Click(Id(Ids.NewOrder));
-        var window = App.Locator(new Selector(Role: Role.Window, Has: new Selector(TestId: BehaviourIds.PlaceOrder)));
+        var window = OrderWindow;
         var stopLoss = window.GetByTestId(BehaviourIds.StopLoss);
         try
         {
@@ -254,9 +256,10 @@ public sealed class BehaviourScenarios : Scenario
         {
             if (StopLossOn(await Read()) == true) await Click(stopLoss);
             await Keys.Press(App, "Escape"); // the order window has the focus since the clicks on its SL box
-            if (!await Gone(BehaviourIds.PlaceOrder)) await Click(window.GetByTestId(BehaviourIds.WindowClose)); // its Invoke closes nothing
+            if (OrderWindowOpen(await ReadUntil(x => !OrderWindowOpen(x))))
+                await Click(window.GetByTestId(BehaviourIds.WindowClose)); // its Invoke closes nothing
         }
-        Assert.That(await Gone(BehaviourIds.PlaceOrder), Is.True, "the order window closed");
+        Assert.That(OrderWindowOpen(await ReadUntil(x => !OrderWindowOpen(x))), Is.False, "the order window closed");
     });
 
     /// The Stop loss checkbox of the open order window.
@@ -359,7 +362,7 @@ public sealed class BehaviourScenarios : Scenario
     private static async Task<ActionResult> Type(Locator field, string text)
     {
         await Guard(field);
-        await Safety.Click(field);
+        await Keys.ClickToFocus(field);
         return await App.TypeAsync(text);
     }
 
@@ -393,6 +396,13 @@ public static class BehaviourIds
     public const string PlaceOrder = "Button_PlaceOrder_AId";
     /// The close button in the title bar of the order window.
     public const string WindowClose = "TitleBar_CloseButton_AId";
+
+    /// The page list of the order window. The main window has none, while it has a Place order of its own (the
+    /// side panel's New order), so `{role: window, has: Place order}` also matches the main window, and its close
+    /// button opens Exit application.
+    public const string OrderPages = "ListBoxPages_AId";
+
+    public const string MainWindow = "MainWindow_AId";
     /// The Stop loss checkbox of the order window and the numeric fields (SL, TP) it governs.
     public const string StopLoss = "CheckBoxStopLoss_AId";
     public const string Spinner = "SpinnerContent_AId";

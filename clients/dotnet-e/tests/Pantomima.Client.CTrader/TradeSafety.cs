@@ -42,7 +42,7 @@ public sealed class TradeScenarios : Scenario
         var before = Rows(await ReadUntil(t => Tree.ById(t, Ids.PositionsGrid).Any(Tree.Visible)));
 
         await Safety.Click(App.GetByTestId(Ids.NewOrder));
-        var window = App.Locator(new Selector(Role: Role.Window, Has: new Selector(TestId: BehaviourIds.PlaceOrder)));
+        var window = OrderWindow;
         // The volume is read, never typed (Safety.Fill keeps text out of it): the window opens on the minimum, 0.01 lots.
         await window.GetByTestId(Ids.Volume).ExpectTextAsync("0.01", Timeout);
         await TradeSafety.Press(window.GetByTestId(BehaviourIds.PlaceOrder));
@@ -51,7 +51,7 @@ public sealed class TradeScenarios : Scenario
         var mine = Rows(opened).Except(before).ToList();
         Assert.That(mine, Has.Count.EqualTo(1), $"one new position row; before {before.Count}, now {Rows(opened).Count}");
         TestContext.Out.WriteLine($"opened: {mine[0]}");
-        if (Tree.All(opened).Any(n => Tree.Visible(n) && n.TestId == BehaviourIds.PlaceOrder))
+        if (OrderWindowOpen(opened))
             await Keys.Press(App, "Escape");
 
         // The row is picked by a cell text no other row has (its open time), and only its own close button is pressed.
