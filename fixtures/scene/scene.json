@@ -13,7 +13,7 @@
   },
   "implementations": {
     "wpf": { "os": "windows", "path": "fixtures/scene/wpf", "screens": ["form", "rows", "faults", "effects"] },
-    "appkit": { "os": "macos", "path": "fixtures/scene/macos", "screens": ["form", "rows", "faults", "effects", "list"] },
+    "appkit": { "os": "macos", "path": "fixtures/scene/macos", "screens": ["form", "rows", "faults", "effects", "list", "quirks"] },
     "avalonia": { "os": ["windows", "macos"], "path": "fixtures/scene/avalonia", "screens": ["form"] }
   },
   "screens": [
@@ -47,6 +47,19 @@
       "about": "A table of 100 rows with one column and no header: how AppKit apps draw a plain list. macOS gives its rows the role listitem (fact mac.role.listitem); the rows screen, with a header, keeps row.",
       "elements": [
         { "testid": "list", "role": "table", "name": "List", "rows": { "count": 100, "role": "listitem", "firstCell": "Row 00001", "lastCell": "Row 00100", "cellFormat": "Row {n:D5}" } }
+      ]
+    },
+    {
+      "id": "quirks",
+      "title": "Pantomima Scene: quirks",
+      "about": "AppKit only: the AX behaviours of facts in docs/platform-facts/macos.md. Besides these, two buttons share the test id twin (Twin A, Twin B; fact mac.ax.identifier-not-unique).",
+      "elements": [
+        { "testid": "open-sheet", "role": "button", "name": "Open sheet", "does": "status = 'Sheet open'; opens a sheet whose button OK closes it: status = 'Sheet closed' (fact mac.ax.press-unknown-outcome)" },
+        { "testid": "open-modal", "role": "button", "name": "Open modal", "does": "status = 'Modal open'; runs a modal alert with the button OK; after it, status = 'Modal closed'" },
+        { "testid": "silent", "role": "button", "name": "Silent", "does": "AXPress answers success and does nothing; a left click sets status = 'Silent clicked' (fact mac.ax.press-silent-noop)" },
+        { "testid": "filter", "role": "textbox", "name": "Filter", "does": "every text change the field reports sets status = 'Filter: ' + text (fact mac.ax.value-fill: a write of AXValue reaches it in AppKit)" },
+        { "testid": "churn", "role": "table", "name": "Churn", "does": "30 rows 'Item n'; every 20 ms the first goes and a new one comes at the end (fact mac.ax.nodes-vanish)" },
+        { "testid": "status", "role": "text", "name": "Ready" }
       ]
     },
     {
