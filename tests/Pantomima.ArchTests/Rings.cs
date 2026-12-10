@@ -6,8 +6,7 @@ namespace Pantomima.ArchTests;
 /// The ring table of ADR 0006, as data.
 public sealed record Ring(string Name, string Project, string[] MayReference, string[] Packages, bool Pure, bool Platform)
 {
-    /// Rings of ADR 0006 that exist so far. Platform.MacOS joins when its project lands; the
-    /// fake platform lives in tests/Pantomima.Testkit and is no ring (rule 1).
+    /// Rings of ADR 0006. The fake platform lives in tests/Pantomima.Testkit and is no ring (rule 1).
     public static readonly Ring[] All =
     [
         new("model", "Pantomima.Model", [], [], Pure: true, Platform: false),
@@ -19,6 +18,7 @@ public sealed record Ring(string Name, string Project, string[] MayReference, st
         // adapters decode params and call the engine the same way. The MCP SDK lives only here (rule 2).
         new("mcp", "Pantomima.Mcp", ["Pantomima.Model", "Pantomima.Protocol", "Pantomima.Engine", "Pantomima.Rpc"], ["ModelContextProtocol.Core"], Pure: false, Platform: false),
         new("platform-windows", "Pantomima.Platform.Windows", ["Pantomima.Model", "Pantomima.Ports"], [], Pure: false, Platform: true),
+        new("platform-macos", "Pantomima.Platform.MacOS", ["Pantomima.Model", "Pantomima.Ports"], [], Pure: false, Platform: true),
         new("driver", "Pantomima.Driver",
             ["Pantomima.Model", "Pantomima.Ports", "Pantomima.Engine", "Pantomima.Protocol", "Pantomima.Rpc", "Pantomima.Mcp",
              "Pantomima.Platform.Windows", "Pantomima.Platform.MacOS"],

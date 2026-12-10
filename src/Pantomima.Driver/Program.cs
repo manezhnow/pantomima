@@ -31,6 +31,10 @@ public static class Program
             return 3;
         }
 
+        // ADR 0006: say at start which OS permissions are missing, not on the first click.
+        foreach (var m in platform.MissingPermissions())
+            Console.Error.WriteLine($"pantomima-driver: missing permission {m.Permission}: {m.Hint}");
+
         var options = EngineOptions.Default with
         {
             Version = typeof(Program).Assembly.GetName().Version?.ToString(3) ?? "0.1.0",
@@ -39,8 +43,7 @@ public static class Program
         return StdioHost.Run(automation, "pantomima-driver", command.Socket, command.Mode == DriverMode.Mcp ? McpStdio.Serve : null);
     }
 
-    /// The adapter choice: the only place that asks which OS this is (rule 5). The macOS (AX) adapter
-    /// joins in its own pull request.
+    /// The adapter choice: the only place that asks which OS this is (rule 5).
     private static (IPlatform, IProcesses) CreatePlatform()
     {
 #if PANTOMIMA_WINDOWS
@@ -49,6 +52,9 @@ public static class Program
             var processes = new Pantomima.Platform.Windows.WindowsProcesses();
             return (new Pantomima.Platform.Windows.WindowsPlatform(processes), processes);
         }
+#endif
+#if PANTOMIMA_MACOS
+        if (OperatingSystem.IsMacOS()) return (new Pantomima.Platform.MacOS.MacPlatform(), new Pantomima.Platform.MacOS.MacProcesses());
 #endif
         throw new PlatformException(PlatformFailure.Unsupported,
             $"no platform adapter for {System.Runtime.InteropServices.RuntimeInformation.OSDescription} in this build",
