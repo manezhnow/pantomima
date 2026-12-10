@@ -11,15 +11,25 @@
 #                           (scenarios switch the theme, periods, tabs);
 #   allowautomation=true    with the user variable ctrader-test-tools=1: cTrader's UI-test mode, its own automation
 #                           peers (fact win.ctrader.allowautomation).
+#   tt.ctidlogin, tt.ctidpassword, tt.account
+#                           when the stand has a login in the Windows Credential Manager (stand-login.ps1 -Set): cTrader
+#                           signs in with it and opens the pinned account (PANTOMIMA_CTRADER_ACCOUNT) on every start, so
+#                           the stand never waits on a person when the cTID session of the environment has expired.
+#                           Without one, the profile's own saved session is used and may end on the login window.
 # cTrader allows several instances unless StartupMode is Single in HKCU\Software\Spotware\cTrader; the script stops
 # if the instance does not come up. See docs/ctrader-stand.md.
 param(
   [string]$Build = 'consstable',
   [string]$Profile = 'Pantomima',
   [string]$Exe = '',
+  [string]$Account = '',
+  [switch]$Restart,
   [int]$TimeoutSec = 180
 )
 $ErrorActionPreference = 'Stop'
+. "$PSScriptRoot/stand-login.ps1"
+if (-not $Account) { $Account = [Environment]::GetEnvironmentVariable('PANTOMIMA_CTRADER_ACCOUNT', 'User') }
+if (-not $Account) { $Account = $env:PANTOMIMA_CTRADER_ACCOUNT }
 
 # cTrader names a profile by the hex of its UTF-8 bytes (any case, no prefix). Its ArgumentsParser takes this key only
 # with a leading / - or --: a bare startup-profile=... silently leaves the profile Default. allowautomation and
@@ -45,22 +55,47 @@ if ([Environment]::GetEnvironmentVariable('ctrader-test-tools', 'User') -ne '1')
 $mine = @(Get-CimInstance Win32_Process -Filter "Name='cTrader.exe'" |
   Where-Object { $_.CommandLine -match "[/-]startup-profile=$hex(\s|$)" })
 if ($mine.Count -gt 1) { throw "$($mine.Count) cTrader instances run with the profile $Profile; close the extra ones" }
+if ($mine.Count -eq 1 -and $Restart) {
+  # Only the stand's own instance, found by its profile; a person's cTrader is never stopped here.
+  Write-Host "stopping the $Profile instance, pid $($mine[0].ProcessId)"
+  $old = Get-Process -Id $mine[0].ProcessId -ErrorAction SilentlyContinue
+  if ($old) {
+    [void]$old.CloseMainWindow()
+    if (-not $old.WaitForExit(30000)) { Stop-Process -Id $old.Id -Force; $old.WaitForExit(10000) | Out-Null }
+  }
+  $mine = @()
+}
 if ($mine.Count -eq 1) {
   if ($mine[0].CommandLine -notmatch 'allowautomation=true') {
-    throw "the $Profile instance (pid $($mine[0].ProcessId)) runs without allowautomation=true; close it and run again"
+    throw "the $Profile instance (pid $($mine[0].ProcessId)) runs without allowautomation=true; run again with -Restart"
   }
   Write-Host "cTrader $Profile already runs: pid $($mine[0].ProcessId)"
   return $mine[0].ProcessId
 }
 
-$p = Start-Process -FilePath $Exe -ArgumentList @('allowautomation=true', "/startup-profile=$hex", 'useLocalWorkspace=true') -PassThru
+$cargs = @('allowautomation=true', "/startup-profile=$hex", 'useLocalWorkspace=true')
+$login = Get-StandLogin
+if ($login) {
+  # The test-tools login of cTrader (TestToolsArgumentsProvider): it stops auto-connect, signs in with these and, when
+  # tt.account is given, opens that account instead of the last one. A failed sign-in closes cTrader.
+  if ($login.Password -match '[\s"]') { throw "the stand's cTID password has a space or a quote, which cTrader's argument parser does not take; pick another" }
+  $cargs += @("tt.ctidlogin=$($login.Login)", "tt.ctidpassword=$($login.Password)")
+  if ($Account) { $cargs += "tt.account=$Account" }
+  Write-Host "signing in with the stand's login from the Credential Manager$(if ($Account) { ", account $(if ($Account.Length -gt 3) { '...' + $Account.Substring($Account.Length - 3) } else { $Account })" })"
+} else {
+  Write-Host "no stand login in the Credential Manager (stand-login.ps1 -Set): using the profile's saved session"
+}
+$p = Start-Process -FilePath $Exe -ArgumentList $cargs -PassThru
 Write-Host "started $Exe as profile $Profile (/startup-profile=$hex): pid $($p.Id)"
 # The main window is titled "<Profile> - <build> cTrader <version>" once the profile is loaded.
 $deadline = (Get-Date).AddSeconds($TimeoutSec)
 while ((Get-Date) -lt $deadline) {
   Start-Sleep -Seconds 2
   $p.Refresh()
-  if ($p.HasExited) { throw "cTrader exited with $($p.ExitCode) (StartupMode Single? another instance holding the profile?)" }
+  if ($p.HasExited) {
+    $why = if ($login) { 'the cTID sign-in failed (login or password in the Credential Manager, or the account)?' } else { 'StartupMode Single? another instance holding the profile?' }
+    throw "cTrader exited with $($p.ExitCode): $why"
+  }
   if ($p.MainWindowTitle -like "$Profile - *") { Write-Host "ready: $($p.MainWindowTitle)"; return $p.Id }
 }
 throw "cTrader pid $($p.Id) has no window '$Profile - ...' after $TimeoutSec s"
