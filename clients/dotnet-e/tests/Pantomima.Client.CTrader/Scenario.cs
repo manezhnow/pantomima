@@ -102,10 +102,11 @@ public abstract class Scenario : PantomimaTest
 }
 
 /// Keys go through the E client (keyboard.press, focus-confirmed). Safety: no chord here may trade; the
-/// suite sends only Escape and Control+Q (show or hide the main menu).
+/// suite sends only Escape, Control+Q (show or hide the main menu), and Control+A and Backspace, which the
+/// behaviour scenarios press only into the Market Watch search field.
 public static class Keys
 {
-    private static readonly HashSet<string> Allowed = new(StringComparer.Ordinal) { "Escape", "Control+Q" };
+    private static readonly HashSet<string> Allowed = new(StringComparer.Ordinal) { "Escape", "Control+Q", "Control+A", "Backspace" };
 
     public static async Task<ActionResult> Press(App app, string chord)
     {
