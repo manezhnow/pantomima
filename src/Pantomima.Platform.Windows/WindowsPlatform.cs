@@ -243,7 +243,7 @@ public sealed partial class WindowsPlatform : IPlatform, ICapture, IItemLookup, 
         var truncated = false;
         // A window passes its own rect down for visibility; a single element read has no window
         // rect, so offscreen only says whether its bounds are empty.
-        var root = Build(pid, element, null, true, spec, 0, ref count, ref truncated)
+        var root = Build(pid, element, null, true, null, spec, 0, ref count, ref truncated)
             ?? throw new PlatformException(PlatformFailure.Gone, "the element is a title bar, which reads leave out");
         return new ReadResult(root) { Truncated = truncated };
     }
@@ -256,7 +256,7 @@ public sealed partial class WindowsPlatform : IPlatform, ICapture, IItemLookup, 
     /// A node and its subtree from an element whose subtree is already cached: no cross-process
     /// calls here. `window` is the top-level window's rect (null for the window itself, which then
     /// passes its own rect down). Null for a title bar, which reads leave out.
-    private static RawNode? Build(int pid, IUIAutomationElement e, UiaRect? window, bool windowShown, ReadSpec spec, int depth, ref int count, ref bool truncated)
+    private static RawNode? Build(int pid, IUIAutomationElement e, UiaRect? window, bool windowShown, UiaRect? clip, ReadSpec spec, int depth, ref int count, ref bool truncated)
     {
         var controlType = Cached<int>(e, Ids.ControlType) ?? 0;
         if (controlType == UiaRoles.TitleBar) return null;
@@ -280,7 +280,11 @@ public sealed partial class WindowsPlatform : IPlatform, ICapture, IItemLookup, 
         if (depth > 0 && role == Role.Window && Cached<int>(e, Ids.NativeWindowHandle) is { } hwnd and not 0
             && !User32.IsWindowVisible(hwnd))
             windowShown = false;
-        var offscreen = Visibility.IsOffscreen(rect, window, windowShown);
+        // A window is not cut off by its owner: an owned window starts a clip of its own.
+        if (role == Role.Window) clip = null;
+        var offscreen = Visibility.IsOffscreen(rect, window, windowShown, clip);
+        // Only a node that is not the window passes its bounds down as a clip.
+        var childClip = depth > 0 && role != Role.Window ? Visibility.Clip(clip, rect) : clip;
         if (spec.Has(ReadField.Offscreen))
         {
             n.Offscreen = offscreen;
@@ -306,7 +310,7 @@ public sealed partial class WindowsPlatform : IPlatform, ICapture, IItemLookup, 
             }
             var index = i;
             var kid = Uia.Local("GetElement", () => kids.GetElement(index));
-            if (Build(pid, kid, window, windowShown, spec, depth + 1, ref count, ref truncated) is { } child) n.Children.Add(child);
+            if (Build(pid, kid, window, windowShown, childClip, spec, depth + 1, ref count, ref truncated) is { } child) n.Children.Add(child);
         }
         return n;
     }
