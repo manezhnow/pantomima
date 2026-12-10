@@ -457,8 +457,10 @@ public abstract class PlatformContract
             return;
         }
         Assert.That(auto.GetProperty("route").GetString(), Is.EqualTo("pointer"));
-        Assert.That(auto.GetProperty("effect").GetString(), Is.EqualTo("confirmed"), "the select proof holds after the click");
+        TestContext.Out.WriteLine("DIAG auto: " + auto.GetRawText());
         _s.Call("locator.expect", $$$"""{"appId":"{{{app}}}","selector":{"testId":"status"},"condition":"text","expected":"Picked: Beta","timeoutMs":3000}""");
+        TestContext.Out.WriteLine("DIAG status is Picked: Beta");
+        Assert.That(auto.GetProperty("effect").GetString(), Is.EqualTo("confirmed"), "the select proof holds after the click");
     }
 
     /// The click is real input: the app's own input log sees the press and the release.
