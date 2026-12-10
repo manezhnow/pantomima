@@ -504,6 +504,9 @@ public abstract class PlatformContract
     public void Calls_on_a_hung_app_end_within_their_timeout()
     {
         var app = Launch("faults");
+        // The app must be ready before the 1 s press: on a slow runner the first read of a freshly
+        // launched window alone can outlive 1 s, and then the press never happens and nothing hangs.
+        _s.Call("locator.expect", $$$"""{"appId":"{{{app}}}","selector":{"testId":"hang"},"condition":"enabled","timeoutMs":15000}""");
         try
         {
             _s.Call("locator.click", $$$"""{"appId":"{{{app}}}","selector":{"testId":"hang"},"via":"semantic","timeoutMs":1000}""");
