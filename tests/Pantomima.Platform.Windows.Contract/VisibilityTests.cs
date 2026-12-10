@@ -36,4 +36,12 @@ public sealed class VisibilityTests
         Assert.That(Visibility.IsOffscreen(R(10, 10, 20, 20), null), Is.False);
         Assert.That(Visibility.IsOffscreen(R(10, 10, 10, 20), null), Is.True);
     }
+
+    /// cTrader's order window after Escape: hidden by WPF, still under its owner in UIA with its bounds and
+    /// IsOffscreen = false, so its Place order button looked visible and the next order window made every
+    /// selector of it strict (cTrader scenario S26).
+    [Test]
+    [Fact("win.wpf.hidden-owned-window")]
+    public void Bounds_inside_a_window_that_Win32_does_not_show_are_offscreen() =>
+        Assert.That(Visibility.IsOffscreen(R(120, 140, 200, 160), Window, windowShown: false), Is.True);
 }

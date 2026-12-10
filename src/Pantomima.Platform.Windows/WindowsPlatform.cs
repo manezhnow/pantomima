@@ -135,6 +135,8 @@ public sealed partial class WindowsPlatform : IPlatform, ICapture, IItemLookup, 
         if ((fields & (ReadField.Bounds | ReadField.Offscreen)) != 0 || contentUnread) p.Add(Ids.BoundingRectangle);
         // UIA's own flag only breaks a tie between copies on screen by their bounds (fact win.wpf.collapsed-stale-bounds).
         if ((fields & ReadField.Offscreen) != 0) p.Add(Ids.IsOffscreen);
+        // An owned window that Win32 does not show is hidden with all it holds (fact win.wpf.hidden-owned-window).
+        if ((fields & (ReadField.Offscreen | ReadField.Bounds)) != 0 || contentUnread) p.Add(Ids.NativeWindowHandle);
         if ((fields & ReadField.Focused) != 0) p.Add(Ids.HasKeyboardFocus);
         if ((fields & ReadField.Selected) != 0) p.Add(Ids.SelectionItemIsSelected);
         if ((fields & ReadField.Expanded) != 0) p.Add(Ids.ExpandCollapseState);
@@ -241,7 +243,7 @@ public sealed partial class WindowsPlatform : IPlatform, ICapture, IItemLookup, 
         var truncated = false;
         // A window passes its own rect down for visibility; a single element read has no window
         // rect, so offscreen only says whether its bounds are empty.
-        var root = Build(pid, element, null, spec, 0, ref count, ref truncated)
+        var root = Build(pid, element, null, true, spec, 0, ref count, ref truncated)
             ?? throw new PlatformException(PlatformFailure.Gone, "the element is a title bar, which reads leave out");
         return new ReadResult(root) { Truncated = truncated };
     }
@@ -254,7 +256,7 @@ public sealed partial class WindowsPlatform : IPlatform, ICapture, IItemLookup, 
     /// A node and its subtree from an element whose subtree is already cached: no cross-process
     /// calls here. `window` is the top-level window's rect (null for the window itself, which then
     /// passes its own rect down). Null for a title bar, which reads leave out.
-    private static RawNode? Build(int pid, IUIAutomationElement e, UiaRect? window, ReadSpec spec, int depth, ref int count, ref bool truncated)
+    private static RawNode? Build(int pid, IUIAutomationElement e, UiaRect? window, bool windowShown, ReadSpec spec, int depth, ref int count, ref bool truncated)
     {
         var controlType = Cached<int>(e, Ids.ControlType) ?? 0;
         if (controlType == UiaRoles.TitleBar) return null;
@@ -275,7 +277,10 @@ public sealed partial class WindowsPlatform : IPlatform, ICapture, IItemLookup, 
         var rect = spec.Has(ReadField.Bounds) || spec.Has(ReadField.Offscreen) || spec.ContentUnread ? CachedRect(e) : null;
         if (spec.Has(ReadField.Bounds) && rect is { } r) n.Bounds = new Bounds(r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top);
         if (depth == 0 && window is null) window = rect;
-        var offscreen = Visibility.IsOffscreen(rect, window);
+        if (depth > 0 && role == Role.Window && Cached<int>(e, Ids.NativeWindowHandle) is { } hwnd and not 0
+            && !User32.IsWindowVisible(hwnd))
+            windowShown = false;
+        var offscreen = Visibility.IsOffscreen(rect, window, windowShown);
         if (spec.Has(ReadField.Offscreen))
         {
             n.Offscreen = offscreen;
@@ -301,7 +306,7 @@ public sealed partial class WindowsPlatform : IPlatform, ICapture, IItemLookup, 
             }
             var index = i;
             var kid = Uia.Local("GetElement", () => kids.GetElement(index));
-            if (Build(pid, kid, window, spec, depth + 1, ref count, ref truncated) is { } child) n.Children.Add(child);
+            if (Build(pid, kid, window, windowShown, spec, depth + 1, ref count, ref truncated) is { } child) n.Children.Add(child);
         }
         return n;
     }

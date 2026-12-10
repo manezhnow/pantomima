@@ -140,6 +140,13 @@
 - **Статус:** подтверждён 10 декабря (cTrader 5.12).
 - **В E:** адаптер читает `IsOffscreen` в `RawNode.ReportedOffscreen`. Видимость по-прежнему по границам (`win.uia.raw-view-only-content`: в Algo `IsOffscreen` врёт), но если на экране по границам несколько совпадений, `Decisions.Visible` убирает те, что UIA называет offscreen, и никогда не убирает все. S14 проверяет раскрытие по состоянию кнопки категории (`Checked`), а не по числу строк.
 
+### win.wpf.hidden-owned-window
+- **Факт:** закрытое окно-диалог WPF (окно ордера cTrader после Escape или Close) скрывается, а не уничтожается: Win32 `IsWindowVisible` = false, но UIA держит его под окном-владельцем с последними границами и `IsOffscreen = false`, вместе с потомками. По границам оно «на экране»: кнопка Place order закрытого окна видна движку, а при следующем открытии `{role: window, has: Place order}` даёт strict на два окна.
+- **Источник:** прогон S26 10 декабря, XTR20220809, cTrader 5.12.60498: snapshot показывал `window "Place order - consstable cTrader"` без offscreen, `EnumWindows` — окно без `WS_VISIBLE`. Там же: Invoke кнопки Close в заголовке этого окна проходит и ничего не закрывает, закрывает только клик указателем.
+- **Проверка:** `VisibilityTests.Bounds_inside_a_window_that_Win32_does_not_show_are_offscreen`; на cTrader — S26 и S30 (окно ордера открывается второй раз за прогон).
+- **Статус:** подтверждён 10 декабря (cTrader 5.12).
+- **В E:** адаптер читает `NativeWindowHandle` у вложенных окон; если Win32 окно не показывает, окно и всё внутри него offscreen.
+
 ### win.ctrader.deep-tree
 - **Факт:** в режиме автотестов дерево главного окна cTrader глубиной около 40 уровней. Каждый уровень снимка — два уровня JSON (объект узла и массив детей), а System.Text.Json по умолчанию пускает 64, поэтому `snapshot` падал с `JsonException: A possible object cycle was detected`.
 - **Источник:** прогон 10 декабря: все 15 сценариев упали в `OneTimeSetUp` на первом `snapshot`.
