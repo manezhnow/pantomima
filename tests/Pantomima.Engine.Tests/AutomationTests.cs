@@ -319,6 +319,33 @@ public sealed class AutomationTests
     }
 
     [Test]
+    public void A_collapsed_copy_that_keeps_its_bounds_does_not_make_a_selector_strict()
+    {
+        // cTrader's All symbols list and its collapsed twin (the search results) sit on the same rectangle; only
+        // UIA's IsOffscreen tells them apart.
+        var clicks = 0;
+        _platform.Window.Add(
+            new FakeElement(Role.Button, "Forex", "toggle") { ReportedOffscreen = false, OnClick = _ => { clicks++; return Delivered.Unprovable(Route.Invoke); } },
+            new FakeElement(Role.Button, "Forex", "toggle") { ReportedOffscreen = true, OnClick = _ => throw new InvalidOperationException("clicked the collapsed copy") });
+        _engine.Click(_app, new Selector(TestId: "toggle"), 1000);
+        Assert.That(clicks, Is.EqualTo(1));
+        Assert.That(_engine.Count(_app, new Selector(TestId: "toggle")).Count, Is.EqualTo(2), "count counts every match");
+    }
+
+    [Test]
+    public void The_platform_flag_alone_never_hides_a_match()
+    {
+        // Algo (fact win.uia.raw-view-only-content): IsOffscreen can be true on screen. With every on-screen match
+        // flagged, or only one match, the flag is not used.
+        var clicks = 0;
+        _platform.Window.Add(new FakeElement(Role.Button, "Run", "run") { ReportedOffscreen = true, OnClick = _ => { clicks++; return Delivered.Unprovable(Route.Invoke); } });
+        _engine.Click(_app, new Selector(TestId: "run"), 1000);
+        _platform.Window.Add(new FakeElement(Role.Button, "Stop", "stop") { ReportedOffscreen = true }, new FakeElement(Role.Button, "Stop", "stop") { ReportedOffscreen = true });
+        Assert.That(Fails(() => _engine.Click(_app, new Selector(TestId: "stop"), 1000)).Kind, Is.EqualTo(ErrorKind.Strict));
+        Assert.That(clicks, Is.EqualTo(1));
+    }
+
+    [Test]
     public void A_target_without_visible_bounds_is_refused_not_guessed()
     {
         var pointer = _platform.PointerInput = new FakePointer();

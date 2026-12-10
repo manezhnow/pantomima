@@ -35,6 +35,8 @@ public sealed class FakeElement(Role role, string? name = null, string? testId =
     public bool Enabled { get; set; } = true;
     public bool? Checked { get; set; }
     public bool Offscreen { get; set; }
+    /// The platform's own flag (UIA IsOffscreen); null: the platform has none.
+    public bool? ReportedOffscreen { get; set; }
     public bool Selected { get; set; }
     public bool Focused { get; set; }
     public bool Gone { get; set; }
@@ -215,7 +217,11 @@ public sealed class FakePlatform(FakeClock clock) : IPlatform, IProcesses
         if (spec.Has(ReadField.Value)) n.Value = e.Value;
         if (spec.Has(ReadField.Enabled)) n.Enabled = e.Enabled;
         if (spec.Has(ReadField.Checked)) n.Checked = e.Checked;
-        if (spec.Has(ReadField.Offscreen)) n.Offscreen = e.Offscreen;
+        if (spec.Has(ReadField.Offscreen))
+        {
+            n.Offscreen = e.Offscreen;
+            n.ReportedOffscreen = e.ReportedOffscreen;
+        }
         if (spec.Has(ReadField.Selected)) n.Selected = e.Selected;
         if (spec.Has(ReadField.Focused)) n.Focused = e.Focused;
         if (spec.Has(ReadField.ItemContainer)) n.ItemContainer = e.ItemContainer;
