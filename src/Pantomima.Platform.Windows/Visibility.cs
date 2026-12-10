@@ -1,3 +1,4 @@
+using Pantomima.Model;
 using Pantomima.Platform.Windows.Native;
 
 namespace Pantomima.Platform.Windows;
@@ -36,6 +37,10 @@ internal static class Visibility
         if (clip is not { } c) return b;
         return new UiaRect { Left = Math.Max(c.Left, b.Left), Top = Math.Max(c.Top, b.Top), Right = Math.Min(c.Right, b.Right), Bottom = Math.Min(c.Bottom, b.Bottom) };
     }
+
+    /// Whether a node's bounds clip its children: only layout containers. A WPF tab item's children are its page,
+    /// outside the header its bounds cover; a menu item's or a combo box's children are their drop-downs.
+    public static bool ClipsChildren(Role role) => role is Role.Other or Role.Group;
 
     private static bool ContainsCentre(UiaRect clip, UiaRect e)
     {

@@ -283,8 +283,8 @@ public sealed partial class WindowsPlatform : IPlatform, ICapture, IItemLookup, 
         // A window is not cut off by its owner: an owned window starts a clip of its own.
         if (role == Role.Window) clip = null;
         var offscreen = Visibility.IsOffscreen(rect, window, windowShown, clip);
-        // Only a node that is not the window passes its bounds down as a clip.
-        var childClip = depth > 0 && role != Role.Window ? Visibility.Clip(clip, rect) : clip;
+        // Only a layout container inside the window passes its bounds down as a clip.
+        var childClip = depth > 0 && Visibility.ClipsChildren(role) ? Visibility.Clip(clip, rect) : clip;
         if (spec.Has(ReadField.Offscreen))
         {
             n.Offscreen = offscreen;

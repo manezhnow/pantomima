@@ -1,3 +1,4 @@
+using Pantomima.Model;
 using Pantomima.Platform.Windows.Native;
 using Pantomima.Testkit;
 
@@ -56,4 +57,18 @@ public sealed class VisibilityTests
     [Test]
     public void Bounds_whose_centre_is_inside_every_ancestor_are_on_screen() =>
         Assert.That(Visibility.IsOffscreen(R(105, 195, 340, 214), Window, clip: R(100, 100, 480, 400)), Is.False);
+
+    /// A WPF tab item's UIA children are its page, below the header the item's bounds cover (cTrader's Positions
+    /// grid under PositionsTab_AId), so only layout containers clip; a header-like item does not.
+    [Test]
+    [Fact("win.wpf.clipped-by-ancestor")]
+    public void Only_layout_containers_clip_their_children()
+    {
+        Assert.That(Visibility.ClipsChildren(Role.Other), Is.True);
+        Assert.That(Visibility.ClipsChildren(Role.Group), Is.True);
+        Assert.That(Visibility.ClipsChildren(Role.Tabitem), Is.False);
+        Assert.That(Visibility.ClipsChildren(Role.Menuitem), Is.False);
+        Assert.That(Visibility.ClipsChildren(Role.Combobox), Is.False);
+        Assert.That(Visibility.ClipsChildren(Role.Window), Is.False);
+    }
 }
