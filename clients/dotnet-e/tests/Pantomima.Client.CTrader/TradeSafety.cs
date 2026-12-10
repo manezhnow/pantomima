@@ -43,9 +43,18 @@ public sealed class TradeScenarios : Scenario
 
         await Safety.Click(App.GetByTestId(Ids.NewOrder));
         var window = OrderWindow;
-        // The volume is read, never typed (Safety.Fill keeps text out of it): the window opens on the minimum, 0.01 lots.
-        await window.GetByTestId(Ids.Volume).ExpectTextAsync("0.01", Timeout);
-        await TradeSafety.Press(window.GetByTestId(BehaviourIds.PlaceOrder));
+        try
+        {
+            // The volume is read, never typed (Safety.Fill keeps text out of it): the window must open on 0.01 lots.
+            await window.GetByTestId(Ids.Volume).ExpectTextAsync("0.01", Timeout);
+            await TradeSafety.Press(window.GetByTestId(BehaviourIds.PlaceOrder));
+        }
+        catch
+        {
+            // Nothing was placed: the order window is closed (Escape, fact checked in S04) before the failure is reported.
+            if (OrderWindowOpen(await Read())) await Keys.Press(App, "Escape");
+            throw;
+        }
 
         var opened = await ReadUntil(t => Rows(t).Except(before).Any(), TimeSpan.FromSeconds(15));
         var mine = Rows(opened).Except(before).ToList();
