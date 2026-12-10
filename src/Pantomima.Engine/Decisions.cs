@@ -270,10 +270,18 @@ public static class Decisions
     /// apps keep hidden copies of other tabs and charts next to the visible element, offscreen with
     /// empty bounds (fact win.uia.raw-view-only-content); a user sees one element, so the selector
     /// means that one. One match stays as it is, on screen or not (an item to realize, a wait).
+    /// When several are on screen by their bounds and the platform says some of them are off screen,
+    /// those go too: a collapsed WPF copy keeps the bounds it had (fact win.wpf.collapsed-stale-bounds).
+    /// The platform's flag alone never hides a match, since it can be wrong the other way
+    /// (win.uia.raw-view-only-content).
     public static IReadOnlyList<RawNode> Visible(IReadOnlyList<RawNode> matches)
     {
         ArgumentNullException.ThrowIfNull(matches);
-        return matches.Count > 1 ? matches.Where(IsOnScreen).ToList() : matches;
+        if (matches.Count <= 1) return matches;
+        var shown = matches.Where(IsOnScreen).ToList();
+        if (shown.Count <= 1) return shown;
+        var reported = shown.Where(n => n.ReportedOffscreen != true).ToList();
+        return reported.Count > 0 ? reported : shown;
     }
 
     public static ActionDecision DecideAction(IReadOnlyList<RawNode> all)

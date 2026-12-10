@@ -1,5 +1,8 @@
 # 15 сценариев cTrader на Windows через C#-клиент E (9 декабря 2026)
 
+> **10 декабря:** причины S03, S07, S09 и S14 найдены, все 15 проходят, см. [прогон 10 декабря](ctrader-e-windows-2026-12-10.md).
+> «Известные ограничения» ниже относятся к запуску cTrader без `allowautomation=true`.
+
 Гейт фазы 2 из [ADR 0006](../adr/0006-target-architecture-e.md): «15 сценариев cTrader на Windows». Сценарии взяты из
 [бейзлайна](baseline-2026-12-08.md), код лежит в
 [`clients/dotnet-e/tests/Pantomima.Client.CTrader`](../../clients/dotnet-e/tests/Pantomima.Client.CTrader/README.md).
