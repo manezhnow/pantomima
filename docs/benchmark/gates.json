@@ -1,27 +1,234 @@
 {
-  "$comment": "Пороги гейта 0.1.0 (G1-G12, приняты Roman 8 декабря 2026) и бюджеты правила 11 ADR 0006. Источник: baseline-2026-12-08.md. Ослабить порог или бюджет можно только отдельным PR.",
+  "$comment": "Пороги гейта 0.1.0 (ADR 0009, приняты Roman 10 декабря 2026, поверх G1-G12 от 8 декабря) и бюджеты правила 11 ADR 0006. Пороги одинаковы для Windows и macOS. Порог или бюджет меняется только отдельным PR.",
+  "adr": "docs/adr/0009-release-gates.md",
   "baselineDate": "2026-12-08",
+  "scenarios": {
+    "S01": "C218453 account type, number and balance",
+    "S02": "C289876 Trade -> Algo -> Trade",
+    "S03": "C238847 symbol search",
+    "S04": "C218710 order window opens and closes",
+    "S05": "C229131 Sell and Buy prices",
+    "S06": "C218661 SL and TP columns",
+    "S07": "C218664 Close button per position",
+    "S08": "C219628 Balance and Equity",
+    "S09": "SRE History rows",
+    "S10": "SRE limit buttons and volume",
+    "S11": "C219419 chart period",
+    "S12": "C218896 colour theme",
+    "S13": "C219044 Algo, cBots, Add instance",
+    "S14": "C239439 All symbols categories",
+    "S15": "C249043 Ctrl+Q main menu"
+  },
   "gates": {
-    "G1":  { "metric": "scenarios executable with verified result, per OS", "baselineBest": "Windows 15/15, macOS 9/15", "gate": { "scenarios": 15, "ignored": 0 } },
-    "G2":  { "metric": "pass rate over 10 rounds, per OS", "baselineBest": 0.87, "gate": { "minPassRate": 0.98, "rounds": 10 } },
-    "G3":  { "metric": "flaky tests over 10 rounds", "baselineBest": "1 of 9", "gate": { "maxFlaky": 0, "retries": 0 } },
-    "G4":  { "metric": "click latency, ms", "baselineBest": { "p50": 226, "p95": 295 }, "gate": { "p50": 50, "p95": 150 } },
-    "G5":  { "metric": "find element by id, ms", "baselineBest": { "p50": 86 }, "gate": { "p50": 20, "p95": 100 } },
-    "G6":  { "metric": "full window tree snapshot, ms", "baselineBest": { "p50": 2800 }, "gate": { "p95": 300, "complete": true } },
-    "G7":  { "metric": "focus steals over the gate set", "baselineBest": 0, "gate": { "max": 0 } },
-    "G8":  { "metric": "false action results", "baselineBest": 0, "gate": { "max": 0 } },
-    "G9":  { "metric": "scenario values readable as text without screenshots", "baselineBest": "none", "gate": { "allReadable": true } },
-    "G10": { "metric": "round of 15 scenarios, seconds, per OS", "baselineBest": 360, "gate": { "maxSeconds": 180 } },
-    "G11": { "metric": "agent, 10 tasks x 2", "baselineBest": { "successRate": 0.76, "p50Seconds": 40, "tokensP50": 403000 }, "gate": { "minSuccessRate": 0.95, "p50Seconds": 15, "maxTokens": 80000, "extraTrades": 0 } },
-    "G12": { "metric": "gate suite builds and passes in CI on every MR", "baselineBest": "does not build on HEAD", "gate": { "buildsAndPasses": true } }
+    "G1": {
+      "metric": "15 scenarios x 10 rounds, UI-test path (live pointer and keyboard), per OS",
+      "baselineBest": "Windows 15/15 at 33%, macOS 9/15 at 87%, 1 flaky of 9",
+      "gate": {
+        "scenarios": 15,
+        "rounds": 10,
+        "passed": 150,
+        "retries": 0,
+        "inconclusiveIsFail": true
+      },
+      "path": "ui-test",
+      "replaces": [
+        "G2",
+        "G3"
+      ]
+    },
+    "G4": {
+      "metric": "click until verified effect, ms, per path",
+      "baselineBest": {
+        "p50": 226,
+        "p95": 295
+      },
+      "gate": {
+        "p50": 50,
+        "p95": 150
+      },
+      "path": [
+        "ui-test",
+        "agent"
+      ]
+    },
+    "G5": {
+      "metric": "find element by id, ms",
+      "baselineBest": {
+        "p50": 86
+      },
+      "gate": {
+        "p50": 20,
+        "p95": 100
+      },
+      "path": [
+        "ui-test",
+        "agent"
+      ]
+    },
+    "G6": {
+      "metric": "full window tree snapshot, ms",
+      "baselineBest": {
+        "p50": 2800
+      },
+      "gate": {
+        "p95": 300,
+        "complete": true
+      },
+      "path": [
+        "ui-test",
+        "agent"
+      ]
+    },
+    "G7": {
+      "metric": "foreground, keyboard focus or cursor changed by a semantic action; no semantic route gives NoSemanticRoute, not a silent pointer click",
+      "baselineBest": 0,
+      "gate": {
+        "max": 0,
+        "tieAllowed": true
+      },
+      "path": "agent"
+    },
+    "G8": {
+      "metric": "action reported done without a verified effect",
+      "baselineBest": 0,
+      "gate": {
+        "max": 0,
+        "tieAllowed": true
+      },
+      "path": [
+        "ui-test",
+        "agent"
+      ]
+    },
+    "G9": {
+      "metric": "scenario values read from the tree as text, no screenshot",
+      "baselineBest": "none",
+      "gate": {
+        "allReadable": true
+      },
+      "path": [
+        "ui-test",
+        "agent"
+      ],
+      "values": {
+        "S01": [
+          "account type",
+          "account number",
+          "balance"
+        ],
+        "S05": [
+          "Sell price",
+          "Buy price"
+        ],
+        "S06": [
+          "SL",
+          "TP"
+        ],
+        "S08": [
+          "Balance",
+          "Equity"
+        ],
+        "S09": [
+          "History rows"
+        ],
+        "S10": [
+          "limit volume"
+        ],
+        "S11": [
+          "chart period"
+        ],
+        "S12": [
+          "colour theme"
+        ],
+        "S14": [
+          "category expanded"
+        ]
+      }
+    },
+    "G10": {
+      "metric": "round of 15 scenarios, seconds, first call to last, no build",
+      "baselineBest": 360,
+      "gate": {
+        "maxSeconds": 180
+      },
+      "path": "ui-test"
+    },
+    "G11": {
+      "metric": "agent, 10 tasks x 2; tasks, model and success criterion committed before the first measurement",
+      "baselineBest": {
+        "successRate": 0.76,
+        "p50Seconds": 40,
+        "tokensP50": 403000
+      },
+      "gate": {
+        "minSuccessRate": 0.95,
+        "p50Seconds": 15,
+        "maxTokens": 80000,
+        "repeatedOrExtraActions": 0
+      },
+      "path": "agent"
+    },
+    "G12": {
+      "metric": "gate suite builds on every PR and passes on the stand at the release SHA",
+      "baselineBest": "does not build on HEAD",
+      "gate": {
+        "buildsOnEveryPr": true,
+        "passesAtReleaseSha": true
+      }
+    },
+    "G14": {
+      "metric": "driver memory and handles over 10 rounds; processes left behind by the driver",
+      "baselineBest": "not measured",
+      "gate": {
+        "maxGrowth": 0.1,
+        "leftoverProcesses": 0
+      },
+      "path": [
+        "ui-test",
+        "agent"
+      ]
+    },
+    "G15": {
+      "metric": "the same 15 scenarios through MCP",
+      "baselineBest": "2 of 15 (phase 3)",
+      "gate": {
+        "scenarios": 15
+      },
+      "path": "agent"
+    },
+    "G16": {
+      "metric": "the published package on a clean VM runs the suite with no manual clicks; macOS permissions from the PPPC profile",
+      "baselineBest": "not measured",
+      "gate": {
+        "cleanInstallPasses": true
+      },
+      "path": "ui-test"
+    }
+  },
+  "measurement": {
+    "$comment": "G4-G6 on the cTrader stand, every sample in the run JSON",
+    "warmup": 10,
+    "minSamples": 50
   },
   "budgets": {
     "$comment": "Правило 11: сцена со списком на 10 000 строк. Числа выведены из G5/G6 и экспериментов E5/E6 (WPF-грид 5000 строк: поиск по имени вне экрана 156 мс); Roman утвердил их на гейте фазы 0 9 декабря 2026. Значения в мс, с бюджетом сравнивается p95: на fake — из 40 вызовов после 10 прогревочных; e2e: p95 из 20 после 10 прогревочных. Медиана, p90 и все замеры пишутся в лог. На гейте фазы 2 (10 декабря 2026) Roman поднял windowsWpf.findByName с 200 до 250 мс: на windows-latest p95 гулял от 199 до 236 мс при медиане 146–182 мс, в том числе на PR, которые путь поиска не трогают. Метрика осталась p95.",
     "status": "accepted",
     "list10k": {
-      "fake":       { "count": 100,  "findByName": 20,  "snapshot": 150 },
-      "windowsWpf": { "count": 1000, "findByName": 250, "snapshot": 300 },
-      "macosAppKit":{ "count": 1000, "findByName": 200, "snapshot": 300 }
+      "fake": {
+        "count": 100,
+        "findByName": 20,
+        "snapshot": 150
+      },
+      "windowsWpf": {
+        "count": 1000,
+        "findByName": 250,
+        "snapshot": 300
+      },
+      "macosAppKit": {
+        "count": 1000,
+        "findByName": 200,
+        "snapshot": 300
+      }
     }
   }
 }
