@@ -18,9 +18,7 @@ public sealed class BehaviourScenarios : Scenario
         if (!Safety.Armed || App is null) return;
         try
         {
-            await Click(Id(Ids.TradeTab));
-            await Click(Id(Ids.Watchlists));
-            await Click(Id(Ids.PositionsTab));
+            await BackToTradeAsync();
         }
         catch (PantomimaException e)
         {
@@ -94,14 +92,15 @@ public sealed class BehaviourScenarios : Scenario
         var search = Id(Ids.Search);
         try
         {
-            await Click(search); // cTrader refuses UIA SetFocus on this field (S24); a click gives it the focus
             await Type(search, "gbpjpy");
             var t = await ReadUntil(x => Hits(x) > 0);
             var value = Tree.VisibleById(t, Ids.Search).Value;
             Assert.That(value, Is.EqualTo("gbpjpy").IgnoreCase, "the field holds what was typed");
             Assert.That(Hits(t), Is.GreaterThan(0), "a GBPJPY row in the results");
+            // One click into the field, then both chords: a click between them would drop the selection, and
+            // Backspace would delete one letter instead of the text.
             await Keys.PressOn(search, "Control+A");
-            await Keys.PressOn(search, "Backspace");
+            await Keys.Press(App, "Backspace");
             await search.ExpectTextAsync("", Timeout);
         }
         finally
@@ -114,14 +113,20 @@ public sealed class BehaviourScenarios : Scenario
     public Task S20_Search_with_no_result_shows_no_rows() => Run("S20", "empty result: a search that finds nothing", async () =>
     {
         var search = Id(Ids.Search);
+        // A search that finds nothing leaves the search list shown with recycled rows that keep their bounds and
+        // report IsOffscreen=false (only the collapsed groups around them say offscreen; fact
+        // win.wpf.collapsed-stale-bounds), so by bounds they look visible and their count says nothing. What can be
+        // told is that no row carries the query; S03 is the other half (a real query adds its rows).
+        static int Shown(Node t) => Tree.ById(t, Ids.FinderSymbolName).Count(Tree.Visible);
+        var before = Shown(await Read());
         try
         {
             await Fill(search, "QQZZXX9");
             await search.ExpectTextAsync("QQZZXX9", Timeout);
-            // Every result row is off screen: hidden copies stay in UIA, so the engine's hidden (all matches off
-            // screen) is the check, and the tree must agree.
-            await Id(Ids.FinderSymbolName).ExpectHiddenAsync(Timeout);
-            Assert.That(Tree.ById(await Read(), Ids.FinderSymbolName).Count(Tree.Visible), Is.Zero, "visible result rows");
+            var t = await Read();
+            Note("rowsBefore", before);
+            Note("rowsAfter", Shown(t));
+            Assert.That(Tree.ById(t, Ids.FinderSymbolName).Any(n => n.Name?.Contains("QQZZXX9", StringComparison.Ordinal) == true), Is.False, "no row named like the query");
         }
         finally
         {
@@ -173,10 +178,20 @@ public sealed class BehaviourScenarios : Scenario
         var button = Chart(symbol!).GetByTestId(BehaviourIds.SymbolButton);
         // The button's Toggle turns it on without opening the list (silent no-op), so the pointer.
         await Click(button);
+        Locator? expanded = null;
         try
         {
             await Id(BehaviourIds.SymbolPopupSearch).ExpectVisibleAsync(Timeout);
-            var t = await ReadUntil(x => Tree.ById(x, BehaviourIds.PopupSymbol).Count(Tree.Visible) >= 3);
+            var t = await ReadUntil(x => Tree.ById(x, BehaviourIds.PopupSymbol).Any(Tree.Visible) || Tree.ById(x, BehaviourIds.PopupGroup).Any(Tree.Visible));
+            // The list keeps its groups as the user left them; when they are all folded, the first one is opened
+            // for the read and folded again afterwards.
+            if (!Tree.ById(t, BehaviourIds.PopupSymbol).Any(Tree.Visible)
+                && Tree.ById(t, BehaviourIds.PopupGroup).FirstOrDefault(Tree.Visible)?.Name is { } group)
+            {
+                expanded = Id(BehaviourIds.PopupGroup, group);
+                await Click(expanded);
+            }
+            t = await ReadUntil(x => Tree.ById(x, BehaviourIds.PopupSymbol).Count(Tree.Visible) >= 3);
             var names = Tree.ById(t, BehaviourIds.PopupSymbol).Where(Tree.Visible).Select(n => n.Name).ToList();
             Assert.That(names, Has.Count.GreaterThanOrEqualTo(3), "symbols in the popup");
             Assert.That(names, Does.Contain(symbol), "the chart's own symbol is in its list");
@@ -184,6 +199,7 @@ public sealed class BehaviourScenarios : Scenario
         }
         finally
         {
+            if (expanded is not null) await Click(expanded);
             await Keys.PressOn(Id(BehaviourIds.SymbolPopupSearch), "Escape");
             if (!await Gone(BehaviourIds.SymbolPopupSearch)) await Click(button);
         }
@@ -192,11 +208,13 @@ public sealed class BehaviourScenarios : Scenario
     });
 
     [Test, Order(24)]
-    public Task S24_Focus_refused_is_reported_and_a_click_gives_it() => Run("S24", "focus: SetFocus refused on the search field fails at once naming it; a click gives the focus; a tab takes it", async () =>
+    public Task S24_Focus_refused_is_reported_and_a_click_gives_it() => Run("S24", "focus: SetFocus refused on the Watchlists tab fails at once naming it; a click gives the search field the focus; the Positions tab takes it by SetFocus", async () =>
     {
+        // cTrader 5.12: the Watchlists tab refuses UIA SetFocus (InvalidOperation), the search field and the
+        // Positions tab accept it.
         var search = Id(Ids.Search);
         var watch = Stopwatch.StartNew();
-        var refused = Assert.ThrowsAsync<PantomimaException>(async () => await Focus(search));
+        var refused = Assert.ThrowsAsync<PantomimaException>(async () => await Focus(Id(Ids.Watchlists)));
         Note("focusRefusedMs", watch.ElapsedMilliseconds);
         Note("focusRefused", refused!.Message);
         Assert.Multiple(() =>
@@ -207,7 +225,7 @@ public sealed class BehaviourScenarios : Scenario
         await Click(search);
         var t = await ReadUntil(x => Tree.ById(x, Ids.Search).Any(n => Tree.Visible(n) && n.Focused == true));
         Assert.That(Tree.ById(t, Ids.Search).Any(n => Tree.Visible(n) && n.Focused == true), Is.True, "the click gave the search field the focus");
-        await Focus(Id(Ids.Watchlists));
+        await Focus(Id(Ids.PositionsTab));
         t = await ReadUntil(x => !Tree.ById(x, Ids.Search).Any(n => n.Focused == true));
         Assert.That(Tree.ById(t, Ids.Search).Any(n => n.Focused == true), Is.False, "the focus left the search field");
         Assert.That(Tree.All(t).Count(n => n.Focused == true), Is.LessThanOrEqualTo(1), "one focused element");
@@ -234,7 +252,7 @@ public sealed class BehaviourScenarios : Scenario
     public Task S26_Modal_form_control_enables_another() => Run("S26", "modal form: in the order window Stop loss enables its field (nothing placed)", async () =>
     {
         await Click(Id(Ids.NewOrder));
-        var window = App.Locator(new Selector(Role: Role.Window, Has: new Selector(TestId: BehaviourIds.PlaceOrder)));
+        var window = OrderWindow;
         var stopLoss = window.GetByTestId(BehaviourIds.StopLoss);
         try
         {
@@ -254,9 +272,10 @@ public sealed class BehaviourScenarios : Scenario
         {
             if (StopLossOn(await Read()) == true) await Click(stopLoss);
             await Keys.Press(App, "Escape"); // the order window has the focus since the clicks on its SL box
-            if (!await Gone(BehaviourIds.PlaceOrder)) await Click(window.GetByTestId(BehaviourIds.WindowClose)); // its Invoke closes nothing
+            if (OrderWindowOpen(await ReadUntil(x => !OrderWindowOpen(x))))
+                await Click(window.GetByTestId(BehaviourIds.WindowClose)); // its Invoke closes nothing
         }
-        Assert.That(await Gone(BehaviourIds.PlaceOrder), Is.True, "the order window closed");
+        Assert.That(OrderWindowOpen(await ReadUntil(x => !OrderWindowOpen(x))), Is.False, "the order window closed");
     });
 
     /// The Stop loss checkbox of the open order window.
@@ -287,7 +306,10 @@ public sealed class BehaviourScenarios : Scenario
             Assert.That(full.Truncated, Is.False);
             Assert.That(part.NodeCount, Is.LessThanOrEqualTo(300).And.LessThan(full.NodeCount));
             Assert.That(Depth(part.Tree), Is.LessThanOrEqualTo(7), "depth 6 below the application");
-            Assert.That(part.ElapsedMs, Is.LessThan(full.ElapsedMs), "the partial read is faster");
+            // On Windows the budget trims the walk, not the cross-process read: one ElementFromHandleBuildCache
+            // fetches the whole subtree either way (fact win.uia.budget-trims-the-walk), so the partial read costs
+            // about what the full one does. It must not cost more.
+            Assert.That(part.ElapsedMs, Is.LessThanOrEqualTo((full.ElapsedMs * 1.25) + 100), "the partial read costs no more than the full one");
         });
 
         static int Depth(Node n) => 1 + (n.Children.Count == 0 ? 0 : n.Children.Max(Depth));
@@ -359,7 +381,7 @@ public sealed class BehaviourScenarios : Scenario
     private static async Task<ActionResult> Type(Locator field, string text)
     {
         await Guard(field);
-        await Safety.Click(field);
+        await Keys.ClickToFocus(field);
         return await App.TypeAsync(text);
     }
 
@@ -389,10 +411,19 @@ public static class BehaviourIds
     public const string SymbolPopupSearch = "SymbolSelectorTextBox_AId";
     /// A symbol name in the popup's list.
     public const string PopupSymbol = "LightSymbolName_AId";
+    /// The header of a symbol group in that list (Popular markets, a watchlist), which folds and opens it.
+    public const string PopupGroup = "Controls_SymbolSelector_Styles__ToggleButton_Name_AId";
     /// Place order in the order window (5.12); the scenarios only read it.
     public const string PlaceOrder = "Button_PlaceOrder_AId";
     /// The close button in the title bar of the order window.
-    public const string WindowClose = "TitleBar_CloseButton_AId";
+    public const string WindowClose = Safety.CloseButton;
+
+    /// The start of the order window's title. `{role: window, has: Place order}` also matches the main window: its
+    /// side panel has a Place order of its own (and its close button opens Exit application), and in UIA the order
+    /// window is a child of the main window, so the main window "has" whatever the order window has.
+    public const string OrderWindowTitle = "Place order - ";
+
+    public const string MainWindow = "MainWindow_AId";
     /// The Stop loss checkbox of the order window and the numeric fields (SL, TP) it governs.
     public const string StopLoss = "CheckBoxStopLoss_AId";
     public const string Spinner = "SpinnerContent_AId";

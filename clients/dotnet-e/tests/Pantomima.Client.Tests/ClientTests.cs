@@ -169,11 +169,21 @@ public sealed class ClientTests
         var app = await desktop.LaunchAppAsync(TestHost.Scene);
         using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(200));
         var sw = System.Diagnostics.Stopwatch.StartNew();
-        Assert.CatchAsync<OperationCanceledException>(() => app.GetByTestId("no-such-element").ExpectVisibleAsync(TimeSpan.FromSeconds(30), cts.Token));
-        Assert.That(sw.Elapsed, Is.LessThan(TimeSpan.FromSeconds(2)), "the client returns when the token fires");
+        // Awaited, not Assert.CatchAsync: that one blocks a pool thread, and on a busy runner the cancellation
+        // callback then waits for a thread (2.25 s on windows-latest). The bounds only have to be far below the 30 s
+        // wait that a call left running in the driver would cost.
+        try
+        {
+            await app.GetByTestId("no-such-element").ExpectVisibleAsync(TimeSpan.FromSeconds(30), cts.Token);
+            Assert.Fail("the wait was not cancelled");
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        Assert.That(sw.Elapsed, Is.LessThan(TimeSpan.FromSeconds(10)), "the client returns when the token fires");
         sw.Restart();
         Assert.That(await app.GetByTestId("save").CountAsync(), Is.EqualTo(1));
-        Assert.That(sw.Elapsed, Is.LessThan(TimeSpan.FromSeconds(5)), "the next call is not queued behind the cancelled 30 s wait");
+        Assert.That(sw.Elapsed, Is.LessThan(TimeSpan.FromSeconds(10)), "the next call is not queued behind the cancelled 30 s wait");
     }
 
     private static IEnumerable<Node> All(Node n) => n.Children.SelectMany(All).Prepend(n);

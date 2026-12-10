@@ -18,9 +18,7 @@ public sealed class GateScenarios : Scenario
         if (!Safety.Armed || App is null) return;
         try
         {
-            await Click(Id(Ids.TradeTab));
-            await Click(Id(Ids.Watchlists));
-            await Click(Id(Ids.PositionsTab));
+            await BackToTradeAsync();
         }
         catch (PantomimaException e)
         {
@@ -73,18 +71,17 @@ public sealed class GateScenarios : Scenario
     [Test, Order(4)]
     public Task S04_New_order_window_opens_and_closes() => Run("C218710", "Order window opens and closes without an order", async () =>
     {
-        static bool Open(Node t) => Tree.All(t).Any(n => Tree.Visible(n) && n.Name == "Place order");
         await Click(Id(Ids.NewOrder));
         try
         {
             // The order window is read, never submitted: its Place order button stays untouched.
-            Assert.That(Open(await ReadUntil(Open)), Is.True, "the order window shows Place order");
+            Assert.That(OrderWindowOpen(await ReadUntil(OrderWindowOpen)), Is.True, "the order window shows Place order");
         }
         finally
         {
             await Keys.Press(App, "Escape");
         }
-        Assert.That(Open(await ReadUntil(t => !Open(t))), Is.False, "Escape closed the order window");
+        Assert.That(OrderWindowOpen(await ReadUntil(t => !OrderWindowOpen(t))), Is.False, "Escape closed the order window");
     });
 
     [Test, Order(5)]
