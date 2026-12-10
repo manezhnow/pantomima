@@ -4,6 +4,8 @@ namespace Pantomima.Model;
 
 /// Source-generated (reflection-free, trim- and AOT-safe) JSON metadata for every wire type.
 [JsonSourceGenerationOptions(
+    // A node nests as an object and its children array: 64 levels of JSON is 31 levels of UI (cTrader goes deeper).
+    MaxDepth = 1024,
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
     DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
 [JsonSerializable(typeof(HelloResult))]

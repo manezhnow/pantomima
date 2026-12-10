@@ -141,7 +141,7 @@ def main():
         tree = snap()
         account = next((n.name for n in nodes(tree) if n.test_id == "CTraderAccountTypeTextBlock_AId"), None)
         results["accountType"] = account
-        if account != "Demo":
+        if (account or "").replace("•", "").strip() != "Demo":  # the selector shows "Demo • "
             raise SystemExit(f"the active account is {account!r}, not Demo: nothing is clicked")
 
         def run(sid, title, body):

@@ -25,6 +25,20 @@ public sealed class ProtocolTests
     public void Every_handler_is_in_the_registry() => Assert.That(Methods.Unregistered, Is.Empty);
 
     [Test]
+    public void A_tree_deeper_than_31_levels_round_trips()
+    {
+        // Each UI level is two JSON levels (node, children): System.Text.Json's default 64 stopped at 31 (cTrader is deeper).
+        var node = new Pantomima.Model.Node { Ref = "e100", Role = Pantomima.Model.Role.Text };
+        for (var i = 99; i >= 0; i--)
+            node = new Pantomima.Model.Node { Ref = $"e{i}", Role = Pantomima.Model.Role.Group, Children = [node] };
+        var json = System.Text.Json.JsonSerializer.Serialize(new Pantomima.Model.SnapshotResult(node, 101, 1), ProtocolJson.Default.SnapshotResult);
+        var back = System.Text.Json.JsonSerializer.Deserialize(json, ProtocolJson.Default.SnapshotResult)!;
+        var depth = 0;
+        for (var n = back.Tree; n.Children.Count > 0; n = n.Children[0]) depth++;
+        Assert.That(depth, Is.EqualTo(100));
+    }
+
+    [Test]
     public void Method_names_are_unique() =>
         Assert.That(Registry.Methods.Select(m => m.Name), Is.Unique);
 

@@ -6,6 +6,8 @@ namespace Pantomima.Protocol;
 /// Source-generated JSON metadata for every params and result type (reflection-free, AOT-safe).
 /// Strict on input: nullable annotations and required constructor parameters are enforced.
 [JsonSourceGenerationOptions(
+    // A node nests as an object and its children array: 64 levels of JSON is 31 levels of UI (cTrader goes deeper).
+    MaxDepth = 1024,
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
     DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
     RespectNullableAnnotations = true,

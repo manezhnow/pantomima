@@ -34,7 +34,7 @@ public sealed class GateScenarios : Scenario
         var t = await Read();
         Assert.Multiple(() =>
         {
-            Assert.That(Tree.Text(t, Ids.AccountType), Is.EqualTo("Demo"));
+            Assert.That(Tree.IsDemo(Tree.Text(t, Ids.AccountType)), Is.True, $"account type '{Tree.Text(t, Ids.AccountType)}'");
             Assert.That(Tree.Text(t, Ids.AccountNumber), Is.Not.Null.And.Not.Empty);
             Assert.That(Tree.Money(Tree.Text(t, Ids.AccountDetails)), Is.Not.Null, "balance in the account selector");
         });

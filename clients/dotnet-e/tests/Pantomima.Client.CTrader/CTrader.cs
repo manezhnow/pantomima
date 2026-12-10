@@ -31,7 +31,7 @@ public sealed class CTrader
         var type = Tree.Text(tree, Ids.AccountType);
         Recorder.Meta["accountType"] = type;
         Recorder.Meta["driver"] = $"{Desktop.Driver.Name} {Desktop.Driver.Version} ({Desktop.Driver.Stack})";
-        if (!string.Equals(type?.Trim(), "Demo", StringComparison.Ordinal))
+        if (!Tree.IsDemo(type))
         {
             Safety.Armed = false;
             Assert.Fail($"the active cTrader account is '{type}', not Demo: switch to a demo account before the run");
@@ -128,6 +128,9 @@ public static class Tree
     }
 
     public static IEnumerable<Node> ById(Node root, string testId) => All(root).Where(n => n.TestId == testId);
+
+    /// "Demo", or "Demo • " as the selector shows it next to the account number.
+    public static bool IsDemo(string? accountType) => accountType?.Replace("•", "", StringComparison.Ordinal).Trim() == "Demo";
 
     /// On screen: cTrader keeps hidden copies of charts and tabs in the raw view (offscreen, empty bounds).
     public static bool Visible(Node n) => n.Offscreen != true && n.Bounds is { IsEmpty: false };
