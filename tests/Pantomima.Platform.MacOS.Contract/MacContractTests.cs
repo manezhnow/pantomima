@@ -22,4 +22,15 @@ public sealed class MacContractTests : PlatformContract
     protected override string LaunchParams(string screen) => E2E.LaunchParams(screen);
 
     protected override string ExpectedPlatform => "macos";
+
+    /// AX has no list item role: which AX element the scene's `listitem` becomes needs a decision on the
+    /// role vocabulary (ADR 0008) before the AppKit scene can have this screen.
+    protected override IReadOnlyDictionary<string, string> MissingScreens { get; } = new Dictionary<string, string>
+    {
+        ["effects"] = "AX has no list item role; the AppKit scene needs a decision on what `listitem` is in AX (ADR 0008)",
+    };
+
+    /// Fact mac.ax.no-row-virtualization (pending): a view-based NSTableView has no cells, and so no
+    /// names, for rows off screen; finding one by name needs an IItemLookup on macOS.
+    protected override string? NoItemLookup => "no IItemLookup on macOS yet (fact mac.ax.no-row-virtualization, pending.md)";
 }

@@ -41,6 +41,10 @@ public sealed class AdapterTests
         var psi = new ProcessStartInfo(E2E.SceneExecutable) { UseShellExecute = false };
         psi.ArgumentList.Add("--screen");
         psi.ArgumentList.Add(screen);
+        // The slow button delays every AX read of it by --slow-ms (1 s by default); a whole-window read
+        // here is about totality, not about slowness (rule 21 has its own contract test).
+        psi.ArgumentList.Add("--slow-ms");
+        psi.ArgumentList.Add("20");
         _scene = Process.Start(psi)!;
         var watch = Stopwatch.StartNew();
         while (watch.Elapsed < TimeSpan.FromSeconds(20))

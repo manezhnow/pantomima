@@ -27,7 +27,19 @@ public abstract class PlatformContract
     [TearDown]
     public void CloseSession() => _s.Dispose();
 
-    private string Launch(string screen = "form") => _s.Call("app.launch", LaunchParams(screen)).GetProperty("appId").GetString()!;
+    /// Screens of scene.json this platform's scene does not implement yet, with why: tests on them are
+    /// ignored with that reason, so the gap shows in every run instead of as a red launch failure.
+    protected virtual IReadOnlyDictionary<string, string> MissingScreens { get; } = new Dictionary<string, string>();
+
+    /// Why this platform cannot find a row of a virtualized table that is not realized (IItemLookup),
+    /// or null when it can.
+    protected virtual string? NoItemLookup => null;
+
+    private string Launch(string screen = "form")
+    {
+        if (MissingScreens.TryGetValue(screen, out var why)) Assert.Ignore($"screen '{screen}' is not in this platform's scene: {why}");
+        return _s.Call("app.launch", LaunchParams(screen)).GetProperty("appId").GetString()!;
+    }
 
     private string Status(string app) =>
         Find(_s.Call("snapshot", $$$"""{"appId":"{{{app}}}"}""").GetProperty("tree"), "status") is { } n && n.TryGetProperty("name", out var name)
@@ -304,6 +316,7 @@ public abstract class PlatformContract
     [Test]
     public void Count_of_rows_is_every_row_of_the_virtualized_table()
     {
+        if (NoItemLookup is { } gap) Assert.Ignore(gap);
         var app = Launch("rows");
         _s.Call("locator.expect", $$$"""{"appId":"{{{app}}}","selector":{"testId":"rows"},"condition":"visible","timeoutMs":5000}""");
         var all = _s.Call("locator.count", $$$"""{"appId":"{{{app}}}","selector":{"role":"row"}}""").GetProperty("count").GetInt32();
@@ -318,6 +331,7 @@ public abstract class PlatformContract
     [Test]
     public void Click_on_a_row_far_below_brings_it_into_view_and_selects_it()
     {
+        if (NoItemLookup is { } gap) Assert.Ignore(gap);
         var app = Launch("rows");
         _s.Call("locator.expect", $$$"""{"appId":"{{{app}}}","selector":{"testId":"rows"},"condition":"visible","timeoutMs":5000}""");
         var r = _s.Call("locator.click", $$$"""{"appId":"{{{app}}}","selector":{"role":"row","name":"Row 04000"},"timeoutMs":5000}""");
@@ -363,7 +377,7 @@ public abstract class PlatformContract
     {
         var form = Launch();
         var r = _s.Call("locator.click", $$$"""{"appId":"{{{form}}}","selector":{"testId":"save","within":{"role":"window"}},"via":"semantic","timeoutMs":5000}""");
-        Assert.That(r.GetProperty("route").GetString(), Is.EqualTo("invoke"));
+        Assert.That(r.GetProperty("route").GetString(), Is.AnyOf("invoke", "press"), "a button's own activation (UIA Invoke, AXPress)");
         _s.Call("locator.expect", $$$"""{"appId":"{{{form}}}","selector":{"testId":"status"},"condition":"text","expected":"Saved: ","timeoutMs":3000}""");
         var count = _s.Call("locator.count", $$$$"""{"appId":"{{{{form}}}}","selector":{"role":"button","within":{"role":"window"}}}""");
         Assert.That(count.GetProperty("count").GetInt32(), Is.EqualTo(3));
