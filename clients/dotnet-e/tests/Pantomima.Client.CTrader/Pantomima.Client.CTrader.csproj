@@ -4,7 +4,8 @@
        Environment (rule 13):
          PANTOMIMA_CTRADER=1         turns the suite on; then a missing driver or cTrader fails
          PANTOMIMA_DRIVER            the published pantomima-driver(.exe)
-         PANTOMIMA_CTRADER_PID       the cTrader process (default: the only process named cTrader)
+         PANTOMIMA_CTRADER_ACCOUNT   the stand's demo account (number or nickname); any other account is refused
+         PANTOMIMA_CTRADER_PID       the cTrader process (default: the window "Pantomima - ...", else the only cTrader)
          PANTOMIMA_CTRADER_OUT       where to write results.json (default: the test's work directory)
          ALLURE_CONFIG               an allureConfig.json whose "directory" receives allure-results (run.ps1 writes one)
        Without PANTOMIMA_CTRADER every test is ignored (CI, a developer machine). -->

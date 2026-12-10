@@ -60,6 +60,8 @@ public abstract class Scenario : PantomimaTest
 
     protected static Task<ActionResult> Click(Locator l) => Safety.Click(l);
 
+    protected static Task<ActionResult> Fill(Locator l, string value) => Safety.Fill(l, value);
+
     /// For controls whose Invoke succeeds and does nothing (fact: the Algo item of the side menu).
     protected static Task<ActionResult> PointerClick(Locator l) => Safety.Click(l, ClickVia.Pointer);
 
@@ -105,19 +107,20 @@ public static class Keys
 {
     private static readonly HashSet<string> Allowed = new(StringComparer.Ordinal) { "Escape", "Control+Q" };
 
-    public static Task<ActionResult> Press(App app, string chord)
+    public static async Task<ActionResult> Press(App app, string chord)
     {
-        if (!Safety.Armed) Assert.Fail("not on a demo account: no keys");
         if (!Allowed.Contains(chord)) Assert.Fail($"{chord}: not on the suite's list of harmless keys");
-        return app.PressAsync(chord);
+        await Safety.RequireDemoAsync(Safety.Recheck);
+        return await app.PressAsync(chord);
     }
 
     /// Focuses <paramref name="target"/> (an AutomationId the deny-list allows), then presses.
-    public static Task<ActionResult> PressOn(Locator target, string chord)
+    public static async Task<ActionResult> PressOn(Locator target, string chord)
     {
-        if (!Safety.Armed) Assert.Fail("not on a demo account: no keys");
         if (!Allowed.Contains(chord)) Assert.Fail($"{chord}: not on the suite's list of harmless keys");
-        if (target.Selector.TestId is not { } id || Safety.Forbidden.Contains(id)) Assert.Fail($"{target}: not a harmless focus target");
-        return target.PressAsync(chord, Scenario.Timeout);
+        if (target.Selector.TestId is not { } id || Safety.Forbidden.Contains(id) || Safety.AccountControls.Contains(id))
+            Assert.Fail($"{target}: not a harmless focus target");
+        await Safety.RequireDemoAsync(Safety.Recheck);
+        return await target.PressAsync(chord, Scenario.Timeout);
     }
 }
