@@ -56,9 +56,10 @@ public abstract class Scenario : PantomimaTest
 
     protected static Locator Id(string testId) => App.GetByTestId(testId);
 
-    /// The order window, by its page list (see <see cref="BehaviourIds.OrderPages"/>).
+    /// The order window, by its title (see <see cref="BehaviourIds.OrderWindowTitle"/>). A closed one stays in the
+    /// tree hidden (fact win.wpf.hidden-owned-window), offscreen, so the open one is the only match on screen.
     protected static Locator OrderWindow =>
-        App.Locator(new Selector(Role: Role.Window, Has: new Selector(TestId: BehaviourIds.OrderPages)));
+        App.Locator(new Selector(Role: Role.Window, Text: BehaviourIds.OrderWindowTitle));
 
     /// Whether an order window shows: a visible window other than the main one with a visible Place order.
     protected static bool OrderWindowOpen(Node t) => Tree.All(t).Any(w =>
