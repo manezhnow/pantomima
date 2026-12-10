@@ -380,7 +380,7 @@ public sealed class Automation : IAutomation
         RequireSelector(selector);
         var app = _apps.Get(appId);
         var deadline = StartDeadline(timeoutMs);
-        return ActLoop(app, $"{selector}", timeoutMs, deadline, Locate(app, selector, deadline, pointer is null ? ReadField.None : ReadField.Bounds),
+        return ActLoop(app, $"{selector}", timeoutMs, deadline, Locate(app, selector, deadline, pointer is null ? ReadField.None : Decisions.PointerNeeds),
             candidates => StrictError(selector, candidates), DeliverAttempt(op, via, pointer, deadline));
     }
 
@@ -424,7 +424,7 @@ public sealed class Automation : IAutomation
         var node = _session.RefsOf(app.Id).Resolve(app.Id, reference);
         var deadline = StartDeadline(null);
         var spec = new ReadSpec(ReadField.Enabled | ReadField.Offscreen | ReadField.Name | ReadField.TestId
-            | (pointer is null ? ReadField.None : ReadField.Bounds), MaxDepth: 0);
+            | (pointer is null ? ReadField.None : Decisions.PointerNeeds), MaxDepth: 0);
         return ActLoop(app, $"ref {reference}", null, deadline, epoch =>
         {
             if (!_processes.IsRunning(app.Pid)) throw new PlatformException(PlatformFailure.AppNotFound, $"pid {app.Pid} is not running");
@@ -626,7 +626,11 @@ public sealed class Automation : IAutomation
                 return new ActionResult(Route.Pointer, CheckEffect(delivered, Begin(), deadline));
             }
         }
-        return PointerClick(pointer!, target, matches, deadline, out seen);
+        // The pointer route: the hit test before the click (rule 16), the effect after it, proven by the
+        // state the target had before (Decisions.PointerProof) like a semantic route's proof.
+        var clicked = PointerClick(pointer!, target, matches, deadline, out seen);
+        if (clicked is null || Decisions.PointerProof(target) is not { } proof) return clicked;
+        return new ActionResult(Route.Pointer, CheckEffect(Delivered.Proven(Route.Pointer, proof), Begin(), deadline));
     }
 
     /// Clicks the centre of the target's bounds when a hit test says the click lands on it; raises the

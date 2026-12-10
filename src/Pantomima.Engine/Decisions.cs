@@ -184,6 +184,20 @@ public static class Decisions
         return delivered.Proofs.Count > 0 && delivered.Route is Route.Select or Route.Expand;
     }
 
+    /// The fields a pointer click reads with its target: the state <see cref="PointerProof"/> predicts from.
+    public const ReadField PointerNeeds = ReadField.Bounds | ReadField.Checked | ReadField.Selected;
+
+    /// What a pointer click on `target` must change, predicted from the target's state read before the
+    /// click: a toggle flips, an unselected item becomes selected. Null when the target has neither
+    /// state; then no re-read can prove the click and its effect stays unverified (the caller reads it back).
+    public static Proof? PointerProof(RawNode target)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        if (target.Checked is { } c) return new Proof(target.Id, ProofField.Checked, Bool(!c));
+        if (target.Selected == false) return new Proof(target.Id, ProofField.Selected, "true");
+        return null;
+    }
+
     // --- virtualizing containers (IItemLookup) ---------------------------------------------------
 
     /// An item lookup needs something an item is found by: its name or testId.

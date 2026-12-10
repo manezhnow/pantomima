@@ -24,7 +24,7 @@ internal static class McpTools
     public static CallToolResult Call(IAutomation automation, string name, IDictionary<string, JsonElement>? arguments)
     {
         if (!McpCatalog.ByName.TryGetValue(name, out var tool)) return Failure($"unknown tool: {name}");
-        var args = Arguments(arguments);
+        var args = Arguments(arguments, AgentDefaults.GetValueOrDefault(name));
         try
         {
             return tool.Run(automation, args);
@@ -132,16 +132,31 @@ internal static class McpTools
         return $"{JsonNamingPolicy.SnakeCaseLower.ConvertName(e.Kind.ToString())}: {e.Message}\n{data}";
     }
 
-    private static JsonElement Arguments(IDictionary<string, JsonElement>? arguments)
+    /// The agent path (ADR 0009): a click goes by the element's semantic route only, so the user's cursor,
+    /// focus and foreground stay as they were. An element without one is `no_semantic_route`, never a silent
+    /// pointer click; the agent may then ask for `via: pointer` itself. JSON-RPC keeps `auto`.
+    private static readonly Dictionary<string, (string Name, string Value)> AgentDefaults = new(StringComparer.Ordinal)
+    {
+        ["locator_click"] = ("via", "semantic"),
+        ["ref_click"] = ("via", "semantic"),
+    };
+
+    private static JsonElement Arguments(IDictionary<string, JsonElement>? arguments, (string Name, string Value) fallback)
     {
         var buffer = new ArrayBufferWriter<byte>();
         using (var w = new Utf8JsonWriter(buffer))
         {
             w.WriteStartObject();
-            foreach (var (k, v) in arguments ?? new Dictionary<string, JsonElement>())
+            var given = arguments ?? new Dictionary<string, JsonElement>();
+            foreach (var (k, v) in given)
             {
                 w.WritePropertyName(k);
                 v.WriteTo(w);
+            }
+            if (fallback.Name is { } name && (!given.TryGetValue(name, out var set) || set.ValueKind == JsonValueKind.Null))
+            {
+                if (given.ContainsKey(name)) throw new InvalidParamsException($"{name} must be a string");
+                w.WriteString(name, fallback.Value);
             }
             w.WriteEndObject();
         }
