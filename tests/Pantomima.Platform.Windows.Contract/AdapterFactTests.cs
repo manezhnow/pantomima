@@ -49,6 +49,7 @@ public sealed class AdapterFactTests
 
     [Test]
     [Fact("win.uia.property-cost")]
+    [Fact("win.wpf.collapsed-stale-bounds")]
     public void Reads_cache_only_the_properties_the_spec_asks_for()
     {
         var everything = Enum.GetValues<ReadField>().Aggregate(ReadField.None, (a, f) => a | f);
@@ -62,6 +63,9 @@ public sealed class AdapterFactTests
             }
             Assert.That(WindowsPlatform.Properties(ReadField.None), Is.EqualTo(new[] { Ids.ControlType }), "a roles-only read caches the control type alone");
             Assert.That(WindowsPlatform.Properties(ReadField.Name | ReadField.TestId), Has.Count.EqualTo(3));
+            // win.wpf.collapsed-stale-bounds: UIA's IsOffscreen comes with Offscreen (a tie-break), and only with it.
+            Assert.That(WindowsPlatform.Properties(ReadField.Offscreen), Is.EquivalentTo(new[] { Ids.ControlType, Ids.BoundingRectangle, Ids.IsOffscreen }));
+            Assert.That(WindowsPlatform.Properties(ReadField.Bounds), Does.Not.Contain(Ids.IsOffscreen));
         });
     }
 

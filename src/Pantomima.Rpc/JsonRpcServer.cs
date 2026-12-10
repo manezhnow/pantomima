@@ -87,7 +87,7 @@ public sealed class JsonRpcServer
     {
         try
         {
-            using var doc = JsonDocument.Parse(line.ToArray(), ProtocolJson.Document);
+            using var doc = JsonDocument.Parse(line.ToArray());
             if (!doc.RootElement.TryGetProperty("id", out var id)) return null;
             return CancelledReply(id);
         }
@@ -115,7 +115,7 @@ public sealed class JsonRpcServer
         JsonDocument doc;
         try
         {
-            doc = JsonDocument.Parse(line.ToArray(), ProtocolJson.Document);
+            doc = JsonDocument.Parse(line.ToArray(), WireLimits.Document);
         }
         catch (JsonException e)
         {
@@ -205,7 +205,7 @@ public sealed class JsonRpcServer
     });
 
     /// Readable output: only what JSON requires is escaped (no \u0027 for quotes in messages).
-    private static readonly JsonWriterOptions WriterOptions = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+    private static readonly JsonWriterOptions WriterOptions = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping, MaxDepth = WireLimits.MaxDepth };
 
     private static byte[] Write(JsonElement? id, Action<Utf8JsonWriter> body)
     {

@@ -25,23 +25,6 @@ public sealed class ProtocolTests
     public void Every_handler_is_in_the_registry() => Assert.That(Methods.Unregistered, Is.Empty);
 
     [Test]
-    public void A_tree_deeper_than_31_levels_round_trips()
-    {
-        // Each UI level is two JSON levels (node, children): System.Text.Json's default 64 stopped at 31 (cTrader is deeper).
-        var node = new Pantomima.Model.Node { Ref = "e100", Role = Pantomima.Model.Role.Text };
-        for (var i = 99; i >= 0; i--)
-            node = new Pantomima.Model.Node { Ref = $"e{i}", Role = Pantomima.Model.Role.Group, Children = [node] };
-        var json = System.Text.Json.JsonSerializer.Serialize(new Pantomima.Model.SnapshotResult(node, 101, 1), ProtocolJson.Default.SnapshotResult);
-        var back = System.Text.Json.JsonSerializer.Deserialize(json, ProtocolJson.Default.SnapshotResult)!;
-        // Every reader of a reply line (the client's Connection, RpcConnection) parses it as a document first.
-        using (var line = System.Text.Json.JsonDocument.Parse($"{{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{json}}}", ProtocolJson.Document))
-            Assert.That(line.RootElement.GetProperty("result").GetProperty("nodeCount").GetInt32(), Is.EqualTo(101));
-        var depth = 0;
-        for (var n = back.Tree; n.Children.Count > 0; n = n.Children[0]) depth++;
-        Assert.That(depth, Is.EqualTo(100));
-    }
-
-    [Test]
     public void Method_names_are_unique() =>
         Assert.That(Registry.Methods.Select(m => m.Name), Is.Unique);
 
@@ -167,5 +150,30 @@ public sealed class CapabilityTests
         Assert.That(caps, Is.SubsetOf(Registry.Methods.Select(m => m.Name).Concat(Registry.Features)));
         Assert.That(caps, Does.Contain("window.screenshot"));
         Assert.That(caps, Is.SupersetOf(new[] { "locator.press", "locator.type", "keyboard.press", "keyboard.type" }));
+    }
+
+    [Test]
+    [Fact("win.ctrader.deep-tree")]
+    public void A_snapshot_200_levels_deep_crosses_the_wire()
+    {
+        // cTrader with allowautomation=true is about 40 levels deep; at 2 JSON levels per node that broke the
+        // serializer's default limit of 64 ("A possible object cycle was detected").
+        var tree = new Model.Node { Ref = "e0", Role = Model.Role.Window };
+        var leaf = tree;
+        for (var i = 1; i < 200; i++)
+        {
+            var child = new Model.Node { Ref = $"e{i}", Role = Model.Role.Group };
+            leaf.Children.Add(child);
+            leaf = child;
+        }
+        var buffer = new System.Buffers.ArrayBufferWriter<byte>();
+        using (var w = new System.Text.Json.Utf8JsonWriter(buffer, new System.Text.Json.JsonWriterOptions { MaxDepth = Model.WireLimits.MaxDepth }))
+            Methods.WriteResult(w, Methods.Table["snapshot"], new Model.SnapshotResult(tree, 200, 1));
+
+        using var doc = System.Text.Json.JsonDocument.Parse(buffer.WrittenMemory, Model.WireLimits.Document);
+        var back = System.Text.Json.JsonSerializer.Deserialize(doc.RootElement, ProtocolJson.Default.SnapshotResult)!;
+        var depth = 0;
+        for (var n = back.Tree; n.Children.Count > 0; n = n.Children[0]) depth++;
+        Assert.That(depth, Is.EqualTo(199));
     }
 }

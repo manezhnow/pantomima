@@ -1,8 +1,15 @@
 # The 15 cTrader gate scenarios on this Windows machine, read-only, against the cTrader that is running now.
 # cTrader must be signed in to a demo account: the suite checks the account type before any click and stops otherwise.
+# cTrader must be started with the argument allowautomation=true, as cTrader.UITests start it: without it Market Watch
+# rows, category names and the content of a TradeWatch tab picked after start are not in UIA (fact win.ctrader.allowautomation).
+#   cTrader.exe allowautomation=true
 #   pwsh clients/dotnet-e/tests/Pantomima.Client.CTrader/run.ps1 [-Out <dir>] [-Rounds 1]
 param([string]$Out = "$PWD/artifacts/ctrader", [int]$Rounds = 1)
 $ErrorActionPreference = 'Stop'
+$ct = @(Get-CimInstance Win32_Process -Filter "Name='cTrader.exe'")
+if (-not ($ct | Where-Object { $_.CommandLine -match 'allowautomation=true' })) {
+  throw "start cTrader with the argument allowautomation=true; running now: $(($ct | ForEach-Object CommandLine) -join ' | ')"
+}
 $repo = (Resolve-Path "$PSScriptRoot/../../../..").Path
 $env:Path += ";C:\Program Files (x86)\Microsoft Visual Studio\Installer"
 dotnet publish "$repo/src/Pantomima.Driver" -c Release -r win-x64 -p:PublishAot=true -p:WarningsNotAsErrors=NU1903 -o "$Out/driver"

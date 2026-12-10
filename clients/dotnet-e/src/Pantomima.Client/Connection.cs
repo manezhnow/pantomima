@@ -14,7 +14,7 @@ namespace Pantomima.Client;
 /// with <see cref="DriverConnectionException"/>.
 internal sealed class Connection : IAsyncDisposable
 {
-    private static readonly JsonWriterOptions WriterOptions = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+    private static readonly JsonWriterOptions WriterOptions = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping, MaxDepth = WireLimits.MaxDepth };
 
     private readonly Stream _fromDriver;
     private readonly Stream _toDriver;
@@ -143,7 +143,7 @@ internal sealed class Connection : IAsyncDisposable
         JsonDocument doc;
         try
         {
-            doc = JsonDocument.Parse(line, ProtocolJson.Document);
+            doc = JsonDocument.Parse(line, WireLimits.Document);
         }
         catch (JsonException e)
         {

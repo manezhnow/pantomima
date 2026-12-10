@@ -12,6 +12,12 @@ Report (phase 3): the scenarios run on `Pantomima.Client.NUnit` (`Scenario : Pan
 sub-step, a tree poll (`ReadUntil`) as one step with its number of reads, and on a failure cTrader's tree and a
 screenshot taken before the tear-down goes back to Trade. `allure serve artifacts/ctrader/round-1/allure-results`.
 
+cTrader must run in its UI-test mode: started with the command-line argument `allowautomation=true` (as cTrader.UITests
+start it) and with the user environment variable `ctrader-test-tools=1`. Without them cTrader builds no automation peers
+for its TradeWatch tabs and Market Watch rows, so S03, S09 and S14 cannot read them (fact `win.ctrader.allowautomation`);
+`run.ps1` refuses to run unless the cTrader process has the argument. S07 needs at least one open position on the demo
+account; with none it is inconclusive, and the suite never opens one.
+
 Read-only by construction:
 
 - before any click the suite reads the account type in the top-right selector and stops unless it is `Demo`;
@@ -35,7 +41,7 @@ Read-only by construction:
 | 11 | C219419 period | change the period, read it back, restore |
 | 12 | C218896 theme | switch the theme (window brightness moves), switch back |
 | 13 | C219044 cBot | Algo → cBots shows Add instance, nothing added |
-| 14 | C239439 categories | All symbols: Forex expands and collapses |
+| 14 | C239439 categories | All symbols: "Forex (Spot)" expands and collapses (its toggle turns on, then off) |
 | 15 | C249043 menu hotkey | Ctrl+Q hides and shows the main menu |
 
 Keys: only Escape and Control+Q, through the client's focus-confirmed `PressAsync` (`Keys` in `Scenario.cs`).

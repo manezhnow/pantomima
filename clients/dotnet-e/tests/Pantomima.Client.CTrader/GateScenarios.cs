@@ -34,7 +34,7 @@ public sealed class GateScenarios : Scenario
         var t = await Read();
         Assert.Multiple(() =>
         {
-            Assert.That(Tree.IsDemo(Tree.Text(t, Ids.AccountType)), Is.True, $"account type '{Tree.Text(t, Ids.AccountType)}'");
+            Assert.That(Tree.AccountType(t), Is.EqualTo("Demo"));
             Assert.That(Tree.Text(t, Ids.AccountNumber), Is.Not.Null.And.Not.Empty);
             Assert.That(Tree.Money(Tree.Text(t, Ids.AccountDetails)), Is.Not.Null, "balance in the account selector");
         });
@@ -54,16 +54,15 @@ public sealed class GateScenarios : Scenario
     [Test, Order(3)]
     public Task S03_Search_symbol_in_Market_Watch() => Run("C238847", "Search a symbol in Market Watch", async () =>
     {
-        static int Hits(Node t) => Tree.All(t).Count(n => Tree.Visible(n) && n.TestId != Ids.Search && n.TestId != Ids.SymbolName
-            && (n.Name ?? n.Value)?.Contains("EURUSD", StringComparison.Ordinal) == true);
+        // A result row names its symbol in FinderSymbolViewSymbolName_AId (in UIA only with allowautomation=true).
+        static int Hits(Node t) => Tree.ById(t, Ids.FinderSymbolName).Count(n => Tree.Visible(n) && n.Name == "EURUSD");
         var before = Hits(await Read());
         try
         {
             await Id(Ids.Search).FillAsync("EURUSD", Timeout);
             await Id(Ids.Search).ExpectTextAsync("EURUSD", Timeout);
-            // The UITest expects result rows; here: more visible EURUSD texts than before the search.
             var after = Hits(await ReadUntil(t => Hits(t) > before));
-            Assert.That(after, Is.GreaterThan(before), "visible EURUSD texts after the search");
+            Assert.That(after, Is.GreaterThan(before), "visible EURUSD rows in the search results");
         }
         finally
         {
@@ -148,11 +147,11 @@ public sealed class GateScenarios : Scenario
     public Task S09_History_tab_has_rows() => Run("SRE_History", "History tab shows rows", async () =>
     {
         await Click(Id(Ids.HistoryTab));
-        static int Rows(Node t) => Tree.All(t).Where(n => n.Role == Role.Table && Tree.Visible(n) && n.TestId != Ids.PositionsGrid)
-            .Sum(g => Tree.All(g).Count(r => r.Role == Role.Row));
+        static int Rows(Node t) => Tree.ById(t, Ids.HistoryGrid).Where(Tree.Visible)
+            .Sum(g => Tree.All(g).Count(r => r.Role == Role.Row && Tree.Visible(r)));
         var t = await ReadUntil(t => Rows(t) > 0);
-        // 5.12: the History grid has no automation peer (the tab's only child is its title), so there may be nothing to read.
-        Assert.That(Rows(t), Is.GreaterThan(0), "rows in the visible History grid");
+        // Without allowautomation=true a TradeWatch tab picked after start shows only its title in UIA (win.ctrader.allowautomation).
+        Assert.That(Rows(t), Is.GreaterThan(0), "visible rows in the History grid");
     });
 
     [Test, Order(10)]
@@ -262,27 +261,31 @@ public sealed class GateScenarios : Scenario
     [Test, Order(14)]
     public Task S14_All_symbols_category_expands_and_collapses() => Run("C239439", "All symbols: a category expands and collapses", async () =>
     {
+        // A category is an Expander named after its asset class ("Forex (Spot)" on this broker); its header is a
+        // WatchlistToggleButton_AId with that name, a ToggleButton whose state is the category's. Its rows are no
+        // proof: a collapsed category keeps them in UIA with their last bounds (fact win.wpf.collapsed-stale-bounds),
+        // and the search results keep a collapsed copy of the whole list whose headers follow the same state, so the
+        // scenario counts the headers that are on.
+        static bool Header(Node t) => Tree.ById(t, Ids.CategoryToggle).Any(n => Tree.Visible(n) && n.Name == Forex);
+        static int Open(Node t) => Tree.ById(t, Ids.CategoryToggle).Count(n => n.Name == Forex && n.Checked == true);
         await Click(Id(Ids.AllSymbols));
-        var t = await ReadUntil(t => Tree.All(t).Any(n => Tree.Visible(n) && n.Name == "Forex"));
-        if (!Tree.All(t).Any(n => Tree.Visible(n) && n.Name == "Forex"))
-        {
-            var groups = Tree.All(t).Where(n => n.Role == Role.Group && Tree.Visible(n))
-                .Select(g => string.Join("/", Tree.All(g).Take(4).Select(x => $"{x.Role}:{x.Name ?? x.Value}"))).Take(5);
-            Assert.Fail($"no visible 'Forex' under All symbols; visible groups: {string.Join(" | ", groups)}");
-        }
-        var closed = await App.GetByText("EURUSD").CountAsync();
-        await Safety.ClickCategory(App, "Forex");
+        var t = await ReadUntil(Header);
+        if (!Header(t))
+            Assert.Fail($"no visible '{Forex}' under All symbols; visible headers: {string.Join(" | ", Tree.ById(t, Ids.CategoryToggle).Where(Tree.Visible).Select(n => n.Name))}");
+        var closed = Open(t);
+        await Safety.ClickCategory(App, Forex);
         try
         {
-            await ReadUntil(_ => false, TimeSpan.FromMilliseconds(500));
-            Assert.That(await App.GetByText("EURUSD").CountAsync(), Is.GreaterThan(closed), "rows under Forex appear");
+            Assert.That(Open(await ReadUntil(x => Open(x) > closed)), Is.GreaterThan(closed), $"{Forex} is expanded");
         }
         finally
         {
-            await Safety.ClickCategory(App, "Forex");
+            await Safety.ClickCategory(App, Forex);
         }
-        Assert.That(await App.GetByText("EURUSD").CountAsync(), Is.EqualTo(closed), "rows go away again");
+        Assert.That(Open(await ReadUntil(x => Open(x) == closed)), Is.EqualTo(closed), $"{Forex} is collapsed again");
     });
+
+    private const string Forex = "Forex (Spot)";
 
     [Test, Order(15)]
     public Task S15_Hotkey_hides_and_shows_main_menu() => Run("C249043", "Ctrl+Q collapses and expands the main menu", async () =>

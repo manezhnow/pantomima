@@ -133,6 +133,8 @@ public sealed partial class WindowsPlatform : IPlatform, ICapture, IItemLookup, 
         if ((fields & ReadField.Checked) != 0) p.Add(Ids.ToggleState);
         // Offscreen is computed from bounds; so is which rows a contentUnread read leaves unread.
         if ((fields & (ReadField.Bounds | ReadField.Offscreen)) != 0 || contentUnread) p.Add(Ids.BoundingRectangle);
+        // UIA's own flag only breaks a tie between copies on screen by their bounds (fact win.wpf.collapsed-stale-bounds).
+        if ((fields & ReadField.Offscreen) != 0) p.Add(Ids.IsOffscreen);
         if ((fields & ReadField.Focused) != 0) p.Add(Ids.HasKeyboardFocus);
         if ((fields & ReadField.Selected) != 0) p.Add(Ids.SelectionItemIsSelected);
         if ((fields & ReadField.Expanded) != 0) p.Add(Ids.ExpandCollapseState);
@@ -274,7 +276,11 @@ public sealed partial class WindowsPlatform : IPlatform, ICapture, IItemLookup, 
         if (spec.Has(ReadField.Bounds) && rect is { } r) n.Bounds = new Bounds(r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top);
         if (depth == 0 && window is null) window = rect;
         var offscreen = Visibility.IsOffscreen(rect, window);
-        if (spec.Has(ReadField.Offscreen)) n.Offscreen = offscreen;
+        if (spec.Has(ReadField.Offscreen))
+        {
+            n.Offscreen = offscreen;
+            n.ReportedOffscreen = Cached<bool>(e, Ids.IsOffscreen);
+        }
 
         if (spec.MaxDepth is { } max && depth >= max) return n;
         if (spec.ContentUnread && ReadSpec.IsRow(role) && offscreen == true)
