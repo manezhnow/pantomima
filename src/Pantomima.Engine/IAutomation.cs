@@ -8,6 +8,7 @@ namespace Pantomima.Engine;
 public interface IAutomation
 {
     /// A new client: its snapshot refs are its own (one per JSON-RPC connection, one per MCP session).
+    /// Safe from any thread, also while a call runs: unlike the calls, it does not wait for its turn.
     Session OpenSession();
 
     /// The client is gone: its refs are dropped and their read generation can be released.

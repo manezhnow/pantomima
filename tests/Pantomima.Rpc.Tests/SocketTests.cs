@@ -133,9 +133,10 @@ public sealed class SocketTests
     public void Cancel_answers_a_call_queued_behind_another_clients_call_at_once()
     {
         using var a = new Client(_path);
-        using var b = new Client(_path);
         a.Request(1, "locator.click", Missing(30_000));
         Thread.Sleep(200);
+        // B connects while A's call holds the engine: opening its session must not wait for that call.
+        using var b = new Client(_path);
         b.Request(2, "locator.count", $$$"""{"appId":"{{{_app}}}","selector":{"role":"button"}}""");
         Thread.Sleep(200);
         b.Cancel(2);
