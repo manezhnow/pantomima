@@ -349,11 +349,13 @@ def main():
                 return None
 
             t = snap()
-            sym = next((s for s in (symbol_of(c) for c in charts(t)) if s), None)
-            assert sym, "a chart symbol"
+            syms = [s for s in (symbol_of(c) for c in charts(t)) if s]
+            assert syms, "a chart symbol"
+            # Only a chart on a minutes or hours period: the list's Standard group can put it back (as in the C# S11).
+            sym = next((s for s in syms if label(*frame(t, s)) is not None), None)
+            if sym is None:
+                raise Blocked(f"no chart on a minutes or hours period ({', '.join(f'{s} {frame(t, s)}' for s in syms)}): nothing to restore to")
             orig = frame(t, sym)
-            if label(*orig) is None:
-                return {"skipped": f"{sym} on {orig}, its list cannot restore it"}
             target = ("m", "15") if orig == ("h", "1") else ("h", "1")
             button = {"testId": "TimeframeSelectorButton_AId",
                       "within": {"name": CHART, "has": {"testId": "SymbolSelectorControlTextBlock_AId", "name": sym}}}
@@ -412,7 +414,9 @@ def main():
 
         def s04():
             def open_(t):
-                return any(n.name == "Place order" and not n.offscreen for n in nodes(t))
+                # The order window by its title: a "Place order" button alone also matches the side panel's New order
+                # in the main window. A closed order window stays in the tree hidden, so offscreen.
+                return any(n.role == "window" and n.name.startswith("Place order - ") and not n.offscreen for n in nodes(t))
             click("CreateNewMarketOrderButton_AId")
             try:
                 assert open_(until(open_)), "the order window shows Place order"

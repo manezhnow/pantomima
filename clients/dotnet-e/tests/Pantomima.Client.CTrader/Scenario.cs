@@ -29,7 +29,12 @@ public abstract class Scenario : PantomimaTest
         {
             await Step(title, body);
         }
-        catch (Exception e) when (e is not IgnoreException)
+        catch (IgnoreException)
+        {
+            outcome = "skipped"; // S30 without its switch: not run, never a pass
+            throw;
+        }
+        catch (Exception e)
         {
             outcome = e is InconclusiveException ? "blocked" : "fail";
             error = e is PantomimaException p ? $"{p.Kind}: {p.Message}" : e.Message;
