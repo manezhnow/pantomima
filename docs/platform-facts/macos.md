@@ -195,13 +195,13 @@
 ### mac.menu.bar-on-app
 - **Факт:** `AXMenuBar` висит на элементе приложения, а не на окне, поэтому строку меню нужно отдавать отдельным корнем приложения. Закрытые меню не читаются (экономия 30–90 мс на снимок).
 - **Источник:** dogfood 3 декабря, блокер 4; A `AccessibilityDriver.cs:125-142`; C (`TreeReader`); D `ax.rs:293`.
-- **Проверка:** e2e на AppKit-сцене: `getByRole('menuitem', {name})` в строке меню находит пункт и выполняет его; снимок без открытых меню не содержит их пунктов.
+- **Проверка:** `MacFactTests.An_item_of_the_menu_bar_is_found_and_executed`: на экране `quirks` строка меню — корень приложения (`menubar`), пункта Mark window закрытого меню Marks в дереве нет; `menuitem` Marks открывает меню, `menuitem` Mark window выполняется (к заголовку окна дописано « (marked)»), после закрытия меню его пунктов снова нет. В адаптере: `MacPlatform.Roots` (строка меню последним корнем), `AxTreeReader.MenuShown` (детей `AXMenuBarItem` читают, только когда он `AXSelected`).
 - **Статус:** подтверждён 3 декабря.
 
 ### mac.menu.layer-101
 - **Факт:** открытые всплывающие и контекстные меню — окна слоя 101 в CGWindowList; по ним определяется, что меню открыто.
 - **Источник:** B `MacDriver.cs:22-23, 779-780`; C `DEVIATIONS.md`.
-- **Проверка:** e2e на AppKit-сцене: открыть контекстное меню, проверка готовности видит открытое меню, его пункты доступны.
+- **Проверка:** `MacFactTests.An_open_pop_up_menu_is_seen_and_its_items_are_executed`: кнопка `open-menu` экрана `quirks` открывает всплывающее меню (`NSMenu.PopUpMenu`); пока есть окно слоя 101 (`WindowList.MenuOpen`), `MacPlatform.Roots` отдаёт `AXMenu` из детей приложения первым корнем, пункт Mark A виден, Mark B выполняется, после закрытия пунктов нет.
 - **Статус:** из истории (B, C).
 
 ### mac.menu.options-only-open

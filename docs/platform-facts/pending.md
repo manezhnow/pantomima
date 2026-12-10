@@ -24,9 +24,7 @@
 | mac.ax.manual-accessibility | Electron-приложения | гейт на Tart-VM |
 | mac.ax.windows-without-tree | Окна сцены на другом Space: на CI-раннере Spaces не управляются | гейт на Tart-VM |
 | mac.ax.webview-partial-text | WKWebView с редактором (cTrader, dogfood) | гейт на Tart-VM |
-| mac.menu.bar-on-app | Корня строки меню приложения в `Roots` | Фаза 4, AX-адаптер |
-| mac.menu.layer-101 | Контекстного меню на сцене и проверки готовности по слою 101 | Фаза 4, AX-адаптер |
-| mac.menu.options-only-open | `selectOption` в протоколе E | Фаза 4, AX-адаптер |
+| mac.menu.options-only-open | В протоколе E нет `selectOption` | Фаза 4, AX-адаптер |
 | mac.process.launch-gui-context | Запуска драйвера из `tart exec` без GUI-сессии: на macOS-раннере GUI-сессия есть всегда (`MacProcesses` запускает через LaunchServices) | Фаза 4, ввод и процессы macOS |
 | win.input.typing-pacing | Клавиатурного ввода и лога ввода в тестах | Фаза 2, клавиатура |
 | win.input.extended-keys | Клавиатурного ввода | Фаза 2, клавиатура |

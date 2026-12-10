@@ -41,6 +41,18 @@ internal static class WindowList
     /// The title of the app's frontmost normal window (empty without Screen Recording).
     public static string? FrontTitle(int pid) => Front(pid)?.Title;
 
+    /// Fact mac.menu.layer-101: an open pop-up or context menu is a window of layer 101
+    /// (kCGPopUpMenuWindowLevel). True when the app has one on screen: then it has a menu open.
+    public static bool MenuOpen(int pid)
+    {
+        using var list = new CFRef(CG.CGWindowListCopyWindowInfo(CG.WindowListOptionOnScreenOnly | CG.WindowListExcludeDesktopElements, 0));
+        if (list.IsInvalid) return false;
+        return CF.Items(list.Handle).Any(info =>
+            CF.ToDouble(CF.Get(info, CG.WindowLayer)) == PopUpMenuLayer && CF.ToDouble(CF.Get(info, CG.WindowOwnerPid)) == pid);
+    }
+
+    private const double PopUpMenuLayer = 101;
+
     private static (int Pid, string? Title)? Front(int? owner)
     {
         using var list = new CFRef(CG.CGWindowListCopyWindowInfo(CG.WindowListOptionOnScreenOnly | CG.WindowListExcludeDesktopElements, 0));
