@@ -38,7 +38,7 @@ public sealed class CTrader
         if (AccountGuard.Refusal(Account, AccountGuard.PinFromEnvironment()) is { } refusal)
         {
             Safety.Armed = false;
-            Assert.Fail($"{refusal}: nothing is clicked (docs/ctrader-stand.md)");
+            Assert.Fail($"{refusal}: nothing is clicked. A stand left on its login window: run.ps1 -Restart (docs/ctrader-stand.md)");
         }
         Safety.Verified();
 
