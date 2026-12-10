@@ -19,6 +19,10 @@ public enum ErrorKind
 
     /// Keys were not sent: the app's window does not have the keyboard focus (rule 16).
     NotFocused,
+
+    /// The client cancelled the call (`$/cancel`, a closed connection, an MCP cancellation). The engine
+    /// stops between two OS calls; what was already delivered stays delivered.
+    Cancelled,
 }
 
 /// A match as reported in `candidates` and in a timeout's last observation.
@@ -33,6 +37,10 @@ public sealed record Candidate(Role Role, string? Name = null, string? TestId = 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public bool? Offscreen { get; init; }
 }
+
+/// A candidate of an ambiguous selector with a selector that picks it alone, or null when no
+/// selector the engine can build (testId, role and name, within a uniquely named ancestor) does.
+public sealed record CandidateSelector(Candidate Candidate, Selector? Unique);
 
 /// What the engine last saw before it gave up: `data.last` of a timeout.
 public sealed record Observation(int Matches, IReadOnlyList<Candidate> Sample, string Reason);

@@ -8,6 +8,7 @@
   <Folder Name="/src/">
     <Project Path="src/Pantomima.Driver/Pantomima.Driver.csproj" />
     <Project Path="src/Pantomima.Engine/Pantomima.Engine.csproj" />
+    <Project Path="src/Pantomima.Mcp/Pantomima.Mcp.csproj" />
     <Project Path="src/Pantomima.Model/Pantomima.Model.csproj" />
     <Project Path="src/Pantomima.Platform.Windows/Pantomima.Platform.Windows.csproj" />
     <Project Path="src/Pantomima.Ports/Pantomima.Ports.csproj" />
@@ -17,6 +18,7 @@
   <Folder Name="/tests/">
     <Project Path="tests/Pantomima.ArchTests/Pantomima.ArchTests.csproj" />
     <Project Path="tests/Pantomima.Engine.Tests/Pantomima.Engine.Tests.csproj" />
+    <Project Path="tests/Pantomima.Mcp.Tests/Pantomima.Mcp.Tests.csproj" />
     <Project Path="tests/Pantomima.Rpc.Tests/Pantomima.Rpc.Tests.csproj" />
     <Project Path="tests/Pantomima.Testkit/Pantomima.Testkit.csproj" />
     <Project Path="tests/Pantomima.Testkit.Host/Pantomima.Testkit.Host.csproj" />

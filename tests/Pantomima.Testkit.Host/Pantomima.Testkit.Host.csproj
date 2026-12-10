@@ -16,6 +16,7 @@
     <ProjectReference Include="../../src/Pantomima.Engine/Pantomima.Engine.csproj" />
     <ProjectReference Include="../../src/Pantomima.Ports/Pantomima.Ports.csproj" />
     <ProjectReference Include="../../src/Pantomima.Rpc/Pantomima.Rpc.csproj" />
+    <ProjectReference Include="../../src/Pantomima.Mcp/Pantomima.Mcp.csproj" />
     <ProjectReference Include="../Pantomima.Testkit/Pantomima.Testkit.csproj" />
   </ItemGroup>
 </Project>

@@ -1,20 +1,21 @@
 using System.Diagnostics;
 using Pantomima.Engine;
+using Pantomima.Mcp;
 using Pantomima.Ports;
 using Pantomima.Rpc;
 
 namespace Pantomima.Driver;
 
 /// The composition root (ADR 0006): picks the platform adapter for the OS, wires the engine to it and
-/// serves JSON-RPC on stdio. No fake platform here (rule 1): tests drive the rings in process with
-/// tests/Pantomima.Testkit.
+/// serves JSON-RPC (or MCP) on stdio, and JSON-RPC on a local socket with `--socket`. No fake
+/// platform here (rule 1): tests drive the rings in process with tests/Pantomima.Testkit.
 public static class Program
 {
     public static int Main(string[] args)
     {
-        if (args.Length > 0 && args[0] != "rpc")
+        if (DriverCommand.Parse(args) is not { } command)
         {
-            Console.Error.WriteLine("usage: pantomima-driver [rpc]");
+            Console.Error.WriteLine(DriverCommand.Usage);
             return 2;
         }
 
@@ -35,7 +36,7 @@ public static class Program
             Version = typeof(Program).Assembly.GetName().Version?.ToString(3) ?? "0.1.0",
         };
         var automation = new Automation(platform, processes, new SystemClock(), options);
-        return StdioHost.Run(automation, "pantomima-driver");
+        return StdioHost.Run(automation, "pantomima-driver", command.Socket, command.Mode == DriverMode.Mcp ? McpStdio.Serve : null);
     }
 
     /// The adapter choice: the only place that asks which OS this is (rule 5). The macOS (AX) adapter
