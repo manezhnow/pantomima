@@ -65,6 +65,8 @@ public sealed class TradeScenarios : Scenario
         var before = Rows(start);
         TestContext.Out.WriteLine($"balance before: {Tree.BalanceValue(start, "Balance")} at {DateTime.UtcNow:HH:mm:ss} UTC");
 
+        // An order window left open (a run cut short) would make New order ask to close it first.
+        await CloseOrderWindow();
         await Safety.Click(App.GetByTestId(Ids.NewOrder));
         // The window is waited for by reading the tree: a filtered expect inside it can hang (fact
         // win.ctrader.filtered-offscreen-read-hangs).
@@ -81,8 +83,8 @@ public sealed class TradeScenarios : Scenario
         }
         catch
         {
-            // Nothing was placed: the order window is closed (Escape, fact checked in S04) before the failure is reported.
-            if (OrderWindowOpen(await Read())) await Keys.Press(App, "Escape");
+            // Nothing was placed: the order window is closed before the failure is reported.
+            await CloseOrderWindow();
             throw;
         }
 
@@ -90,8 +92,7 @@ public sealed class TradeScenarios : Scenario
         var mine = Rows(opened).Where(r => OpenTime(r) is { } o && !Opened(before).Contains(o)).ToList();
         Assert.That(mine, Has.Count.EqualTo(1), $"one new position row; before {before.Count}, now {Rows(opened).Count}");
         TestContext.Out.WriteLine($"opened at {DateTime.UtcNow:HH:mm:ss} UTC: {mine[0]}");
-        if (OrderWindowOpen(await Read()))
-            await Keys.Press(App, "Escape");
+        await CloseOrderWindow();
 
         // The row is picked by its open time (a cell no other row has and that does not change, unlike the P&L).
         var key = OpenTime(mine[0]);
@@ -150,6 +151,39 @@ public sealed class TradeScenarios : Scenario
             Assert.Fail($"the close button opened the Quick Trade terms instead of closing; the position opened at {openTime} is still open (the profile has not accepted Quick Trade, and the suite does not)");
         }
     }
+
+    /// Closes the order window by its own close button: after a trade it stays open on its result page behind the main window, where
+    /// Escape does not reach it, and once its fields were edited cTrader asks "close Place order window?", answered Yes
+    /// (closing the window places nothing).
+    private static async Task CloseOrderWindow()
+    {
+        // The confirmation is a child window of the order window with its own close button, so a close "within the
+        // order window" would match two: an open confirmation is answered first.
+        await ConfirmClose(await Read());
+        if (!OrderWindowShown(await Read())) return;
+        await Safety.Click(App.Locator(new Selector(TestId: Safety.CloseButton, Within: new Selector(Role: Role.Window, Text: BehaviourIds.OrderWindowTitle))));
+        var t = await ReadUntil(x => !OrderWindowShown(x) || Confirming(x), TimeSpan.FromSeconds(3));
+        await ConfirmClose(t);
+        t = await ReadUntil(x => !OrderWindowShown(x), TimeSpan.FromSeconds(3));
+        Assert.That(OrderWindowShown(t), Is.False, "the order window is closed");
+    }
+
+    private static bool Confirming(Node t) =>
+        Tree.ById(t, ConfirmYes).Any(Tree.Visible) && Tree.All(t).Any(n => n.Name == ConfirmCloseText);
+
+    private static async Task ConfirmClose(Node t)
+    {
+        if (!Confirming(t)) return;
+        await Safety.Click(App.Locator(new Selector(TestId: ConfirmYes, Name: "Yes")));
+        await ReadUntil(x => !Confirming(x), TimeSpan.FromSeconds(3));
+    }
+
+    /// A visible order window by its title, whatever page it shows (after a trade: "Thank you!", no Place order).
+    private static bool OrderWindowShown(Node t) => Tree.All(t).Any(w =>
+        w.Role == Role.Window && w.Name?.StartsWith(BehaviourIds.OrderWindowTitle, StringComparison.Ordinal) == true && Tree.Visible(w));
+
+    private const string ConfirmYes = "Dialogs_MessageBoxView__Button_PositiveButtonText_AId";
+    private const string ConfirmCloseText = "Are you sure that you want to close Place order window?";
 
     private const string QuickTradeTitle = "Quick Trade - ";
 
