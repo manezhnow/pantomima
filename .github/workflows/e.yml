@@ -52,7 +52,11 @@ jobs:
         run: dotnet test Pantomima.E.slnx -c Release --no-build --logger trx --results-directory "$RUNNER_TEMP/trx"
 
       - name: Rule 13, more than zero tests ran in every test project
-        run: python3 scripts/e/check-trx.py "$RUNNER_TEMP/trx" Pantomima.ArchTests Pantomima.Engine.Tests Pantomima.Rpc.Tests Pantomima.Mcp.Tests Pantomima.Client.Tests Pantomima.Client.NUnit.Tests Pantomima.Platform.MacOS.Contract
+        run: python3 scripts/e/check-trx.py "$RUNNER_TEMP/trx" Pantomima.ArchTests Pantomima.Engine.Tests Pantomima.Rpc.Tests Pantomima.Mcp.Tests Pantomima.Client.Tests Pantomima.Client.NUnit.Tests Pantomima.Client.CTrader Pantomima.Platform.MacOS.Contract
+
+      - name: cTrader account rule of the MCP scripts (the same as AccountGuard)
+        if: matrix.os == 'ubuntu-latest'
+        run: python3 -m unittest discover -s scripts/e -p 'test_*.py' -v
 
       - name: Rule 8, the protocol schema matches the registry
         if: matrix.os == 'ubuntu-latest'

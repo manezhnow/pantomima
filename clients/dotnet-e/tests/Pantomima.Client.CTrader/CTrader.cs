@@ -7,14 +7,17 @@ using Pantomima.Model;
 namespace Pantomima.Client.CTrader;
 
 /// One driver and one attached cTrader for the whole run. Before any scenario it checks that the
-/// account in the top-right selector is a demo account; on anything else every scenario fails and
-/// nothing is clicked.
+/// account in the top-right selector is the pinned demo account (<see cref="AccountGuard"/>); on anything
+/// else every scenario fails and nothing is clicked.
 [SetUpFixture]
 public sealed class CTrader
 {
     public static Desktop Desktop { get; private set; } = null!;
     public static App App { get; private set; } = null!;
     public static Recorder Recorder { get; } = new();
+
+    /// The demo account the run was checked on in the set-up (type and number); the pin it matched.
+    public static AccountSeen Account { get; private set; } = new(null, null);
 
     [OneTimeSetUp]
     public async Task Attach()
@@ -28,14 +31,16 @@ public sealed class CTrader
         App = await Desktop.AttachAsync(Pid());
 
         var tree = (await App.SnapshotAsync()).Tree;
-        var type = Tree.AccountType(tree);
-        Recorder.Meta["accountType"] = type;
+        Account = AccountGuard.Read(tree);
+        Recorder.Meta["accountType"] = Account.Type;
+        Recorder.Meta["account"] = AccountSeen.Mask(Account.Number);
         Recorder.Meta["driver"] = $"{Desktop.Driver.Name} {Desktop.Driver.Version} ({Desktop.Driver.Stack})";
-        if (!string.Equals(type, "Demo", StringComparison.Ordinal))
+        if (AccountGuard.Refusal(Account, AccountGuard.PinFromEnvironment()) is { } refusal)
         {
             Safety.Armed = false;
-            Assert.Fail($"the active cTrader account is '{type}', not Demo: switch to a demo account before the run");
+            Assert.Fail($"{refusal}: nothing is clicked (docs/ctrader-stand.md)");
         }
+        Safety.Verified();
 
         // cTrader reopens the app it was closed in (Algo, Copy...). The scenarios start in Trade; its side-menu
         // button ignores Invoke, so the pointer.
@@ -59,15 +64,22 @@ public sealed class CTrader
         if (Desktop is not null) await Desktop.DisposeAsync();
     }
 
+    /// The stand's cTrader: PANTOMIMA_CTRADER_PID, else the instance of the stand's profile (its window is titled
+    /// "Pantomima - ..."), else the only cTrader. A person's own cTrader next to the stand is never picked by guess.
     private static int Pid()
     {
         if (Environment.GetEnvironmentVariable("PANTOMIMA_CTRADER_PID") is { Length: > 0 } s)
             return int.Parse(s, CultureInfo.InvariantCulture);
         var found = Process.GetProcessesByName("cTrader");
-        return found.Length == 1
+        var stand = found.Where(p => p.MainWindowTitle.StartsWith(StandProfile + " - ", StringComparison.Ordinal)).ToList();
+        if (stand.Count == 1) return stand[0].Id;
+        return found.Length == 1 && stand.Count == 0
             ? found[0].Id
-            : throw new InvalidOperationException($"{found.Length} processes named cTrader; set PANTOMIMA_CTRADER_PID");
+            : throw new InvalidOperationException($"{found.Length} processes named cTrader, {stand.Count} of the profile {StandProfile}; set PANTOMIMA_CTRADER_PID (run.ps1 does)");
     }
+
+    /// The cTrader profile of the stand (start-ctrader.ps1, docs/ctrader-stand.md).
+    public const string StandProfile = "Pantomima";
 
     private static string Required(string name) =>
         Environment.GetEnvironmentVariable(name) is { Length: > 0 } v
@@ -76,10 +88,39 @@ public sealed class CTrader
 }
 
 /// Read-only by construction: the scenarios click only through <see cref="Click"/>, which refuses every
-/// control that can open, change or close a trade, and every click happens only after the demo check.
+/// control that can open, change or close a trade, and every click and key happens only on the pinned demo
+/// account: checked in the set-up and again whenever the last check is older than <see cref="Recheck"/>.
 public static class Safety
 {
     internal static bool Armed { get; set; } = true;
+
+    /// How old an account check may be before a click or a key reads the account again. cTrader can change the
+    /// active account under a run (a person, a reconnect, a scenario that opened the selector), so the set-up
+    /// check alone is not enough; a fresh snapshot before every click would add about a second to each.
+    public static readonly TimeSpan Recheck = TimeSpan.FromSeconds(20);
+
+    private static long _verifiedAt = long.MinValue;
+
+    internal static void Verified() => Interlocked.Exchange(ref _verifiedAt, Environment.TickCount64);
+
+    /// Fails the test unless the active account is the pinned demo account, read no longer than
+    /// <paramref name="maxAge"/> ago. Code that trades on the demo account calls it with <see cref="TimeSpan.Zero"/>
+    /// right before the order. On a refusal the suite disarms: no later click or key goes out either.
+    public static async Task RequireDemoAsync(TimeSpan maxAge)
+    {
+        if (!Armed) Assert.Fail("not on the pinned demo account: no clicks");
+        var last = Interlocked.Read(ref _verifiedAt);
+        if (last != long.MinValue && Environment.TickCount64 - last <= (long)maxAge.TotalMilliseconds) return;
+        AccountSeen seen;
+        using (AllureSteps.Mute())
+            seen = AccountGuard.Read((await CTrader.App.SnapshotAsync()).Tree);
+        if (AccountGuard.Refusal(seen, AccountGuard.PinFromEnvironment()) is { } refusal)
+        {
+            Armed = false;
+            Assert.Fail($"{refusal}: the account changed during the run, every later click is refused");
+        }
+        Verified();
+    }
 
     /// AutomationIds that place, modify or close orders and positions. A click on any of them is a bug in a scenario.
     public static readonly IReadOnlySet<string> Forbidden = new HashSet<string>(StringComparer.Ordinal)
@@ -91,15 +132,35 @@ public static class Safety
         "ChartAddBotButton_AId", "AlgoApplicationCreateAlgoButton_AId", "Apps_Automate2App_AutomateMenu__Button_AlgoMainWindowStopAll_AId",
     };
 
+    /// Controls that change the active account. Never clicked by a scenario.
+    public static readonly IReadOnlySet<string> AccountControls = new HashSet<string>(StringComparer.Ordinal)
+    {
+        Ids.AccountSelector, Ids.AccountType, Ids.AccountNumber, Ids.AccountDetails, "AccountType_AId",
+    };
+
     public static async Task<ActionResult> Click(Locator locator, ClickVia via = ClickVia.Semantic, TimeSpan? timeout = null)
     {
-        if (!Armed) Assert.Fail("not on a demo account: no clicks");
         var id = locator.Selector.TestId;
         if (id is null)
             Assert.Fail($"{locator}: scenarios click only by AutomationId, so the deny-list can see the target");
         if (Forbidden.Contains(id!))
             Assert.Fail($"{locator}: this control trades; the cTrader scenarios are read-only");
+        // The account selector opens the list of every account of the login, Live ones included: one click there
+        // and the next one can switch the run onto a real account.
+        if (AccountControls.Contains(id!))
+            Assert.Fail($"{locator}: the account selector is off limits; the stand stays on its pinned demo account");
+        await RequireDemoAsync(Recheck);
         return await locator.ClickAsync(via, timeout ?? Scenario.Timeout);
+    }
+
+    /// Text goes in only by AutomationId, never into a control that trades or picks the account (an order's volume
+    /// or price is a trade in the making).
+    public static async Task<ActionResult> Fill(Locator locator, string value, TimeSpan? timeout = null)
+    {
+        if (locator.Selector.TestId is not { } id || Forbidden.Contains(id) || AccountControls.Contains(id) || id == Ids.Volume)
+            Assert.Fail($"{locator}: not a harmless text field");
+        await RequireDemoAsync(Recheck);
+        return await locator.FillAsync(value, timeout ?? Scenario.Timeout);
     }
 
     /// Market Watch category headers share one AutomationId (the expander's toggle), so a header is clicked by that id
@@ -111,7 +172,7 @@ public static class Safety
 
     public static async Task<ActionResult> ClickCategory(App app, string name)
     {
-        if (!Armed) Assert.Fail("not on a demo account: no clicks");
+        await RequireDemoAsync(Recheck);
         if (!Categories.Contains(name)) Assert.Fail($"'{name}' is not a Market Watch category");
         return await app.Locator(new Selector(TestId: Ids.CategoryToggle, Name: name)).ClickAsync(Scenario.Timeout);
     }
