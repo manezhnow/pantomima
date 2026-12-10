@@ -1,24 +1,33 @@
 using System.Diagnostics;
+using Allure.Net.Commons;
+using Pantomima.Client.NUnit;
 using Pantomima.Model;
 
 namespace Pantomima.Client.CTrader;
 
 /// Runs one scenario body and records its time, result and focus (G7: the foreground window must not change).
-public abstract class Scenario
+/// The body is one Allure step named after the UITest, every client call in it a sub-step; when it fails, the
+/// report gets cTrader's tree and a screenshot taken at that moment, before the tear-down goes back to Trade
+/// (<see cref="PantomimaTest"/>).
+public abstract class Scenario : PantomimaTest
 {
     public static readonly TimeSpan Timeout = TimeSpan.FromSeconds(5);
 
     protected static App App => CTrader.App;
 
-    protected static async Task Run(string id, string title, Func<Task> body)
+    protected override App? AppUnderTest => CTrader.App;
+
+    protected async Task Run(string id, string title, Func<Task> body)
     {
+        AllureApi.AddTestParameter("UITest", id);
+        AllureApi.AddLabel("feature", "cTrader gate (read-only, demo)");
         var before = await CTrader.Desktop.ForegroundAsync();
         var sw = Stopwatch.StartNew();
         string outcome = "pass";
         string? error = null;
         try
         {
-            await body();
+            await Step(title, body);
         }
         catch (Exception e) when (e is not IgnoreException)
         {
@@ -58,15 +67,28 @@ public abstract class Scenario
 
     /// Reads the tree until <paramref name="ok"/> holds or the timeout passes, and returns the last tree. The engine
     /// has no wait for "a visible match among hidden copies" or "more than N", so this one wait lives in the suite.
+    /// In the report it is one step with the number of reads, not a step per snapshot.
     protected static async Task<Node> ReadUntil(Func<Node, bool> ok, TimeSpan? timeout = null)
     {
-        var end = DateTime.UtcNow + (timeout ?? Timeout);
-        while (true)
+        var limit = timeout ?? Timeout;
+        Node last = null!;
+        await Report.Step($"read the tree until it holds (up to {limit.TotalSeconds:0.#} s)", async () =>
         {
-            var t = await Read();
-            if (ok(t) || DateTime.UtcNow >= end) return t;
-            await Task.Delay(100);
-        }
+            var end = DateTime.UtcNow + limit;
+            var reads = 0;
+            using (AllureSteps.Mute())
+            {
+                while (true)
+                {
+                    last = await Read();
+                    reads++;
+                    if (ok(last) || DateTime.UtcNow >= end) break;
+                    await Task.Delay(100);
+                }
+            }
+            if (Report.InAllureTest) AllureLifecycle.Instance.UpdateStep(s => s.parameters.Add(new Parameter { name = "reads", value = reads.ToString(System.Globalization.CultureInfo.InvariantCulture) }));
+        });
+        return last;
     }
 
     /// Mean luminance of the window, 0..255: the theme has no text in the tree, so the theme scenario compares pixels.
