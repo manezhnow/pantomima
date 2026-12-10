@@ -28,10 +28,10 @@ public sealed class CTrader
         App = await Desktop.AttachAsync(Pid());
 
         var tree = (await App.SnapshotAsync()).Tree;
-        var type = Tree.Text(tree, Ids.AccountType);
+        var type = Tree.AccountType(tree);
         Recorder.Meta["accountType"] = type;
         Recorder.Meta["driver"] = $"{Desktop.Driver.Name} {Desktop.Driver.Version} ({Desktop.Driver.Stack})";
-        if (!string.Equals(type?.Trim(), "Demo", StringComparison.Ordinal))
+        if (!string.Equals(type, "Demo", StringComparison.Ordinal))
         {
             Safety.Armed = false;
             Assert.Fail($"the active cTrader account is '{type}', not Demo: switch to a demo account before the run");
@@ -102,17 +102,18 @@ public static class Safety
         return await locator.ClickAsync(via, timeout ?? Scenario.Timeout);
     }
 
-    /// Market Watch categories have no AutomationId; their headers are clicked by their exact name only.
+    /// Market Watch category headers share one AutomationId (the expander's toggle), so a header is clicked by that id
+    /// and its exact name, and only for these names (the asset classes of All symbols on the demo broker).
     public static readonly IReadOnlySet<string> Categories = new HashSet<string>(StringComparer.Ordinal)
     {
-        "Forex", "Metals", "Crypto Currency", "Indices", "Commodities", "Energy",
+        "Forex (Spot)", "Metals (Spot)", "Oil (Spot)", "Cryptocurrencies",
     };
 
     public static async Task<ActionResult> ClickCategory(App app, string name)
     {
         if (!Armed) Assert.Fail("not on a demo account: no clicks");
         if (!Categories.Contains(name)) Assert.Fail($"'{name}' is not a Market Watch category");
-        return await app.Locator(new Selector(Role: Role.Text, Name: name)).ClickAsync(Scenario.Timeout);
+        return await app.Locator(new Selector(TestId: Ids.CategoryToggle, Name: name)).ClickAsync(Scenario.Timeout);
     }
 }
 
@@ -140,6 +141,10 @@ public static class Tree
         if (shown.Count != 1) Assert.Fail($"{testId}: {shown.Count} visible of {all.Count} in the tree");
         return shown[0];
     }
+
+    /// The account type in the top-right selector. With allowautomation=true its name also carries the bullet that
+    /// follows it on screen ("Demo •"), so the type is the text before the bullet.
+    public static string? AccountType(Node root) => Text(root, Ids.AccountType)?.Split('•')[0].Trim();
 
     /// Name, else value, of the first node with this id.
     public static string? Text(Node root, string testId) =>
@@ -192,6 +197,11 @@ public static class Ids
     public const string ClosePosition = "ClosePositionButton_AId";
     public const string TabCount = "Resources_CTraderDictionary__TextBlock_Number_AId";
     public const string HistoryTab = "HistoryTab_AId";
+    public const string HistoryGrid = "DealListDataGrid_AId";
+    /// The symbol name in a row of the Market Watch search results and of All symbols (MergedMenuFinderSymbolView).
+    public const string FinderSymbolName = "FinderSymbolViewSymbolName_AId";
+    /// The header of a Market Watch category or watchlist (the toggle of its Expander), named after it.
+    public const string CategoryToggle = "WatchlistToggleButton_AId";
     public const string Timeframe = "TimeframeSelectorButton_AId";
     public const string TimeframeOption = "TimeframeButton_AId";
     /// 5.12: the period list a chart's own button opens; its items are ChangeFrameButton named "15 minutes", "6 hours"...
