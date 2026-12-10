@@ -7,6 +7,11 @@ them; each round writes `ctrader-results.json` (time, outcome, focus per scenari
 
 Without `PANTOMIMA_CTRADER=1` every scenario is ignored, so CI only builds them.
 
+Report (phase 3): the scenarios run on `Pantomima.Client.NUnit` (`Scenario : PantomimaTest`). Each round also writes
+`round-N/allure-results`: one step per scenario named by its title, the UITest id as a parameter, every client call a
+sub-step, a tree poll (`ReadUntil`) as one step with its number of reads, and on a failure cTrader's tree and a
+screenshot taken before the tear-down goes back to Trade. `allure serve artifacts/ctrader/round-1/allure-results`.
+
 Read-only by construction:
 
 - before any click the suite reads the account type in the top-right selector and stops unless it is `Demo`;

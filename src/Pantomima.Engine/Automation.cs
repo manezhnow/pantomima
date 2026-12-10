@@ -16,14 +16,36 @@ public sealed class Automation : IAutomation
         public EngineOptions Options { get; } = options;
         public AppRegistry Apps { get; } = new();
         public Epoch Epoch { get; set; } = Epoch.First;
-        public List<Session> Sessions { get; } = [];
-        private int _sessions;
+        // Sessions open and close from any thread, also while a call runs (a client connects while another
+        // client's call holds the engine), so the list has its own lock rather than the call gate.
+        private readonly List<Session> _sessions = [];
+        private readonly Lock _sessionsLock = new();
+        private int _opened;
 
         public Session Open()
         {
-            var session = new Session("s" + (++_sessions).ToString(System.Globalization.CultureInfo.InvariantCulture));
-            Sessions.Add(session);
-            return session;
+            lock (_sessionsLock)
+            {
+                var session = new Session("s" + (++_opened).ToString(System.Globalization.CultureInfo.InvariantCulture));
+                _sessions.Add(session);
+                return session;
+            }
+        }
+
+        public void Close(Session session)
+        {
+            lock (_sessionsLock) _sessions.Remove(session);
+        }
+
+        public bool IsOpen(Session session)
+        {
+            lock (_sessionsLock) return _sessions.Contains(session);
+        }
+
+        /// A copy, for the call in flight: refs of a session change only inside calls, which take turns.
+        public Session[] OpenSessions()
+        {
+            lock (_sessionsLock) return [.. _sessions];
         }
     }
 
@@ -59,13 +81,13 @@ public sealed class Automation : IAutomation
     public void CloseSession(Session session)
     {
         ArgumentNullException.ThrowIfNull(session);
-        _s.Sessions.Remove(session);
+        _s.Close(session);
     }
 
     public IAutomation Within(Session session, CancellationToken cancel = default)
     {
         ArgumentNullException.ThrowIfNull(session);
-        if (!_s.Sessions.Contains(session)) throw new InvalidOperationException($"session {session} is closed or belongs to another engine");
+        if (!_s.IsOpen(session)) throw new InvalidOperationException($"session {session} is closed or belongs to another engine");
         return new Automation(_s, session, cancel);
     }
 
@@ -78,7 +100,7 @@ public sealed class Automation : IAutomation
     {
         _s.Epoch = _s.Epoch.Next();
         var epoch = _s.Epoch;
-        var held = _s.Sessions.Select(x => x.OldestHeld()).Where(e => e is not null).Min();
+        var held = _s.OpenSessions().Select(x => x.OldestHeld()).Where(e => e is not null).Min();
         var keep = held is { } h && h < epoch ? h : epoch;
         Ignore(() => _platform.Release(keep));
         return epoch;
@@ -697,7 +719,7 @@ public sealed class Automation : IAutomation
     private void Forget(string appId)
     {
         _apps.Remove(appId);
-        foreach (var session in _s.Sessions) session.Forget(appId);
+        foreach (var session in _s.OpenSessions()) session.Forget(appId);
     }
 
     /// Every top-level window of the app, read one root at a time; `spec.MaxNodes` counts across

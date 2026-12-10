@@ -11,5 +11,12 @@ $env:PANTOMIMA_CTRADER = '1'
 $env:PANTOMIMA_DRIVER = "$Out/driver/pantomima-driver.exe"
 for ($r = 1; $r -le $Rounds; $r++) {
   $env:PANTOMIMA_CTRADER_OUT = "$Out/round-$r"
+  # Allure results of the round (steps, and the tree and a screenshot of every failure); view them with
+  # `allure serve <dir>` (Allure CLI) or turn them into a page with `allure generate <dir> -o <page>`.
+  $allure = "$Out/round-$r/allure-results"
+  New-Item -ItemType Directory -Force -Path "$Out/round-$r" | Out-Null
+  @{ allure = @{ directory = $allure } } | ConvertTo-Json | Set-Content -Encoding utf8 "$Out/round-$r/allureConfig.json"
+  $env:ALLURE_CONFIG = (Resolve-Path "$Out/round-$r/allureConfig.json").Path
   dotnet test "$PSScriptRoot" -c Release --logger "trx;LogFileName=round-$r.trx" --logger "console;verbosity=normal" --results-directory "$Out/round-$r"
+  Write-Host "allure: $allure"
 }

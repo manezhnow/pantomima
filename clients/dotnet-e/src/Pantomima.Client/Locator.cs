@@ -47,51 +47,51 @@ public sealed class Locator
 
     /// How many elements match now (no waiting).
     public async Task<int> CountAsync(CancellationToken ct = default) =>
-        (await _app.Call<CountResult>(Wire.Count, new CountParams(_app.Id, ToWire(Selector)), ct).ConfigureAwait(false)).Count;
+        (await _app.Call<CountResult>(Wire.Count, new CountParams(_app.Id, ToWire(Selector)), ct, Selector).ConfigureAwait(false)).Count;
 
     /// Waits for exactly one actionable match and clicks it; the result says how and whether the
     /// effect was confirmed.
     public Task<ActionResult> ClickAsync(TimeSpan? timeout = null, CancellationToken ct = default) =>
-        _app.Call<ActionResult>(Wire.Click, new ClickParams(_app.Id, ToWire(Selector), Desktop.Ms(timeout)), ct);
+        _app.Call<ActionResult>(Wire.Click, new ClickParams(_app.Id, ToWire(Selector), Desktop.Ms(timeout)), ct, Selector);
 
     /// Clicks through the chosen route: `Pointer` for elements whose semantic action succeeds without
     /// an effect (cTrader's Algo tab), `Semantic` to never touch the pointer. `Auto` repeats only a
     /// select or expand whose proof did not hold by the pointer; an invoke is never repeated.
     public Task<ActionResult> ClickAsync(ClickVia via, TimeSpan? timeout = null, CancellationToken ct = default) =>
         _app.Call<ActionResult>(Wire.Click, new ClickParams(_app.Id, ToWire(Selector), Desktop.Ms(timeout),
-            via switch { ClickVia.Semantic => "semantic", ClickVia.Pointer => "pointer", _ => null }), ct);
+            via switch { ClickVia.Semantic => "semantic", ClickVia.Pointer => "pointer", _ => null }), ct, Selector);
 
     /// Waits for exactly one editable match and sets its value.
     public Task<ActionResult> FillAsync(string value, TimeSpan? timeout = null, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(value);
-        return _app.Call<ActionResult>(Wire.Fill, new FillParams(_app.Id, ToWire(Selector), value, Desktop.Ms(timeout)), ct);
+        return _app.Call<ActionResult>(Wire.Fill, new FillParams(_app.Id, ToWire(Selector), value, Desktop.Ms(timeout)), ct, Selector);
     }
 
     /// Waits for exactly one actionable match and gives it the keyboard focus, confirmed by a re-read.
     /// Its window comes to the front.
     public Task<ActionResult> FocusAsync(TimeSpan? timeout = null, CancellationToken ct = default) =>
-        _app.Call<ActionResult>(Wire.Focus, new ClickParams(_app.Id, ToWire(Selector), Desktop.Ms(timeout)), ct);
+        _app.Call<ActionResult>(Wire.Focus, new ClickParams(_app.Id, ToWire(Selector), Desktop.Ms(timeout)), ct, Selector);
 
     /// Focuses the match, then presses a chord (`Mod+A`, `Control+Shift+ArrowLeft`, `Enter`).
     public Task<ActionResult> PressAsync(string key, TimeSpan? timeout = null, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(key);
-        return _app.Call<ActionResult>(Wire.Press, new PressParams(_app.Id, ToWire(Selector), key, Desktop.Ms(timeout)), ct);
+        return _app.Call<ActionResult>(Wire.Press, new PressParams(_app.Id, ToWire(Selector), key, Desktop.Ms(timeout)), ct, Selector);
     }
 
     /// Focuses the match, then types text key by key through the current keyboard layout.
     public Task<ActionResult> TypeAsync(string text, TimeSpan? timeout = null, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(text);
-        return _app.Call<ActionResult>(Wire.Type, new TypeParams(_app.Id, ToWire(Selector), text, Desktop.Ms(timeout)), ct);
+        return _app.Call<ActionResult>(Wire.Type, new TypeParams(_app.Id, ToWire(Selector), text, Desktop.Ms(timeout)), ct, Selector);
     }
 
     /// Waits in the engine until <paramref name="condition"/> holds; throws with kind `timeout` and
     /// what the engine last saw when it does not.
     public Task<ExpectResult> ExpectAsync(Condition condition, string? expected = null, TimeSpan? timeout = null, CancellationToken ct = default) =>
         _app.Call<ExpectResult>(Wire.Expect,
-            new ExpectParams(_app.Id, ToWire(Selector), condition.ToString().ToLowerInvariant(), expected, Desktop.Ms(timeout)), ct);
+            new ExpectParams(_app.Id, ToWire(Selector), condition.ToString().ToLowerInvariant(), expected, Desktop.Ms(timeout)), ct, Selector);
 
     public Task<ExpectResult> ExpectVisibleAsync(TimeSpan? timeout = null, CancellationToken ct = default) =>
         ExpectAsync(Condition.Visible, null, timeout, ct);

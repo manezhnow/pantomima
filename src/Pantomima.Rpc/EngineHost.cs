@@ -46,26 +46,10 @@ public sealed class EngineHost : IDisposable
         }
     }
 
-    public Session OpenSession() => Locked(Automation.OpenSession);
+    /// Opening and closing a session never waits for the call in flight (the engine locks its own list).
+    public Session OpenSession() => Automation.OpenSession();
 
-    public void CloseSession(Session session) => Locked(() =>
-    {
-        Automation.CloseSession(session);
-        return 0;
-    });
-
-    private T Locked<T>(Func<T> f)
-    {
-        _gate.Wait();
-        try
-        {
-            return f();
-        }
-        finally
-        {
-            _gate.Release();
-        }
-    }
+    public void CloseSession(Session session) => Automation.CloseSession(session);
 
     /// Closes every launched app once, after the call in flight (if any) has answered; safe from any
     /// thread. With `cancelRunning` (signals), the call in flight is cancelled first, so it ends at its
