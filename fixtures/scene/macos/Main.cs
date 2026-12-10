@@ -64,6 +64,7 @@ namespace PantomimaSceneMac
 
         public override void DidFinishLaunching(NSNotification notification)
         {
+            NSApplication.SharedApplication.MainMenu = MainMenu();
             NSView content;
             switch (options.Screen)
             {
@@ -103,6 +104,27 @@ namespace PantomimaSceneMac
         }
 
         public override bool ApplicationShouldTerminateAfterLastWindowClosed(NSApplication sender) => true;
+
+        /// The menus every AppKit app has: text views get Command+A, C, V, X and Z from the Edit menu's key
+        /// equivalents, not from keyDown, so without them Mod+A selects nothing.
+        private static NSMenu MainMenu()
+        {
+            static NSMenuItem Item(string title, string action, string key) => new(title, new ObjCRuntime.Selector(action), key);
+            var appMenu = new NSMenu("Pantomima Scene");
+            appMenu.AddItem(Item("Quit Pantomima Scene", "terminate:", "q"));
+            var edit = new NSMenu("Edit");
+            edit.AddItem(Item("Undo", "undo:", "z"));
+            edit.AddItem(Item("Redo", "redo:", "Z"));
+            edit.AddItem(NSMenuItem.SeparatorItem);
+            edit.AddItem(Item("Cut", "cut:", "x"));
+            edit.AddItem(Item("Copy", "copy:", "c"));
+            edit.AddItem(Item("Paste", "paste:", "v"));
+            edit.AddItem(Item("Select All", "selectAll:", "a"));
+            var bar = new NSMenu();
+            bar.AddItem(new NSMenuItem("Pantomima Scene") { Submenu = appMenu });
+            bar.AddItem(new NSMenuItem("Edit") { Submenu = edit });
+            return bar;
+        }
     }
 
     /// Small helpers so each screen reads like scene.json. NSView.Identifier becomes AXIdentifier (the test id);
