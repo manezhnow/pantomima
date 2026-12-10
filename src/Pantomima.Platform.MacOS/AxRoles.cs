@@ -58,6 +58,17 @@ internal static class AxRoles
         "AXCloseButton", "AXMinimizeButton", "AXZoomButton", "AXFullScreenButton", "AXToolbarButton",
     };
 
+    /// Fact mac.role.listitem: the role of an element can depend on its parent (ADR 0008 lets the adapter
+    /// decide, as a fact with a test). A direct child of an AXList is a list item; a row of an AXTable with
+    /// one column and no header is a list item too (a plain list drawn by NSTableView); a row of any other
+    /// table stays a row, and so does an outline row (E has no tree item role).
+    public static Role Map(string? axRole, string? axSubrole, ItemContext context) => context switch
+    {
+        ItemContext.List => Role.Listitem,
+        ItemContext.ListTable when axRole == "AXRow" && axSubrole != "AXOutlineRow" => Role.Listitem,
+        _ => Map(axRole, axSubrole),
+    };
+
     public static Role Map(string? axRole, string? axSubrole)
     {
         // A tab is a radio button with the AXTabButton subrole; other radio buttons have no role of
@@ -82,4 +93,24 @@ internal static class AxRoles
 
     /// Areas that clip what they contain: a descendant outside them is not on screen.
     public static bool Clips(string? axRole) => axRole is "AXScrollArea" or "AXWindow" or "AXSheet";
+
+    /// What a parent says about its children's role (fact mac.role.listitem).
+    public static ItemContext ContextOf(string? axRole, bool listTable) => axRole switch
+    {
+        "AXList" => ItemContext.List,
+        "AXTable" when listTable => ItemContext.ListTable,
+        _ => ItemContext.None,
+    };
+}
+
+/// The parent of an element, as far as its role is concerned (fact mac.role.listitem).
+internal enum ItemContext
+{
+    None,
+
+    /// A direct child of an AXList.
+    List,
+
+    /// A child of a table with one column and no header.
+    ListTable,
 }

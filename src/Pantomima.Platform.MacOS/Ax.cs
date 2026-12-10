@@ -68,8 +68,12 @@ internal static class Ax
 
 /// An AX element, retained (+1) in a SafeHandle. <see cref="MacPlatform.Release"/> disposes the
 /// elements of old reads; whatever the engine dropped without a release the GC frees.
-internal sealed class AxNodeId(int pid, CFRef element, string axRole, string? axSubrole, Epoch epoch) : NodeId
+internal sealed class AxNodeId(int pid, CFRef element, string axRole, string? axSubrole, Epoch epoch, ItemContext context = ItemContext.None) : NodeId
 {
+    /// What the element's parent said about its role when it was read (fact mac.role.listitem): a re-read
+    /// of the element alone keeps the role it had in the tree.
+    public ItemContext Context { get; } = context;
+
     public int Pid { get; } = pid;
     public CFRef Element { get; } = element;
     public string AxRole { get; } = axRole;

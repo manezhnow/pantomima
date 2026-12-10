@@ -211,6 +211,40 @@ public sealed class AdapterTests
         });
     }
 
+    /// Fact mac.role.listitem, both sides of a one-column table: without a header its rows are list items,
+    /// with the header "Row" they stay rows; a row found off screen has the same role as in the tree.
+    [TestCase("list", "list", Role.Listitem)]
+    [TestCase("rows", "rows", Role.Row)]
+    [Fact("mac.role.listitem")]
+    public void A_one_column_table_without_a_header_is_a_list(string screen, string testId, Role expected)
+    {
+        var epoch = Epoch.First;
+        var window = Window(screen, ref epoch);
+        var table = Nodes(_platform.Read(window, All.With(ReadField.ItemContainer), epoch, Budget).Root).Single(n => n.TestId == testId);
+        var items = table.Children.Where(n => n.Role is Role.Row or Role.Listitem).ToList();
+        Assert.That(items, Is.Not.Empty);
+        Assert.That(items.Select(n => n.Role).Distinct(), Is.EqualTo(new[] { expected }));
+        Assert.That(items[0].Name, Is.EqualTo("Row 00001"));
+
+        var last = _platform.Count(table.Id, Budget)!.Value;
+        var found = _platform.Find(table.Id, new Selector { Name = $"Row {last:D5}" }, Budget);
+        Assert.That(found, Is.Not.Null);
+        Assert.That(_platform.Read(found!, All, epoch, Budget).Root.Role, Is.EqualTo(expected), "a re-read keeps the role the table gave");
+    }
+
+    /// Fact mac.role.listitem: a direct child of an AXList is a list item, whatever its own AX role.
+    [Test]
+    [Fact("mac.role.listitem")]
+    public void Children_of_an_ax_list_are_list_items()
+    {
+        var epoch = Epoch.First;
+        var window = Window("effects", ref epoch);
+        var picker = Nodes(_platform.Read(window, All, epoch, Budget).Root).Single(n => n.TestId == "picker");
+        Assert.That(picker.Role, Is.EqualTo(Role.List));
+        Assert.That(picker.Children.Select(n => (n.TestId, n.Role, n.Name)),
+            Is.EqualTo(new[] { ("pick-alpha", Role.Listitem, "Alpha"), ("pick-beta", Role.Listitem, "Beta") }));
+    }
+
     /// Without Screen Recording the OS gives an empty image, not an error: the adapter refuses with
     /// PermissionDenied instead. With it, the image is the window's.
     [Test]

@@ -13,6 +13,7 @@ public sealed partial class MacPlatform
 
     private readonly CFRef _rowNames = CF.Array([AX.Identifier, AX.Title, AX.Description, AX.Children]);
     private readonly CFRef _textNames = CF.Array([AX.Role, AX.Title, AX.Description, AX.Value, AX.Children]);
+    private readonly CFRef _shapeNames = CF.Array([AX.Header, AX.Columns]);
 
     /// AXUIElementGetAttributeValueCount of AXRows: the count without the rows.
     public int? Count(NodeId container, Budget b) => _thread.Run(() =>
@@ -38,6 +39,7 @@ public sealed partial class MacPlatform
         var id = Node(container);
         var table = id.Element.Handle;
         var deadline = AxTreeReader.Deadline.After(b);
+        var context = IsListTable(table) ? ItemContext.ListTable : ItemContext.None;
         for (nint start = 0; ; start += RowBatch)
         {
             var rowsRef = IntPtr.Zero;
@@ -52,11 +54,19 @@ public sealed partial class MacPlatform
             {
                 if (deadline.Passed)
                     throw new PlatformException(PlatformFailure.Busy, $"looking for {item} among the rows of {id.Describe()} outlived the call's budget (at row {start})");
-                if (Matches(row, item)) return new AxNodeId(id.Pid, CFRef.Retain(row), "AXRow", null, default);
+                if (Matches(row, item)) return new AxNodeId(id.Pid, CFRef.Retain(row), "AXRow", null, default, context);
             }
             if (batch.Length < RowBatch) return null;
         }
     });
+
+    /// One column and no header: the rows are list items (fact mac.role.listitem), as the tree read says.
+    private bool IsListTable(IntPtr table)
+    {
+        var (values, v) = Multiple(table, _shapeNames);
+        using (values)
+            return v is not null && !AX.IsElement(v[0]) && CF.Items(v[1]).Count(AX.IsElement) == 1;
+    }
 
     private bool Matches(IntPtr row, Selector item)
     {
