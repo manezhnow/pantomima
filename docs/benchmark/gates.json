@@ -1,5 +1,5 @@
 {
-  "$comment": "Пороги гейта 0.1.0 (ADR 0009, приняты Roman 10 декабря 2026, поверх G1-G12 от 8 декабря) и бюджеты правила 11 ADR 0006. Пороги одинаковы для Windows и macOS. Порог или бюджет меняется только отдельным PR.",
+  "$comment": "Пороги гейта 0.1.0 G1-G13 (ADR 0009, приняты Roman 10 декабря 2026; поле was — номер по нумерации 8 декабря) и бюджеты правила 11 ADR 0006. Пороги одинаковы для Windows и macOS. Порог или бюджет меняется только отдельным PR.",
   "adr": "docs/adr/0009-release-gates.md",
   "baselineDate": "2026-12-08",
   "scenarios": {
@@ -31,12 +31,10 @@
         "inconclusiveIsFail": true
       },
       "path": "ui-test",
-      "replaces": [
-        "G2",
-        "G3"
-      ]
+      "was": "G1",
+      "$comment": "replaces G2 and G3 of 8 December"
     },
-    "G4": {
+    "G2": {
       "metric": "click until verified effect, ms, per path",
       "baselineBest": {
         "p50": 226,
@@ -49,9 +47,10 @@
       "path": [
         "ui-test",
         "agent"
-      ]
+      ],
+      "was": "G4"
     },
-    "G5": {
+    "G3": {
       "metric": "find element by id, ms",
       "baselineBest": {
         "p50": 86
@@ -63,9 +62,10 @@
       "path": [
         "ui-test",
         "agent"
-      ]
+      ],
+      "was": "G5"
     },
-    "G6": {
+    "G4": {
       "metric": "full window tree snapshot, ms",
       "baselineBest": {
         "p50": 2800
@@ -77,18 +77,20 @@
       "path": [
         "ui-test",
         "agent"
-      ]
+      ],
+      "was": "G6"
     },
-    "G7": {
+    "G5": {
       "metric": "foreground, keyboard focus or cursor changed by a semantic action; no semantic route gives NoSemanticRoute, not a silent pointer click",
       "baselineBest": 0,
       "gate": {
         "max": 0,
         "tieAllowed": true
       },
-      "path": "agent"
+      "path": "agent",
+      "was": "G7"
     },
-    "G8": {
+    "G6": {
       "metric": "action reported done without a verified effect",
       "baselineBest": 0,
       "gate": {
@@ -98,9 +100,10 @@
       "path": [
         "ui-test",
         "agent"
-      ]
+      ],
+      "was": "G8"
     },
-    "G9": {
+    "G7": {
       "metric": "scenario values read from the tree as text, no screenshot",
       "baselineBest": "none",
       "gate": {
@@ -143,17 +146,19 @@
         "S14": [
           "category expanded"
         ]
-      }
+      },
+      "was": "G9"
     },
-    "G10": {
+    "G8": {
       "metric": "round of 15 scenarios, seconds, first call to last, no build",
       "baselineBest": 360,
       "gate": {
         "maxSeconds": 180
       },
-      "path": "ui-test"
+      "path": "ui-test",
+      "was": "G10"
     },
-    "G11": {
+    "G9": {
       "metric": "agent, 10 tasks x 2; tasks, model and success criterion committed before the first measurement",
       "baselineBest": {
         "successRate": 0.76,
@@ -166,17 +171,19 @@
         "maxTokens": 80000,
         "repeatedOrExtraActions": 0
       },
-      "path": "agent"
+      "path": "agent",
+      "was": "G11"
     },
-    "G12": {
+    "G10": {
       "metric": "gate suite builds on every PR and passes on the stand at the release SHA",
       "baselineBest": "does not build on HEAD",
       "gate": {
         "buildsOnEveryPr": true,
         "passesAtReleaseSha": true
-      }
+      },
+      "was": "G12"
     },
-    "G14": {
+    "G11": {
       "metric": "driver memory and handles over 10 rounds; processes left behind by the driver",
       "baselineBest": "not measured",
       "gate": {
@@ -188,7 +195,7 @@
         "agent"
       ]
     },
-    "G15": {
+    "G12": {
       "metric": "the same 15 scenarios through MCP",
       "baselineBest": "2 of 15 (phase 3)",
       "gate": {
@@ -196,7 +203,7 @@
       },
       "path": "agent"
     },
-    "G16": {
+    "G13": {
       "metric": "the published package on a clean VM runs the suite with no manual clicks; macOS permissions from the PPPC profile",
       "baselineBest": "not measured",
       "gate": {
@@ -206,12 +213,12 @@
     }
   },
   "measurement": {
-    "$comment": "G4-G6 on the cTrader stand, every sample in the run JSON",
+    "$comment": "G2-G4 on the cTrader stand, every sample in the run JSON",
     "warmup": 10,
     "minSamples": 50
   },
   "budgets": {
-    "$comment": "Правило 11: сцена со списком на 10 000 строк. Числа выведены из G5/G6 и экспериментов E5/E6 (WPF-грид 5000 строк: поиск по имени вне экрана 156 мс); Roman утвердил их на гейте фазы 0 9 декабря 2026. Значения в мс, с бюджетом сравнивается p95: на fake — из 40 вызовов после 10 прогревочных; e2e: p95 из 20 после 10 прогревочных. Медиана, p90 и все замеры пишутся в лог. На гейте фазы 2 (10 декабря 2026) Roman поднял windowsWpf.findByName с 200 до 250 мс: на windows-latest p95 гулял от 199 до 236 мс при медиане 146–182 мс, в том числе на PR, которые путь поиска не трогают. Метрика осталась p95.",
+    "$comment": "Правило 11: сцена со списком на 10 000 строк. Числа выведены из G3/G4 (G5/G6 по нумерации 8 декабря) и экспериментов E5/E6 (WPF-грид 5000 строк: поиск по имени вне экрана 156 мс); Roman утвердил их на гейте фазы 0 9 декабря 2026. Значения в мс, с бюджетом сравнивается p95: на fake — из 40 вызовов после 10 прогревочных; e2e: p95 из 20 после 10 прогревочных. Медиана, p90 и все замеры пишутся в лог. На гейте фазы 2 (10 декабря 2026) Roman поднял windowsWpf.findByName с 200 до 250 мс: на windows-latest p95 гулял от 199 до 236 мс при медиане 146–182 мс, в том числе на PR, которые путь поиска не трогают. Метрика осталась p95.",
     "status": "accepted",
     "list10k": {
       "fake": {
