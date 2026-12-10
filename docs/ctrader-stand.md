@@ -43,13 +43,16 @@
 `start-ctrader.ps1` запускает ещё один экземпляр той же установки:
 
 ```
-cTrader.exe allowautomation=true startup-profile=50616E746F6D696D61 useLocalWorkspace=true
+cTrader.exe allowautomation=true /startup-profile=50616E746F6D696D61 useLocalWorkspace=true
 ```
 
-- `startup-profile=<hex UTF-8 имени>` (`StartupArgumentKeys.cs`) даёт свой файл
+- `/startup-profile=<hex UTF-8 имени>` (`StartupArgumentKeys.cs`) даёт свой файл
   `%APPDATA%\Spotware\Settings\<hash сборки>\Pantomima.ctr201` рядом с `Default.ctr201`. В нём свой последний счёт
-  (`FrontendLastLoggedUserMemento`) и свой workspace. Окно называется «Pantomima - …». Сессия cTID общая
-  (`%APPDATA%\Spotware\Ctid`), поэтому логин не нужен, а счёт у профиля свой и запоминается.
+  (`FrontendLastLoggedUserMemento`) и свой workspace. Окно называется «Pantomima - …». Ключ читает `ArgumentsParser`
+  только с префиксом `/`, `-` или `--`: без него профиль молча остаётся Default. Регистр hex не важен.
+- Последний вход cTID тоже хранится в файле профиля (`StartupAuthenticationService.CanConnectWithLastLoggedInUser`),
+  поэтому новый профиль открывается окном «Log in». Войти в cTID в нём нужно один раз руками; дальше профиль
+  входит сам и открывается на своём последнем счёте.
 - Несколько экземпляров разрешены, пока `StartupMode` в `HKCU\Software\Spotware\cTrader` не равен Single.
 - Корень папок данных у cTrader не переопределяется: всё строится от `SpecialFolder`. Профиль — единственная
   изоляция без отдельной учётки Windows.
@@ -61,8 +64,9 @@ cTID и демо-счёт через внутренний API Spotware. Нам �
 ## Первая настройка стенда (один раз на машину)
 
 1. `[Environment]::SetEnvironmentVariable('ctrader-test-tools','1','User')`, перелогиниться или перезапустить оболочку.
-2. `pwsh clients/dotnet-e/tests/Pantomima.Client.CTrader/start-ctrader.ps1 -Build consstable`.
-3. В окне «Pantomima - …» один раз выбрать в селекторе счёта демо-счёт стенда. Дальше профиль открывается на нём.
+2. `powershell -File clients/dotnet-e/tests/Pantomima.Client.CTrader/start-ctrader.ps1 -Build consstable`.
+3. В окне «Pantomima - …» один раз войти в cTID и выбрать в селекторе счёта демо-счёт стенда. Дальше профиль
+   входит сам и открывается на нём. Пароль вводит человек; скрипты и агенты его не вводят.
 4. `[Environment]::SetEnvironmentVariable('PANTOMIMA_CTRADER_ACCOUNT','<номер или прозвище>','User')`.
 5. `pwsh clients/dotnet-e/tests/Pantomima.Client.CTrader/run.ps1` — сам найдёт или поднимет экземпляр стенда.
 

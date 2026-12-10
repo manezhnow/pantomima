@@ -1,9 +1,10 @@
+# Windows PowerShell 5.1 or pwsh.
 # Starts the cTrader of the Pantomima stand, or finds it if it already runs, and prints its pid.
 #
 #   pwsh clients/dotnet-e/tests/Pantomima.Client.CTrader/start-ctrader.ps1 [-Build consstable] [-Profile Pantomima]
 #
 # The stand never drives the cTrader a person works in. It runs its own instance of the same install:
-#   startup-profile=<hex>   its own <Profile>.ctr201 next to Default.ctr201: its own last account and workspace, so the
+#   /startup-profile=<hex>  its own <Profile>.ctr201 next to Default.ctr201: its own last account and workspace, so the
 #                           account a person picks in their cTrader (a Live one too) never becomes the stand's, and the
 #                           stand's last account (the pinned demo) sticks from run to run;
 #   useLocalWorkspace=true  the workspace stays in that file and never syncs through the cloud to the person's cTrader
@@ -20,7 +21,9 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 
-# cTrader names a profile by the hex of its UTF-8 bytes on the command line.
+# cTrader names a profile by the hex of its UTF-8 bytes (any case, no prefix). Its ArgumentsParser takes this key only
+# with a leading / - or --: a bare startup-profile=... silently leaves the profile Default. allowautomation and
+# useLocalWorkspace go through another parser and take no slash.
 $hex = -join ([Text.Encoding]::UTF8.GetBytes($Profile) | ForEach-Object { $_.ToString('X2') })
 
 if (-not $Exe) {
@@ -40,7 +43,7 @@ if ([Environment]::GetEnvironmentVariable('ctrader-test-tools', 'User') -ne '1')
 [Environment]::SetEnvironmentVariable('ctrader-test-tools', '1', 'Process')
 
 $mine = @(Get-CimInstance Win32_Process -Filter "Name='cTrader.exe'" |
-  Where-Object { $_.CommandLine -match "startup-profile=$hex(\s|$)" })
+  Where-Object { $_.CommandLine -match "[/-]startup-profile=$hex(\s|$)" })
 if ($mine.Count -gt 1) { throw "$($mine.Count) cTrader instances run with the profile $Profile; close the extra ones" }
 if ($mine.Count -eq 1) {
   if ($mine[0].CommandLine -notmatch 'allowautomation=true') {
@@ -50,8 +53,8 @@ if ($mine.Count -eq 1) {
   return $mine[0].ProcessId
 }
 
-$p = Start-Process -FilePath $Exe -ArgumentList @('allowautomation=true', "startup-profile=$hex", 'useLocalWorkspace=true') -PassThru
-Write-Host "started $Exe as profile $Profile (startup-profile=$hex): pid $($p.Id)"
+$p = Start-Process -FilePath $Exe -ArgumentList @('allowautomation=true', "/startup-profile=$hex", 'useLocalWorkspace=true') -PassThru
+Write-Host "started $Exe as profile $Profile (/startup-profile=$hex): pid $($p.Id)"
 # The main window is titled "<Profile> - <build> cTrader <version>" once the profile is loaded.
 $deadline = (Get-Date).AddSeconds($TimeoutSec)
 while ((Get-Date) -lt $deadline) {
