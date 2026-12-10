@@ -152,15 +152,28 @@ public static class Safety
     /// Fails the test unless a click on the locator is harmless: by AutomationId, not on the deny-list, not the account selector.
     internal static void Allow(Locator locator)
     {
-        var id = locator.Selector.TestId;
-        if (id is null)
-            Assert.Fail($"{locator}: scenarios click only by AutomationId, so the deny-list can see the target");
-        if (Forbidden.Contains(id!))
-            Assert.Fail($"{locator}: this control trades; the cTrader scenarios are read-only");
+        if (Refusal(locator.Selector) is { } why) Assert.Fail($"{locator}: {why}");
+    }
+
+    /// The window close button: the main window and the order window share this AutomationId, so a click on it
+    /// is allowed only inside a named window (`within`), never on its own (it closed cTrader once, S26).
+    public const string CloseButton = "TitleBar_CloseButton_AId";
+
+    /// Why a click on <paramref name="selector"/> is not harmless, or null when it is.
+    public static string? Refusal(Selector selector)
+    {
+        ArgumentNullException.ThrowIfNull(selector);
+        if (selector.TestId is not { } id)
+            return "scenarios click only by AutomationId, so the deny-list can see the target";
+        if (Forbidden.Contains(id))
+            return "this control trades; the cTrader scenarios are read-only";
         // The account selector opens the list of every account of the login, Live ones included: one click there
         // and the next one can switch the run onto a real account.
-        if (AccountControls.Contains(id!))
-            Assert.Fail($"{locator}: the account selector is off limits; the stand stays on its pinned demo account");
+        if (AccountControls.Contains(id))
+            return "the account selector is off limits; the stand stays on its pinned demo account";
+        if (id == CloseButton && selector.Within is null)
+            return "close button only inside a named window";
+        return null;
     }
 
     /// Types into a field as a user does: a pointer click into it, Control+A, then the text through the keyboard (or
@@ -171,7 +184,7 @@ public static class Safety
         ArgumentNullException.ThrowIfNull(value);
         if (locator.Selector.TestId is not { } id || Forbidden.Contains(id) || AccountControls.Contains(id) || id == Ids.Volume)
             Assert.Fail($"{locator}: not a harmless text field");
-        await Click(locator, timeout);
+        await Keys.ClickToFocus(locator, timeout);
         await Keys.Press(CTrader.App, "Control+A");
         return value.Length == 0 ? await Keys.Press(CTrader.App, "Backspace") : await CTrader.App.TypeAsync(value);
     }
