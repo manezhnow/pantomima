@@ -1,0 +1,20 @@
+name: mac input probe (throwaway)
+on:
+  push:
+    branches: ['claude/mac-input-probe-*']
+permissions:
+  contents: read
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: sw_vers; dotnet run --project experiments/mac-input-probe -c Release
