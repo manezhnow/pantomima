@@ -16,6 +16,7 @@
 | 6 | Сценарии меняют тему, периоды, вкладки; облачный workspace синхронизирует это в cTrader человека | — | `useLocalWorkspace=true` у экземпляра стенда |
 | 7 | S07 нужна открытая позиция, на счёте её может не быть | гейт фазы 2 | сценарий даёт inconclusive; позицию открывает и закрывает только отдельная категория с торговлей (тред сценариев), перед ордером `Safety.RequireDemoAsync(TimeSpan.Zero)` |
 | 8 | Dev-сборка 5.10.22 показывает в окне URL с authToken и номером счёта | проба Algo | стенд на consstable 5.12, где этого нет; дампы `uia-dump.cs` маскируют токены; номер счёта в отчётах и отказах маскируется до 3 цифр |
+| 10 | На окружении consstable сессия cTID быстро истекает: профиль стенда после перезапуска открывался окном входа, и прогон ждал, пока Роман войдёт руками | 10 дек., после переезда на профиль | вход test tools: `start-ctrader.ps1` передаёт `tt.ctidlogin`, `tt.ctidpassword` и `tt.account` из Windows Credential Manager стенда; `run.ps1 -Restart` перезапускает экземпляр стенда |
 | 9 | Без `allowautomation=true` и `ctrader-test-tools=1` cTrader не строит свои automation peer | гейт фазы 2 | `start-ctrader.ps1` запускает с аргументом и требует переменную; `run.ps1` проверяет аргумент |
 
 ## Правило счёта
@@ -57,18 +58,51 @@ cTrader.exe allowautomation=true /startup-profile=50616E746F6D696D61 useLocalWor
 - Корень папок данных у cTrader не переопределяется: всё строится от `SpecialFolder`. Профиль — единственная
   изоляция без отдельной учётки Windows.
 
-Выбрать счёт аргументом можно только вместе с логином и паролем cTID (`tt.account` работает лишь с `tt.ctidlogin` и
-`tt.ctidpassword`, `TestToolsCredentialsProvider.cs`). cTrader.UITests так и делают: на каждый прогон создают новый
-cTID и демо-счёт через внутренний API Spotware. Нам это не нужно, пока профиль помнит счёт.
+## Вход без человека
+
+Профиль кэширует токен cTID и токены торговых счетов (`CIdLoginMemento`, `CidTraderAccountsMemento` в `.ctr201`). На
+consstable токен счёта живёт меньше 2,5 ч (4 мин проходят, 2 ч 36 мин уже нет). При старте cTrader подставляет кэшированный
+токен счёта до того, как cTID пришлёт свежий список; сервер отвечает `RET_TOKEN_EXPIRED`, cTrader перебирает счета,
+`AutoAuthenticationErrorMonitor` вызывает выход из cTID и стирает уже и токен cTID (лог 10 дек., 12:12 UTC). Итог: любой
+простой стенда дольше жизни токена счёта кончается окном входа. Поэтому стенд входит сам через test tools cTrader, как
+cTrader.UITests:
+
+```
+tt.ctidlogin=<email> tt.ctidpassword=<пароль> tt.account=<PANTOMIMA_CTRADER_ACCOUNT>
+```
+
+Ключи работают только при `ctrader-test-tools=1` и только вместе: тогда cTrader на старте останавливает автоподключение,
+входит по паролю и открывает счёт из `tt.account` вместо последнего (`TestToolsCredentialsProvider.cs`,
+`ApplicationStartupStateStrategy.cs`, `LastLoggedLoginProvider.cs`). Вход идёт с `keepLoggedIn=false`: токены не
+кэшируются, протухать на следующем старте нечему, и всё пишется только в `Pantomima.ctr201`. Неудачный вход штатно
+закрывает cTrader (код выхода не особый), и `start-ctrader.ps1` сообщает об этом. Если счёта из `tt.account` у cTID нет,
+cTrader молча входит в первый доступный: это ловит пин `AccountGuard`.
+
+**Отдельный cTID.** cTrader пишет все аргументы запуска в свой лог открытым текстом (`DesktopArgumentsProvider`,
+«Starting application with command line arguments»), и пароль виден в командной строке процесса. Поэтому стенду нужен свой
+тестовый cTID только с демо-счётом, а не личный логин.
+
+Логин и пароль лежат в Windows Credential Manager пользователя стенда, обобщённые учётные данные
+«Pantomima cTrader stand» (DPAPI). Не в репозитории и не в переменных среды; наши скрипты маскируют `tt.ctidpassword` в
+каждой показанной командной строке (`Hide-StandSecrets`). Пароль без пробелов и кавычек: `start-ctrader.ps1` передаёт его
+отдельным аргументом без кавычек. Вписывает их владелец логина, не агент:
+
+```
+powershell -File clients/dotnet-e/tests/Pantomima.Client.CTrader/stand-login.ps1 -Set     # окно Windows, логин и пароль
+powershell -File clients/dotnet-e/tests/Pantomima.Client.CTrader/stand-login.ps1 -Check   # есть ли, без пароля
+```
+
+Без записи в Credential Manager стенд работает по-старому: на сохранённой сессии профиля.
 
 ## Первая настройка стенда (один раз на машину)
 
 1. `[Environment]::SetEnvironmentVariable('ctrader-test-tools','1','User')`, перелогиниться или перезапустить оболочку.
-2. `powershell -File clients/dotnet-e/tests/Pantomima.Client.CTrader/start-ctrader.ps1 -Build consstable`.
-3. В окне «Pantomima - …» один раз войти в cTID и выбрать в селекторе счёта демо-счёт стенда. Дальше профиль
-   входит сам и открывается на нём. Пароль вводит человек; скрипты и агенты его не вводят.
-4. `[Environment]::SetEnvironmentVariable('PANTOMIMA_CTRADER_ACCOUNT','<номер или прозвище>','User')`.
-5. `pwsh clients/dotnet-e/tests/Pantomima.Client.CTrader/run.ps1` — сам найдёт или поднимет экземпляр стенда.
+2. `[Environment]::SetEnvironmentVariable('PANTOMIMA_CTRADER_ACCOUNT','<номер счёта>','User')`: номер, не прозвище, его же
+   получает `tt.account`.
+3. Владелец логина: `stand-login.ps1 -Set`. Без этого шага в окне «Pantomima - …» нужно войти руками, и вход придётся
+   повторять, когда сессия истечёт.
+4. `powershell -File clients/dotnet-e/tests/Pantomima.Client.CTrader/run.ps1`: сам найдёт или поднимет экземпляр стенда
+   (`start-ctrader.ps1`); `-Restart` перезапускает его (только экземпляр с профилем стенда), если он остался на окне входа.
 
 ## Стенды
 
