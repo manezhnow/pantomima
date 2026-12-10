@@ -168,7 +168,7 @@ public sealed class AdapterTests
 
     /// A table's read holds its header and the rows on screen only; every row is counted from AXRows. A row
     /// is found by name only on screen: off screen it has no text until AppKit makes its view, so Find says
-    /// OffScreen and Reveal (the path of actions) pages to it with AXScrollToVisible. Prints the timings.
+    /// OffScreen and Reveal (the path of actions) pages to it with the scroll bar. Prints the timings.
     [Test]
     [Fact("mac.ax.offscreen-rows")]
     [Fact("mac.ax.no-row-virtualization")]

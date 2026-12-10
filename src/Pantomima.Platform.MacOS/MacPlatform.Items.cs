@@ -8,8 +8,8 @@ namespace Pantomima.Platform.MacOS;
 /// mac.ax.no-row-virtualization, mac.ax.offscreen-text-needs-view). A container is a table read with
 /// ReadField.ItemContainer. AXRows counts every row at once, but a row's text exists only once AppKit made
 /// its view: asking an off-screen row for it costs about 10 ms. So Find looks at the rows on screen and
-/// says OffScreen for the rest, and Reveal (the path of actions) pages through the table with
-/// AXScrollToVisible, reading only the rows each page shows.
+/// says OffScreen for the rest, and Reveal (the path of actions) pages through the table with its scroll
+/// bar, reading only the rows each page shows.
 public sealed partial class MacPlatform
 {
     private readonly CFRef _rowNames = CF.Array([AX.Identifier, AX.Title, AX.Description, AX.Children]);
@@ -39,7 +39,8 @@ public sealed partial class MacPlatform
         var table = id.Element.Handle;
         var deadline = AxTreeReader.Deadline.After(b);
         using var visible = VisibleRows(table);
-        if (Match(visible.Items, item, deadline, id) is { } row) return Row(id, table, row);
+        var row = Match(visible.Items, item, deadline, id);
+        if (row != IntPtr.Zero) return Row(id, table, row);
         if (RowCount(table) is { } count && count > visible.Items.Length)
             throw new PlatformException(PlatformFailure.OffScreen,
                 $"{item} is not among the {visible.Items.Length} rows of {id.Describe()} on screen, and the other {count - visible.Items.Length} have no text until they are scrolled into view",
@@ -47,9 +48,9 @@ public sealed partial class MacPlatform
         return (NodeId?)null;
     });
 
-    /// Pages through the table from the top with AXScrollToVisible until a page shows the row, then
-    /// scrolls the row itself into view. Each page is checked to have moved before it is read; Busy when
-    /// the budget ends first.
+    /// Pages through the table from the top until a page shows the row (an AppKit row has no
+    /// AXScrollToVisible: the table's scroll bar moves instead, as a user would drag it). Each page is
+    /// checked to show its last row before it is read; Busy when the budget ends first.
     public NodeId? Reveal(NodeId container, Selector item, Budget b) => _thread.Run(() =>
     {
         ArgumentNullException.ThrowIfNull(item);
@@ -62,7 +63,7 @@ public sealed partial class MacPlatform
         using (var visible = VisibleRows(table))
         {
             found = Match(visible.Items, item, deadline, id);
-            if (found != IntPtr.Zero) return Scrolled(id, table, found);
+            if (found != IntPtr.Zero) return Row(id, table, found);
         }
         if (RowCount(table) is not { } count) return (NodeId?)null;
         var page = 1;
@@ -71,37 +72,57 @@ public sealed partial class MacPlatform
         {
             using var target = RowAt(table, last);
             if (target is null) return null;
-            Press(target.Handle, AX.ScrollToVisible, "AXScrollToVisible");
+            ScrollTo(table, last, count);
             using var shown = PageShowing(table, target.Handle, deadline, id, last);
             found = Match(shown.Items, item, deadline, id);
-            if (found != IntPtr.Zero) return Scrolled(id, table, found);
+            if (found != IntPtr.Zero) return Row(id, table, found);
             if (last >= count - 1) return null;
         }
     });
 
-    /// AXScrollToVisible of the realized row: an action's target in view.
+    /// The row into view: AXScrollToVisible where the element has it, else the table's scroll bar moved
+    /// to the row's AXIndex.
     public void Realize(NodeId item, Budget b) => _thread.Run(() =>
     {
         SetTimeout(b);
         var e = Node(item).Element.Handle;
-        Press(e, AX.ScrollToVisible, "AXScrollToVisible");
+        var code = Ax.Code("AXScrollToVisible", () => AX.AXUIElementPerformAction(e, AX.ScrollToVisible));
+        if (code is AXError.Success or AXError.CannotComplete) return;
+        if (code is not (AXError.ActionUnsupported or AXError.AttributeUnsupported)) throw Ax.Translate("AXScrollToVisible", code);
+        using var table = Copy(e, AX.Parent, "AXParent");
+        using var index = Copy(e, AX.Index, "AXIndex");
+        if (table is null || index is null || CF.ToDouble(index.Handle) is not { } i || RowCount(table.Handle) is not { } count)
+            throw new PlatformException(PlatformFailure.NoSemanticRoute, $"{Node(item).Describe()} has neither AXScrollToVisible nor an AXIndex in a table");
+        ScrollTo(table.Handle, (int)i, count);
     });
+
+    /// Moves the vertical scroll bar of the table's scroll area so that row `index` is about in the middle
+    /// of the page.
+    private void ScrollTo(IntPtr table, int index, int count)
+    {
+        using var area = Copy(table, AX.Parent, "AXParent");
+        using var bar = area is null ? null : Copy(area.Handle, AX.VerticalScrollBar, "AXVerticalScrollBar");
+        if (bar is null || !AX.IsElement(bar.Handle))
+            throw new PlatformException(PlatformFailure.NoSemanticRoute, "the table has no vertical scroll bar to bring a row into view");
+        int shown;
+        using (var visible = VisibleRows(table)) shown = Math.Max(1, visible.Items.Length);
+        var span = Math.Max(1, count - shown);
+        var fraction = Math.Clamp((index - (shown / 2.0)) / span, 0, 1);
+        using var value = CF.Number(fraction);
+        var b = bar.Handle;
+        var v = value.Handle;
+        Ax.Call("set AXValue of the scroll bar", () => AX.AXUIElementSetAttributeValue(b, AX.Value, v));
+    }
 
     private static void RequireKey(Selector item)
     {
         if (item.Name is null && item.TestId is null) throw new PlatformException(PlatformFailure.Other, "an item is found by name or testId");
     }
 
-    private AxNodeId Scrolled(AxNodeId table, IntPtr tableElement, IntPtr row)
-    {
-        Press(row, AX.ScrollToVisible, "AXScrollToVisible");
-        return Row(table, tableElement, row);
-    }
-
     private AxNodeId Row(AxNodeId table, IntPtr tableElement, IntPtr row) =>
         new(table.Pid, CFRef.Retain(row), "AXRow", null, default, IsListTable(tableElement) ? ItemContext.ListTable : ItemContext.None);
 
-    /// AXVisibleRows once AXScrollToVisible of row `index` reached the app: the page holds the row.
+    /// AXVisibleRows once the scroll to row `index` reached the app: the page holds the row.
     private Rows PageShowing(IntPtr table, IntPtr target, AxTreeReader.Deadline deadline, AxNodeId id, int index)
     {
         while (true)
@@ -111,7 +132,7 @@ public sealed partial class MacPlatform
             visible.Dispose();
             if (deadline.Passed)
                 throw new PlatformException(PlatformFailure.Busy, $"row {index} of {id.Describe()} did not come into view before the call's budget ended");
-            // pacing: AppKit lays the table out after AXScrollToVisible returns; the next look is a page later.
+            // pacing: AppKit lays the table out after the scroll bar moved; the next look is a moment later.
             System.Threading.Thread.Sleep(10);
         }
     }

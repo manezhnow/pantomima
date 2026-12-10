@@ -110,6 +110,9 @@ internal static partial class AX
     internal static readonly IntPtr VisibleRows = CF.Constant("AXVisibleRows");
     internal static readonly IntPtr Header = CF.Constant("AXHeader");
     internal static readonly IntPtr Columns = CF.Constant("AXColumns");
+    internal static readonly IntPtr Parent = CF.Constant("AXParent");
+    internal static readonly IntPtr Index = CF.Constant("AXIndex");
+    internal static readonly IntPtr VerticalScrollBar = CF.Constant("AXVerticalScrollBar");
     internal static readonly IntPtr ScrollToVisible = CF.Constant("AXScrollToVisible");
     internal static readonly IntPtr FocusedApplication = CF.Constant("AXFocusedApplication");
     internal static readonly IntPtr FocusedWindow = CF.Constant("AXFocusedWindow");
