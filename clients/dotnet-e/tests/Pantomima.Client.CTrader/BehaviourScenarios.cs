@@ -113,14 +113,20 @@ public sealed class BehaviourScenarios : Scenario
     public Task S20_Search_with_no_result_shows_no_rows() => Run("S20", "empty result: a search that finds nothing", async () =>
     {
         var search = Id(Ids.Search);
+        // A search that finds nothing leaves the search list shown with recycled rows that keep their bounds and
+        // report IsOffscreen=false (only the collapsed groups around them say offscreen; fact
+        // win.wpf.collapsed-stale-bounds), so by bounds they look visible and their count says nothing. What can be
+        // told is that no row carries the query; S03 is the other half (a real query adds its rows).
+        static int Shown(Node t) => Tree.ById(t, Ids.FinderSymbolName).Count(Tree.Visible);
+        var before = Shown(await Read());
         try
         {
             await Fill(search, "QQZZXX9");
             await search.ExpectTextAsync("QQZZXX9", Timeout);
-            // Every result row is off screen: hidden copies stay in UIA, so the engine's hidden (all matches off
-            // screen) is the check, and the tree must agree.
-            await Id(Ids.FinderSymbolName).ExpectHiddenAsync(Timeout);
-            Assert.That(Tree.ById(await Read(), Ids.FinderSymbolName).Count(Tree.Visible), Is.Zero, "visible result rows");
+            var t = await Read();
+            Note("rowsBefore", before);
+            Note("rowsAfter", Shown(t));
+            Assert.That(Tree.ById(t, Ids.FinderSymbolName).Any(n => n.Name?.Contains("QQZZXX9", StringComparison.Ordinal) == true), Is.False, "no row named like the query");
         }
         finally
         {

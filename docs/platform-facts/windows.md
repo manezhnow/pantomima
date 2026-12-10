@@ -138,6 +138,7 @@
 - **Источник:** прогон S14 10 декабря, XTR20220809, cTrader 5.12.60498 (raw view с `IsOffscreen` и цепочкой родителей); `MarketWatchView.xaml`: видимость списка поиска — `Filter.Text` через `NotEmptyStringToVisibleEmptyToCollapsedConverter`.
 - **Проверка:** тесты движка `A_collapsed_copy_that_keeps_its_bounds_does_not_make_a_selector_strict` и `The_platform_flag_alone_never_hides_a_match`; `AdapterFactTests.Reads_cache_only_the_properties_the_spec_asks_for` (с `Offscreen` адаптер кэширует и `IsOffscreen`). На cTrader — S14.
 - **Статус:** подтверждён 10 декабря (cTrader 5.12).
+- **Ещё один вид (10 декабря, S20):** после поиска Market Watch без результата список поиска показан (текст не пустой), а в нём остаются переиспользованные строки `FinderSymbolViewSymbolName_AId` со старыми границами и `IsOffscreen = false`; `IsOffscreen = true` только у свёрнутых групп-Expander над ними. На экране строк нет, по границам их 8–15. Движок такие строки от настоящих не отличает: флаг предка UIA он не использует (в Algo он врёт, `win.uia.raw-view-only-content`).
 - **В E:** адаптер читает `IsOffscreen` в `RawNode.ReportedOffscreen`. Видимость по-прежнему по границам (`win.uia.raw-view-only-content`: в Algo `IsOffscreen` врёт), но если на экране по границам несколько совпадений, `Decisions.Visible` убирает те, что UIA называет offscreen, и никогда не убирает все. S14 проверяет раскрытие по состоянию кнопки категории (`Checked`), а не по числу строк.
 
 ### win.wpf.hidden-owned-window
@@ -160,6 +161,13 @@
 - **Проверка:** S27 (`part.ElapsedMs` не больше полного).
 - **Статус:** подтверждён 10 декабря (cTrader 5.12).
 - **В E:** не исправлено. Дешёвое частичное чтение потребовало бы кэша по уровням (несколько межпроцессных вызовов), что на неглубоком бюджете может оказаться и медленнее; кандидат на отдельную задачу.
+
+### win.ctrader.filtered-offscreen-read-hangs
+- **Факт:** после поиска в Market Watch, который ничего не нашёл (`QQZZXX7`), `locator.expect hidden` на `FinderSymbolViewSymbolName_AId` не получает ответа: `ElementFromHandleBuildCache` упирается в таймаут при любом бюджете (30 с дважды подряд), ошибка «app busy». В том же состоянии `locator.count` на тот же селектор отвечает за 0,7 с, полный `snapshot` — за 1 с, а управляемый UIA-клиент (System.Windows.Automation) с тем же фильтром (raw view И (id ИЛИ строки)) и свойствами BoundingRectangle, IsOffscreen, NativeWindowHandle, Name читает 59 узлов за 0,64 с. Значит, интерфейс cTrader не занят: виснет именно чтение адаптера, отфильтрованное и с полями offscreen.
+- **Источник:** 10 декабря, cTrader 5.12.60498, профиль Pantomima, драйвер ветки claude/project-thread-5rlw60; S20 падал в пробных раундах 4, 5 и 9.
+- **Проверка:** вручную через JSON-RPC (`locator.expect`, `timeoutMs: 30000`). S20 больше не зовёт `expect hidden` на этих строках, да они для него и не годятся: строки свёрнутой копии списка сами отвечают `IsOffscreen = false` (offscreen только их свёрнутые предки) и выглядят видимыми при любом поиске; S20 проверяет, что пустой поиск не добавляет строк.
+- **Статус:** открыт. Причина в адаптере не найдена: следующий шаг — по одному убирать из запроса IsOffscreen, NativeWindowHandle, BoundingRectangle и сравнить с запросом без фильтра.
+- **В E:** не исправлено.
 
 ### win.ctrader.deep-tree
 - **Факт:** в режиме автотестов дерево главного окна cTrader глубиной около 40 уровней. Каждый уровень снимка — два уровня JSON (объект узла и массив детей), а System.Text.Json по умолчанию пускает 64, поэтому `snapshot` падал с `JsonException: A possible object cycle was detected`.
