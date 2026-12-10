@@ -18,9 +18,15 @@ for its TradeWatch tabs and Market Watch rows, so S03, S09 and S14 cannot read t
 `run.ps1` refuses to run unless the cTrader process has the argument. S07 needs at least one open position on the demo
 account; with none it is inconclusive, and the suite never opens one.
 
+The stand and its account: [docs/ctrader-stand.md](../../../../docs/ctrader-stand.md). `run.ps1` starts (or finds) the
+stand's own cTrader instance, profile `Pantomima` (`start-ctrader.ps1`), and needs the pinned demo account
+(`-Account` or the user variable `PANTOMIMA_CTRADER_ACCOUNT`).
+
 Read-only by construction:
 
-- before any click the suite reads the account type in the top-right selector and stops unless it is `Demo`;
+- before any click the suite reads the top-right account selector and stops unless the account is `Demo` and the pinned
+  one (`AccountGuard`); every click, fill and key reads it again when the last check is older than 20 s, and the account
+  selector itself is never clicked;
 - scenarios click only by AutomationId through `Safety.Click`, which refuses every control that places, modifies or
   closes an order or a position (`Safety.Forbidden`); Market Watch categories are clicked by exact name only;
 - the trading UITests (4–8, 10) become reads of the same controls and values, the login test (1) reads the

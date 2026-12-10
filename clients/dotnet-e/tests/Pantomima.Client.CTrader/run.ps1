@@ -1,15 +1,23 @@
-# The 15 cTrader gate scenarios on this Windows machine, read-only, against the cTrader that is running now.
-# cTrader must be signed in to a demo account: the suite checks the account type before any click and stops otherwise.
-# cTrader must be started with the argument allowautomation=true, as cTrader.UITests start it: without it Market Watch
-# rows, category names and the content of a TradeWatch tab picked after start are not in UIA (fact win.ctrader.allowautomation).
-#   cTrader.exe allowautomation=true
-#   pwsh clients/dotnet-e/tests/Pantomima.Client.CTrader/run.ps1 [-Out <dir>] [-Rounds 1]
-param([string]$Out = "$PWD/artifacts/ctrader", [int]$Rounds = 1)
+# The cTrader gate scenarios on this Windows machine, read-only, against the stand's own cTrader instance (profile
+# Pantomima, see start-ctrader.ps1 and docs/ctrader-stand.md), started here when it does not run yet.
+# The stand is pinned to one demo account: -Account or the user variable PANTOMIMA_CTRADER_ACCOUNT. The suite reads the
+# active account before any click and again during the run, and stops unless it is that demo account.
+#   pwsh clients/dotnet-e/tests/Pantomima.Client.CTrader/run.ps1 [-Out <dir>] [-Rounds 1] [-Account <number>] [-CTraderPid <pid>]
+param([string]$Out = "$PWD/artifacts/ctrader", [int]$Rounds = 1, [string]$Account = '', [int]$CTraderPid = 0,
+      [string]$Build = 'consstable')
 $ErrorActionPreference = 'Stop'
-$ct = @(Get-CimInstance Win32_Process -Filter "Name='cTrader.exe'")
-if (-not ($ct | Where-Object { $_.CommandLine -match 'allowautomation=true' })) {
-  throw "start cTrader with the argument allowautomation=true; running now: $(($ct | ForEach-Object CommandLine) -join ' | ')"
+if (-not $Account) { $Account = [Environment]::GetEnvironmentVariable('PANTOMIMA_CTRADER_ACCOUNT', 'User') }
+if (-not $Account) { $Account = $env:PANTOMIMA_CTRADER_ACCOUNT }
+if (-not $Account) {
+  throw "pin the stand's demo account: -Account <number> or [Environment]::SetEnvironmentVariable('PANTOMIMA_CTRADER_ACCOUNT','<number>','User')"
 }
+if (-not $CTraderPid) { $CTraderPid = & "$PSScriptRoot/start-ctrader.ps1" -Build $Build | Select-Object -Last 1 }
+$ct = Get-CimInstance Win32_Process -Filter "ProcessId=$CTraderPid"
+if (-not $ct -or $ct.CommandLine -notmatch 'allowautomation=true') {
+  throw "cTrader pid $CTraderPid must run with the argument allowautomation=true (fact win.ctrader.allowautomation): $($ct.CommandLine)"
+}
+$env:PANTOMIMA_CTRADER_ACCOUNT = $Account
+$env:PANTOMIMA_CTRADER_PID = "$CTraderPid"
 $repo = (Resolve-Path "$PSScriptRoot/../../../..").Path
 $env:Path += ";C:\Program Files (x86)\Microsoft Visual Studio\Installer"
 dotnet publish "$repo/src/Pantomima.Driver" -c Release -r win-x64 -p:PublishAot=true -p:WarningsNotAsErrors=NU1903 -o "$Out/driver"

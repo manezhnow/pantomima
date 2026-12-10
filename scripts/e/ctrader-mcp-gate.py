@@ -4,7 +4,9 @@
     python scripts/e/ctrader-mcp-gate.py --pid PID [--out results.json] -- DRIVER [ARGS...]
 
 Read-only, like the C# suite (clients/dotnet-e/tests/Pantomima.Client.CTrader): it attaches to a running cTrader,
-stops unless the top-right account is Demo, never clicks a control that trades (DENY), and puts the chart period back.
+stops unless the top-right account is the pinned demo account (--account or PANTOMIMA_CTRADER_ACCOUNT, see
+docs/ctrader-stand.md), checks it again before every click or key older than 20 s, never clicks a control that trades
+(DENY) or the account selector, and puts the chart period back.
 
 - S05 (C229131): Sell and Buy prices of a visible chart read as numbers from the MCP snapshot text, Buy >= Sell.
 - S11 (C219419): the period of one chart, picked by its symbol (within + has), changes from the chart's own list and is
@@ -24,6 +26,8 @@ import subprocess
 import sys
 import threading
 import time
+
+import ctrader_account
 
 DENY = {
     "SellButton_AId", "BuyButton_AId", "SellLimitButton_AId", "BuyLimitButton_AId", "ClosePositionButton_AId",
@@ -93,6 +97,7 @@ class Mcp:
         threading.Thread(target=lambda: self.stderr.extend(self.p.stderr), daemon=True).start()
         self.next = 0
         self.calls = []
+        self.guard = None  # called before every action; raises SystemExit when the account is not the pinned demo
 
     def request(self, method, params):
         self.next += 1
@@ -108,10 +113,17 @@ class Mcp:
                     raise RuntimeError(f"{method}: {msg['error']}")
                 return msg["result"]
 
+    ACTS = ("locator_click", "locator_press", "locator_fill", "locator_focus", "keyboard_press", "keyboard_type",
+            "ref_click", "ref_fill")
+
     def tool(self, name, args):
         sel = args.get("selector") or {}
-        if name in ("locator_click", "locator_press", "locator_fill", "locator_focus") and sel.get("testId") in DENY:
+        if name in self.ACTS and sel.get("testId") in DENY:
             raise SystemExit(f"refused: {name} on {sel['testId']} trades; the gate is read-only")
+        if name in self.ACTS and sel.get("testId") in ctrader_account.ACCOUNT_CONTROLS:
+            raise SystemExit(f"refused: {name} on {sel['testId']}: the stand stays on its pinned demo account")
+        if name in self.ACTS and self.guard:
+            self.guard()
         t0 = time.perf_counter()
         r = self.request("tools/call", {"name": name, "arguments": args})
         ms = (time.perf_counter() - t0) * 1000
@@ -146,6 +158,8 @@ def main():
     ap.add_argument("--pid", type=int, required=True)
     ap.add_argument("--out", default="ctrader-mcp-gate.json")
     ap.add_argument("--scenarios", default="S05,S11", help="comma-separated: S05, S11, S16, S18, S23")
+    ap.add_argument("--account", default=ctrader_account.pin_from_environment(),
+                    help="the demo account number the stand is pinned to (default: $PANTOMIMA_CTRADER_ACCOUNT)")
     ap.add_argument("driver", nargs=argparse.REMAINDER)
     a = ap.parse_args()
     cmd = [c for c in a.driver if c != "--"]
@@ -162,11 +176,24 @@ def main():
         def snap():
             return parse(mcp.tool("snapshot", {"appId": app, "maxNodes": 50000}))
 
-        tree = snap()
-        account = next((n.name for n in nodes(tree) if n.test_id == "CTraderAccountTypeTextBlock_AId"), None)
-        results["accountType"] = account
-        if (account or "").replace("•", "").strip() != "Demo":  # the selector shows "Demo • "
-            raise SystemExit(f"the active account is {account!r}, not Demo: nothing is clicked")
+        def check():
+            forest = snap()
+            seen = ctrader_account.read(lambda i: [n.name for n in nodes(forest) if n.test_id == i])
+            refusal = ctrader_account.refusal(seen, a.account)
+            if refusal:
+                raise SystemExit(f"{refusal}: nothing is clicked")
+            checked[0] = time.monotonic()
+            return seen
+
+        checked = [0.0]
+        seen = check()
+        results["accountType"], results["account"] = seen[0], ctrader_account.mask(seen[1])
+
+        def guard():
+            if time.monotonic() - checked[0] > 20:
+                check()
+
+        mcp.guard = guard
 
         def run(sid, title, body):
             t0 = time.perf_counter()

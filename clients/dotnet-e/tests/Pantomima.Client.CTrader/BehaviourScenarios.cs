@@ -221,36 +221,46 @@ public sealed class BehaviourScenarios : Scenario
     });
 
     [Test, Order(26)]
-    public Task S26_Modal_form_field_and_enabled_state() => Run("S26", "modal form: the order window's volume and Place order enabled (nothing placed)", async () =>
+    public Task S26_Modal_form_control_enables_another() => Run("S26", "modal form: in the order window Stop loss enables its field (nothing placed)", async () =>
     {
         await Click(Id(Ids.NewOrder));
         var window = App.Locator(new Selector(Role: Role.Window, Has: new Selector(TestId: BehaviourIds.PlaceOrder)));
-        var volume = window.GetByTestId(Ids.Volume);
-        var place = window.GetByTestId(BehaviourIds.PlaceOrder);
+        var stopLoss = window.GetByTestId(BehaviourIds.StopLoss);
         try
         {
-            await place.ExpectVisibleAsync(Timeout);
-            var start = Tree.Text(await Read(), Ids.Volume);
-            await Fill(volume, "0.02");
-            await volume.ExpectTextAsync("0.02", Timeout);
-            await place.ExpectEnabledAsync(Timeout);
-            await Fill(volume, "0");
-            var t = await ReadUntil(x => PlaceEnabled(x) == false, TimeSpan.FromSeconds(3));
-            Note("placeEnabledAtZero", PlaceEnabled(t));
-            Assert.That(PlaceEnabled(t), Is.False, "Place order is disabled at volume 0");
-            await Fill(volume, "0.01");
-            await place.ExpectEnabledAsync(Timeout);
-            Note("volumeAtStart", start);
+            await window.GetByTestId(BehaviourIds.PlaceOrder).ExpectVisibleAsync(Timeout);
+            var t = await Read();
+            var start = StopLossOn(t);
+            Assert.That(start, Is.False, "Stop loss starts off");
+            Assert.That(StopLossFieldEnabled(t), Is.False, "its field starts disabled");
+            await Click(stopLoss);
+            t = await ReadUntil(x => StopLossOn(x) == true && StopLossFieldEnabled(x) == true);
+            Assert.That((StopLossOn(t), StopLossFieldEnabled(t)), Is.EqualTo((true, true)), "Stop loss on enables its field");
+            await Click(stopLoss);
+            t = await ReadUntil(x => StopLossOn(x) == false && StopLossFieldEnabled(x) == false);
+            Assert.That((StopLossOn(t), StopLossFieldEnabled(t)), Is.EqualTo((false, false)), "Stop loss off disables it again");
         }
         finally
         {
-            await Keys.PressOn(volume, "Escape");
+            if (StopLossOn(await Read()) == true) await Click(stopLoss);
+            await Keys.PressOn(stopLoss, "Escape");
             if (!await Gone(BehaviourIds.PlaceOrder)) await Click(window.GetByTestId(BehaviourIds.WindowClose));
         }
         Assert.That(await Gone(BehaviourIds.PlaceOrder), Is.True, "the order window closed");
-
-        static bool? PlaceEnabled(Node t) => Tree.ById(t, BehaviourIds.PlaceOrder).Where(Tree.Visible).Select(n => n.Enabled).FirstOrDefault();
     });
+
+    /// The Stop loss checkbox of the open order window.
+    private static bool? StopLossOn(Node t) =>
+        Tree.ById(t, BehaviourIds.StopLoss).Where(Tree.Visible).Select(n => (bool?)(n.Checked ?? false)).FirstOrDefault();
+
+    /// The first input field after the Stop loss checkbox (its pips) in document order: whether it takes input.
+    private static bool? StopLossFieldEnabled(Node t)
+    {
+        var flat = Tree.All(t).ToList();
+        var i = flat.FindIndex(n => n.TestId == BehaviourIds.StopLoss && Tree.Visible(n));
+        if (i < 0) return null;
+        return flat.Skip(i + 1).FirstOrDefault(n => n.TestId == BehaviourIds.Spinner)?.Enabled ?? true;
+    }
 
     [Test, Order(27)]
     public Task S27_Snapshot_with_depth_and_node_budget() => Run("S27", "partial read: snapshot with depth and maxNodes against the full tree", async () =>
@@ -334,30 +344,26 @@ public sealed class BehaviourScenarios : Scenario
     private static async Task<bool> Gone(string testId) =>
         !Tree.ById(await ReadUntil(x => !Tree.ById(x, testId).Any(Tree.Visible)), testId).Any(Tree.Visible);
 
-    /// Text into a field through its value (fill) or key by key (type), only into a field the deny-list allows.
-    private static Task<ActionResult> Fill(Locator field, string value)
+    /// Key by key into a field, only by AutomationId and only into a field the deny-lists allow (text by value goes
+    /// through <see cref="Scenario"/>'s Fill).
+    private static async Task<ActionResult> Type(Locator field, string text)
     {
-        Guard(field);
-        return field.FillAsync(value, Timeout);
+        await Guard(field);
+        return await field.TypeAsync(text, Timeout);
     }
 
-    private static Task<ActionResult> Type(Locator field, string text)
+    private static async Task<ActionResult> Focus(Locator target)
     {
-        Guard(field);
-        return field.TypeAsync(text, Timeout);
+        await Guard(target);
+        return await target.FocusAsync(Timeout);
     }
 
-    private static Task<ActionResult> Focus(Locator target)
+    private static async Task Guard(Locator target)
     {
-        Guard(target);
-        return target.FocusAsync(Timeout);
-    }
-
-    private static void Guard(Locator target)
-    {
-        if (!Safety.Armed) Assert.Fail("not on a demo account: no input");
-        if (target.Selector.TestId is not { } id || Safety.Forbidden.Contains(id) || TradeSafety.Allowed.Contains(id))
+        if (target.Selector.TestId is not { } id || Safety.Forbidden.Contains(id) || Safety.AccountControls.Contains(id)
+            || TradeSafety.Allowed.Contains(id) || id == Ids.Volume)
             Assert.Fail($"{target}: not a harmless target");
+        await Safety.RequireDemoAsync(Safety.Recheck);
     }
 }
 
@@ -376,6 +382,9 @@ public static class BehaviourIds
     public const string PlaceOrder = "Button_PlaceOrder_AId";
     /// The close button in the title bar of the order window.
     public const string WindowClose = "TitleBar_CloseButton_AId";
+    /// The Stop loss checkbox of the order window and the numeric fields (SL, TP) it governs.
+    public const string StopLoss = "CheckBoxStopLoss_AId";
+    public const string Spinner = "SpinnerContent_AId";
     /// The sound on/off switch in the side menu.
     public const string Sound = "SoundSwitchBox_AId";
     public const string HistoryTabName = "cTrader.ViewModels.TradeWatch.Deals.HistoricalTradeListViewModel";
