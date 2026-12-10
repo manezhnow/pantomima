@@ -18,7 +18,7 @@ public sealed class GateScenarios : Scenario
         if (!Safety.Armed || App is null) return;
         try
         {
-            await PointerClick(Id(Ids.TradeTab));
+            await Click(Id(Ids.TradeTab));
             await Click(Id(Ids.Watchlists));
             await Click(Id(Ids.PositionsTab));
         }
@@ -45,9 +45,9 @@ public sealed class GateScenarios : Scenario
     {
         // Side-menu buttons ignore Invoke (fact), so the pointer. In 5.12 Algo is a web page, so the check is that
         // Trade goes away and comes back.
-        await PointerClick(Id(Ids.AlgoTab));
+        await Click(Id(Ids.AlgoTab));
         await Id(Ids.PositionsTab).ExpectHiddenAsync(Timeout);
-        await PointerClick(Id(Ids.TradeTab));
+        await Click(Id(Ids.TradeTab));
         await Id(Ids.PositionsTab).ExpectVisibleAsync(Timeout);
     });
 
@@ -208,8 +208,8 @@ public sealed class GateScenarios : Scenario
             // The period button is a toggle that stays On after a pick, and then a click only turns it Off: reset it first.
             bool? On(Node x) => Tree.All(x).Where(c => c.Name == Ids.ChartContainer && Tree.Visible(c) && Tree.All(c).Any(d => d.TestId == Ids.SymbolName && d.Name == symbol))
                 .SelectMany(c => Tree.ById(c, Ids.Timeframe)).Select(b => b.Checked).FirstOrDefault();
-            if (On(await Read()) == true) await Safety.Click(button, ClickVia.Pointer);
-            await Safety.Click(button, ClickVia.Pointer);
+            if (On(await Read()) == true) await Safety.Click(button);
+            await Safety.Click(button);
             var list = Id(Ids.TimeframeList);
             await list.ExpectVisibleAsync(Timeout);
             await Click(list.Locate(new Selector(TestId: Ids.TimeframeChoice, Name: Label(l, n))));
@@ -257,7 +257,7 @@ public sealed class GateScenarios : Scenario
         // (ADR 0006, item 6). The gate checks that Trade gives way to a visible web root; Add instance is a known limit.
         static int Roots(Node t) => Tree.ById(t, Ids.WebRoot).Count(Tree.Visible);
         var before = Roots(await Read());
-        await PointerClick(Id(Ids.AlgoTab));
+        await Click(Id(Ids.AlgoTab));
         await Id(Ids.PositionsTab).ExpectHiddenAsync(Timeout);
         var t = await ReadUntil(t => Roots(t) > 0 && Tree.ById(t, Ids.PositionsTab).All(n => !Tree.Visible(n)));
         Assert.That(Roots(t), Is.GreaterThan(0), $"a visible web root in Algo (before: {before})");

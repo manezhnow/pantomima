@@ -40,3 +40,12 @@ on-screen candidate with a selector that picks it alone (testId, role and name, 
 uniquely named ancestor), computed by the engine on a full read (`Decisions.UniqueSelector`).
 
 CI runs `scripts/e/mcp-smoke.py` on the NativeAOT Windows driver against the WPF scene.
+
+## Clicks: the agent path
+
+ADR 0009 (two paths for the same scenarios): a UI test clicks with the real pointer and types with
+real keys, like a user; an agent over MCP acts through the accessibility API and leaves the user's
+cursor, focus and foreground alone. So `locator_click` and `ref_click` default to `via: semantic` here,
+while JSON-RPC keeps `auto`. An element without a semantic route fails with `no_semantic_route`; the
+driver never swaps in a pointer click on its own. The agent may ask for `via: pointer` (or `auto`)
+when moving the cursor is acceptable.

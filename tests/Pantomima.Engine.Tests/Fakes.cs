@@ -37,7 +37,8 @@ public sealed class FakeElement(Role role, string? name = null, string? testId =
     public bool Offscreen { get; set; }
     /// The platform's own flag (UIA IsOffscreen); null: the platform has none.
     public bool? ReportedOffscreen { get; set; }
-    public bool Selected { get; set; }
+    /// Null: the element cannot be selected (no SelectionItem pattern).
+    public bool? Selected { get; set; }
     public bool Focused { get; set; }
     public bool Gone { get; set; }
     public bool ItemContainer { get; set; }

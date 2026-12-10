@@ -42,9 +42,8 @@ public sealed class CTrader
         }
         Safety.Verified();
 
-        // cTrader reopens the app it was closed in (Algo, Copy...). The scenarios start in Trade; its side-menu
-        // button ignores Invoke, so the pointer.
-        await Safety.Click(App.GetByTestId(Ids.TradeTab), ClickVia.Pointer, TimeSpan.FromSeconds(10));
+        // cTrader reopens the app it was closed in (Algo, Copy...). The scenarios start in Trade.
+        await Safety.Click(App.GetByTestId(Ids.TradeTab), TimeSpan.FromSeconds(10));
         await App.GetByTestId(Ids.PositionsTab).ExpectVisibleAsync(TimeSpan.FromSeconds(15));
 
         // Market Watch and the theme button live in the open sidebar (5.12); open it if the user left it closed.
@@ -52,7 +51,7 @@ public sealed class CTrader
         Recorder.Meta["sidebarAtStart"] = toggle;
         if (toggle == Ids.SidebarClosed)
         {
-            await Safety.Click(App.GetByTestId(Ids.SidebarToggle), ClickVia.Pointer);
+            await Safety.Click(App.GetByTestId(Ids.SidebarToggle));
             await App.GetByTestId(Ids.MarketWatchScroll).ExpectVisibleAsync(TimeSpan.FromSeconds(5));
         }
     }
@@ -87,6 +86,11 @@ public sealed class CTrader
             : throw new InvalidOperationException($"{name} is not set (PANTOMIMA_CTRADER=1 requires it)");
 }
 
+/// The UI-test path (ADR 0009): like a user, every click is a real pointer click and every text and key goes in
+/// through the keyboard (SendInput, CGEvent). Before a click the engine checks that the target is what is under the
+/// point (rule 16), after it that a toggle flipped or an item got selected; the scenario reads back the rest.
+/// Invoke and the other accessibility patterns are the agent's path (MCP, scripts/e/ctrader-mcp-gate.py).
+///
 /// Read-only by construction: the scenarios click only through <see cref="Click"/>, which refuses every
 /// control that can open, change or close a trade, and every click and key happens only on the pinned demo
 /// account: checked in the set-up and again whenever the last check is older than <see cref="Recheck"/>.
@@ -138,7 +142,15 @@ public static class Safety
         Ids.AccountSelector, Ids.AccountType, Ids.AccountNumber, Ids.AccountDetails, "AccountType_AId",
     };
 
-    public static async Task<ActionResult> Click(Locator locator, ClickVia via = ClickVia.Semantic, TimeSpan? timeout = null)
+    public static async Task<ActionResult> Click(Locator locator, TimeSpan? timeout = null)
+    {
+        Allow(locator);
+        await RequireDemoAsync(Recheck);
+        return await locator.ClickAsync(ClickVia.Pointer, timeout ?? Scenario.Timeout);
+    }
+
+    /// Fails the test unless a click on the locator is harmless: by AutomationId, not on the deny-list, not the account selector.
+    internal static void Allow(Locator locator)
     {
         var id = locator.Selector.TestId;
         if (id is null)
@@ -149,18 +161,19 @@ public static class Safety
         // and the next one can switch the run onto a real account.
         if (AccountControls.Contains(id!))
             Assert.Fail($"{locator}: the account selector is off limits; the stand stays on its pinned demo account");
-        await RequireDemoAsync(Recheck);
-        return await locator.ClickAsync(via, timeout ?? Scenario.Timeout);
     }
 
-    /// Text goes in only by AutomationId, never into a control that trades or picks the account (an order's volume
-    /// or price is a trade in the making).
+    /// Types into a field as a user does: a pointer click into it, Control+A, then the text through the keyboard (or
+    /// Backspace for an empty value). Only by AutomationId, never into a control that trades or picks the account (an
+    /// order's volume or price is a trade in the making). The caller reads the field back.
     public static async Task<ActionResult> Fill(Locator locator, string value, TimeSpan? timeout = null)
     {
+        ArgumentNullException.ThrowIfNull(value);
         if (locator.Selector.TestId is not { } id || Forbidden.Contains(id) || AccountControls.Contains(id) || id == Ids.Volume)
             Assert.Fail($"{locator}: not a harmless text field");
-        await RequireDemoAsync(Recheck);
-        return await locator.FillAsync(value, timeout ?? Scenario.Timeout);
+        await Click(locator, timeout);
+        await Keys.Press(CTrader.App, "Control+A");
+        return value.Length == 0 ? await Keys.Press(CTrader.App, "Backspace") : await CTrader.App.TypeAsync(value);
     }
 
     /// Market Watch category headers share one AutomationId (the expander's toggle), so a header is clicked by that id
@@ -174,7 +187,7 @@ public static class Safety
     {
         await RequireDemoAsync(Recheck);
         if (!Categories.Contains(name)) Assert.Fail($"'{name}' is not a Market Watch category");
-        return await app.Locator(new Selector(TestId: Ids.CategoryToggle, Name: name)).ClickAsync(Scenario.Timeout);
+        return await app.Locator(new Selector(TestId: Ids.CategoryToggle, Name: name)).ClickAsync(ClickVia.Pointer, Scenario.Timeout);
     }
 }
 

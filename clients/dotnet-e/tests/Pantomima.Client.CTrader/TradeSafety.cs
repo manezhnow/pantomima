@@ -22,7 +22,7 @@ public static class TradeSafety
         if (locator.Selector.TestId is not { } id || !Allowed.Contains(id)) Assert.Fail($"{locator}: not on the trade allowlist");
         // A fresh read of the account right before the press: the pinned demo account, or the suite disarms.
         await Safety.RequireDemoAsync(TimeSpan.Zero);
-        return await locator.ClickAsync(ClickVia.Semantic, Scenario.Timeout);
+        return await locator.ClickAsync(ClickVia.Pointer, Scenario.Timeout);
     }
 }
 

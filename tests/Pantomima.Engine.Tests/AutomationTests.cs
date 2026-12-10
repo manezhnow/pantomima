@@ -213,6 +213,46 @@ public sealed class AutomationTests
         Assert.That(pointer.Clicks, Has.Count.EqualTo(1));
     }
 
+    [Test]
+    public void A_pointer_click_on_a_toggle_is_confirmed_by_its_flipped_state()
+    {
+        var pointer = _platform.PointerInput = new FakePointer { OnClick = (_, _) => _wrap.Checked = !_wrap.Checked };
+        Assert.That(_engine.Click(_app, new Selector(TestId: "wrap"), 5000, ClickVia.Pointer), Is.EqualTo(new ActionResult(Route.Pointer, Effect.Confirmed)));
+        Assert.That(_engine.Click(_app, new Selector(TestId: "wrap"), 5000, ClickVia.Pointer), Is.EqualTo(new ActionResult(Route.Pointer, Effect.Confirmed)),
+            "on to off is proven the same way");
+        Assert.That((_wrap.Checked, pointer.Clicks.Count, _clock.Sleeps), Is.EqualTo((false, 2, 0)));
+    }
+
+    [Test]
+    public void A_pointer_click_that_changes_nothing_stays_unverified_after_the_effect_window()
+    {
+        var pointer = _platform.PointerInput = new FakePointer();
+        var took = Elapsed(() => Assert.That(_engine.Click(_app, new Selector(TestId: "wrap"), 5000, ClickVia.Pointer),
+            Is.EqualTo(new ActionResult(Route.Pointer, Effect.Unverified))));
+        Assert.That(took, Is.GreaterThanOrEqualTo(TimeSpan.FromSeconds(1)), "the effect window was waited out");
+        Assert.That(pointer.Clicks, Has.Count.EqualTo(1), "a click without effect is never repeated");
+    }
+
+    [Test]
+    public void A_pointer_click_on_an_unselected_item_is_confirmed_when_it_is_selected()
+    {
+        var item = new FakeElement(Role.Tabitem, "History", "history") { Selected = false };
+        _platform.Window.Add(item);
+        _platform.PointerInput = new FakePointer { OnClick = (_, _) => item.Selected = true };
+        Assert.That(_engine.Click(_app, new Selector(TestId: "history"), 5000, ClickVia.Pointer), Is.EqualTo(new ActionResult(Route.Pointer, Effect.Confirmed)));
+        Assert.That(_engine.Click(_app, new Selector(TestId: "history"), 5000, ClickVia.Pointer), Is.EqualTo(new ActionResult(Route.Pointer, Effect.Unverified)),
+            "an item already selected has nothing to prove");
+        Assert.That(_clock.Sleeps, Is.Zero);
+    }
+
+    [Test]
+    public void A_pointer_click_on_a_stateless_button_is_unverified_without_waiting()
+    {
+        _platform.PointerInput = new FakePointer();
+        Assert.That(_engine.Click(_app, new Selector(TestId: "save"), 5000, ClickVia.Pointer), Is.EqualTo(new ActionResult(Route.Pointer, Effect.Unverified)));
+        Assert.That(_clock.Sleeps, Is.Zero);
+    }
+
     /// A list item whose Select answers yes and changes nothing (fact win.uia.invoke-silent-noop);
     /// a real click selects it.
     private FakeElement SilentItem(FakePointer pointer)

@@ -104,6 +104,20 @@ public sealed class McpServerTests
     }
 
     [Test]
+    public async Task A_click_without_a_semantic_route_is_refused_unless_the_agent_asks_for_the_pointer()
+    {
+        // ADR 0009, the agent path: no silent pointer click that would move the user's cursor.
+        await Start(new FakeClock());
+        var app = await Launch();
+        var r = await Call("locator_click", new { appId = app, selector = new { testId = "status" } });
+        Assert.That(r.IsError, Is.True);
+        Assert.That(Text(r), Does.StartWith("no_semantic_route: "));
+        var pointer = await Call("locator_click", new { appId = app, selector = new { testId = "status" }, via = "pointer" });
+        Assert.That(pointer.IsError, Is.Not.True, Text(pointer));
+        Assert.That(JsonElement.Parse(Text(pointer)).GetProperty("route").GetString(), Is.EqualTo("pointer"));
+    }
+
+    [Test]
     public async Task An_ambiguous_selector_fails_with_a_unique_selector_per_candidate()
     {
         await Start(new FakeClock());

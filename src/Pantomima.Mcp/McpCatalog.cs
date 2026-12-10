@@ -41,7 +41,7 @@ internal static class McpCatalog
     public static IReadOnlyList<McpTool> McpOnly { get; } =
     [
         new(Define("ref_click", "Click the element behind a ref of the app's latest snapshot (taken in this session). "
-                + "Waits for it to be actionable like locator_click; via: auto (default), semantic or pointer.",
+                + "Waits for it to be actionable like locator_click. " + ViaNote,
                 """{"type":"object","properties":{"appId":{"type":"string"},"ref":{"type":"string"},"via":{"type":"string","enum":["auto","semantic","pointer"]}},"required":["appId","ref"]}""",
                 readOnly: false),
             null, McpTools.RefClick),
@@ -50,6 +50,11 @@ internal static class McpCatalog
                 readOnly: false),
             null, McpTools.RefFill),
     ];
+
+    /// The agent path of a click (ADR 0009, McpTools.AgentDefaults).
+    private const string ViaNote = "via: semantic (default) acts through the accessibility API and leaves the user's cursor and focus alone; "
+        + "an element without a semantic route fails with no_semantic_route. via: pointer moves the real cursor and clicks; "
+        + "auto tries semantic and falls back to the pointer.";
 
     /// Methods that only read: their tools say so (MCP tool annotations).
     private static readonly HashSet<string> ReadOnly = new(StringComparer.Ordinal)
@@ -79,6 +84,7 @@ internal static class McpCatalog
             }
             var name = m.Name;
             var description = m.Needs is { } needs ? $"{m.Summary} Needs the platform capability \"{needs}\" (see hello)." : m.Summary;
+            if (name == "locator.click") description += " " + ViaNote;
             tools.Add(new McpTool(
                 new Tool { Name = ToolName(name), Description = description, InputSchema = Schema(m), Annotations = Annotate(ReadOnly.Contains(name)) },
                 name,
