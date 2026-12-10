@@ -151,4 +151,28 @@ public sealed class CapabilityTests
         Assert.That(caps, Does.Contain("window.screenshot"));
         Assert.That(caps, Is.SupersetOf(new[] { "locator.press", "locator.type", "keyboard.press", "keyboard.type" }));
     }
+
+    [Test]
+    public void A_snapshot_200_levels_deep_crosses_the_wire()
+    {
+        // cTrader with allowautomation=true is about 40 levels deep; at 2 JSON levels per node that broke the
+        // serializer's default limit of 64 ("A possible object cycle was detected").
+        var tree = new Model.Node { Ref = "e0", Role = Model.Role.Window };
+        var leaf = tree;
+        for (var i = 1; i < 200; i++)
+        {
+            var child = new Model.Node { Ref = $"e{i}", Role = Model.Role.Group };
+            leaf.Children.Add(child);
+            leaf = child;
+        }
+        var buffer = new System.Buffers.ArrayBufferWriter<byte>();
+        using (var w = new System.Text.Json.Utf8JsonWriter(buffer, new System.Text.Json.JsonWriterOptions { MaxDepth = Model.WireLimits.MaxDepth }))
+            Methods.WriteResult(w, Methods.Table["snapshot"], new Model.SnapshotResult(tree, 200, 1));
+
+        using var doc = System.Text.Json.JsonDocument.Parse(buffer.WrittenMemory, Model.WireLimits.Document);
+        var back = System.Text.Json.JsonSerializer.Deserialize(doc.RootElement, ProtocolJson.Default.SnapshotResult)!;
+        var depth = 0;
+        for (var n = back.Tree; n.Children.Count > 0; n = n.Children[0]) depth++;
+        Assert.That(depth, Is.EqualTo(199));
+    }
 }

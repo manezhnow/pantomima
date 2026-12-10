@@ -10,7 +10,8 @@ namespace Pantomima.Protocol;
     DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
     RespectNullableAnnotations = true,
     RespectRequiredConstructorParameters = true,
-    UnmappedMemberHandling = JsonUnmappedMemberHandling.Skip)]
+    UnmappedMemberHandling = JsonUnmappedMemberHandling.Skip,
+    MaxDepth = WireLimits.MaxDepth)]
 [JsonSerializable(typeof(NoParams))]
 [JsonSerializable(typeof(LaunchParams))]
 [JsonSerializable(typeof(ActivateParams))]
