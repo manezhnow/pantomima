@@ -91,8 +91,14 @@ public sealed class Automation : IAutomation
         return new Automation(_s, session, cancel);
     }
 
-    public HelloResult Hello() =>
-        new(_options.Name, _options.Version, "dotnet", _platform.Conventions.Name, Capabilities.Of(_platform, _processes));
+    public HelloResult Hello()
+    {
+        var missing = _platform.MissingPermissions();
+        return new(_options.Name, _options.Version, "dotnet", _platform.Conventions.Name, Capabilities.Of(_platform, _processes))
+        {
+            MissingPermissions = missing.Count == 0 ? null : missing,
+        };
+    }
 
     /// Starts a new read generation for one call and releases the generations nobody holds: older
     /// than this call and than every session's latest snapshot refs.
@@ -660,7 +666,7 @@ public sealed class Automation : IAutomation
             NodeId? item;
             try
             {
-                item = items.Find(c.Id, selector, deadline.Budget(_options.MinCallBudget));
+                item = items.Reveal(c.Id, selector, deadline.Budget(_options.MinCallBudget));
             }
             catch (PlatformException e) when (e.Failure is PlatformFailure.Other or PlatformFailure.NoSemanticRoute or PlatformFailure.Unsupported)
             {
@@ -669,7 +675,6 @@ public sealed class Automation : IAutomation
                 continue;
             }
             if (item is null) continue;
-            items.Realize(item, deadline.Budget(_options.MinCallBudget));
             return true;
         }
         return false;
@@ -826,6 +831,7 @@ public sealed class Automation : IAutomation
             PlatformFailure.Gone => ErrorKind.StaleRef,
             PlatformFailure.Busy => ErrorKind.Timeout,
             PlatformFailure.NotFocused => ErrorKind.NotFocused,
+            PlatformFailure.PermissionDenied => ErrorKind.PermissionDenied,
             _ => ErrorKind.Platform,
         };
         var message = e.Message;

@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Ring "platform-macos" (ADR 0006): the Accessibility (AX) adapter. Calls ApplicationServices,
+       CoreFoundation, CoreGraphics and ImageIO through LibraryImport with CF references in SafeHandles,
+       so it is trim- and NativeAOT-safe. Plain net10.0: it builds on any OS (so ArchTests check it on
+       Linux) and runs only on macOS. Ported from spike N (spikes/stack-bakeoff/driver-dotnet). -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Pantomima.Platform.MacOS.Contract" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Pantomima.Model/Pantomima.Model.csproj" />
+    <ProjectReference Include="../Pantomima.Ports/Pantomima.Ports.csproj" />
+  </ItemGroup>
+</Project>

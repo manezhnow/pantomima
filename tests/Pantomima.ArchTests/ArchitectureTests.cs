@@ -273,6 +273,63 @@ public sealed partial class ArchitectureTests
         Assert.That(leaks.Distinct(), Is.Empty, "wrap the call in Uia.Call (a cross-process call) or Uia.Local (in process)");
     }
 
+    /// The same guard for AX (macOS): an AX function reports failure as an AXError return value, which
+    /// code that ignores it turns into a silent no-op or an internal error later. Every call of a
+    /// function that returns AXError must sit in a lambda given to Ax.Call or Ax.Code, which translate
+    /// every AXError and every exception into a PlatformException, or in a method marked
+    /// [HandlesAxErrors] that catches Exception.
+    [Test]
+    public void Rule4_every_ax_call_is_translated_into_a_port_failure()
+    {
+        using var asm = Ring.All.Single(r => r.Name == "platform-macos").Load();
+        var types = asm.MainModule.Types.SelectMany(AllTypes).ToList();
+        const string axError = "Pantomima.Platform.MacOS.Native.AXError";
+        var translated = LambdasGivenTo(types, "Ax", "Call", "Code");
+
+        var leaks = new List<string>();
+        var calls = 0;
+        foreach (var m in types.SelectMany(t => t.Methods).Where(m => m.HasBody))
+        {
+            var ax = m.Body.Instructions
+                .Where(i => (i.OpCode == OpCodes.Call || i.OpCode == OpCodes.Callvirt) && i.Operand is MethodReference r && r.ReturnType.FullName == axError
+                            && r.DeclaringType.Namespace == "Pantomima.Platform.MacOS.Native")
+                .Select(i => (MethodReference)i.Operand).ToList();
+            // The LibraryImport stubs call their own native entry point.
+            if (ax.Count == 0 || m.DeclaringType.Namespace == "Pantomima.Platform.MacOS.Native") continue;
+            calls += ax.Count;
+            if (translated.Contains(m.FullName)) continue;
+            if (m.HasCustomAttribute("Pantomima.Platform.MacOS.HandlesAxErrorsAttribute")
+                && m.Body.ExceptionHandlers.Any(h => h.HandlerType == ExceptionHandlerType.Filter || h.CatchType?.FullName == "System.Exception"))
+                continue;
+            leaks.AddRange(ax.Select(r => $"{m.DeclaringType.Name}::{m.Name} -> {r.Name}"));
+        }
+        Assert.That(calls, Is.GreaterThan(0), "the check found no AX calls at all: is AXError still the return type of the AX imports?");
+        Assert.That(leaks.Distinct(), Is.Empty, "wrap the call in Ax.Call (must succeed) or Ax.Code (the caller reads the AXError)");
+    }
+
+    /// Methods (lambdas) whose `ldftn` is shortly followed by a call of `owner.name`.
+    private static HashSet<string> LambdasGivenTo(List<TypeDefinition> types, string owner, params string[] names)
+    {
+        var found = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var m in types.SelectMany(t => t.Methods).Where(m => m.HasBody))
+        {
+            var ins = m.Body.Instructions;
+            for (var i = 0; i < ins.Count; i++)
+            {
+                if (ins[i].OpCode != OpCodes.Ldftn || ins[i].Operand is not MethodReference lambda) continue;
+                for (var j = i + 1; j < Math.Min(ins.Count, i + 8); j++)
+                {
+                    if (ins[j].OpCode == OpCodes.Call && ins[j].Operand is MethodReference c && c.DeclaringType.Name == owner && names.Contains(c.Name))
+                    {
+                        found.Add((lambda.Resolve() ?? throw new InvalidOperationException(lambda.FullName)).FullName);
+                        break;
+                    }
+                }
+            }
+        }
+        return found;
+    }
+
     /// The COM source generator's own proxy and stub types.
     private static bool IsGeneratedComProxy(TypeDefinition t)
     {
