@@ -160,6 +160,22 @@ public sealed class ClientTests
         Assert.That(counts.Where((_, i) => i % 2 == 1), Is.All.EqualTo(1));
     }
 
+    /// A cancelled call is cancelled in the driver too ($/cancel): the engine runs one call at a time, so a wait
+    /// that went on there would hold every later call until its own timeout (found by cTrader scenario S18).
+    [Test]
+    public async Task A_cancelled_wait_stops_in_the_driver_and_the_next_call_answers_at_once()
+    {
+        await using var desktop = await TestHost.LaunchAsync("--real-clock");
+        var app = await desktop.LaunchAppAsync(TestHost.Scene);
+        using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(200));
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        Assert.CatchAsync<OperationCanceledException>(() => app.GetByTestId("no-such-element").ExpectVisibleAsync(TimeSpan.FromSeconds(30), cts.Token));
+        Assert.That(sw.Elapsed, Is.LessThan(TimeSpan.FromSeconds(2)), "the client returns when the token fires");
+        sw.Restart();
+        Assert.That(await app.GetByTestId("save").CountAsync(), Is.EqualTo(1));
+        Assert.That(sw.Elapsed, Is.LessThan(TimeSpan.FromSeconds(5)), "the next call is not queued behind the cancelled 30 s wait");
+    }
+
     private static IEnumerable<Node> All(Node n) => n.Children.SelectMany(All).Prepend(n);
 
     /// The driver leaves null fields out; the strict reader must still accept what it wrote.

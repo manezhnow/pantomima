@@ -11,6 +11,13 @@ docs/ctrader-stand.md), checks it again before every click or key older than 20 
 - S05 (C229131): Sell and Buy prices of a visible chart read as numbers from the MCP snapshot text, Buy >= Sell.
 - S11 (C219419): the period of one chart, picked by its symbol (within + has), changes from the chart's own list and is
   restored. The toolbar's quick periods act on the active chart, so they are never used.
+
+Behaviour scenarios (clients/dotnet-e/tests/Pantomima.Client.CTrader/BEHAVIOURS.md), with --scenarios S16,S18,S23:
+
+- S16 strict: a click on the period button without within fails with the candidates, each with a selector that
+  picks it alone; nothing is clicked (the period list stays closed).
+- S18 cancel: a 30 s locator_expect is cancelled by notifications/cancelled after 300 ms; the next tool answers at once.
+- S23 popup: a chart's symbol button (pointer) opens the symbol list popup; it is read and closed by Escape.
 """
 import argparse
 import json
@@ -26,6 +33,7 @@ DENY = {
     "SellButton_AId", "BuyButton_AId", "SellLimitButton_AId", "BuyLimitButton_AId", "ClosePositionButton_AId",
     "CloseAllPositionsButton_AId", "ReversePositionButton_AId", "DoublePositionButton_AId", "CancelPendingOrderButton_AId",
     "TradeWatchModifyOrderOrPosition_AId", "PendingOrder_AId", "PlaceOrderButton_AId", "CreateOrderButton_AId",
+    "Button_PlaceOrder_AId",
 }
 CHART = "cTrader.ViewModels.Charts.Detached.Container.ChartContainerViewModel"
 LINE = re.compile(r'^(?P<indent> *)- (?P<role>\S+)(?: "(?P<name>(?:[^"\\]|\\.)*)")?(?P<rest>.*)$')
@@ -125,6 +133,21 @@ class Mcp:
             raise RuntimeError(f"{name} failed: {text}")
         return text
 
+    def send(self, msg):
+        self.p.stdin.write(json.dumps(msg) + "\n")
+        self.p.stdin.flush()
+
+    def cancelled_call(self, name, args, after_s):
+        """Starts a tool call, cancels it after `after_s` with notifications/cancelled; returns (seconds to the
+        cancel, seconds until the server answered the call or 0 when it sent nothing within 5 s)."""
+        self.next += 1
+        rid = self.next
+        t0 = time.perf_counter()
+        self.send({"jsonrpc": "2.0", "id": rid, "method": "tools/call", "params": {"name": name, "arguments": args}})
+        time.sleep(after_s)
+        self.send({"jsonrpc": "2.0", "method": "notifications/cancelled", "params": {"requestId": rid, "reason": "S18"}})
+        return rid, time.perf_counter() - t0
+
     def close(self):
         self.p.stdin.close()
         self.p.wait(timeout=10)
@@ -134,6 +157,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--pid", type=int, required=True)
     ap.add_argument("--out", default="ctrader-mcp-gate.json")
+    ap.add_argument("--scenarios", default="S05,S11", help="comma-separated: S05, S11, S16, S18, S23")
     ap.add_argument("--account", default=ctrader_account.pin_from_environment(),
                     help="the demo account number the stand is pinned to (default: $PANTOMIMA_CTRADER_ACCOUNT)")
     ap.add_argument("driver", nargs=argparse.REMAINDER)
@@ -257,8 +281,58 @@ def main():
                 assert restored, f"{sym}: period not restored to {orig}"
             return {"symbol": sym, "period": "".join(orig), "via": "chart list"}
 
-        run("C229131", "S05 Sell and Buy prices read as numbers (no order)", s05)
-        run("C219419", "S11 change the chart period from its own list, then restore", s11)
+        def s16():
+            t = snap()
+            shown = [x for x in nodes(t) if x.test_id == "TimeframeSelectorButton_AId" and not x.offscreen]
+            assert len(shown) >= 2, f"{len(shown)} visible period buttons; two charts needed"
+            try:
+                mcp.tool("locator_click", {"appId": app, "selector": {"testId": "TimeframeSelectorButton_AId"}, "timeoutMs": 5000})
+            except RuntimeError as e:
+                text = str(e)
+                assert "strict" in text, f"not a strict error: {text[:300]}"
+                listed = text.count("TimeframeSelectorButton_AId")
+                assert listed >= 2, f"candidates in the error: {listed}"
+            else:
+                raise AssertionError("the ambiguous click went through")
+            after = snap()
+            assert not any(x.test_id == "StandartTimeframe_AId" and not x.offscreen for x in nodes(after)), "the period list opened"
+            return {"candidatesMentioned": listed}
+
+        def s18():
+            rid, cancel_s = mcp.cancelled_call("locator_expect", {"appId": app, "selector": {"testId": "PantomimaNoSuchControl_AId"},
+                                                                  "condition": "visible", "timeoutMs": 30000}, 0.3)
+            t0 = time.perf_counter()
+            mcp.tool("locator_count", {"appId": app, "selector": {"testId": "TradeTab_AId"}})
+            next_s = time.perf_counter() - t0
+            assert next_s < 3, f"the next call took {next_s:.1f} s: the cancelled wait held it"
+            return {"cancelSentAfterS": round(cancel_s, 3), "nextCallS": round(next_s, 3)}
+
+        def s23():
+            t = snap()
+            sym = next((x.name for c in nodes(t) if c.name == CHART and not c.offscreen for x in c.all()
+                        if x.test_id == "SymbolSelectorControlTextBlock_AId" and x.name), None)
+            assert sym, "a chart symbol"
+            button = {"testId": "SymbolSelectorControlButton_AId",
+                      "within": {"name": CHART, "has": {"testId": "SymbolSelectorControlTextBlock_AId", "name": sym}}}
+            mcp.tool("locator_click", {"appId": app, "selector": button, "via": "pointer", "timeoutMs": 5000})
+            try:
+                mcp.tool("locator_expect", {"appId": app, "selector": {"testId": "SymbolSelectorTextBox_AId"}, "condition": "visible", "timeoutMs": 5000})
+                names = [x.name for x in nodes(snap()) if x.test_id == "LightSymbolName_AId" and not x.offscreen]
+                assert len(names) >= 3 and sym in names, f"popup symbols: {names}"
+            finally:
+                mcp.tool("locator_press", {"appId": app, "selector": {"testId": "SymbolSelectorTextBox_AId"}, "key": "Escape", "timeoutMs": 5000})
+                mcp.tool("locator_expect", {"appId": app, "selector": {"testId": "SymbolSelectorTextBox_AId"}, "condition": "hidden", "timeoutMs": 5000})
+            return {"symbol": sym, "popupSymbols": len(names)}
+
+        table = {
+            "S05": ("C229131", "S05 Sell and Buy prices read as numbers (no order)", s05),
+            "S11": ("C219419", "S11 change the chart period from its own list, then restore", s11),
+            "S16": ("S16", "S16 strict: an ambiguous click fails with candidates, nothing clicked", s16),
+            "S18": ("S18", "S18 cancel: a 30 s expect cancelled after 300 ms, the next call answers", s18),
+            "S23": ("S23", "S23 popup: the chart's symbol list opens, is read and closes", s23),
+        }
+        for key in a.scenarios.split(","):
+            run(*table[key.strip()])
     finally:
         results["calls"] = mcp.calls
         results["stderrTail"] = "".join(mcp.stderr)[-2000:]

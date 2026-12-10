@@ -50,4 +50,19 @@ Read-only by construction:
 | 14 | C239439 categories | All symbols: "Forex (Spot)" expands and collapses (its toggle turns on, then off) |
 | 15 | C249043 menu hotkey | Ctrl+Q hides and shows the main menu |
 
-Keys: only Escape and Control+Q, through the client's focus-confirmed `PressAsync` (`Keys` in `Scenario.cs`).
+Keys: only Escape, Control+Q, Control+A and Backspace, through the client's focus-confirmed `PressAsync` (`Keys` in `Scenario.cs`).
+
+## Behaviour scenarios (S16–S30)
+
+`BehaviourScenarios` (category `ctrader`) checks one class of engine behaviour per scenario on the same cTrader:
+strict matching, timeout diagnostics, cancellation, typing and chords, an empty result, `within` + `has`, live
+prices, a popup window, focus, a virtualized `count`, a form in the order window, a partial snapshot, selector
+kinds and a checked state. The table, and what reconnaissance replaced, is in [BEHAVIOURS.md](BEHAVIOURS.md). They
+run with the gate scenarios (`run.ps1`), under the same `Safety`, and each puts back what it changed.
+
+S30 (`TradeScenarios`, category `ctrader-trade`) is the one that writes: on the pinned demo account it opens
+0.01 lot through the order window, finds its own new row and closes exactly that one. It is ignored unless
+`PANTOMIMA_CTRADER_TRADE=1`; only the controls in `TradeSafety.Allowed` (Place order, a position's Close) are pressed,
+each after `Safety.RequireDemoAsync`, and the volume is read, never typed.
+
+    $env:PANTOMIMA_CTRADER_TRADE = '1'; pwsh clients/dotnet-e/tests/Pantomima.Client.CTrader/run.ps1 -Rounds 1

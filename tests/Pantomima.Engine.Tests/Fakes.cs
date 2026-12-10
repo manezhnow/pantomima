@@ -271,7 +271,11 @@ public sealed class FakeItems(FakeElement grid) : IItemLookup
         if (Hidden.Remove(e)) grid.Children.Add(e);
     }
 
-    public int? Count(NodeId container, Budget b) => Total;
+    /// What other containers answer (a list has no Grid pattern: UIA reads its row count as 0).
+    public Dictionary<FakeElement, int?> CountOf { get; } = new(ReferenceEqualityComparer.Instance);
+
+    public int? Count(NodeId container, Budget b) =>
+        CountOf.TryGetValue(((FakeId)container).Element, out var n) ? n : Total;
 }
 
 /// Pointer input whose hit test answers what the test says; records raises and clicks.
