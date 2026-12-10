@@ -22,6 +22,9 @@ public sealed class FakeClock : IClock
 public sealed class FakeId(FakeElement element) : NodeId
 {
     public FakeElement Element { get; } = element;
+    /// The read that made this id; null for ids a test makes. Like a CF ref on macOS, an id of a
+    /// released generation is dead: its reads answer Gone.
+    public Epoch? Epoch { get; init; }
     public override string Describe() => Element.TestId ?? Element.Name ?? Element.Role.WireName();
 }
 
@@ -151,12 +154,15 @@ public sealed class FakePlatform(FakeClock clock) : IPlatform, IProcesses
                 BusyReads--;
                 throw new PlatformException(PlatformFailure.Busy, "UIA_E_TIMEOUT");
             }
-            return new ReadResult(ToRaw(Window, spec));
+            return new ReadResult(ToRaw(Window, spec, e));
         }
         ProofReads++;
-        var el = ((FakeId)at).Element;
+        var id = (FakeId)at;
+        if (id.Epoch is { } made && Releases.Any(r => made.Value < r.Value))
+            throw new PlatformException(PlatformFailure.Gone, "an id of a released read");
+        var el = id.Element;
         if (el.Gone) throw new PlatformException(PlatformFailure.Gone, "gone");
-        return new ReadResult(ToRaw(el, spec, children: spec.MaxDepth != 0));
+        return new ReadResult(ToRaw(el, spec, e, children: spec.MaxDepth != 0));
     }
 
     public Delivered Invoke(NodeId n, SemanticOp op, Budget b)
@@ -166,7 +172,9 @@ public sealed class FakePlatform(FakeClock clock) : IPlatform, IProcesses
         switch (op)
         {
             case ActivateOp:
-                return e.OnClick?.Invoke(e) ?? throw new PlatformException(PlatformFailure.NoSemanticRoute, "no pattern");
+                var delivered = e.OnClick?.Invoke(e) ?? throw new PlatformException(PlatformFailure.NoSemanticRoute, "no pattern");
+                // A proof names the invoked id, as an adapter's does: it lives as long as that read.
+                return delivered with { Proofs = [.. delivered.Proofs.Select(p => p.Target is FakeId f && f.Element == e ? p with { Target = n } : p)] };
             case SetValueOp v:
                 if (e.Role != Role.Textbox) throw new PlatformException(PlatformFailure.NoSemanticRoute, "no value pattern");
                 e.Value = v.Value;
@@ -210,9 +218,9 @@ public sealed class FakePlatform(FakeClock clock) : IPlatform, IProcesses
 
         public void Type(NodeId window, string text, Budget b) => p.Keys.Add("type " + text);
     }
-    private static RawNode ToRaw(FakeElement e, ReadSpec spec, bool children = true)
+    private static RawNode ToRaw(FakeElement e, ReadSpec spec, Epoch epoch, bool children = true)
     {
-        var n = new RawNode { Id = new FakeId(e), Role = e.Role };
+        var n = new RawNode { Id = new FakeId(e) { Epoch = epoch }, Role = e.Role };
         if (spec.Has(ReadField.Name)) n.Name = e.Name;
         if (spec.Has(ReadField.TestId)) n.TestId = e.TestId;
         if (spec.Has(ReadField.Value)) n.Value = e.Value;
@@ -233,7 +241,7 @@ public sealed class FakePlatform(FakeClock clock) : IPlatform, IProcesses
             return n;
         }
         if (children)
-            foreach (var c in e.Children.Where(c => !c.Gone)) n.Children.Add(ToRaw(c, spec));
+            foreach (var c in e.Children.Where(c => !c.Gone)) n.Children.Add(ToRaw(c, spec, epoch));
         return n;
     }
 }

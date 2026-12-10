@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using Pantomima.Model;
-using Pantomima.Platform.MacOS.Native;
 using Pantomima.Ports;
 using Pantomima.Testkit;
 
@@ -259,11 +258,6 @@ public sealed class AdapterTests
         var nodes = Nodes(_platform.Read(window, All, epoch, Budget).Root).ToList();
         var beta = nodes.Single(n => n.TestId == "pick-beta");
         var alpha = nodes.Single(n => n.TestId == "pick-alpha");
-        var e = ((AxNodeId)beta.Id).Element.Handle;
-        var value = IntPtr.Zero;
-        var code = _platform.Thread.Run(() => Ax.Code("diag", () => AX.AXUIElementCopyAttributeValue(e, AX.Selected, out value)));
-        var raw = value == IntPtr.Zero ? "null" : $"{CF.ToBool(value)}";
-        TestContext.Out.WriteLine($"DIAG pick-beta: reader Selected={beta.Selected}, CopyAttributeValue AXSelected -> {code} {raw}; pick-alpha Selected={alpha.Selected}");
         Assert.That((beta.Selected, alpha.Selected), Is.EqualTo(((bool?)true, (bool?)false)));
     }
 
