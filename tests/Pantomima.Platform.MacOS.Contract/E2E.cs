@@ -26,8 +26,11 @@ internal static class E2E
         return path!;
     }
 
+    /// On the faults screen the slow button delays every AX read of it by --slow-ms (1 s by default), so
+    /// every read of that window would be Busy; the contract tests there are about hangs, the pointer
+    /// and input, so the button answers in 20 ms.
     public static string LaunchParams(string screen) =>
-        $$"""{"path":{{System.Text.Json.JsonSerializer.Serialize(Scene)}},"args":["--screen",{{System.Text.Json.JsonSerializer.Serialize(screen)}}]}""";
+        $$"""{"path":{{System.Text.Json.JsonSerializer.Serialize(Scene)}},"args":["--screen",{{System.Text.Json.JsonSerializer.Serialize(screen)}}{{(screen == "faults" ? ",\"--slow-ms\",\"20\"" : "")}}]}""";
 
     public static DriverSession Session() => new ProcessSession(Driver);
 }
