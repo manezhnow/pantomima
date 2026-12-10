@@ -15,6 +15,7 @@ replace them. [ARCHITECTURE.md](../../ARCHITECTURE.md) is the summary; these say
 | [0006](0006-target-architecture-e.md) | Target architecture of Pantomima E: hexagonal with a functional core, full .NET 10 based on spike N | Accepted |
 | [0007](0007-no-element-handles.md) | No element handles: locators find their element on every call; refs live until the next snapshot | Proposed |
 | [0008](0008-one-role-vocabulary.md) | One ARIA-based role vocabulary for every platform; native roles only for debugging | Proposed |
+| [0009](0009-release-gates.md) | Гейты релиза 0.1.0: одинаковые на Windows и macOS, два пути (UI-тест живым указателем и агент), когда обязательны | Accepted |
 
 ## Writing one
 
