@@ -77,6 +77,19 @@ public sealed class AxTranslationTests
     public void Roles_follow_the_scene_parity_table(string axRole, string? axSubrole, Role expected) =>
         Assert.That(AxRoles.Map(axRole, axSubrole), Is.EqualTo(expected));
 
+    /// Fact mac.role.listitem as check.py has it: the parent decides.
+    [TestCase("AXGroup", null, "AXList", false, Role.Listitem)]
+    [TestCase("AXStaticText", null, "AXList", false, Role.Listitem)]
+    [TestCase("AXRow", "AXTableRow", "AXTable", true, Role.Listitem)]
+    [TestCase("AXRow", "AXTableRow", "AXTable", false, Role.Row)]
+    [TestCase("AXRow", "AXOutlineRow", "AXOutline", false, Role.Row)]
+    [TestCase("AXRow", "AXOutlineRow", "AXOutline", true, Role.Row)]
+    [TestCase("AXCell", null, "AXRow", false, Role.Cell)]
+    [TestCase("AXButton", null, "AXGroup", true, Role.Button)]
+    [Fact("mac.role.listitem")]
+    public void The_parent_decides_list_items(string axRole, string? axSubrole, string parentRole, bool oneColumnNoHeader, Role expected) =>
+        Assert.That(AxRoles.Map(axRole, axSubrole, AxRoles.ContextOf(parentRole, oneColumnNoHeader)), Is.EqualTo(expected));
+
     [Test]
     public void The_title_bar_buttons_are_window_chrome()
     {

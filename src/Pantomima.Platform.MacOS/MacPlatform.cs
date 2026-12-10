@@ -12,7 +12,7 @@ namespace Pantomima.Platform.MacOS;
 /// attribute writes that never move the cursor or activate an app (rule 22), apart from Focus, whose
 /// purpose is the keyboard focus. Never waits for an effect: the engine re-reads the proof. Every AX
 /// failure leaves as a <see cref="PlatformException"/> (<see cref="Ax"/>, rule 4).
-public sealed partial class MacPlatform : IPlatform, ICapture, IDisposable
+public sealed partial class MacPlatform : IPlatform, ICapture, IItemLookup, IDisposable
 {
     /// The most text a probe returns: `expect text` needs no more.
     private const int MaxProbeText = 64 * 1024;
@@ -34,6 +34,8 @@ public sealed partial class MacPlatform : IPlatform, ICapture, IDisposable
     public Conventions Conventions { get; } = new("macos", ModifierKey.Command, CoordinateUnits.Points);
 
     public ICapture? Capture => this;
+
+    public IItemLookup? Items => this;
 
     public IReadOnlyList<PermissionMissing> MissingPermissions() => MacPermissions.Missing();
 

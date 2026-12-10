@@ -2004,6 +2004,7 @@
     }
   },
   "features": [
-    "pointer"
+    "pointer",
+    "offscreen-items"
   ]
 }

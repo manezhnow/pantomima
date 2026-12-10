@@ -31,7 +31,7 @@ namespace PantomimaSceneMac
     /// Command line of every scene implementation; scene.json documents it under app.launch.
     public sealed record SceneOptions(string Screen, int HangMs, int SlowMs, int OverlayDelayMs, string Layout)
     {
-        public static readonly string[] Screens = ["form", "rows", "faults"];
+        public static readonly string[] Screens = ["form", "rows", "faults", "effects", "list"];
 
         public static SceneOptions Parse(string[] args)
         {
@@ -72,6 +72,12 @@ namespace PantomimaSceneMac
                     break;
                 case "rows":
                     content = Screens.Rows();
+                    break;
+                case "list":
+                    content = Screens.List();
+                    break;
+                case "effects":
+                    content = Screens.Effects();
                     break;
                 default:
                     _faults = new Faults(options);
@@ -166,24 +172,40 @@ namespace PantomimaSceneMac
 
         public const int RowCount = 10000;
 
-        /// Screen "rows" of scene.json: a view-based NSTableView of 10 000 rows with one column.
-        /// AppKit makes cell views only for visible rows, the AppKit form of virtualization.
+        /// Screen "rows" of scene.json: a view-based NSTableView of 10 000 rows with one column and its
+        /// header "Row". AppKit makes cell views only for visible rows, the AppKit form of virtualization.
+        /// With the header its rows are rows (fact mac.role.listitem).
         public static NSView Rows()
         {
-            var table = new NSTableView { HeaderView = null, UsesAlternatingRowBackgroundColors = true }.Id("rows", "Rows");
+            var table = new NSTableView { UsesAlternatingRowBackgroundColors = true }.Id("rows", "Rows");
+            table.AddColumn(new NSTableColumn("row") { Width = 240, Title = "Row" });
+            return Table(table, RowCount, NSTextField.CreateLabel($"{RowCount} rows").Id("rows-status"));
+        }
+
+        public const int ListCount = 100;
+
+        /// Screen "list" of scene.json: a table of one column without a header, the way AppKit apps draw
+        /// a plain list; its rows are list items (fact mac.role.listitem).
+        public static NSView List()
+        {
+            var table = new NSTableView { HeaderView = null }.Id("list", "List");
             table.AddColumn(new NSTableColumn("row") { Width = 240 });
-            table.DataSource = new RowsSource();
+            return Table(table, ListCount);
+        }
+
+        private static NSView Table(NSTableView table, int count, params NSView[] below)
+        {
+            table.DataSource = new RowsSource(count);
             table.Delegate = new RowsDelegate();
             var scroll = new NSScrollView { DocumentView = table, HasVerticalScroller = true };
             scroll.WidthAnchor.ConstraintEqualTo(260).Active = true;
             scroll.HeightAnchor.ConstraintEqualTo(400).Active = true;
-            var status = NSTextField.CreateLabel($"{RowCount} rows").Id("rows-status");
-            return Ui.Column(scroll, status);
+            return Ui.Column([scroll, .. below]);
         }
 
-        private sealed class RowsSource : NSTableViewDataSource
+        private sealed class RowsSource(int count) : NSTableViewDataSource
         {
-            public override nint GetRowCount(NSTableView tableView) => RowCount;
+            public override nint GetRowCount(NSTableView tableView) => count;
         }
 
         private sealed class RowsDelegate : NSTableViewDelegate
@@ -192,6 +214,102 @@ namespace PantomimaSceneMac
             public override NSView GetViewForItem(NSTableView tableView, NSTableColumn tableColumn, nint row) =>
                 NSTextField.CreateLabel($"Row {row + 1:D5}");
         }
+
+        /// Screen "effects" of scene.json: an AXList whose items take a write of AXSelected and select
+        /// nothing, as the instance rows of cTrader take UIA Select (facts win.uia.invoke-silent-noop,
+        /// mac.ax.no-action-items). A left click selects.
+        public static NSView Effects()
+        {
+            var status = Ui.Status();
+            var picker = new PickList().Id("picker", "Picker");
+            var picks = new List<Pick>();
+            foreach (var name in new[] { "Alpha", "Beta" })
+            {
+                var item = new Pick(name).Id("pick-" + name.ToLowerInvariant(), name);
+                item.Clicked += () =>
+                {
+                    foreach (var p in picks) p.Picked = p == item;
+                    status.StringValue = "Picked: " + name;
+                };
+                picks.Add(item);
+                picker.AddArrangedSubview(item);
+            }
+            return Ui.Column(picker, status);
+        }
+    }
+
+    /// The list of the effects screen: an AXList whose children are its items.
+    public sealed class PickList : NSStackView
+    {
+        public PickList()
+        {
+            Orientation = NSUserInterfaceLayoutOrientation.Vertical;
+            Alignment = NSLayoutAttribute.Leading;
+            Spacing = 4;
+            AccessibilityElement = true;
+            AccessibilityRole = "AXList";
+        }
+    }
+
+    /// An item of the effects screen. AX sees an AXGroup named by its label, with a settable AXSelected
+    /// that ignores the write; a click selects it.
+    public sealed class Pick : NSView
+    {
+        private bool _picked;
+
+        public event Action? Clicked;
+
+        public Pick(string text)
+        {
+            WantsLayer = true;
+            var label = NSTextField.CreateLabel(text);
+            label.AccessibilityElement = false;
+            label.TranslatesAutoresizingMaskIntoConstraints = false;
+            AddSubview(label);
+            label.LeadingAnchor.ConstraintEqualTo(LeadingAnchor, 8).Active = true;
+            label.CenterYAnchor.ConstraintEqualTo(CenterYAnchor).Active = true;
+            WidthAnchor.ConstraintEqualTo(200).Active = true;
+            HeightAnchor.ConstraintEqualTo(26).Active = true;
+            AccessibilityElement = true;
+            AccessibilityRole = "AXGroup";
+            Paint();
+        }
+
+        public bool Picked
+        {
+            get => _picked;
+            set
+            {
+                _picked = value;
+                Paint();
+            }
+        }
+
+        private void Paint() => Layer!.BackgroundColor = (_picked ? NSColor.SelectedContentBackground : NSColor.ControlBackground).CGColor;
+
+        /// The text inside is the item's name, not an element of its own.
+        public override NSObject[]? AccessibilityChildren
+        {
+            get => [];
+            set { }
+        }
+
+        /// Success without effect: the fault this screen injects.
+        public override bool AccessibilitySelected
+        {
+            get => _picked;
+            set { }
+        }
+
+        public override bool IsAccessibilitySelectorAllowed(Selector selector) => true;
+
+        // The label must not take the click.
+        public override NSView? HitTest(CGPoint point) => Frame.Contains(point) ? this : null;
+
+        // A click on an inactive window selects at once, as on Windows.
+        public override bool AcceptsFirstMouse(NSEvent? theEvent) => true;
+
+        public override void MouseDown(NSEvent theEvent) => Clicked?.Invoke();
     }
 
     /// Screen "faults" of scene.json: a hung UI thread, slow accessibility, a window over the target,

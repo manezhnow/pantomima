@@ -66,6 +66,43 @@ internal sealed class AxTreeReader
         return l;
     }
 
+    private readonly CFRef _tableNames = CF.Array([AX.Header, AX.VisibleRows, AX.Columns]);
+
+    /// A table's header and its rows on screen, in one message, and whether it is a plain list (one column,
+    /// no header: fact mac.role.listitem); null when the element has no AXVisibleRows (then its AXChildren
+    /// are its children).
+    internal TableChildren? VisibleRowsAndHeader(IntPtr table)
+    {
+        var valuesRef = IntPtr.Zero;
+        var names = _tableNames.Handle;
+        var code = Ax.Code("AXUIElementCopyMultipleAttributeValues AXVisibleRows", () => AX.AXUIElementCopyMultipleAttributeValues(table, names, 0, out valuesRef));
+        if (code != AXError.Success) throw Ax.Translate("AXUIElementCopyMultipleAttributeValues AXVisibleRows", code);
+        var values = new CFRef(valuesRef);
+        var v = CF.Items(valuesRef);
+        if (v.Length < 2 || !CF.IsArray(v[1]))
+        {
+            values.Dispose();
+            return null;
+        }
+        var items = new List<IntPtr>();
+        var header = AX.IsElement(v[0]);
+        if (header) items.Add(v[0]);
+        items.AddRange(CF.Items(v[1]));
+        var columns = v.Length > 2 ? CF.Items(v[2]).Count(AX.IsElement) : 0;
+        return new TableChildren(values, items, ListTable: !header && columns == 1);
+    }
+
+    /// Borrowed elements, valid while the reply lives.
+    internal sealed class TableChildren(CFRef reply, IReadOnlyList<IntPtr> items, bool ListTable) : IDisposable
+    {
+        public IReadOnlyList<IntPtr> Items { get; } = items;
+
+        /// One column and no header: its rows are list items.
+        public bool IsList { get; } = ListTable;
+
+        public void Dispose() => reply.Dispose();
+    }
+
     /// Reads `at` and its subtree. `keep` names the element the result's root is (the caller's own id),
     /// so a re-read of a node keeps its identity. New elements are retained and handed to `track`.
     public ReadResult Read(AxNodeId at, ReadSpec spec, Epoch epoch, Budget budget, Action<CFRef> track)
@@ -116,7 +153,7 @@ internal sealed class AxTreeReader
 
         /// One element and its subtree. Null when the element vanished mid-read (fact
         /// mac.ax.nodes-vanish) or is window chrome; a vanished root is Gone.
-        public RawNode? Read(IntPtr element, int depth, Clip clip, AxNodeId? keep = null)
+        public RawNode? Read(IntPtr element, int depth, Clip clip, AxNodeId? keep = null, ItemContext context = ItemContext.None)
         {
             if (deadline.Passed)
                 throw new PlatformException(PlatformFailure.Busy, "the read of the AX tree outlived the call's budget");
@@ -134,14 +171,15 @@ internal sealed class AxTreeReader
             var axRole = CF.ToStringOrNull(At(layout.Role));
             var axSubrole = CF.ToStringOrNull(At(layout.Subrole));
             if (AxRoles.IsWindowChrome(axRole, axSubrole)) return null;
-            var role = AxRoles.Map(axRole, axSubrole);
+            if (keep is not null) context = keep.Context;
+            var role = AxRoles.Map(axRole, axSubrole, context);
             AxNodeId id;
             if (keep is not null) id = keep;
             else
             {
                 var handle = CFRef.Retain(element);
                 track(handle);
-                id = new AxNodeId(pid, handle, axRole ?? "?", axSubrole, epoch);
+                id = new AxNodeId(pid, handle, axRole ?? "?", axSubrole, epoch, context);
             }
             var node = new RawNode { Id = id, Role = role };
             _count++;
@@ -180,7 +218,13 @@ internal sealed class AxTreeReader
                     node.ContentUnread = true;
                     return node;
                 }
-                foreach (var child in CF.Items(At(layout.Children)))
+                // Fact mac.ax.offscreen-rows: a table's own AXChildren holds every row, and reading each costs
+                // a message (about 10 ms for an AppKit row off screen). Its children here are its header and
+                // the rows on screen (AXVisibleRows); IItemLookup counts and finds the others.
+                using var tableChildren = AxRoles.IsItemTable(axRole) ? owner.VisibleRowsAndHeader(element) : null;
+                if (tableChildren is not null && spec.Has(ReadField.ItemContainer)) node.ItemContainer = true;
+                var childContext = AxRoles.ContextOf(axRole, tableChildren?.IsList == true);
+                foreach (var child in tableChildren?.Items ?? CF.Items(At(layout.Children)))
                 {
                     if (!AX.IsElement(child)) continue;
                     if (spec.MaxNodes is { } maxNodes && _count >= maxNodes)
@@ -188,11 +232,11 @@ internal sealed class AxTreeReader
                         Truncated = true;
                         break;
                     }
-                    if (Read(child, depth + 1, clip) is { } c) node.Children.Add(c);
+                    if (Read(child, depth + 1, clip, context: childContext) is { } c) node.Children.Add(c);
                     if (Truncated) break;
                 }
-                // A table row has no title of its own: it is named by its first text (fact mac.ax.name-chain).
-                if (role == Role.Row && spec.Has(ReadField.Name) && node.Name is null) node.Name = FirstText(node);
+                // A table row (or a list item drawn as one) has no title of its own: it is named by its first text (fact mac.ax.name-chain).
+                if (role is Role.Row or Role.Listitem && spec.Has(ReadField.Name) && node.Name is null) node.Name = FirstText(node);
             }
             return node;
         }

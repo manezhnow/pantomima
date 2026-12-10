@@ -90,16 +90,17 @@ func waitForWindow(_ app: AXUIElement, _ title: String, timeoutMs: Double) -> AX
 }
 
 /// Every element with a test id, depth first. Tables are not entered: their rows are read through AXRows.
-func walk(_ e: AXUIElement, depth: Int = 0, visit: (AXUIElement) -> Void) {
-    if let id = string(e, "AXIdentifier"), !id.isEmpty { visit(e) }
+/// The visit gets the element's parent too: a list item's role comes from it (fact mac.role.listitem).
+func walk(_ e: AXUIElement, parent: AXUIElement? = nil, depth: Int = 0, visit: (AXUIElement, AXUIElement?) -> Void) {
+    if let id = string(e, "AXIdentifier"), !id.isEmpty { visit(e, parent) }
     let role = string(e, "AXRole") ?? ""
     if depth > 40 || role == "AXTable" || role == "AXOutline" { return }
-    for c in children(e) { walk(c, depth: depth + 1, visit: visit) }
+    for c in children(e) { walk(c, parent: e, depth: depth + 1, visit: visit) }
 }
 
 func find(_ root: AXUIElement, _ testId: String) throws -> AXUIElement {
     var found: AXUIElement?
-    walk(root) { e in if found == nil && string(e, "AXIdentifier") == testId { found = e } }
+    walk(root) { e, _ in if found == nil && string(e, "AXIdentifier") == testId { found = e } }
     guard let f = found else { throw Failure(description: "no element with test id \(testId)") }
     return f
 }
@@ -130,6 +131,9 @@ func table(_ t: AXUIElement) -> [String: Any] {
         return result
     }
     result["count"] = count
+    // One column and no header make the rows list items (fact mac.role.listitem).
+    result["header"] = attr(t, "AXHeader") != nil
+    result["columns"] = (attr(t, "AXColumns") as? [AXUIElement])?.count ?? 0
     if let first = row(t, 0) {
         result["firstCell"] = json(rowText(first))
         result["rowRole"] = json(string(first, "AXRole"))
@@ -148,7 +152,7 @@ func table(_ t: AXUIElement) -> [String: Any] {
 
 func elements(_ window: AXUIElement) -> [[String: Any]] {
     var out: [[String: Any]] = []
-    walk(window) { e in
+    walk(window) { e, parent in
         var item: [String: Any] = [
             "testid": string(e, "AXIdentifier") ?? "",
             "role": json(string(e, "AXRole")),
@@ -157,6 +161,7 @@ func elements(_ window: AXUIElement) -> [[String: Any]] {
             "description": json(string(e, "AXDescription")),
             "value": json(string(e, "AXValue")),
             "enabled": (attr(e, "AXEnabled") as? Bool).map { $0 as Any } ?? NSNull(),
+            "parentRole": json(parent.flatMap { string($0, "AXRole") }),
         ]
         item["native"] = [item["role"], item["subrole"]].compactMap { $0 as? String }.joined(separator: "/")
         if string(e, "AXRole") == "AXTable" || string(e, "AXRole") == "AXOutline" { item["table"] = table(e) }
