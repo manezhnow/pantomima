@@ -29,18 +29,20 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        # Windows only: E has no Linux platform (ADR 0006), and macOS builds and tests the rings in macos-e2e.
+        os: [windows-latest]
     defaults:
       run:
         shell: bash
     steps:
+      # LF as committed: format and the schema diff compare bytes.
+      - run: git config --global core.autocrlf false
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
 
       - name: Format
-        if: matrix.os == 'ubuntu-latest'
         run: |
           dotnet format Pantomima.E.slnx --verify-no-changes
           dotnet format tests/Pantomima.Platform.Windows.Contract --verify-no-changes
@@ -55,11 +57,9 @@ jobs:
         run: python3 scripts/e/check-trx.py "$RUNNER_TEMP/trx" Pantomima.ArchTests Pantomima.Engine.Tests Pantomima.Rpc.Tests Pantomima.Mcp.Tests Pantomima.Client.Tests Pantomima.Client.NUnit.Tests Pantomima.Client.CTrader Pantomima.Platform.MacOS.Contract
 
       - name: cTrader account rule of the MCP scripts (the same as AccountGuard)
-        if: matrix.os == 'ubuntu-latest'
         run: python3 -m unittest discover -s scripts/e -p 'test_*.py' -v
 
       - name: Rule 8, the protocol schema matches the registry
-        if: matrix.os == 'ubuntu-latest'
         run: |
           dotnet run --project tools/Pantomima.Schema -c Release --no-build
           git diff --exit-code -- protocol/pantomima-e.schema.json || {
@@ -67,8 +67,8 @@ jobs:
             exit 1
           }
 
-      - name: Rule 11, a budget is loosened only by a PR of its own
-        if: matrix.os == 'ubuntu-latest' && github.event_name == 'pull_request'
+      - name: Rule 11 and ADR 0009, a budget or gate changes only by a PR of its own
+        if: github.event_name == 'pull_request'
         run: |
           git fetch --no-tags --depth=1 origin "${{ github.base_ref }}"
           python3 scripts/e/check-budget-pr.py FETCH_HEAD
