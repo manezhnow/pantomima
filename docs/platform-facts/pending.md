@@ -27,12 +27,10 @@
 | mac.ax.value-fill | Поля сцены, которое фильтрует список по событию изменения текста | Фаза 4, AppKit-сцена |
 | mac.ax.roots-all-apps | Фикстуры зависшего соседнего приложения на Tart-VM | Фаза 4, Tart-VM |
 | mac.ax.focused-application | Способа вызвать -25204 у AXFocusedApplication в тесте (запасной путь есть: `MacPlatform.FrontApp`) | Фаза 4, AX-адаптер |
-| mac.ax.offscreen-rows | Бюджетов macOS в правиле 11 (`PerfBudgets` на AppKit-сцене) | Фаза 4, AX-адаптер |
 | mac.ax.nodes-vanish | Таблицы сцены, которая меняет строки по таймеру | Фаза 4, AppKit-сцена |
 | mac.ax.manual-accessibility | Electron-приложения на Tart-VM | Бэклог, dogfood |
 | mac.ax.windows-without-tree | Окна сцены на другом Space (Tart-VM) | Фаза 4, Tart-VM |
 | mac.ax.identifier-not-unique | Элементов сцены с общим AXIdentifier | Фаза 4, AppKit-сцена |
-| mac.ax.no-row-virtualization | `IItemLookup` на macOS (`count` строк без чтения каждой) | Фаза 4, AX-адаптер |
 | mac.ax.webview-partial-text | WKWebView с редактором в dogfood | Бэклог, dogfood |
 | mac.menu.bar-on-app | Корня строки меню приложения в `Roots` | Фаза 4, AX-адаптер |
 | mac.menu.layer-101 | Контекстного меню на сцене и проверки готовности по слою 101 | Фаза 4, AX-адаптер |

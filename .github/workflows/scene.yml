@@ -128,7 +128,7 @@ jobs:
           avalonia=$PWD/fixtures/scene/avalonia/bin/Release/net10.0/PantomimaSceneAvalonia
           echo "AppKit: $appkit"
           # A failed read still writes its dump with the error; check.py reports it.
-          for screen in form rows; do ./ax-dump --app "$appkit" --screen $screen --out dumps/appkit-$screen.json || true; done
+          for screen in form rows effects list; do ./ax-dump --app "$appkit" --screen $screen --out dumps/appkit-$screen.json || true; done
           ./ax-dump --app "$appkit" --screen faults --probe --out dumps/appkit-faults.json || true
           ./ax-dump --app "$avalonia" --screen form --out dumps/avalonia-form.json || true
       - name: Compare with scene.json

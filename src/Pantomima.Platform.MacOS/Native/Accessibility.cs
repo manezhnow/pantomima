@@ -50,6 +50,8 @@ internal static partial class AX
     [LibraryImport(Lib)] internal static partial nuint AXUIElementGetTypeID();
     [LibraryImport(Lib)] internal static partial AXError AXUIElementCopyAttributeValue(IntPtr element, IntPtr attribute, out IntPtr value);
     [LibraryImport(Lib)] internal static partial AXError AXUIElementCopyMultipleAttributeValues(IntPtr element, IntPtr attributes, int options, out IntPtr values);
+    [LibraryImport(Lib)] internal static partial AXError AXUIElementGetAttributeValueCount(IntPtr element, IntPtr attribute, out nint count);
+    [LibraryImport(Lib)] internal static partial AXError AXUIElementCopyAttributeValues(IntPtr element, IntPtr attribute, nint index, nint maxValues, out IntPtr values);
     [LibraryImport(Lib)] internal static partial AXError AXUIElementSetAttributeValue(IntPtr element, IntPtr attribute, IntPtr value);
     [LibraryImport(Lib)] internal static partial AXError AXUIElementIsAttributeSettable(IntPtr element, IntPtr attribute, [MarshalAs(UnmanagedType.U1)] out bool settable);
     [LibraryImport(Lib)] internal static partial AXError AXUIElementCopyActionNames(IntPtr element, out IntPtr names);
@@ -104,6 +106,14 @@ internal static partial class AX
     internal static readonly IntPtr Windows = CF.Constant("AXWindows");
     internal static readonly IntPtr Window = CF.Constant("AXWindow");
     internal static readonly IntPtr SelectedRows = CF.Constant("AXSelectedRows");
+    internal static readonly IntPtr Rows = CF.Constant("AXRows");
+    internal static readonly IntPtr VisibleRows = CF.Constant("AXVisibleRows");
+    internal static readonly IntPtr Header = CF.Constant("AXHeader");
+    internal static readonly IntPtr Columns = CF.Constant("AXColumns");
+    internal static readonly IntPtr Parent = CF.Constant("AXParent");
+    internal static readonly IntPtr Index = CF.Constant("AXIndex");
+    internal static readonly IntPtr VerticalScrollBar = CF.Constant("AXVerticalScrollBar");
+    internal static readonly IntPtr ScrollToVisible = CF.Constant("AXScrollToVisible");
     internal static readonly IntPtr FocusedApplication = CF.Constant("AXFocusedApplication");
     internal static readonly IntPtr FocusedWindow = CF.Constant("AXFocusedWindow");
     internal static readonly IntPtr Frontmost = CF.Constant("AXFrontmost");

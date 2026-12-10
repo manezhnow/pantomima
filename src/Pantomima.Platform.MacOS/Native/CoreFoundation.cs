@@ -34,6 +34,7 @@ internal static unsafe partial class CF
     [LibraryImport(Lib)] internal static partial IntPtr CFRetain(IntPtr cf);
     [LibraryImport(Lib)] internal static partial void CFRelease(IntPtr cf);
     [LibraryImport(Lib)] internal static partial nuint CFGetTypeID(IntPtr cf);
+    [LibraryImport(Lib)][return: MarshalAs(UnmanagedType.U1)] internal static partial bool CFEqual(IntPtr a, IntPtr b);
     [LibraryImport(Lib)] internal static partial nuint CFStringGetTypeID();
     [LibraryImport(Lib)] internal static partial nuint CFNumberGetTypeID();
     [LibraryImport(Lib)] internal static partial nuint CFBooleanGetTypeID();

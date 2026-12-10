@@ -166,6 +166,101 @@ public sealed class AdapterTests
         }
     }
 
+    /// A table's read holds its header and the rows on screen only; every row is counted from AXRows. A row
+    /// is found by name only on screen: off screen it has no text until AppKit makes its view, so Find says
+    /// OffScreen and Reveal (the path of actions) pages to it with the scroll bar. Prints the timings.
+    [Test]
+    [Fact("mac.ax.offscreen-rows")]
+    [Fact("mac.ax.no-row-virtualization")]
+    [Fact("mac.ax.offscreen-text-needs-view")]
+    public void Rows_are_counted_at_once_and_found_on_screen_or_by_paging()
+    {
+        var epoch = Epoch.First;
+        var window = Window("rows", ref epoch);
+        var spec = All.With(ReadField.ItemContainer);
+        var watch = Stopwatch.StartNew();
+        var root = _platform.Read(window, spec, epoch, Budget).Root;
+        var readMs = watch.Elapsed.TotalMilliseconds;
+        var table = Nodes(root).Single(n => n.TestId == "rows");
+        var rows = Nodes(table).Count(n => n.Role is Role.Row or Role.Listitem);
+        Assert.That(table.ItemContainer, Is.True);
+        Assert.That(rows, Is.InRange(1, 100), "only the rows on screen are read");
+        Assert.That(Nodes(table).Where(n => n.Role is Role.Row or Role.Listitem).All(n => n.Offscreen == false), Is.True);
+        Assert.That(_platform.FindsOffScreen, Is.False);
+
+        // The slowest of n calls (with n = 20, the p95).
+        double Slowest(int n, Func<object?> call, out object? last)
+        {
+            var samples = new List<double>();
+            last = null;
+            for (var i = 0; i < n; i++)
+            {
+                var w = Stopwatch.StartNew();
+                last = call();
+                samples.Add(w.Elapsed.TotalMilliseconds);
+            }
+            samples.Sort();
+            return samples[^1];
+        }
+        var countMs = Slowest(20, () => _platform.Count(table.Id, Budget), out var count);
+        var onScreenMs = Slowest(20, () => _platform.Find(table.Id, new Selector { Name = "Row 00002" }, Budget), out var onScreen);
+        var offScreen = Assert.Throws<PlatformException>(() => _platform.Find(table.Id, new Selector { Name = "Row 04000" }, Budget));
+        var revealMs = Slowest(3, () => _platform.Reveal(table.Id, new Selector { Name = "Row 04000" }, Budget.FromMilliseconds(60_000)), out var revealed);
+        // A row known by its element (a ref) needs no paging: Realize jumps to its AXIndex at once.
+        var second = Nodes(table).First(n => n.Name == "Row 00002").Id;
+        var jumpMs = Slowest(1, () => { _platform.Realize(second, Budget); return null; }, out _);
+        var backOnScreen = _platform.Find(table.Id, new Selector { Name = "Row 00002" }, Budget);
+        var missingMs = Slowest(1, () => _platform.Reveal(table.Id, new Selector { Name = "Row 99999" }, Budget.FromMilliseconds(120_000)), out var missing);
+        TestContext.Out.WriteLine($"rows: read {readMs:0} ms ({rows} rows on screen), count p95 of 20 {countMs:0.0} ms, find on screen p95 of 20 {onScreenMs:0.0} ms, "
+            + $"reveal Row 04000 by paging slowest of 3 {revealMs:0} ms, reveal of a missing row (every page) {missingMs:0} ms, realize of a known row from there {jumpMs:0} ms");
+        Assert.Multiple(() =>
+        {
+            Assert.That(count, Is.EqualTo(10000));
+            Assert.That(onScreen, Is.Not.Null);
+            Assert.That(offScreen!.Failure, Is.EqualTo(PlatformFailure.OffScreen));
+            Assert.That(offScreen.Hint, Does.Contain("mac.ax.offscreen-text-needs-view"));
+            Assert.That(revealed, Is.Not.Null);
+            Assert.That(backOnScreen, Is.Not.Null, "Realize brought Row 00002 back in one jump");
+            Assert.That(jumpMs, Is.LessThan(1000));
+            Assert.That(missing, Is.Null);
+        });
+    }
+
+    /// Fact mac.role.listitem, both sides of a one-column table: without a header its rows are list items,
+    /// with the header "Row" they stay rows; a row found off screen has the same role as in the tree.
+    [TestCase("list", "list", Role.Listitem)]
+    [TestCase("rows", "rows", Role.Row)]
+    [Fact("mac.role.listitem")]
+    public void A_one_column_table_without_a_header_is_a_list(string screen, string testId, Role expected)
+    {
+        var epoch = Epoch.First;
+        var window = Window(screen, ref epoch);
+        var table = Nodes(_platform.Read(window, All.With(ReadField.ItemContainer), epoch, Budget).Root).Single(n => n.TestId == testId);
+        var items = table.Children.Where(n => n.Role is Role.Row or Role.Listitem).ToList();
+        Assert.That(items, Is.Not.Empty);
+        Assert.That(items.Select(n => n.Role).Distinct(), Is.EqualTo(new[] { expected }));
+        Assert.That(items[0].Name, Is.EqualTo("Row 00001"));
+
+        // A row below the screen, the way an action reaches it: the list's last, the rows table's hundredth.
+        var below = Math.Min(_platform.Count(table.Id, Budget)!.Value, 100);
+        var found = _platform.Reveal(table.Id, new Selector { Name = $"Row {below:D5}" }, Budget);
+        Assert.That(found, Is.Not.Null);
+        Assert.That(_platform.Read(found!, All, epoch, Budget).Root.Role, Is.EqualTo(expected), "a re-read keeps the role the table gave");
+    }
+
+    /// Fact mac.role.listitem: a direct child of an AXList is a list item, whatever its own AX role.
+    [Test]
+    [Fact("mac.role.listitem")]
+    public void Children_of_an_ax_list_are_list_items()
+    {
+        var epoch = Epoch.First;
+        var window = Window("effects", ref epoch);
+        var picker = Nodes(_platform.Read(window, All, epoch, Budget).Root).Single(n => n.TestId == "picker");
+        Assert.That(picker.Role, Is.EqualTo(Role.List));
+        Assert.That(picker.Children.Select(n => (n.TestId, n.Role, n.Name)),
+            Is.EqualTo(new[] { ("pick-alpha", Role.Listitem, "Alpha"), ("pick-beta", Role.Listitem, "Beta") }));
+    }
+
     /// Without Screen Recording the OS gives an empty image, not an error: the adapter refuses with
     /// PermissionDenied instead. With it, the image is the window's.
     [Test]
