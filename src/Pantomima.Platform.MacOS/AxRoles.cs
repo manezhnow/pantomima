@@ -62,6 +62,9 @@ internal static class AxRoles
     /// decide, as a fact with a test). A direct child of an AXList is a list item; a row of an AXTable with
     /// one column and no header is a list item too (a plain list drawn by NSTableView); a row of any other
     /// table stays a row, and so does an outline row (E has no tree item role).
+    /// An item of the menu bar or of a menu: its AXPress runs menu tracking (fact mac.menu.press-tracks).
+    public static bool IsMenuItem(string axRole) => axRole is "AXMenuItem" or "AXMenuBarItem";
+
     public static Role Map(string? axRole, string? axSubrole, ItemContext context) => context switch
     {
         ItemContext.List => Role.Listitem,
