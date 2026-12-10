@@ -50,3 +50,5 @@
 | win.ctrader.allowautomation | cTrader на раннере CI: проверяют `run.ps1` и сценарии S03, S09, S14 на машине с cTrader | Сценарии cTrader, вручную |
 | win.webview2.uia | WebView2-окна в сцене; проверяет dogfood | Фаза 2, dogfood |
 | common.snapshot-cap | Снимка для MCP | Фаза 3 |
+| win.uia.budget-trims-the-walk | Теста в CI: замерено только на cTrader (S27); на WPF-сцене дерево мелкое, разница полного и частичного чтения тонет в шуме раннера. Тест-кандидат — счётчик межпроцессных вызовов в `AdapterFactTests` для `snapshot` с `depth` | бэклог, задача про частичное чтение |
+| win.ctrader.filtered-offscreen-read-hangs | Стенда в CI: воспроизводится только на cTrader 5.12 после пустого поиска Market Watch, причина в адаптере не найдена | бэклог, разбор зависания чтения |
