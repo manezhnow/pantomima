@@ -36,9 +36,10 @@ public sealed class AdapterTests
                                                | ReadField.Bounds | ReadField.Focused | ReadField.Offscreen | ReadField.Selected | ReadField.Expanded);
 
     /// Starts one screen of the scene and returns its window, once AX shows it.
-    private NodeId Window(string screen, ref Epoch epoch)
+    private NodeId Window(string screen, ref Epoch epoch, string? picked = null)
     {
         var psi = new ProcessStartInfo(E2E.SceneExecutable) { UseShellExecute = false };
+        if (picked is not null) psi.Environment["PANTOMIMA_SCENE_PICKED"] = picked;
         psi.ArgumentList.Add("--screen");
         psi.ArgumentList.Add(screen);
         // The slow button delays every AX read of it by --slow-ms (1 s by default); a whole-window read
@@ -246,6 +247,18 @@ public sealed class AdapterTests
         var found = _platform.Reveal(table.Id, new Selector { Name = $"Row {below:D5}" }, Budget);
         Assert.That(found, Is.Not.Null);
         Assert.That(_platform.Read(found!, All, epoch, Budget).Root.Role, Is.EqualTo(expected), "a re-read keeps the role the table gave");
+    }
+
+    /// A picked item of the effects screen says so in AXSelected: the proof of a pointer click on it.
+    [Test]
+    public void A_picked_item_reads_as_selected()
+    {
+        var epoch = Epoch.First;
+        var window = Window("effects", ref epoch, picked: "Beta");
+        var nodes = Nodes(_platform.Read(window, All, epoch, Budget).Root).ToList();
+        var beta = nodes.Single(n => n.TestId == "pick-beta");
+        var alpha = nodes.Single(n => n.TestId == "pick-alpha");
+        Assert.That((beta.Selected, alpha.Selected), Is.EqualTo(((bool?)true, (bool?)false)));
     }
 
     /// Fact mac.role.listitem: a direct child of an AXList is a list item, whatever its own AX role.
