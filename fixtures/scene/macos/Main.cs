@@ -234,6 +234,8 @@ namespace PantomimaSceneMac
                     foreach (var p in picks) p.Picked = p == item;
                     status.StringValue = "Picked: " + name;
                 };
+                // A test hook: the item starts picked, as after a click (AXSelected must say so).
+                if (Environment.GetEnvironmentVariable("PANTOMIMA_SCENE_PICKED") == name) item.Picked = true;
                 picks.Add(item);
                 picker.AddArrangedSubview(item);
             }
