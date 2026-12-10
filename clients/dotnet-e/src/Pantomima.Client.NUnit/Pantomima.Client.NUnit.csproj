@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- NUnit fixtures and Allure reports for the C# client of Pantomima E (ADR 0006, phase 3): every
+       client call is an Allure step, and a failing test gets the app's tree and a screenshot attached.
+       Test-side only: the client itself (Pantomima.Client) knows neither NUnit nor Allure. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <PackageId>Pantomima.Client.NUnit</PackageId>
+    <RootNamespace>Pantomima.Client.NUnit</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <Using Include="NUnit.Framework" />
+    <PackageReference Include="NUnit" Version="4.3.2" />
+    <PackageReference Include="Allure.NUnit" Version="2.15.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Pantomima.Client/Pantomima.Client.csproj" />
+    <ProjectReference Include="../../../../src/Pantomima.Model/Pantomima.Model.csproj" />
+    <ProjectReference Include="../../../../src/Pantomima.Protocol/Pantomima.Protocol.csproj" />
+  </ItemGroup>
+</Project>

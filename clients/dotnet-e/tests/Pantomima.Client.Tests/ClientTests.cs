@@ -202,6 +202,42 @@ public sealed class DriverProcessTests
         var app = await desktop.LaunchAppAsync(TestHost.Scene);
         await desktop.DisposeAsync();
         Assert.ThrowsAsync<DriverConnectionException>(() => app.GetByTestId("save").CountAsync());
+        await desktop.DisposeAsync();
+    }
+
+    [Test]
+    public async Task An_observer_sees_each_call_with_its_selector_and_how_it_ended()
+    {
+        await using var desktop = await TestHost.LaunchAsync();
+        var app = await desktop.LaunchAppAsync(TestHost.Scene);
+        var seen = new Recording();
+        desktop.Observer = seen;
+        await app.GetByTestId("save").ClickAsync();
+        Assert.ThrowsAsync<PantomimaException>(() => app.GetByTestId("cancel").ClickAsync(TimeSpan.FromMilliseconds(100)));
+        await app.SnapshotAsync();
+        desktop.Observer = null;
+        await app.SnapshotAsync();
+
+        Assert.That(seen.Calls, Is.EqualTo(new[]
+        {
+            "locator.click {testId=\"save\"} ActionResult",
+            "locator.click {testId=\"cancel\"} PantomimaException",
+            "snapshot  SnapshotResult",
+        }));
+    }
+
+    private sealed class Recording : ICallObserver
+    {
+        public List<string> Calls { get; } = [];
+
+        public ICallScope Started(MethodSpec method, object request, Selector? target) => new Scope(this, $"{method.Name} {target}");
+
+        private sealed class Scope(Recording r, string call) : ICallScope
+        {
+            public void Succeeded(object result) => r.Calls.Add($"{call} {result.GetType().Name}");
+
+            public void Failed(Exception exception) => r.Calls.Add($"{call} {exception.GetType().Name}");
+        }
     }
 
     [Test]

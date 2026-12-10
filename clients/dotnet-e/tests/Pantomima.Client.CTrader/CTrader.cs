@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json;
+using Pantomima.Client.NUnit;
 using Pantomima.Model;
 
 namespace Pantomima.Client.CTrader;
@@ -22,6 +23,8 @@ public sealed class CTrader
             Assert.Ignore("PANTOMIMA_CTRADER=1 is not set: the cTrader scenarios run only against a live cTrader on a demo account");
 
         Desktop = await Desktop.LaunchAsync(new DriverOptions { Path = Required("PANTOMIMA_DRIVER") });
+        // Every client call inside a scenario becomes an Allure step (outside a test it records nothing).
+        Desktop.Observer = new AllureSteps();
         App = await Desktop.AttachAsync(Pid());
 
         var tree = (await App.SnapshotAsync()).Tree;
