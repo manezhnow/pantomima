@@ -48,10 +48,10 @@ def main() -> int:
         print(__doc__, file=sys.stderr)
         return 2
     base_ref = sys.argv[1]
-    base = json.loads(subprocess.run(["git", "show", f"{base_ref}:{GATES}"], check=True, capture_output=True, text=True).stdout)
+    base = json.loads(subprocess.run(["git", "show", f"{base_ref}:{GATES}"], check=True, capture_output=True, text=True, encoding="utf-8").stdout)
     with open(GATES, encoding="utf-8") as f:
         head = json.load(f)
-    changed = subprocess.run(["git", "diff", "--name-only", base_ref, "--"], check=True, capture_output=True, text=True).stdout.split()
+    changed = subprocess.run(["git", "diff", "--name-only", base_ref, "--"], check=True, capture_output=True, text=True, encoding="utf-8").stdout.split()
     gates = [k for k in GATE_KEYS if base.get(k) != head.get(k)]
     if gates:
         code = [f for f in changed if f != GATES and not f.startswith("docs/")]
