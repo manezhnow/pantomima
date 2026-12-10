@@ -20,19 +20,26 @@ public static class StdioHost
     /// default call timeout plus the slack of the last OS call.
     public static readonly TimeSpan RequestGrace = TimeSpan.FromSeconds(10);
 
-    public static int Run(IAutomation automation, string name)
+    public static int Run(IAutomation automation, string name) => Run(automation, name, socket: null, serveStdio: null);
+
+    /// The driver process: stdio serves `serveStdio` (JSON-RPC when null; MCP passes its server), and
+    /// `socket`, when given, serves JSON-RPC to any number of clients next to it, on the same engine.
+    /// The process lives as long as stdin: the socket's clients do not keep it alive.
+    public static int Run(IAutomation automation, string name, string? socket, Action<EngineHost, Stream, Stream>? serveStdio)
     {
         using var stdin = Console.OpenStandardInput();
         using var stdout = Console.OpenStandardOutput();
-        return Run(automation, name, stdin, stdout, Console.Error);
+        return Run(automation, name, stdin, stdout, Console.Error, socket, serveStdio);
     }
 
     /// The same on given streams; returns the process's exit code.
-    public static int Run(IAutomation automation, string name, Stream input, Stream output, TextWriter log)
+    public static int Run(IAutomation automation, string name, Stream input, Stream output, TextWriter log,
+        string? socket = null, Action<EngineHost, Stream, Stream>? serveStdio = null)
     {
         ArgumentNullException.ThrowIfNull(automation);
         ArgumentNullException.ThrowIfNull(log);
-        var server = new JsonRpcServer(automation, input, output, log);
+        using var host = new EngineHost(automation, log);
+        SocketServer? server = null;
 
         var registrations = new List<PosixSignalRegistration>();
         foreach (var signal in new[] { PosixSignal.SIGINT, PosixSignal.SIGTERM, PosixSignal.SIGHUP })
@@ -40,26 +47,33 @@ public static class StdioHost
             registrations.Add(PosixSignalRegistration.Create(signal, context =>
             {
                 context.Cancel = true; // we exit ourselves, after closing the apps
-                _ = server.Shutdown(RequestGrace, SignalName(context.Signal));
+                Volatile.Read(ref server)?.Dispose();
+                _ = host.Shutdown(RequestGrace, SignalName(context.Signal), cancelRunning: true);
                 log.Flush();
                 Environment.Exit(ExitCode(context.Signal));
             }));
         }
 
+        var reason = "input closed";
         try
         {
-            server.Run();
+            if (socket is not null) Volatile.Write(ref server, SocketServer.Start(host, socket));
+            if (serveStdio is null) new JsonRpcServer(host, input, output).Serve(input, output, cancelOnEnd: false);
+            else serveStdio(host, input, output);
             return 0;
         }
 #pragma warning disable CA1031 // the process ends here: report and exit non-zero, never 0
         catch (Exception e)
 #pragma warning restore CA1031
         {
+            reason = "crash";
             log.WriteLine($"{name}: fatal: {e.GetType().Name}: {e.Message}");
             return 1;
         }
         finally
         {
+            server?.Dispose();
+            host.Shutdown(Timeout.InfiniteTimeSpan, reason);
             foreach (var r in registrations) r.Dispose();
         }
     }
