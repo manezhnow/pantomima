@@ -64,10 +64,20 @@ def ax_role(role: str | None, subrole: str | None) -> str:
     return table.get(role or "", "unknown")
 
 
+def ax_item_role(role: str | None, subrole: str | None, parent_role: str | None = None, list_table: bool = False) -> str:
+    """Fact mac.role.listitem: a direct child of an AXList is a listitem, and so is a row of a table with one
+    column and no header (a plain list drawn by NSTableView); a row of any other table stays a row."""
+    if parent_role == "AXList":
+        return "listitem"
+    if role == "AXRow" and subrole != "AXOutlineRow" and list_table:
+        return "listitem"
+    return ax_role(role, subrole)
+
+
 def role_of(platform: str, e: dict) -> str:
     if platform == "uia":
         return UIA_ROLES.get(e.get("controlType"), "unknown")
-    return ax_role(e.get("role"), e.get("subrole"))
+    return ax_item_role(e.get("role"), e.get("subrole"), e.get("parentRole"))
 
 
 def name_of(platform: str, e: dict) -> str:
@@ -198,7 +208,8 @@ def compare_rows(platform: str, want: dict, got: dict) -> list[str]:
     if platform == "uia":
         row_role = UIA_ROLES.get(got.get("rowControlType"), "unknown")
     else:
-        row_role = ax_role(got.get("rowRole"), got.get("rowSubrole"))
+        list_table = got.get("header") is False and got.get("columns") == 1
+        row_role = ax_item_role(got.get("rowRole"), got.get("rowSubrole"), list_table=list_table)
     if row_role != want["role"]:
         errors.append(f"row role {row_role}, want {want['role']}")
     return errors

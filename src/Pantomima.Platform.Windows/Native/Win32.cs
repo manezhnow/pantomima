@@ -45,6 +45,12 @@ internal static unsafe partial class User32
     [return: MarshalAs(UnmanagedType.Bool)]
     internal static partial bool PostMessageW(IntPtr hwnd, uint msg, nuint wParam, nint lParam);
 
+    internal const uint WM_NULL = 0x0000;
+    internal const uint SMTO_ABORTIFHUNG = 0x0002;
+
+    [LibraryImport(Lib, SetLastError = true)]
+    internal static partial nint SendMessageTimeoutW(IntPtr hwnd, uint msg, nuint wParam, nint lParam, uint flags, uint timeoutMs, out nuint result);
+
     [LibraryImport(Lib)] internal static partial IntPtr GetForegroundWindow();
     [LibraryImport(Lib)] internal static partial int GetClassNameW(IntPtr hwnd, char* name, int max);
 

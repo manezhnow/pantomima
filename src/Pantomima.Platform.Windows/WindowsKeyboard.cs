@@ -30,10 +30,10 @@ internal sealed unsafe class WindowsKeyboard : IKeyboard
     {
         ArgumentNullException.ThrowIfNull(text);
         var hwnd = Hwnd(window);
+        var until = Environment.TickCount64 + (long)b.Remaining.TotalMilliseconds;
         for (var i = 0; i < text.Length; i++)
         {
-            // pacing: win.input.typing-pacing (one character per SendInput, 5 ms apart, or WPF reorders them)
-            if (i > 0) Thread.Sleep(5);
+            if (i > 0) Settle(hwnd, until, i, text.Length);
             RequireFocus(hwnd);
             var hkl = Layout(hwnd); // the user (or the app) may switch layouts between characters
             if (char.IsHighSurrogate(text[i]) && i + 1 < text.Length)
@@ -44,6 +44,23 @@ internal sealed unsafe class WindowsKeyboard : IKeyboard
             }
             Send(Character(text[i], hkl));
         }
+    }
+
+    /// Waits until the window's thread has taken the keys sent so far, so that the next character
+    /// is not queued behind them. Fact win.input.packet-order: a VK_PACKET key-down that the app has not
+    /// yet translated may come out as a later packet's character when that one is already queued
+    /// ("abc" typed as "cbc" while the app was busy), and WPF reorders characters sent in one go (fact
+    /// win.input.typing-pacing). WM_NULL is answered only when the thread next reads its queue, so a
+    /// busy app holds the typing back instead of being overrun.
+    private static void Settle(IntPtr hwnd, long until, int sent, int total)
+    {
+        // pacing: win.input.typing-pacing (SendInput returns before the keys reach the window's queue)
+        Thread.Sleep(5);
+        var left = until - Environment.TickCount64;
+        if (left <= 0 || User32.SendMessageTimeoutW(hwnd, User32.WM_NULL, 0, 0, User32.SMTO_ABORTIFHUNG, (uint)Math.Min(left, uint.MaxValue), out _) == 0)
+            throw new PlatformException(PlatformFailure.Busy,
+                $"the app did not take the keys in time: {sent} of {total} characters were sent",
+                "the app's UI thread is busy or hung; the characters already sent stay typed");
     }
 
     /// A character as the keys that type it on layout `hkl`, or as Unicode input when no plain or

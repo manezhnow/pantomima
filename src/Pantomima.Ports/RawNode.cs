@@ -15,6 +15,11 @@ public sealed class RawNode
     public Bounds? Bounds { get; set; }
     public bool? Focused { get; set; }
     public bool? Offscreen { get; set; }
+
+    /// The platform's own off-screen flag, read with <see cref="Offscreen"/>: UIA IsOffscreen, true for a collapsed WPF
+    /// element that keeps the bounds it had (fact win.wpf.collapsed-stale-bounds). Null when the platform has none. It
+    /// only breaks a tie between matches that are on screen by their bounds (<c>Decisions.Visible</c>).
+    public bool? ReportedOffscreen { get; set; }
     public bool? Selected { get; set; }
     public bool? Expanded { get; set; }
     public bool? ItemContainer { get; set; }

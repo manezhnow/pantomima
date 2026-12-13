@@ -18,6 +18,10 @@ public static class Capabilities
     /// `locator.click` with `via: pointer`, and the pointer fallback of `via: auto`.
     public const string PointerInput = "pointer";
 
+    /// `locator.count` by name or testId finds items of a virtualized container that are off screen,
+    /// without scrolling (<see cref="IItemLookup.FindsOffScreen"/>).
+    public const string OffScreenItems = "offscreen-items";
+
     public static IReadOnlyList<string> Of(IPlatform platform, IProcesses processes)
     {
         ArgumentNullException.ThrowIfNull(platform);
@@ -27,6 +31,7 @@ public static class Capabilities
         if (platform.Capture is not null) caps.Add("window.screenshot");
         if (platform.Keyboard is not null) caps.AddRange(Keyboard);
         if (platform.Pointer is not null) caps.Add(PointerInput);
+        if (platform.Items is { FindsOffScreen: true }) caps.Add(OffScreenItems);
         return caps;
     }
 }

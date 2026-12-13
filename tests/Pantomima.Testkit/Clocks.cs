@@ -17,3 +17,11 @@ public sealed class FakeClock : IClock
 
     public void Advance(TimeSpan d) => Now += d;
 }
+
+/// Wall-clock time: a 30 s wait really takes 30 s (for tests about cancellation and timing across a process).
+public sealed class RealClock : IClock
+{
+    public TimeSpan Now => System.Diagnostics.Stopwatch.GetElapsedTime(0);
+
+    public void Sleep(TimeSpan duration) => Thread.Sleep(duration);
+}

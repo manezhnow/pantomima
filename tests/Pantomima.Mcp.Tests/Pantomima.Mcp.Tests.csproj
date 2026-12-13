@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The MCP ring: the tool catalog against the registry (every method is a tool or an explicit
+       exclusion), and the server end to end through the SDK's own client over in-memory streams, on
+       the scene platform. No OS, no real waiting except where cancellation is the point. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <NoWarn>$(NoWarn);CA1707;CA1515;CA1861;CA2201;CA1001;CA2007</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Using Include="NUnit.Framework" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="NUnit" Version="4.3.2" />
+    <PackageReference Include="NUnit3TestAdapter" Version="5.0.0" />
+    <PackageReference Include="ModelContextProtocol.Core" Version="2.4.1" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Pantomima.Model/Pantomima.Model.csproj" />
+    <ProjectReference Include="../../src/Pantomima.Ports/Pantomima.Ports.csproj" />
+    <ProjectReference Include="../../src/Pantomima.Engine/Pantomima.Engine.csproj" />
+    <ProjectReference Include="../../src/Pantomima.Protocol/Pantomima.Protocol.csproj" />
+    <ProjectReference Include="../../src/Pantomima.Rpc/Pantomima.Rpc.csproj" />
+    <ProjectReference Include="../../src/Pantomima.Mcp/Pantomima.Mcp.csproj" />
+    <ProjectReference Include="../Pantomima.Testkit/Pantomima.Testkit.csproj" />
+  </ItemGroup>
+</Project>

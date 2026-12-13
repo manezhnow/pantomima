@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The macOS (AX) adapter. Two kinds of tests:
+         - unit tests of the adapter's pure parts (AXError translation, roles, visibility), on every OS;
+         - category e2e, the platform contract on the AppKit scene (fixtures/scene/macos) through the published
+           driver, and adapter tests in process. They run only in the "E macos e2e" job of .github/workflows/e.yml.
+       Environment of the e2e tests:
+         PANTOMIMA_E2E_PLATFORM=macos   turns them on; then a missing driver or scene fails (rule 13)
+         PANTOMIMA_DRIVER               the published pantomima-driver (NativeAOT osx-arm64 in CI)
+         PANTOMIMA_SCENE_MAC            PantomimaSceneMac.app -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <NoWarn>$(NoWarn);CA1707;CA1515;CA1861;CA2201;CA1001</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Using Include="NUnit.Framework" />
+    <Using Include="System.IO" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="NUnit" Version="4.3.2" />
+    <PackageReference Include="NUnit3TestAdapter" Version="5.0.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Pantomima.Model/Pantomima.Model.csproj" />
+    <ProjectReference Include="../../src/Pantomima.Ports/Pantomima.Ports.csproj" />
+    <ProjectReference Include="../../src/Pantomima.Platform.MacOS/Pantomima.Platform.MacOS.csproj" />
+    <ProjectReference Include="../Pantomima.Testkit/Pantomima.Testkit.csproj" />
+  </ItemGroup>
+</Project>

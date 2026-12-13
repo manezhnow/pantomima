@@ -7,8 +7,8 @@
 
 | Реализация | Где | Экраны | ОС и API доступности |
 | --- | --- | --- | --- |
-| WPF | [`wpf/`](wpf) | form, rows, faults | Windows, UIA |
-| AppKit (.NET for macOS) | [`macos/`](macos) | form, rows, faults | macOS, AX |
+| WPF | [`wpf/`](wpf) | form, rows, faults, effects | Windows, UIA |
+| AppKit (.NET for macOS) | [`macos/`](macos) | form, rows, faults, effects, list, quirks | macOS, AX |
 | Avalonia | [`avalonia/`](avalonia) | form | Windows (UIA) и macOS (AX) |
 
 Avalonia реализует один экран: это тулкит графиков cTrader, и сцене достаточно показать, что его
@@ -38,10 +38,27 @@ PantomimaSceneWpf.exe --screen faults --hang-ms 3000
 для автоожидания), чекбокс, выпадающий список, слайдер и строка статуса. Каждое действие пишет
 в `status` одну и ту же строку на всех реализациях (`Saved: …`, `Size: Medium`, `Word wrap: on`).
 
-**rows.** Таблица `rows` на 10 000 строк в одну колонку, ячейка строки n — `Row {n:D5}`. Таблица
+**rows.** Таблица `rows` на 10 000 строк в одну колонку с заголовком `Row`, ячейка строки n — `Row {n:D5}`. Таблица
 виртуализована, как в реальных приложениях: на WPF это `DataGrid` с виртуализацией строк, на AppKit
 view-based `NSTableView`, который создаёт ячейки только для видимых строк. Это сцена для бюджета
 перфа (правило 11 ADR 0006: `count` и `snapshot`).
+
+**list.** Только AppKit: таблица `list` на 100 строк в одну колонку **без заголовка**, так AppKit-приложения
+рисуют простой список. Её строки в AX — `listitem`, а строки `rows` с заголовком — `row`
+(факт `mac.role.listitem` в [`docs/platform-facts/macos.md`](../../docs/platform-facts/macos.md)).
+
+**effects.** Список `picker` с пунктами `pick-alpha` и `pick-beta`: семантический выбор (UIA Select,
+AX-запись `AXSelected`) отвечает успехом и ничего не выбирает, выбирает только клик левой кнопкой
+(статус `Picked: <имя>`). На AppKit это `AXList` с детьми `AXGroup`: роль `listitem` им даёт родитель.
+
+**quirks.** Только AppKit: поведения AX из фактов `docs/platform-facts/macos.md`. Кнопки `open-sheet` и
+`open-modal` открывают лист и модальное окно (AXPress, который их открыл, отвечает -25204/-25205);
+`silent` — кнопка, у которой AXPress отвечает успехом и ничего не делает (действует только клик);
+`filter` пишет в статус каждое изменение текста, о котором сообщает поле; две кнопки с одним test id
+`twin`; `open-menu` после ответа на нажатие открывает всплывающее меню с пунктами Mark A и Mark B (AXMenu
+приложения, окно слоя 101); таблица `churn` из 30 строк, где каждые 20 мс первая строка уходит, а в конце
+появляется новая. В строке меню сцены (на всех экранах AppKit) есть меню Marks, его пункт Mark window дописывает
+« (marked)» к заголовку окна.
 
 **faults.** Инъекция сбоев:
 

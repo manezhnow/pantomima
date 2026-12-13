@@ -184,6 +184,20 @@ public static class Decisions
         return delivered.Proofs.Count > 0 && delivered.Route is Route.Select or Route.Expand;
     }
 
+    /// The fields a pointer click reads with its target: the state <see cref="PointerProof"/> predicts from.
+    public const ReadField PointerNeeds = ReadField.Bounds | ReadField.Checked | ReadField.Selected;
+
+    /// What a pointer click on `target` must change, predicted from the target's state read before the
+    /// click: a toggle flips, an unselected item becomes selected. Null when the target has neither
+    /// state; then no re-read can prove the click and its effect stays unverified (the caller reads it back).
+    public static Proof? PointerProof(RawNode target)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        if (target.Checked is { } c) return new Proof(target.Id, ProofField.Checked, Bool(!c));
+        if (target.Selected == false) return new Proof(target.Id, ProofField.Selected, "true");
+        return null;
+    }
+
     // --- virtualizing containers (IItemLookup) ---------------------------------------------------
 
     /// An item lookup needs something an item is found by: its name or testId.
@@ -192,6 +206,17 @@ public static class Decisions
         ArgumentNullException.ThrowIfNull(selector);
         // A scoped item would need a container inside the parent; not looked up (yet).
         return selector.Within is null && selector.Has is null && (selector.Name is not null || selector.TestId is not null);
+    }
+
+    /// Whether a lookup in the item containers is worth it for this selector. A platform that finds items off
+    /// screen without scrolling looks for anything named; one that cannot (macOS: fact
+    /// mac.ax.offscreen-text-needs-view) only for a selector of an item role, so that an element that is
+    /// simply absent is not looked for page by page in every table, nor refused as off screen.
+    public static bool LooksUpItems(Selector selector, IItemLookup items)
+    {
+        ArgumentNullException.ThrowIfNull(selector);
+        ArgumentNullException.ThrowIfNull(items);
+        return CanLookUp(selector) && (items.FindsOffScreen || selector.Role is { } r && ReadSpec.IsRow(r));
     }
 
     /// `{role: row}` or `{role: listitem}` and nothing else: what a container's item count answers.
@@ -225,18 +250,28 @@ public static class Decisions
         return matches.Count == 0 || (matches.Count == 1 && !IsOnScreen(matches[0]));
     }
 
-    /// `count` over a read with virtualizing containers: the realized matches inside a container whose
-    /// items match (they are of the selector's role) are replaced by the container's item count.
+    /// `count` over a read with virtualizing containers: the realized matches of a container whose items
+    /// match (they are of the selector's role) are replaced by the container's item count. A match belongs
+    /// to its nearest container only, so nested containers never count it twice; a container whose count is
+    /// below the matches it shows does not count them (a list without a Grid pattern reads 0 rows in UIA).
     public static int CountWithItems(Selector selector, RawTree tree, IReadOnlyDictionary<RawNode, int> itemCounts)
     {
         ArgumentNullException.ThrowIfNull(tree);
         ArgumentNullException.ThrowIfNull(itemCounts);
-        var total = FindAll(selector, tree).Count;
-        foreach (var (container, count) in itemCounts)
+        var matches = FindAll(selector, tree).ToHashSet(ReferenceEqualityComparer.Instance);
+        var own = new Dictionary<RawNode, int>(ReferenceEqualityComparer.Instance);
+        var stack = new Stack<(RawNode Node, RawNode? Container)>();
+        for (var i = tree.Windows.Count - 1; i >= 0; i--) stack.Push((tree.Windows[i], null));
+        while (stack.Count > 0)
         {
-            var inside = FindAll(selector, new RawTree("", container.Children)).Count;
-            if (inside > 0) total += count - inside;
+            var (n, container) = stack.Pop();
+            if (container is not null && matches.Contains(n)) own[container] = own.GetValueOrDefault(container) + 1;
+            var next = itemCounts.ContainsKey(n) ? n : container;
+            for (var i = n.Children.Count - 1; i >= 0; i--) stack.Push((n.Children[i], next));
         }
+        var total = matches.Count;
+        foreach (var (container, count) in itemCounts)
+            if (own.TryGetValue(container, out var shown) && count >= shown) total += count - shown;
         return total;
     }
 
@@ -270,10 +305,18 @@ public static class Decisions
     /// apps keep hidden copies of other tabs and charts next to the visible element, offscreen with
     /// empty bounds (fact win.uia.raw-view-only-content); a user sees one element, so the selector
     /// means that one. One match stays as it is, on screen or not (an item to realize, a wait).
+    /// When several are on screen by their bounds and the platform says some of them are off screen,
+    /// those go too: a collapsed WPF copy keeps the bounds it had (fact win.wpf.collapsed-stale-bounds).
+    /// The platform's flag alone never hides a match, since it can be wrong the other way
+    /// (win.uia.raw-view-only-content).
     public static IReadOnlyList<RawNode> Visible(IReadOnlyList<RawNode> matches)
     {
         ArgumentNullException.ThrowIfNull(matches);
-        return matches.Count > 1 ? matches.Where(IsOnScreen).ToList() : matches;
+        if (matches.Count <= 1) return matches;
+        var shown = matches.Where(IsOnScreen).ToList();
+        if (shown.Count <= 1) return shown;
+        var reported = shown.Where(n => n.ReportedOffscreen != true).ToList();
+        return reported.Count > 0 ? reported : shown;
     }
 
     public static ActionDecision DecideAction(IReadOnlyList<RawNode> all)
@@ -370,6 +413,61 @@ public static class Decisions
     }
 
     public static string Bool(bool b) => b ? "true" : "false";
+
+    /// A selector that picks `target` alone in `tree` under the action rules (on-screen copies win), or
+    /// null. Tried in order: testId, role and testId, role and name; then the same, or the role alone,
+    /// within the nearest ancestor that one of those picks alone. Pure; the tree must be a full read
+    /// (an OS-filtered read hides the nodes that would make a selector ambiguous).
+    public static Selector? UniqueSelector(RawNode target, RawTree tree)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        ArgumentNullException.ThrowIfNull(tree);
+        foreach (var s in OwnSelectors(target))
+            if (PicksOnly(s, target, tree)) return s;
+        var parents = Parents(tree);
+        for (var a = parents.GetValueOrDefault(target); a is not null; a = parents.GetValueOrDefault(a))
+        {
+            if (OwnSelectors(a).FirstOrDefault(s => PicksOnly(s, a, tree)) is not { } scope) continue;
+            foreach (var inner in OwnSelectors(target).Concat([new Selector(target.Role)]))
+            {
+                var s = inner with { Within = scope };
+                if (PicksOnly(s, target, tree)) return s;
+            }
+        }
+        return null;
+    }
+
+    // A list, not an iterator: compiled iterators read Environment.CurrentManagedThreadId (rule 2).
+    private static List<Selector> OwnSelectors(RawNode n)
+    {
+        var own = new List<Selector>(3);
+        if (!string.IsNullOrEmpty(n.TestId))
+        {
+            own.Add(new Selector(TestId: n.TestId));
+            own.Add(new Selector(n.Role, TestId: n.TestId));
+        }
+        if (!string.IsNullOrEmpty(n.Name)) own.Add(new Selector(n.Role, n.Name));
+        return own;
+    }
+
+    private static bool PicksOnly(Selector s, RawNode target, RawTree tree) =>
+        Visible(FindAll(s, tree)) is [var only] && ReferenceEquals(only, target);
+
+    private static Dictionary<RawNode, RawNode> Parents(RawTree tree)
+    {
+        var parents = new Dictionary<RawNode, RawNode>(ReferenceEqualityComparer.Instance);
+        var stack = new Stack<RawNode>(tree.Windows);
+        while (stack.Count > 0)
+        {
+            var n = stack.Pop();
+            foreach (var c in n.Children)
+            {
+                parents[c] = n;
+                stack.Push(c);
+            }
+        }
+        return parents;
+    }
 
     public static IReadOnlyList<Candidate> Candidates(IEnumerable<RawNode> matches) =>
         matches.Take(MaxCandidates).Select(ToCandidate).ToList();

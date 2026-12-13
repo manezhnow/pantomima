@@ -31,7 +31,7 @@ namespace PantomimaSceneMac
     /// Command line of every scene implementation; scene.json documents it under app.launch.
     public sealed record SceneOptions(string Screen, int HangMs, int SlowMs, int OverlayDelayMs, string Layout)
     {
-        public static readonly string[] Screens = ["form", "rows", "faults"];
+        public static readonly string[] Screens = ["form", "rows", "faults", "effects", "list", "quirks"];
 
         public static SceneOptions Parse(string[] args)
         {
@@ -64,6 +64,7 @@ namespace PantomimaSceneMac
 
         public override void DidFinishLaunching(NSNotification notification)
         {
+            NSApplication.SharedApplication.MainMenu = MainMenu(() => _window!.Title += " (marked)");
             NSView content;
             switch (options.Screen)
             {
@@ -72,6 +73,15 @@ namespace PantomimaSceneMac
                     break;
                 case "rows":
                     content = Screens.Rows();
+                    break;
+                case "list":
+                    content = Screens.List();
+                    break;
+                case "effects":
+                    content = Screens.Effects();
+                    break;
+                case "quirks":
+                    content = Screens.Quirks();
                     break;
                 default:
                     _faults = new Faults(options);
@@ -94,6 +104,31 @@ namespace PantomimaSceneMac
         }
 
         public override bool ApplicationShouldTerminateAfterLastWindowClosed(NSApplication sender) => true;
+
+        /// The menus every AppKit app has: text views get Command+A, C, V, X and Z from the Edit menu's key
+        /// equivalents, not from keyDown, so without them Mod+A selects nothing. The Marks menu has an item
+        /// to execute from the menu bar (fact mac.menu.bar-on-app): Mark window adds " (marked)" to the title.
+        private static NSMenu MainMenu(Action mark)
+        {
+            static NSMenuItem Item(string title, string action, string key) => new(title, new ObjCRuntime.Selector(action), key);
+            var appMenu = new NSMenu("Pantomima Scene");
+            appMenu.AddItem(Item("Quit Pantomima Scene", "terminate:", "q"));
+            var edit = new NSMenu("Edit");
+            edit.AddItem(Item("Undo", "undo:", "z"));
+            edit.AddItem(Item("Redo", "redo:", "Z"));
+            edit.AddItem(NSMenuItem.SeparatorItem);
+            edit.AddItem(Item("Cut", "cut:", "x"));
+            edit.AddItem(Item("Copy", "copy:", "c"));
+            edit.AddItem(Item("Paste", "paste:", "v"));
+            edit.AddItem(Item("Select All", "selectAll:", "a"));
+            var marks = new NSMenu("Marks");
+            marks.AddItem(new NSMenuItem("Mark window", (_, _) => mark()));
+            var bar = new NSMenu();
+            bar.AddItem(new NSMenuItem("Pantomima Scene") { Submenu = appMenu });
+            bar.AddItem(new NSMenuItem("Edit") { Submenu = edit });
+            bar.AddItem(new NSMenuItem("Marks") { Submenu = marks });
+            return bar;
+        }
     }
 
     /// Small helpers so each screen reads like scene.json. NSView.Identifier becomes AXIdentifier (the test id);
@@ -166,24 +201,40 @@ namespace PantomimaSceneMac
 
         public const int RowCount = 10000;
 
-        /// Screen "rows" of scene.json: a view-based NSTableView of 10 000 rows with one column.
-        /// AppKit makes cell views only for visible rows, the AppKit form of virtualization.
+        /// Screen "rows" of scene.json: a view-based NSTableView of 10 000 rows with one column and its
+        /// header "Row". AppKit makes cell views only for visible rows, the AppKit form of virtualization.
+        /// With the header its rows are rows (fact mac.role.listitem).
         public static NSView Rows()
         {
-            var table = new NSTableView { HeaderView = null, UsesAlternatingRowBackgroundColors = true }.Id("rows", "Rows");
+            var table = new NSTableView { UsesAlternatingRowBackgroundColors = true }.Id("rows", "Rows");
+            table.AddColumn(new NSTableColumn("row") { Width = 240, Title = "Row" });
+            return Table(table, RowCount, NSTextField.CreateLabel($"{RowCount} rows").Id("rows-status"));
+        }
+
+        public const int ListCount = 100;
+
+        /// Screen "list" of scene.json: a table of one column without a header, the way AppKit apps draw
+        /// a plain list; its rows are list items (fact mac.role.listitem).
+        public static NSView List()
+        {
+            var table = new NSTableView { HeaderView = null }.Id("list", "List");
             table.AddColumn(new NSTableColumn("row") { Width = 240 });
-            table.DataSource = new RowsSource();
+            return Table(table, ListCount);
+        }
+
+        private static NSView Table(NSTableView table, int count, params NSView[] below)
+        {
+            table.DataSource = new RowsSource(count);
             table.Delegate = new RowsDelegate();
             var scroll = new NSScrollView { DocumentView = table, HasVerticalScroller = true };
             scroll.WidthAnchor.ConstraintEqualTo(260).Active = true;
             scroll.HeightAnchor.ConstraintEqualTo(400).Active = true;
-            var status = NSTextField.CreateLabel($"{RowCount} rows").Id("rows-status");
-            return Ui.Column(scroll, status);
+            return Ui.Column([scroll, .. below]);
         }
 
-        private sealed class RowsSource : NSTableViewDataSource
+        private sealed class RowsSource(int count) : NSTableViewDataSource
         {
-            public override nint GetRowCount(NSTableView tableView) => RowCount;
+            public override nint GetRowCount(NSTableView tableView) => count;
         }
 
         private sealed class RowsDelegate : NSTableViewDelegate
@@ -192,6 +243,228 @@ namespace PantomimaSceneMac
             public override NSView GetViewForItem(NSTableView tableView, NSTableColumn tableColumn, nint row) =>
                 NSTextField.CreateLabel($"Row {row + 1:D5}");
         }
+
+        /// Screen "effects" of scene.json: an AXList whose items take a write of AXSelected and select
+        /// nothing, as the instance rows of cTrader take UIA Select (facts win.uia.invoke-silent-noop,
+        /// mac.ax.no-action-items). A left click selects.
+        public static NSView Effects()
+        {
+            var status = Ui.Status();
+            var picker = new PickList().Id("picker", "Picker");
+            var picks = new List<Pick>();
+            foreach (var name in new[] { "Alpha", "Beta" })
+            {
+                var item = new Pick(name).Id("pick-" + name.ToLowerInvariant(), name);
+                item.Clicked += () =>
+                {
+                    foreach (var p in picks) p.Picked = p == item;
+                    status.StringValue = "Picked: " + name;
+                };
+                // A test hook: the item starts picked, as after a click (AXSelected must say so).
+                if (Environment.GetEnvironmentVariable("PANTOMIMA_SCENE_PICKED") == name) item.Picked = true;
+                picks.Add(item);
+                picker.AddArrangedSubview(item);
+            }
+            return Ui.Column(picker, status);
+        }
+        /// Screen "quirks" of scene.json (AppKit only): buttons whose AXPress opens a sheet or a modal
+        /// (fact mac.ax.press-unknown-outcome), a button whose AXPress does nothing (mac.ax.press-silent-noop),
+        /// a field whose change handler a write of AXValue does not reach (mac.ax.value-fill), two buttons with
+        /// one AXIdentifier (mac.ax.identifier-not-unique) and a table whose rows change every 20 ms
+        /// (mac.ax.nodes-vanish).
+        public static NSView Quirks()
+        {
+            var status = Ui.Status();
+
+            var sheet = Ui.Button("open-sheet", "Open sheet");
+            sheet.Activated += (_, _) =>
+            {
+                var alert = new NSAlert { MessageText = "Sheet" };
+                alert.AddButton("OK");
+                status.StringValue = "Sheet open";
+                alert.BeginSheetForResponse(sheet.Window!, _ => status.StringValue = "Sheet closed");
+            };
+
+            var modal = Ui.Button("open-modal", "Open modal");
+            modal.Activated += (_, _) =>
+            {
+                var alert = new NSAlert { MessageText = "Modal" };
+                alert.AddButton("OK");
+                status.StringValue = "Modal open";
+                alert.RunModal();
+                status.StringValue = "Modal closed";
+            };
+
+            var silent = new SilentButton("Silent").Id("silent");
+            silent.Clicked += () => status.StringValue = "Silent clicked";
+
+            var filter = Ui.TextField("filter", "Filter", 200);
+            filter.Changed += (_, _) => status.StringValue = "Filter: " + filter.StringValue;
+
+            var twinA = Ui.Button("twin", "Twin A");
+            twinA.Activated += (_, _) => status.StringValue = "Twin A";
+            var twinB = Ui.Button("twin", "Twin B");
+            twinB.Activated += (_, _) => status.StringValue = "Twin B";
+
+            // Fact mac.menu.layer-101: a pop-up menu is a window of layer 101 and an AXMenu of the app, not of
+            // the window. It opens after the press returns: PopUpMenu tracks the menu until it closes.
+            var menu = new NSMenu("Marks") { AutoEnablesItems = false };
+            foreach (var mark in new[] { "Mark A", "Mark B" })
+                menu.AddItem(new NSMenuItem(mark, (_, _) => status.StringValue = "Menu: " + mark));
+            var openMenu = Ui.Button("open-menu", "Open menu");
+            openMenu.Activated += (_, _) =>
+            {
+                status.StringValue = "Menu open";
+                openMenu.BeginInvokeOnMainThread(() => menu.PopUpMenu(null, new CGPoint(0, openMenu.Bounds.Height + 4), openMenu));
+            };
+
+            var churn = new NSTableView().Id("churn", "Churn");
+            churn.AddColumn(new NSTableColumn("item") { Width = 200, Title = "Item" });
+            var source = new ChurnSource();
+            churn.DataSource = source;
+            churn.Delegate = new ChurnDelegate(source);
+            var scroll = new NSScrollView { DocumentView = churn, HasVerticalScroller = true };
+            scroll.WidthAnchor.ConstraintEqualTo(220).Active = true;
+            scroll.HeightAnchor.ConstraintEqualTo(160).Active = true;
+            NSTimer.CreateRepeatingScheduledTimer(0.02, _ =>
+            {
+                source.Shift();
+                churn.ReloadData();
+            });
+
+            return Ui.Column(sheet, modal, silent, filter, twinA, twinB, openMenu, scroll, status);
+        }
+
+        /// Items that move on: every tick drops the first and adds one at the end.
+        private sealed class ChurnSource : NSTableViewDataSource
+        {
+            private int _first = 1;
+
+            public string this[nint row] => $"Item {_first + row}";
+
+            public void Shift() => _first++;
+
+            public override nint GetRowCount(NSTableView tableView) => 30;
+        }
+
+        private sealed class ChurnDelegate(ChurnSource source) : NSTableViewDelegate
+        {
+            public override NSView GetViewForItem(NSTableView tableView, NSTableColumn tableColumn, nint row) =>
+                NSTextField.CreateLabel(source[row]);
+        }
+    }
+
+    /// A button in AX (AXButton with AXPress) whose AXPress answers success and does nothing, the fault of
+    /// fact mac.ax.press-silent-noop. A click works.
+    public sealed class SilentButton : NSView
+    {
+        public event Action? Clicked;
+
+        public SilentButton(string title)
+        {
+            var label = NSTextField.CreateLabel(title);
+            label.AccessibilityElement = false;
+            label.TranslatesAutoresizingMaskIntoConstraints = false;
+            AddSubview(label);
+            label.LeadingAnchor.ConstraintEqualTo(LeadingAnchor, 8).Active = true;
+            label.CenterYAnchor.ConstraintEqualTo(CenterYAnchor).Active = true;
+            WidthAnchor.ConstraintEqualTo(120).Active = true;
+            HeightAnchor.ConstraintEqualTo(26).Active = true;
+            AccessibilityElement = true;
+            AccessibilityRole = "AXButton";
+            AccessibilityLabel = title;
+        }
+
+        public override NSObject[]? AccessibilityChildren
+        {
+            get => [];
+            set { }
+        }
+
+        /// Success without effect: the fault this button injects.
+        public override bool AccessibilityPerformPress() => true;
+
+        public override bool IsAccessibilitySelectorAllowed(Selector selector) => true;
+
+        public override NSView? HitTest(CGPoint point) => Frame.Contains(point) ? this : null;
+
+        public override bool AcceptsFirstMouse(NSEvent? theEvent) => true;
+
+        public override void MouseDown(NSEvent theEvent) => Clicked?.Invoke();
+    }
+
+    /// The list of the effects screen: an AXList whose children are its items.
+    public sealed class PickList : NSStackView
+    {
+        public PickList()
+        {
+            Orientation = NSUserInterfaceLayoutOrientation.Vertical;
+            Alignment = NSLayoutAttribute.Leading;
+            Spacing = 4;
+            AccessibilityElement = true;
+            AccessibilityRole = "AXList";
+        }
+    }
+
+    /// An item of the effects screen. AX sees an AXGroup named by its label, with a settable AXSelected
+    /// that ignores the write; a click selects it.
+    public sealed class Pick : NSView
+    {
+        private bool _picked;
+
+        public event Action? Clicked;
+
+        public Pick(string text)
+        {
+            WantsLayer = true;
+            var label = NSTextField.CreateLabel(text);
+            label.AccessibilityElement = false;
+            label.TranslatesAutoresizingMaskIntoConstraints = false;
+            AddSubview(label);
+            label.LeadingAnchor.ConstraintEqualTo(LeadingAnchor, 8).Active = true;
+            label.CenterYAnchor.ConstraintEqualTo(CenterYAnchor).Active = true;
+            WidthAnchor.ConstraintEqualTo(200).Active = true;
+            HeightAnchor.ConstraintEqualTo(26).Active = true;
+            AccessibilityElement = true;
+            AccessibilityRole = "AXGroup";
+            Paint();
+        }
+
+        public bool Picked
+        {
+            get => _picked;
+            set
+            {
+                _picked = value;
+                Paint();
+            }
+        }
+
+        private void Paint() => Layer!.BackgroundColor = (_picked ? NSColor.SelectedContentBackground : NSColor.ControlBackground).CGColor;
+
+        /// The text inside is the item's name, not an element of its own.
+        public override NSObject[]? AccessibilityChildren
+        {
+            get => [];
+            set { }
+        }
+
+        /// Success without effect: the fault this screen injects.
+        public override bool AccessibilitySelected
+        {
+            get => _picked;
+            set { }
+        }
+
+        public override bool IsAccessibilitySelectorAllowed(Selector selector) => true;
+
+        // The label must not take the click.
+        public override NSView? HitTest(CGPoint point) => Frame.Contains(point) ? this : null;
+
+        // A click on an inactive window selects at once, as on Windows.
+        public override bool AcceptsFirstMouse(NSEvent? theEvent) => true;
+
+        public override void MouseDown(NSEvent theEvent) => Clicked?.Invoke();
     }
 
     /// Screen "faults" of scene.json: a hung UI thread, slow accessibility, a window over the target,

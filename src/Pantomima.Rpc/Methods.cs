@@ -118,3 +118,58 @@ internal static class Convert
         _ => throw new InvalidParamsException($"condition \"{c}\" is not one of visible, hidden, enabled, text, count"),
     };
 }
+
+/// The registry bound to the engine, for the other inbound adapter (MCP, ADR 0006): the same params
+/// decoding, the same checks and the same engine call as JSON-RPC, so the two never drift apart.
+public static class Bindings
+{
+    /// Whether JSON-RPC serves `method` (every registry method; see ProtocolTests).
+    public static bool IsBound(string method) => Methods.Table.ContainsKey(method);
+
+    /// Decodes `params` with the registry's shape and calls the engine. Throws
+    /// <see cref="InvalidParamsException"/> for bad params and <see cref="DriverException"/> for domain
+    /// errors, as JSON-RPC reports them (-32602 and -32000).
+    public static object Call(IAutomation automation, string method, JsonElement? @params)
+    {
+        ArgumentNullException.ThrowIfNull(automation);
+        var handler = Methods.Table.TryGetValue(method, out var h) ? h : throw new InvalidParamsException($"no method {method}");
+        return handler.Call(automation, Methods.DecodeParams(handler, @params));
+    }
+
+    /// The result as the JSON-RPC `result` member would carry it.
+    public static string ToJson(string method, object result)
+    {
+        var handler = Methods.Table[method];
+        var buffer = new System.Buffers.ArrayBufferWriter<byte>();
+        using (var w = new Utf8JsonWriter(buffer, new JsonWriterOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }))
+            JsonSerializer.Serialize(w, result, handler.Spec.Result);
+        return System.Text.Encoding.UTF8.GetString(buffer.WrittenSpan);
+    }
+
+    /// The app and the selector of a locator method's params (`locator.*`), or null for other methods
+    /// and for params that do not decode.
+    public static (string AppId, Selector Selector)? Locator(string method, JsonElement? @params)
+    {
+        if (!Methods.Table.TryGetValue(method, out var handler)) return null;
+        try
+        {
+            return Methods.DecodeParams(handler, @params) switch
+            {
+                CountParams p => (p.AppId, Convert.Selector(p.Selector)),
+                ClickParams p => (p.AppId, Convert.Selector(p.Selector)),
+                FillParams p => (p.AppId, Convert.Selector(p.Selector)),
+                ExpectParams p => (p.AppId, Convert.Selector(p.Selector)),
+                PressParams p => (p.AppId, Convert.Selector(p.Selector)),
+                TypeParams p => (p.AppId, Convert.Selector(p.Selector)),
+                _ => null,
+            };
+        }
+        catch (InvalidParamsException)
+        {
+            return null;
+        }
+    }
+
+    /// `auto`, `semantic` or `pointer`, as `locator.click` reads `via`.
+    public static ClickVia Via(string? via) => Convert.Via(via);
+}

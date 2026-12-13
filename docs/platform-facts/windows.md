@@ -121,11 +121,60 @@
 - **Статус:** подтверждён 9 декабря (windows-latest).
 
 ### win.ctrader.history-grid-no-peer
-- **Факт:** у грида вкладки History в cTrader 5.12 (consstable 5.12.60498) нет automation peer: у выбранной `HistoryTab_AId` единственный ребёнок в raw view — Text «History», DataGrid, DataItem и ListItem под `TradeWatchTabControl_AId` нет даже через 8 с, хотя на экране 10 строк. MSAA их тоже не отдаёт. Грид Positions на той же панели виден (`PositionListDataGrid_AId` с Grid, Table и ItemContainer). Строки History недоступны ни селекторам, ни `snapshot`; это ограничение приложения, а не адаптера.
-- **Источник:** прогон сценариев cTrader 9 декабря, S09, XTR20220809 (UIA raw view напрямую).
-- **Проверка:** проба на cTrader: после выбора `HistoryTab_AId` в raw view под `TradeWatchTabControl_AId` нет элементов DataGrid, DataItem и ListItem, а у Positions они есть. В CI её не прогнать (cTrader на раннере нет).
-- **Статус:** подтверждён 9 декабря (cTrader 5.12).
-- **В E:** ничего: E не придумывает строки, которых нет в дереве. S09 вынесен из гейта фазы 2 как ограничение cTrader (решение за Романом).
+- **Факт (опровергнут 10 декабря):** «у грида History нет automation peer». Грид есть: это обычный `DataGrid` с `DealListDataGrid_AId` (`DealListView.xaml`), как и у Positions. Содержимое вкладки пропадает из UIA, когда cTrader запущен без `allowautomation=true`; см. `win.ctrader.allowautomation`.
+- **Источник:** прогон 9 декабря (прежняя формулировка); прогон 10 декабря с `allowautomation=true`: под History `DealListDataGrid_AId` с DataItem (EURUSD, Sell, 04/12/2026 12:53:28.748).
+- **Проверка:** S09 в `GateScenarios` (cTrader, `allowautomation=true`).
+- **Статус:** опровергнут 10 декабря.
+
+### win.ctrader.allowautomation
+- **Факт:** cTrader строит свои automation peer только в режиме автотестов: аргумент командной строки `allowautomation=true` и пользовательская переменная окружения `ctrader-test-tools=1` одновременно. Без аргумента вкладка TradeWatch, выбранная после старта, остаётся в UIA со старым содержимым (под History висит дерево Positions с границами `[8,8 -8x-8]`, своих строк нет), а строки Market Watch не называют символ (`FinderSymbolViewSymbolName_AId` нет). Обычный WPF `TabControl` в той же схеме обновляет дерево, так что это поведение cTrader, а не WPF. cTrader.UITests запускают приложение с этим аргументом.
+- **Источник:** исходники cTrader 5.12 (`origin/desktop/5.12`): `DetachableTabItem.OnCreateAutomationPeer` — `if (!ShowTestTools || !AllowAutomation) return base.OnCreateAutomationPeer(); return new DetachableTabItemAutomationPeer(this);`; `MarketWatchSymbolView` — та же проверка; `DesktopArgumentsProvider.AllowAutomation` читает `allowautomation` (`StartupArgumentKeys.UIAutomationParam`); `DebugToolsProvider.ShowTestToolsKey = "ctrader-test-tools"`; `CTraderCommandLineArgumentsBuilder` в UITests добавляет `allowautomation=true `. Прогон 10 декабря, XTR20220809, consstable 5.12.60498: с аргументом S03, S09 и S14 проходят, без него падают. Повтор на чистом WPF (`TabControl`, смена вкладки) дерево обновляет.
+- **Проверка:** `run.ps1` отказывается запускать сьют, если у процесса cTrader в командной строке нет `allowautomation=true`. Сценарии S03, S09, S14 читают элементы, которые есть только в этом режиме. В CI не прогнать (cTrader на раннере нет).
+- **Статус:** подтверждён 10 декабря (cTrader 5.12).
+- **В E:** ничего в движке: это условие запуска приложения. В режиме автотестов текст типа счёта — «Demo •» (с U+2022), сьют сравнивает часть до точки.
+
+### win.wpf.collapsed-stale-bounds
+- **Факт:** свёрнутый WPF-элемент (Collapsed `ContentControl`, закрытый `Expander`) остаётся в raw view UIA вместе с потомками, и у них остаются последние границы, а `IsOffscreen = true`. В cTrader список поиска Market Watch — свёрнутая копия списка All symbols на том же прямоугольнике: две кнопки «Forex (Spot)» с `WatchlistToggleButton_AId` и одинаковыми границами `[8,482 562x43]`, одна с `IsOffscreen = false`, другая с `true`. Строки закрытой категории тоже сохраняют границы, поэтому число строк «на экране по границам» не меняется при раскрытии.
+- **Источник:** прогон S14 10 декабря, XTR20220809, cTrader 5.12.60498 (raw view с `IsOffscreen` и цепочкой родителей); `MarketWatchView.xaml`: видимость списка поиска — `Filter.Text` через `NotEmptyStringToVisibleEmptyToCollapsedConverter`.
+- **Проверка:** тесты движка `A_collapsed_copy_that_keeps_its_bounds_does_not_make_a_selector_strict` и `The_platform_flag_alone_never_hides_a_match`; `AdapterFactTests.Reads_cache_only_the_properties_the_spec_asks_for` (с `Offscreen` адаптер кэширует и `IsOffscreen`). На cTrader — S14.
+- **Статус:** подтверждён 10 декабря (cTrader 5.12).
+- **Ещё один вид (10 декабря, S20):** после поиска Market Watch без результата список поиска показан (текст не пустой), а в нём остаются переиспользованные строки `FinderSymbolViewSymbolName_AId` со старыми границами и `IsOffscreen = false`; `IsOffscreen = true` только у свёрнутых групп-Expander над ними. На экране строк нет, по границам их 8–15. Движок такие строки от настоящих не отличает: флаг предка UIA он не использует (в Algo он врёт, `win.uia.raw-view-only-content`).
+- **В E:** адаптер читает `IsOffscreen` в `RawNode.ReportedOffscreen`. Видимость по-прежнему по границам (`win.uia.raw-view-only-content`: в Algo `IsOffscreen` врёт), но если на экране по границам несколько совпадений, `Decisions.Visible` убирает те, что UIA называет offscreen, и никогда не убирает все. S14 проверяет раскрытие по состоянию кнопки категории (`Checked`), а не по числу строк.
+
+### win.wpf.hidden-owned-window
+- **Факт:** закрытое окно-диалог WPF (окно ордера cTrader после Escape или Close) скрывается, а не уничтожается: Win32 `IsWindowVisible` = false, но UIA держит его под окном-владельцем с последними границами и `IsOffscreen = false`, вместе с потомками. По границам оно «на экране»: кнопка Place order закрытого окна видна движку, а при следующем открытии `{role: window, has: Place order}` даёт strict на два окна.
+- **Источник:** прогон S26 10 декабря, XTR20220809, cTrader 5.12.60498: snapshot показывал `window "Place order - consstable cTrader"` без offscreen, `EnumWindows` — окно без `WS_VISIBLE`. Там же: Invoke кнопки Close в заголовке этого окна проходит и ничего не закрывает, закрывает только клик указателем.
+- **Проверка:** `VisibilityTests.Bounds_inside_a_window_that_Win32_does_not_show_are_offscreen`; на cTrader — S26 и S30 (окно ордера открывается второй раз за прогон).
+- **Статус:** подтверждён 10 декабря (cTrader 5.12).
+- **В E:** адаптер читает `NativeWindowHandle` у вложенных окон; если Win32 окно не показывает, окно и всё внутри него offscreen.
+
+### win.wpf.clipped-by-ancestor
+- **Факт:** панель WPF, которая сжимается (свёрнутая боковая панель cTrader 5.12), не меняет границы своего содержимого: потомки сохраняют полные границы и `IsOffscreen = false`, хотя на экране их нет. Поиск Market Watch в свёрнутой панели «виден», а клик указателем в его центр попадает в график рядом с полосой иконок.
+- **Источник:** прогон 10 декабря, XTR20220809, cTrader 5.12.60498, профиль Pantomima: `MenuControl_AId` шириной 39 px в свёрнутом виде (380 px в развёрнутом), его потомок `MarketWatchSearchTextBox_AId` с границами x 5–240; клик по Trade при уже открытом Trade сворачивает панель. После клика в «поле» фокус оставался на графике.
+- **Проверка:** `VisibilityTests.Bounds_whose_centre_is_outside_an_ancestor_are_offscreen`; на cTrader — S19 и S03 после свёрнутой панели.
+- **Статус:** подтверждён 10 декабря (cTrader 5.12).
+- **В E:** адаптер передаёт вниз пересечение границ предков-контейнеров (роли other и group) внутри окна; пустые границы не режут. Элемент, чей центр вне этого пересечения, offscreen. Вкладка (tabitem), пункт меню и combobox не режут: дети вкладки — её страница под заголовком (сетка Positions под `PositionsTab_AId`), дети меню и combobox — выпадающие списки. Окно (и вложенное окно) начинает своё пересечение заново.
+
+### win.uia.budget-trims-the-walk
+- **Факт:** `snapshot` с `depth` или `maxNodes` на Windows стоит почти столько же, сколько полный: адаптер читает дерево одним вызовом `ElementFromHandleBuildCache` с `TreeScope.Subtree`, и этот вызов забирает всё поддерево; глубина и бюджет узлов обрезают только обход уже прочитанного кэша и размер ответа.
+- **Источник:** прогон 10 декабря, cTrader 5.12.60498, S27: полный снимок 824 мс, снимок `depth: 6, maxNodes: 300` — 835 мс; `WindowsPlatform.Read` (`TreeScope.Subtree` при `MaxDepth != 0`).
+- **Проверка:** S27 (`part.ElapsedMs` не больше полного).
+- **Статус:** подтверждён 10 декабря (cTrader 5.12).
+- **В E:** не исправлено. Дешёвое частичное чтение потребовало бы кэша по уровням (несколько межпроцессных вызовов), что на неглубоком бюджете может оказаться и медленнее; кандидат на отдельную задачу.
+
+### win.ctrader.filtered-offscreen-read-hangs
+- **Факт:** после поиска в Market Watch, который ничего не нашёл (`QQZZXX7`), `locator.expect hidden` на `FinderSymbolViewSymbolName_AId` не получает ответа: `ElementFromHandleBuildCache` упирается в таймаут при любом бюджете (30 с дважды подряд), ошибка «app busy». В том же состоянии `locator.count` на тот же селектор отвечает за 0,7 с, полный `snapshot` — за 1 с, а управляемый UIA-клиент (System.Windows.Automation) с тем же фильтром (raw view И (id ИЛИ строки)) и свойствами BoundingRectangle, IsOffscreen, NativeWindowHandle, Name читает 59 узлов за 0,64 с. Значит, интерфейс cTrader не занят: виснет именно чтение адаптера, отфильтрованное и с полями offscreen.
+- **Источник:** 10 декабря, cTrader 5.12.60498, профиль Pantomima, драйвер ветки claude/project-thread-5rlw60; S20 падал в пробных раундах 4, 5 и 9.
+- **Проверка:** вручную через JSON-RPC (`locator.expect`, `timeoutMs: 30000`). S20 больше не зовёт `expect hidden` на этих строках, да они для него и не годятся: строки свёрнутой копии списка сами отвечают `IsOffscreen = false` (offscreen только их свёрнутые предки) и выглядят видимыми при любом поиске; S20 проверяет, что пустой поиск не добавляет строк.
+- **Статус:** открыт. Причина в адаптере не найдена: следующий шаг — по одному убирать из запроса IsOffscreen, NativeWindowHandle, BoundingRectangle и сравнить с запросом без фильтра.
+- **В E:** не исправлено.
+
+### win.ctrader.deep-tree
+- **Факт:** в режиме автотестов дерево главного окна cTrader глубиной около 40 уровней. Каждый уровень снимка — два уровня JSON (объект узла и массив детей), а System.Text.Json по умолчанию пускает 64, поэтому `snapshot` падал с `JsonException: A possible object cycle was detected`.
+- **Источник:** прогон 10 декабря: все 15 сценариев упали в `OneTimeSetUp` на первом `snapshot`.
+- **Проверка:** `ProtocolTests.A_snapshot_200_levels_deep_crosses_the_wire` (красный до исправления с той же ошибкой).
+- **Статус:** подтверждён 10 декабря.
+- **В E:** `WireLimits.MaxDepth = 512` на обоих концах: генерация JSON, разбор запроса в драйвере и разбор ответа в клиенте.
 
 ## Ожидание и события
 
@@ -155,6 +204,12 @@
 - **Источник:** B `Input/KeyboardInput.cs:10, 21-31` и `ARCHITECTURE.md:15`.
 - **Проверка:** e2e на WPF-сцене: ввод 200 символов клавиатурой в поле с логом полученного ввода, порядок совпадает 20 раз из 20. Это единственная пауза, которую правило 4 разрешит в адаптере с пометкой `// pacing: win.input.typing-pacing`.
 - **Статус:** из истории (B).
+
+### win.input.packet-order
+- **Факт:** символ, отправленный через `KEYEVENTF_UNICODE` (VK_PACKET), может прийти в приложение со значением более позднего пакета, если тот уже стоит в очереди, пока приложение ещё не разобрало первый: на русской раскладке «привет, мир! abc» пришло как «привет, мир! cbc» (CI, WPF-сцена, дважды: 2026-12-09 и 2026-12-10, оба раза первый случай ru в классе). Порядок вставки сохранился, подменилось значение первого пакета. Надёжно: следующий символ отправлять только после того, как поток окна ответил на `WM_NULL` через `SendMessageTimeout`, то есть вернулся к своей очереди; тогда в очереди приложения не больше одного неразобранного пакета.
+- **Источник:** падения `Chords_and_text_do_not_depend_on_the_layout("ru")` в E windows e2e (job 148591162198 и 149076132286). Воспроизвести не удалось: 40 повторов в одном окне, 25 и 50 свежих запусков со свежей загрузкой раскладки, задержка UI-потока 40 мс на нажатие дали 0 расхождений. Механизм внутри Windows/WPF (где берётся символ VK_PACKET при трансляции) не подтверждён.
+- **Проверка:** e2e `KeyboardLayoutTests.Latin_on_the_russian_layout_arrives_as_typed_many_times`: 50 раз «abc xyz» на русской раскладке, при расхождении тест печатает лог ввода сцены. `Chords_and_text_do_not_depend_on_the_layout` тоже печатает лог ввода при падении.
+- **Статус:** наблюдение в CI, защита в адаптере; механизм не подтверждён.
 
 ### win.input.extended-keys
 - **Факт:** стрелки, Home, End, PageUp, PageDown, Insert и Delete нужно слать с `KEYEVENTF_EXTENDEDKEY`; без флага при включённом Num Lock сочетание с Shift превращает их в клавиши цифрового блока.

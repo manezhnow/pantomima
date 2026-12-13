@@ -94,17 +94,38 @@ public sealed class Desktop : IAsyncDisposable
     public Task<StatsResult> StatsAsync(CancellationToken ct = default) =>
         CallAsync<StatsResult>(Wire.Stats, new NoParams(), ct);
 
-    internal async Task<T> CallAsync<T>(MethodSpec method, object @params, CancellationToken ct) =>
-        (T)await _connection.CallAsync(method, @params, ct).ConfigureAwait(false);
+    /// Sees every later call: Pantomima.Client.NUnit turns them into Allure steps. Null follows nothing.
+    public ICallObserver? Observer { get; set; }
+
+    internal async Task<T> CallAsync<T>(MethodSpec method, object @params, CancellationToken ct, Selector? target = null)
+    {
+        var scope = Observer?.Started(method, @params, target);
+        if (scope is null) return (T)await _connection.CallAsync(method, @params, ct).ConfigureAwait(false);
+        object result;
+        try
+        {
+            result = await _connection.CallAsync(method, @params, ct).ConfigureAwait(false);
+        }
+        catch (Exception e)
+        {
+            scope.Failed(e);
+            throw;
+        }
+        scope.Succeeded(result);
+        return (T)result;
+    }
 
     /// Milliseconds on the wire; null leaves the driver's default.
     internal static int? Ms(TimeSpan? timeout) => timeout is { } t
         ? t >= TimeSpan.Zero ? checked((int)Math.Ceiling(t.TotalMilliseconds)) : throw new ArgumentOutOfRangeException(nameof(timeout), "a timeout is not negative")
         : null;
 
-    /// Closes the connection; the driver then closes every app it launched and exits.
+    private int _disposed;
+
+    /// Closes the connection; the driver then closes every app it launched and exits. A second call does nothing.
     public async ValueTask DisposeAsync()
     {
+        if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
         await _connection.DisposeAsync().ConfigureAwait(false);
         if (_process is not null) await _process.DisposeAsync().ConfigureAwait(false);
     }

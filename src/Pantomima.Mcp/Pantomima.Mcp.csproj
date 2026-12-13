@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Ring 3, inbound: the MCP server inside the driver (ADR 0006), on the official C# SDK. Its tools are
+       built from the protocol registry and call the engine through the same bindings as JSON-RPC
+       (Pantomima.Rpc), so MCP and the .NET client behave alike. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="ModelContextProtocol.Core" Version="2.4.1" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Pantomima.Model/Pantomima.Model.csproj" />
+    <ProjectReference Include="../Pantomima.Protocol/Pantomima.Protocol.csproj" />
+    <ProjectReference Include="../Pantomima.Engine/Pantomima.Engine.csproj" />
+    <ProjectReference Include="../Pantomima.Rpc/Pantomima.Rpc.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Pantomima.Mcp.Tests" />
+  </ItemGroup>
+</Project>

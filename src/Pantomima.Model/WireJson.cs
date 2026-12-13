@@ -5,7 +5,8 @@ namespace Pantomima.Model;
 /// Source-generated (reflection-free, trim- and AOT-safe) JSON metadata for every wire type.
 [JsonSourceGenerationOptions(
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
-    DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
+    DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+    MaxDepth = WireLimits.MaxDepth)]
 [JsonSerializable(typeof(HelloResult))]
 [JsonSerializable(typeof(LaunchResult))]
 [JsonSerializable(typeof(AttachResult))]

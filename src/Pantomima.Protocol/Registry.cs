@@ -41,8 +41,9 @@ public static class Registry
 
     /// Capabilities that are options of a method rather than methods, reported in
     /// `hello.capabilities` next to the methods: `pointer` is `locator.click` with `via: pointer` (and the
-    /// pointer fallback of `via: auto`).
-    public static IReadOnlyList<string> Features { get; } = ["pointer"];
+    /// pointer fallback of `via: auto`); `offscreen-items` is `locator.count` by name or testId finding
+    /// items of a virtualized list that are off screen, without scrolling.
+    public static IReadOnlyList<string> Features { get; } = ["pointer", "offscreen-items"];
 
     public static MethodSpec? Find(string name) => Methods.FirstOrDefault(m => m.Name == name);
 }

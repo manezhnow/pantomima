@@ -16,6 +16,7 @@ internal static class Ids
     public const int IsEnabled = 30010;
     public const int AutomationId = 30011;
     public const int IsOffscreen = 30022;
+    public const int NativeWindowHandle = 30020;
     public const int IsExpandCollapsePatternAvailable = 30028;
     public const int IsInvokePatternAvailable = 30031;
     public const int IsSelectionItemPatternAvailable = 30036;

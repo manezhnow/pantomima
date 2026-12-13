@@ -46,7 +46,17 @@ public enum Effect
     Unverified,
 }
 
-public sealed record HelloResult(string Name, string Version, string Stack, string Platform, IReadOnlyList<string> Capabilities);
+public sealed record HelloResult(string Name, string Version, string Stack, string Platform, IReadOnlyList<string> Capabilities)
+{
+    /// OS permissions the driver lacks (macOS: Accessibility, Screen Recording), found at start instead
+    /// of on the first click. Left out when nothing is missing.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<PermissionMissing>? MissingPermissions { get; init; }
+}
+
+/// An OS permission the driver needs and does not have, and how to grant it. `permission` is
+/// `accessibility` or `screenRecording`; calls that need it fail with `permissionDenied`.
+public sealed record PermissionMissing(string Permission, string Hint);
 
 public sealed record LaunchResult(string AppId, int Pid);
 

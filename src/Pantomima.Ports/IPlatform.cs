@@ -12,7 +12,8 @@ public interface IPlatform
 {
     Conventions Conventions { get; }
 
-    /// The app's visible top-level windows, frontmost first.
+    /// The app's visible top-level windows, frontmost first; where menus are not inside a window (macOS),
+    /// also its open menus and its menu bar. Empty until the app has a window.
     IReadOnlyList<NodeId> Roots(int pid, Epoch e, Budget b);
 
     /// One read of the subtree at `at`, with only the fields of `spec`, in as few OS calls as the
@@ -37,6 +38,11 @@ public interface IPlatform
     /// Keys go only where this says (rule 16): the engine checks it before every keyboard call.
     FocusedWindow? FocusedWindow();
 
+    /// The OS permissions this process lacks, checked at start and on every `hello` (ADR 0006: the
+    /// driver says what is missing instead of failing on the first click). Calls that need one fail
+    /// with <see cref="PlatformFailure.PermissionDenied"/>.
+    IReadOnlyList<PermissionMissing> MissingPermissions() => [];
+
     // Optional capabilities: null means "unsupported", in hello.capabilities and at once on a call,
     // before any waiting (rule 7).
 
@@ -60,8 +66,24 @@ public interface IPlatform
 public interface IItemLookup
 {
     /// The container's item, matched on the selector's name, else its testId, whether or not it is in
-    /// the tree now. Does not scroll or change the UI. Null: no such item.
+    /// the tree now. Does not scroll or change the UI. Null: no such item. Where
+    /// <see cref="FindsOffScreen"/> is false, an item that is not on screen fails with
+    /// <see cref="PlatformFailure.OffScreen"/>, since telling it from no item would need a scroll.
     NodeId? Find(NodeId container, Selector item, Budget b);
+
+    /// Whether <see cref="Find"/> finds items off screen without scrolling (UIA ItemContainer). macOS AX
+    /// does not: an AppKit row has no text until it has a view (fact mac.ax.offscreen-text-needs-view).
+    /// Reported in hello.capabilities as `offscreen-items` (rule 7).
+    bool FindsOffScreen => true;
+
+    /// Finds the item and brings it into the tree and into view, scrolling the container if it must: the
+    /// path of actions. Null: no such item.
+    NodeId? Reveal(NodeId container, Selector item, Budget b)
+    {
+        var found = Find(container, item, b);
+        if (found is not null) Realize(found, b);
+        return found;
+    }
 
     /// Brings a found item into the tree and into view (VirtualizedItem.Realize, then
     /// ScrollItem.ScrollIntoView). Changes what the list shows: only actions call it.

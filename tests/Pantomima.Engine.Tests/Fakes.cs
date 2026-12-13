@@ -22,6 +22,9 @@ public sealed class FakeClock : IClock
 public sealed class FakeId(FakeElement element) : NodeId
 {
     public FakeElement Element { get; } = element;
+    /// The read that made this id; null for ids a test makes. Like a CF ref on macOS, an id of a
+    /// released generation is dead: its reads answer Gone.
+    public Epoch? Epoch { get; init; }
     public override string Describe() => Element.TestId ?? Element.Name ?? Element.Role.WireName();
 }
 
@@ -35,7 +38,10 @@ public sealed class FakeElement(Role role, string? name = null, string? testId =
     public bool Enabled { get; set; } = true;
     public bool? Checked { get; set; }
     public bool Offscreen { get; set; }
-    public bool Selected { get; set; }
+    /// The platform's own flag (UIA IsOffscreen); null: the platform has none.
+    public bool? ReportedOffscreen { get; set; }
+    /// Null: the element cannot be selected (no SelectionItem pattern).
+    public bool? Selected { get; set; }
     public bool Focused { get; set; }
     public bool Gone { get; set; }
     public bool ItemContainer { get; set; }
@@ -148,12 +154,15 @@ public sealed class FakePlatform(FakeClock clock) : IPlatform, IProcesses
                 BusyReads--;
                 throw new PlatformException(PlatformFailure.Busy, "UIA_E_TIMEOUT");
             }
-            return new ReadResult(ToRaw(Window, spec));
+            return new ReadResult(ToRaw(Window, spec, e));
         }
         ProofReads++;
-        var el = ((FakeId)at).Element;
+        var id = (FakeId)at;
+        if (id.Epoch is { } made && Releases.Any(r => made.Value < r.Value))
+            throw new PlatformException(PlatformFailure.Gone, "an id of a released read");
+        var el = id.Element;
         if (el.Gone) throw new PlatformException(PlatformFailure.Gone, "gone");
-        return new ReadResult(ToRaw(el, spec, children: spec.MaxDepth != 0));
+        return new ReadResult(ToRaw(el, spec, e, children: spec.MaxDepth != 0));
     }
 
     public Delivered Invoke(NodeId n, SemanticOp op, Budget b)
@@ -163,7 +172,9 @@ public sealed class FakePlatform(FakeClock clock) : IPlatform, IProcesses
         switch (op)
         {
             case ActivateOp:
-                return e.OnClick?.Invoke(e) ?? throw new PlatformException(PlatformFailure.NoSemanticRoute, "no pattern");
+                var delivered = e.OnClick?.Invoke(e) ?? throw new PlatformException(PlatformFailure.NoSemanticRoute, "no pattern");
+                // A proof names the invoked id, as an adapter's does: it lives as long as that read.
+                return delivered with { Proofs = [.. delivered.Proofs.Select(p => p.Target is FakeId f && f.Element == e ? p with { Target = n } : p)] };
             case SetValueOp v:
                 if (e.Role != Role.Textbox) throw new PlatformException(PlatformFailure.NoSemanticRoute, "no value pattern");
                 e.Value = v.Value;
@@ -207,15 +218,19 @@ public sealed class FakePlatform(FakeClock clock) : IPlatform, IProcesses
 
         public void Type(NodeId window, string text, Budget b) => p.Keys.Add("type " + text);
     }
-    private static RawNode ToRaw(FakeElement e, ReadSpec spec, bool children = true)
+    private static RawNode ToRaw(FakeElement e, ReadSpec spec, Epoch epoch, bool children = true)
     {
-        var n = new RawNode { Id = new FakeId(e), Role = e.Role };
+        var n = new RawNode { Id = new FakeId(e) { Epoch = epoch }, Role = e.Role };
         if (spec.Has(ReadField.Name)) n.Name = e.Name;
         if (spec.Has(ReadField.TestId)) n.TestId = e.TestId;
         if (spec.Has(ReadField.Value)) n.Value = e.Value;
         if (spec.Has(ReadField.Enabled)) n.Enabled = e.Enabled;
         if (spec.Has(ReadField.Checked)) n.Checked = e.Checked;
-        if (spec.Has(ReadField.Offscreen)) n.Offscreen = e.Offscreen;
+        if (spec.Has(ReadField.Offscreen))
+        {
+            n.Offscreen = e.Offscreen;
+            n.ReportedOffscreen = e.ReportedOffscreen;
+        }
         if (spec.Has(ReadField.Selected)) n.Selected = e.Selected;
         if (spec.Has(ReadField.Focused)) n.Focused = e.Focused;
         if (spec.Has(ReadField.ItemContainer)) n.ItemContainer = e.ItemContainer;
@@ -226,7 +241,7 @@ public sealed class FakePlatform(FakeClock clock) : IPlatform, IProcesses
             return n;
         }
         if (children)
-            foreach (var c in e.Children.Where(c => !c.Gone)) n.Children.Add(ToRaw(c, spec));
+            foreach (var c in e.Children.Where(c => !c.Gone)) n.Children.Add(ToRaw(c, spec, epoch));
         return n;
     }
 }
@@ -247,6 +262,9 @@ public sealed class FakeItems(FakeElement grid) : IItemLookup
     /// The container answers every lookup with E_INVALIDARG (cTrader's containers for AutomationId).
     public bool Refuses { get; set; }
 
+    /// Like macOS: no lookup off screen without a scroll (fact mac.ax.offscreen-text-needs-view).
+    public bool FindsOffScreen { get; set; } = true;
+
     public NodeId? Find(NodeId container, Selector item, Budget b)
     {
         Finds++;
@@ -262,7 +280,11 @@ public sealed class FakeItems(FakeElement grid) : IItemLookup
         if (Hidden.Remove(e)) grid.Children.Add(e);
     }
 
-    public int? Count(NodeId container, Budget b) => Total;
+    /// What other containers answer (a list has no Grid pattern: UIA reads its row count as 0).
+    public Dictionary<FakeElement, int?> CountOf { get; } = new(ReferenceEqualityComparer.Instance);
+
+    public int? Count(NodeId container, Budget b) =>
+        CountOf.TryGetValue(((FakeId)container).Element, out var n) ? n : Total;
 }
 
 /// Pointer input whose hit test answers what the test says; records raises and clicks.

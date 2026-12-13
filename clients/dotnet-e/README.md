@@ -62,5 +62,53 @@ await app.GetByRole(Role.Tab, "Algo").ClickAsync(ClickVia.Pointer);
 `ClickVia.Semantic` never touches the pointer. A pointer click on a covered element is `not_actionable`, naming
 what covers it.
 
+## NUnit fixtures and Allure reports (`Pantomima.Client.NUnit`)
+
+Phase 3 of ADR 0006. The client itself knows neither NUnit nor Allure; `Desktop.Observer` (an `ICallObserver`) sees
+every call with its params, its locator's selector and how it ended, and `Pantomima.Client.NUnit` builds on it:
+
+- `AllureSteps`: every client call becomes an Allure step of the running test (`click {testId="save"}`,
+  `fill {testId="editor"} with "hello"`), with its params as JSON and the route and effect of an action. A domain
+  error (timeout, strict, not actionable) makes the step failed, a broken driver or connection makes it broken.
+- `PantomimaTest`: a base fixture with `[AllureNUnit]`. `Step(name, body)` groups calls under a named step; when the
+  body fails it attaches the app's tree (an indented outline and the snapshot JSON) and a screenshot at that moment,
+  once per test, before the derived fixture's tear-down can change the screen. A failure outside a step is captured
+  by the base `[TearDown]`.
+- `Report.CaptureAsync(app)` and `Report.Attach(...)` for the same by hand. Every attachment also lands in NUnit
+  (`TestContext.AddTestAttachment`, so in the TRX), and a capture never hides the test's own error: a driver that
+  cannot answer leaves a note instead.
+
+```csharp
+public sealed class SaveTests : PantomimaTest
+{
+    private Desktop _desktop = null!;
+    private App? _app;
+    protected override App? AppUnderTest => _app;
+
+    [SetUp]
+    public async Task Open()
+    {
+        _desktop = await Desktop.LaunchAsync();
+        _desktop.Observer = new AllureSteps();
+        _app = await _desktop.LaunchAppAsync(@"C:\Apps\PantomimaSceneWpf.exe");
+    }
+
+    [TearDown]
+    public async Task Close() => await _desktop.DisposeAsync();
+
+    [Test]
+    public Task Save_shows_the_text() => Step("save the text", async () =>
+    {
+        await _app!.GetByTestId("editor").FillAsync("hello");
+        await _app.GetByRole(Role.Button, "Save").ClickAsync();
+        await _app.GetByTestId("status").ExpectTextAsync("Saved: hello");
+    });
+}
+```
+
+Results go to `allure-results` next to the test assembly, or to the `directory` of the `allureConfig.json` that
+`ALLURE_CONFIG` names; `allure serve <dir>` shows them. The cTrader gate scenarios (`tests/Pantomima.Client.CTrader`)
+run on these fixtures. Tests: `dotnet test clients/dotnet-e/tests/Pantomima.Client.NUnit.Tests`.
+
 Tests: `dotnet test clients/dotnet-e/tests/Pantomima.Client.Tests`. They start `tests/Pantomima.Testkit.Host`, a
 driver process with every ring of E on the in-memory scene and the fake clock, so they run on any OS.

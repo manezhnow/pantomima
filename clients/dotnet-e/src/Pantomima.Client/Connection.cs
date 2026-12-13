@@ -14,7 +14,7 @@ namespace Pantomima.Client;
 /// with <see cref="DriverConnectionException"/>.
 internal sealed class Connection : IAsyncDisposable
 {
-    private static readonly JsonWriterOptions WriterOptions = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+    private static readonly JsonWriterOptions WriterOptions = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping, MaxDepth = WireLimits.MaxDepth };
 
     private readonly Stream _fromDriver;
     private readonly Stream _toDriver;
@@ -80,9 +80,41 @@ internal sealed class Connection : IAsyncDisposable
 
         using var registration = ct.Register(() =>
         {
-            if (_pending.TryRemove(id, out var p)) p.Done.TrySetCanceled(ct);
+            if (!_pending.TryRemove(id, out var p)) return;
+            p.Done.TrySetCanceled(ct);
+            // The engine runs one call at a time: a wait left running there would hold every later call
+            // until its own timeout. Its reply (-32800) finds no pending call and is dropped.
+            _ = SendCancelAsync(id);
         });
         return await done.Task.ConfigureAwait(false);
+    }
+
+    /// `$/cancel` for request <paramref name="id"/>; best effort: a broken stream already failed every call.
+    private async Task SendCancelAsync(long id)
+    {
+        var line = Encoding.UTF8.GetBytes("""{"jsonrpc":"2.0","method":"$/cancel","params":{"id":"""
+            + id.ToString(System.Globalization.CultureInfo.InvariantCulture) + "}}\n");
+        try
+        {
+            await _write.WaitAsync().ConfigureAwait(false);
+        }
+        catch (ObjectDisposedException)
+        {
+            return;
+        }
+        try
+        {
+            await _toDriver.WriteAsync(line, CancellationToken.None).ConfigureAwait(false);
+            await _toDriver.FlushAsync(CancellationToken.None).ConfigureAwait(false);
+        }
+        catch (Exception e) when (e is IOException or ObjectDisposedException or NotSupportedException)
+        {
+            // The connection is closing; nothing is left to cancel.
+        }
+        finally
+        {
+            _write.Release();
+        }
     }
 
     private void ThrowIfBroken()
@@ -143,7 +175,7 @@ internal sealed class Connection : IAsyncDisposable
         JsonDocument doc;
         try
         {
-            doc = JsonDocument.Parse(line);
+            doc = JsonDocument.Parse(line, WireLimits.Document);
         }
         catch (JsonException e)
         {

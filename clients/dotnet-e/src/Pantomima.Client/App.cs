@@ -66,7 +66,8 @@ public sealed class App
     public Task CloseAsync(TimeSpan? timeout = null, CancellationToken ct = default) =>
         Call<EmptyResult>(Wire.Close, new CloseParams(Id, Desktop.Ms(timeout)), ct);
 
-    internal Task<T> Call<T>(MethodSpec method, object @params, CancellationToken ct) => _desktop.CallAsync<T>(method, @params, ct);
+    internal Task<T> Call<T>(MethodSpec method, object @params, CancellationToken ct, Selector? target = null) =>
+        _desktop.CallAsync<T>(method, @params, ct, target);
 
     public override string ToString() => $"app {Id} (pid {Pid})";
 }

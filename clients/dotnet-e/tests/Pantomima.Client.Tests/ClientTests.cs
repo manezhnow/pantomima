@@ -160,6 +160,32 @@ public sealed class ClientTests
         Assert.That(counts.Where((_, i) => i % 2 == 1), Is.All.EqualTo(1));
     }
 
+    /// A cancelled call is cancelled in the driver too ($/cancel): the engine runs one call at a time, so a wait
+    /// that went on there would hold every later call until its own timeout (found by cTrader scenario S18).
+    [Test]
+    public async Task A_cancelled_wait_stops_in_the_driver_and_the_next_call_answers_at_once()
+    {
+        await using var desktop = await TestHost.LaunchAsync("--real-clock");
+        var app = await desktop.LaunchAppAsync(TestHost.Scene);
+        using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(200));
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        // Awaited, not Assert.CatchAsync: that one blocks a pool thread, and on a busy runner the cancellation
+        // callback then waits for a thread (2.25 s on windows-latest). The bounds only have to be far below the 30 s
+        // wait that a call left running in the driver would cost.
+        try
+        {
+            await app.GetByTestId("no-such-element").ExpectVisibleAsync(TimeSpan.FromSeconds(30), cts.Token);
+            Assert.Fail("the wait was not cancelled");
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        Assert.That(sw.Elapsed, Is.LessThan(TimeSpan.FromSeconds(10)), "the client returns when the token fires");
+        sw.Restart();
+        Assert.That(await app.GetByTestId("save").CountAsync(), Is.EqualTo(1));
+        Assert.That(sw.Elapsed, Is.LessThan(TimeSpan.FromSeconds(10)), "the next call is not queued behind the cancelled 30 s wait");
+    }
+
     private static IEnumerable<Node> All(Node n) => n.Children.SelectMany(All).Prepend(n);
 
     /// The driver leaves null fields out; the strict reader must still accept what it wrote.
@@ -202,6 +228,42 @@ public sealed class DriverProcessTests
         var app = await desktop.LaunchAppAsync(TestHost.Scene);
         await desktop.DisposeAsync();
         Assert.ThrowsAsync<DriverConnectionException>(() => app.GetByTestId("save").CountAsync());
+        await desktop.DisposeAsync();
+    }
+
+    [Test]
+    public async Task An_observer_sees_each_call_with_its_selector_and_how_it_ended()
+    {
+        await using var desktop = await TestHost.LaunchAsync();
+        var app = await desktop.LaunchAppAsync(TestHost.Scene);
+        var seen = new Recording();
+        desktop.Observer = seen;
+        await app.GetByTestId("save").ClickAsync();
+        Assert.ThrowsAsync<PantomimaException>(() => app.GetByTestId("cancel").ClickAsync(TimeSpan.FromMilliseconds(100)));
+        await app.SnapshotAsync();
+        desktop.Observer = null;
+        await app.SnapshotAsync();
+
+        Assert.That(seen.Calls, Is.EqualTo(new[]
+        {
+            "locator.click {testId=\"save\"} ActionResult",
+            "locator.click {testId=\"cancel\"} PantomimaException",
+            "snapshot  SnapshotResult",
+        }));
+    }
+
+    private sealed class Recording : ICallObserver
+    {
+        public List<string> Calls { get; } = [];
+
+        public ICallScope Started(MethodSpec method, object request, Selector? target) => new Scope(this, $"{method.Name} {target}");
+
+        private sealed class Scope(Recording r, string call) : ICallScope
+        {
+            public void Succeeded(object result) => r.Calls.Add($"{call} {result.GetType().Name}");
+
+            public void Failed(Exception exception) => r.Calls.Add($"{call} {exception.GetType().Name}");
+        }
     }
 
     [Test]

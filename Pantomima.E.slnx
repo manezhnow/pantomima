@@ -1,14 +1,18 @@
 <Solution>
   <Folder Name="/clients/">
+    <Project Path="clients/dotnet-e/src/Pantomima.Client.NUnit/Pantomima.Client.NUnit.csproj" />
     <Project Path="clients/dotnet-e/src/Pantomima.Client/Pantomima.Client.csproj" />
     <Project Path="clients/dotnet-e/tests/Pantomima.Client.CTrader/Pantomima.Client.CTrader.csproj" />
     <Project Path="clients/dotnet-e/tests/Pantomima.Client.E2E/Pantomima.Client.E2E.csproj" />
+    <Project Path="clients/dotnet-e/tests/Pantomima.Client.NUnit.Tests/Pantomima.Client.NUnit.Tests.csproj" />
     <Project Path="clients/dotnet-e/tests/Pantomima.Client.Tests/Pantomima.Client.Tests.csproj" />
   </Folder>
   <Folder Name="/src/">
     <Project Path="src/Pantomima.Driver/Pantomima.Driver.csproj" />
     <Project Path="src/Pantomima.Engine/Pantomima.Engine.csproj" />
+    <Project Path="src/Pantomima.Mcp/Pantomima.Mcp.csproj" />
     <Project Path="src/Pantomima.Model/Pantomima.Model.csproj" />
+    <Project Path="src/Pantomima.Platform.MacOS/Pantomima.Platform.MacOS.csproj" />
     <Project Path="src/Pantomima.Platform.Windows/Pantomima.Platform.Windows.csproj" />
     <Project Path="src/Pantomima.Ports/Pantomima.Ports.csproj" />
     <Project Path="src/Pantomima.Protocol/Pantomima.Protocol.csproj" />
@@ -17,6 +21,8 @@
   <Folder Name="/tests/">
     <Project Path="tests/Pantomima.ArchTests/Pantomima.ArchTests.csproj" />
     <Project Path="tests/Pantomima.Engine.Tests/Pantomima.Engine.Tests.csproj" />
+    <Project Path="tests/Pantomima.Mcp.Tests/Pantomima.Mcp.Tests.csproj" />
+    <Project Path="tests/Pantomima.Platform.MacOS.Contract/Pantomima.Platform.MacOS.Contract.csproj" />
     <Project Path="tests/Pantomima.Rpc.Tests/Pantomima.Rpc.Tests.csproj" />
     <Project Path="tests/Pantomima.Testkit/Pantomima.Testkit.csproj" />
     <Project Path="tests/Pantomima.Testkit.Host/Pantomima.Testkit.Host.csproj" />

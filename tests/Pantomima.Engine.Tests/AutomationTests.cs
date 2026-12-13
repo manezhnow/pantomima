@@ -213,6 +213,46 @@ public sealed class AutomationTests
         Assert.That(pointer.Clicks, Has.Count.EqualTo(1));
     }
 
+    [Test]
+    public void A_pointer_click_on_a_toggle_is_confirmed_by_its_flipped_state()
+    {
+        var pointer = _platform.PointerInput = new FakePointer { OnClick = (_, _) => _wrap.Checked = !_wrap.Checked };
+        Assert.That(_engine.Click(_app, new Selector(TestId: "wrap"), 5000, ClickVia.Pointer), Is.EqualTo(new ActionResult(Route.Pointer, Effect.Confirmed)));
+        Assert.That(_engine.Click(_app, new Selector(TestId: "wrap"), 5000, ClickVia.Pointer), Is.EqualTo(new ActionResult(Route.Pointer, Effect.Confirmed)),
+            "on to off is proven the same way");
+        Assert.That((_wrap.Checked, pointer.Clicks.Count, _clock.Sleeps), Is.EqualTo((false, 2, 0)));
+    }
+
+    [Test]
+    public void A_pointer_click_that_changes_nothing_stays_unverified_after_the_effect_window()
+    {
+        var pointer = _platform.PointerInput = new FakePointer();
+        var took = Elapsed(() => Assert.That(_engine.Click(_app, new Selector(TestId: "wrap"), 5000, ClickVia.Pointer),
+            Is.EqualTo(new ActionResult(Route.Pointer, Effect.Unverified))));
+        Assert.That(took, Is.GreaterThanOrEqualTo(TimeSpan.FromSeconds(1)), "the effect window was waited out");
+        Assert.That(pointer.Clicks, Has.Count.EqualTo(1), "a click without effect is never repeated");
+    }
+
+    [Test]
+    public void A_pointer_click_on_an_unselected_item_is_confirmed_when_it_is_selected()
+    {
+        var item = new FakeElement(Role.Tabitem, "History", "history") { Selected = false };
+        _platform.Window.Add(item);
+        _platform.PointerInput = new FakePointer { OnClick = (_, _) => item.Selected = true };
+        Assert.That(_engine.Click(_app, new Selector(TestId: "history"), 5000, ClickVia.Pointer), Is.EqualTo(new ActionResult(Route.Pointer, Effect.Confirmed)));
+        Assert.That(_engine.Click(_app, new Selector(TestId: "history"), 5000, ClickVia.Pointer), Is.EqualTo(new ActionResult(Route.Pointer, Effect.Unverified)),
+            "an item already selected has nothing to prove");
+        Assert.That(_clock.Sleeps, Is.Zero);
+    }
+
+    [Test]
+    public void A_pointer_click_on_a_stateless_button_is_unverified_without_waiting()
+    {
+        _platform.PointerInput = new FakePointer();
+        Assert.That(_engine.Click(_app, new Selector(TestId: "save"), 5000, ClickVia.Pointer), Is.EqualTo(new ActionResult(Route.Pointer, Effect.Unverified)));
+        Assert.That(_clock.Sleeps, Is.Zero);
+    }
+
     /// A list item whose Select answers yes and changes nothing (fact win.uia.invoke-silent-noop);
     /// a real click selects it.
     private FakeElement SilentItem(FakePointer pointer)
@@ -316,6 +356,33 @@ public sealed class AutomationTests
         var e = Fails(() => _engine.Click(_app, new Selector(TestId: "copy"), 300));
         Assert.That(e.Kind, Is.EqualTo(ErrorKind.Timeout));
         Assert.That(e.Last!.Reason, Does.Contain("2 matches, none on screen"));
+    }
+
+    [Test]
+    public void A_collapsed_copy_that_keeps_its_bounds_does_not_make_a_selector_strict()
+    {
+        // cTrader's All symbols list and its collapsed twin (the search results) sit on the same rectangle; only
+        // UIA's IsOffscreen tells them apart.
+        var clicks = 0;
+        _platform.Window.Add(
+            new FakeElement(Role.Button, "Forex", "toggle") { ReportedOffscreen = false, OnClick = _ => { clicks++; return Delivered.Unprovable(Route.Invoke); } },
+            new FakeElement(Role.Button, "Forex", "toggle") { ReportedOffscreen = true, OnClick = _ => throw new InvalidOperationException("clicked the collapsed copy") });
+        _engine.Click(_app, new Selector(TestId: "toggle"), 1000);
+        Assert.That(clicks, Is.EqualTo(1));
+        Assert.That(_engine.Count(_app, new Selector(TestId: "toggle")).Count, Is.EqualTo(2), "count counts every match");
+    }
+
+    [Test]
+    public void The_platform_flag_alone_never_hides_a_match()
+    {
+        // Algo (fact win.uia.raw-view-only-content): IsOffscreen can be true on screen. With every on-screen match
+        // flagged, or only one match, the flag is not used.
+        var clicks = 0;
+        _platform.Window.Add(new FakeElement(Role.Button, "Run", "run") { ReportedOffscreen = true, OnClick = _ => { clicks++; return Delivered.Unprovable(Route.Invoke); } });
+        _engine.Click(_app, new Selector(TestId: "run"), 1000);
+        _platform.Window.Add(new FakeElement(Role.Button, "Stop", "stop") { ReportedOffscreen = true }, new FakeElement(Role.Button, "Stop", "stop") { ReportedOffscreen = true });
+        Assert.That(Fails(() => _engine.Click(_app, new Selector(TestId: "stop"), 1000)).Kind, Is.EqualTo(ErrorKind.Strict));
+        Assert.That(clicks, Is.EqualTo(1));
     }
 
     [Test]
@@ -460,6 +527,38 @@ public sealed class AutomationTests
         Assert.That(_engine.Count(_app, new Selector(Role.Row, "Row 00001")).Count, Is.EqualTo(1));
         Assert.That(_engine.Count(_app, new Selector(Role.Button)).Count, Is.EqualTo(3), "a container's count only counts its own items");
         Assert.That(items.Realizes, Is.Zero, "count never scrolls");
+    }
+
+    /// Without lookups off screen (macOS), an element that is simply absent is not looked for in the
+    /// containers: neither a count nor a wait pages through tables or fails as off screen.
+    [Test]
+    public void Without_lookups_off_screen_only_item_selectors_use_the_containers()
+    {
+        var items = Grid(out _);
+        items.FindsOffScreen = false;
+        Assert.That(_engine.Count(_app, new Selector(TestId: "nothing")).Count, Is.Zero);
+        Fails(() => _engine.Click(_app, new Selector(TestId: "nothing"), 200));
+        Assert.That(items.Finds, Is.Zero);
+        Assert.That(_engine.Count(_app, new Selector(Role.Row, "Row 04000")).Count, Is.EqualTo(1));
+        Assert.That(items.Finds, Is.EqualTo(1));
+    }
+
+    /// cTrader: the grid of a TradeWatch tab sits inside other item containers (lists whose row count
+    /// reads 0); `count {role: row}` was -64. A row belongs to its nearest container, and a container whose
+    /// count is below the rows it shows does not count rows.
+    [Test]
+    public void Count_of_rows_inside_nested_containers_counts_each_row_once_and_never_goes_below_the_realized_rows()
+    {
+        var items = Grid(out _);
+        var grid = _platform.Window.Children.Single(e => e.Name == "Rows");
+        _platform.Window.Children.Remove(grid);
+        var outer = new FakeElement(Role.List, "Panels") { ItemContainer = true }.Add(new FakeElement(Role.Group, "Panel").Add(grid));
+        _platform.Window.Add(outer);
+        items.CountOf[outer] = 0;
+        Assert.That(_engine.Count(_app, new Selector(Role.Row)).Count, Is.EqualTo(10000), "the grid's own count, once");
+
+        items.CountOf[grid] = 0;
+        Assert.That(_engine.Count(_app, new Selector(Role.Row)).Count, Is.EqualTo(2), "a count below the realized rows is not a count of them");
     }
 
     [Test]
