@@ -165,9 +165,7 @@ public sealed class MacFactTests
             Assert.That(Count(app, """{"role":"menubar"}"""), Is.EqualTo(1), "the menu bar is a root of the app");
             Assert.That(Count(app, """{"role":"menuitem","name":"Marks"}"""), Is.EqualTo(1), "its menus are items of it");
             Assert.That(Count(app, """{"role":"menuitem","name":"Mark window"}"""), Is.Zero, "a closed menu is not read");
-            // Opening a menu runs its tracking loop inside AXPress, which may then time out (fact
-            // mac.ax.press-unknown-outcome): a short budget keeps the wait short.
-            Click(app, """{"role":"menuitem","name":"Marks"}""", 3000);
+            Click(app, """{"role":"menuitem","name":"Marks"}""");
             Click(app, """{"role":"menuitem","name":"Mark window"}""");
             _s.Call("locator.expect", $$$"""{"appId":"{{{app}}}","selector":{"role":"window","name":"Pantomima Scene: quirks (marked)"},"condition":"visible","timeoutMs":5000}""");
             ExpectCount(app, """{"role":"menuitem","name":"Mark window"}""", 0);
@@ -189,6 +187,37 @@ public sealed class MacFactTests
             Click(app, """{"role":"menuitem","name":"Mark B"}""");
             ExpectStatus(app, "Menu: Mark B");
             ExpectCount(app, """{"role":"menuitem","name":"Mark A"}""", 0);
+        });
+    }
+
+    /// A press of a menu bar item (it opens the menu) and of an item of an open menu (it runs and closes
+    /// it) runs AppKit's menu tracking inside AXPress: each comes back within a second, not at the end of
+    /// the call's timeout, and does what it should, once.
+    [Test]
+    [Fact("mac.menu.press-tracks")]
+    public void Presses_in_menus_come_back_within_a_second()
+    {
+        const int BudgetMs = 1000;
+        var app = Launch();
+        WithTree(app, () =>
+        {
+            double Timed(string what, string selector)
+            {
+                var watch = System.Diagnostics.Stopwatch.StartNew();
+                var reply = Click(app, selector);
+                var ms = watch.Elapsed.TotalMilliseconds;
+                TestContext.Out.WriteLine($"{what}: {ms:0} ms, route {reply.GetProperty("route").GetString()}, effect {reply.GetProperty("effect").GetString()}");
+                return ms;
+            }
+            var open = Timed("open-menu button", """{"testId":"open-menu"}""");
+            _s.Call("locator.expect", $$$"""{"appId":"{{{app}}}","selector":{"role":"menuitem","name":"Mark A"},"condition":"visible","timeoutMs":5000}""");
+            var item = Timed("pop-up menu item", """{"role":"menuitem","name":"Mark A"}""");
+            ExpectStatus(app, "Menu: Mark A");
+            var bar = Timed("menu bar item", """{"role":"menuitem","name":"Marks"}""");
+            var barItem = Timed("menu bar menu item", """{"role":"menuitem","name":"Mark window"}""");
+            _s.Call("locator.expect", $$$"""{"appId":"{{{app}}}","selector":{"role":"window","name":"Pantomima Scene: quirks (marked)"},"condition":"visible","timeoutMs":5000}""");
+            ExpectCount(app, """{"role":"menuitem","name":"Mark window"}""", 0);
+            Assert.That(new[] { open, item, bar, barItem }, Has.All.LessThan(BudgetMs));
         });
     }
 }
