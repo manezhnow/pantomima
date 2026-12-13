@@ -223,12 +223,29 @@ public sealed partial class MacPlatform : IPlatform, ICapture, IItemLookup, IDis
     /// Fact mac.ax.press-unknown-outcome: a press that opens a menu, sheet or modal runs the app's modal
     /// loop before the call returns and times out (-25204) or fails to build the reply (-25205) although
     /// it happened. Delivered with an unknown outcome; pressing again would open a second one.
+    ///
+    /// Fact mac.menu.press-tracks: a press that opens a menu (a menu bar item, a pop-up button, any button
+    /// whose action pops a menu up) or runs an item of an open menu goes through AppKit's menu tracking
+    /// before the reply, and would wait out the messaging timeout, the call's whole budget. So the press
+    /// gets a short timeout of its own on this element; a late reply is the same unknown outcome.
     private static void Press(IntPtr element, IntPtr action, string name)
     {
-        var code = Ax.Code(name, () => AX.AXUIElementPerformAction(element, action));
+        Ax.Call("AXUIElementSetMessagingTimeout", () => AX.AXUIElementSetMessagingTimeout(element, PressTimeoutSeconds));
+        AXError code;
+        try
+        {
+            code = Ax.Code(name, () => AX.AXUIElementPerformAction(element, action));
+        }
+        finally
+        {
+            // 0: the element follows the process-wide timeout again.
+            Ax.Code("AXUIElementSetMessagingTimeout", () => AX.AXUIElementSetMessagingTimeout(element, 0));
+        }
         if (code is AXError.Success or AXError.CannotComplete or AXError.AttributeUnsupported) return;
         throw Ax.Translate(name, code);
     }
+
+    private const float PressTimeoutSeconds = 0.5f;
 
     /// AXValue, as a number when the element holds a number (a slider), else as text. Proven by the
     /// value read back (fact mac.ax.value-fill: the write may not reach the app's change handlers).
