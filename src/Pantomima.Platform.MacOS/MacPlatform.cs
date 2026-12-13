@@ -201,8 +201,7 @@ public sealed partial class MacPlatform : IPlatform, ICapture, IItemLookup, IDis
                     _ => null,
                 };
             }
-            if (AxRoles.IsMenuItem(id.AxRole)) PressMenuItem(e);
-            else Press(e, AX.Press, "AXPress");
+            Press(e, AX.Press, "AXPress");
             return proof is null ? Delivered.Unprovable(Route.Press) : Delivered.Proven(Route.Press, proof);
         }
         if (actions.Contains("AXPick"))
@@ -224,32 +223,29 @@ public sealed partial class MacPlatform : IPlatform, ICapture, IItemLookup, IDis
     /// Fact mac.ax.press-unknown-outcome: a press that opens a menu, sheet or modal runs the app's modal
     /// loop before the call returns and times out (-25204) or fails to build the reply (-25205) although
     /// it happened. Delivered with an unknown outcome; pressing again would open a second one.
-    /// Fact mac.menu.press-tracks: AXPress on a menu bar item or on an item of an open menu runs AppKit's
-    /// menu tracking before the reply, so it blocks until the messaging timeout (the caller's whole
-    /// budget) and answers -25204 although the menu opened or the item ran. The press gets a short
-    /// timeout of its own on this element; its outcome stays unknown, and the effect is the app's to show.
-    private static void PressMenuItem(IntPtr element)
+    ///
+    /// Fact mac.menu.press-tracks: a press that opens a menu (a menu bar item, a pop-up button, any button
+    /// whose action pops a menu up) or runs an item of an open menu goes through AppKit's menu tracking
+    /// before the reply, and would wait out the messaging timeout, the call's whole budget. So the press
+    /// gets a short timeout of its own on this element; a late reply is the same unknown outcome.
+    private static void Press(IntPtr element, IntPtr action, string name)
     {
-        Ax.Call("AXUIElementSetMessagingTimeout", () => AX.AXUIElementSetMessagingTimeout(element, MenuPressTimeoutSeconds));
+        Ax.Call("AXUIElementSetMessagingTimeout", () => AX.AXUIElementSetMessagingTimeout(element, PressTimeoutSeconds));
+        AXError code;
         try
         {
-            Press(element, AX.Press, "AXPress");
+            code = Ax.Code(name, () => AX.AXUIElementPerformAction(element, action));
         }
         finally
         {
             // 0: the element follows the process-wide timeout again.
             Ax.Code("AXUIElementSetMessagingTimeout", () => AX.AXUIElementSetMessagingTimeout(element, 0));
         }
-    }
-
-    private const float MenuPressTimeoutSeconds = 0.25f;
-
-    private static void Press(IntPtr element, IntPtr action, string name)
-    {
-        var code = Ax.Code(name, () => AX.AXUIElementPerformAction(element, action));
         if (code is AXError.Success or AXError.CannotComplete or AXError.AttributeUnsupported) return;
         throw Ax.Translate(name, code);
     }
+
+    private const float PressTimeoutSeconds = 0.5f;
 
     /// AXValue, as a number when the element holds a number (a slider), else as text. Proven by the
     /// value read back (fact mac.ax.value-fill: the write may not reach the app's change handlers).
