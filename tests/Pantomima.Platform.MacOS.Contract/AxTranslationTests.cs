@@ -90,6 +90,23 @@ public sealed class AxTranslationTests
     public void The_parent_decides_list_items(string axRole, string? axSubrole, string parentRole, bool oneColumnNoHeader, Role expected) =>
         Assert.That(AxRoles.Map(axRole, axSubrole, AxRoles.ContextOf(parentRole, oneColumnNoHeader)), Is.EqualTo(expected));
 
+    /// NSCollectionView: AXCollectionList, then an AXSectionList with a zero frame, then the items with real frames.
+    /// The section stays a list, and its items are the list items (cTrader's TradeWatch and order panel tabs).
+    [TestCase("AXList", "AXSectionList", "AXList", Role.List)]
+    [TestCase("AXGroup", null, "AXList", Role.Listitem)]
+    [Fact("mac.ax.collection-sections")]
+    public void A_collection_section_is_a_list_and_its_children_are_items(string axRole, string? axSubrole, string parentRole, Role expected) =>
+        Assert.That(AxRoles.Map(axRole, axSubrole, AxRoles.ContextOf(parentRole, false)), Is.EqualTo(expected));
+
+    /// The element at the point is the target, below it, an ancestor of it (AppKit stopped above it), or something else.
+    [TestCase(0, false, HitKind.Target)]
+    [TestCase(2, false, HitKind.Inside)]
+    [TestCase(null, true, HitKind.Inside)]
+    [TestCase(null, false, HitKind.Other)]
+    [Fact("mac.ax.hit-test-ancestor")]
+    public void A_hit_test_that_stops_at_an_ancestor_is_on_the_target(int? onTargetAt, bool hitIsAncestor, HitKind expected) =>
+        Assert.That(MacPlatform.Classify(onTargetAt, hitIsAncestor), Is.EqualTo(expected));
+
     [Test]
     public void The_title_bar_buttons_are_window_chrome()
     {

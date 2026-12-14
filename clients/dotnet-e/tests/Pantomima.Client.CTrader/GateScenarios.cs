@@ -9,7 +9,7 @@ namespace Pantomima.Client.CTrader;
 [TestFixture]
 [Category("ctrader")]
 [NonParallelizable]
-public sealed class GateScenarios : Scenario
+public sealed partial class GateScenarios : Scenario
 {
     [TearDown]
     public async Task BackToTrade()
@@ -18,6 +18,11 @@ public sealed class GateScenarios : Scenario
         if (!Safety.Armed || App is null) return;
         try
         {
+            if (Mac)
+            {
+                await MacBackToTrade();
+                return;
+            }
             await BackToTradeAsync();
         }
         catch (PantomimaException e)
@@ -27,7 +32,7 @@ public sealed class GateScenarios : Scenario
     }
 
     [Test, Order(1)]
-    public Task S01_Signed_in_account_is_readable() => Run("C218453", "cTID account is signed in (read-only)", async () =>
+    public Task S01_Signed_in_account_is_readable() => Run("C218453", "cTID account is signed in (read-only)", Mac ? MacS01 : async () =>
     {
         var t = await Read();
         Assert.Multiple(() =>
@@ -39,7 +44,7 @@ public sealed class GateScenarios : Scenario
     });
 
     [Test, Order(2)]
-    public Task S02_Trade_to_Algo_and_back() => Run("C289876", "Trade → Algo → Trade", async () =>
+    public Task S02_Trade_to_Algo_and_back() => Run("C289876", "Trade → Algo → Trade", Mac ? MacS02 : async () =>
     {
         // Side-menu buttons ignore Invoke (fact), so the pointer. In 5.12 Algo is a web page, so the check is that
         // Trade goes away and comes back.
@@ -50,7 +55,7 @@ public sealed class GateScenarios : Scenario
     });
 
     [Test, Order(3)]
-    public Task S03_Search_symbol_in_Market_Watch() => Run("C238847", "Search a symbol in Market Watch", async () =>
+    public Task S03_Search_symbol_in_Market_Watch() => Run("C238847", "Search a symbol in Market Watch", Mac ? MacS03 : async () =>
     {
         // A result row names its symbol in FinderSymbolViewSymbolName_AId (in UIA only with allowautomation=true).
         static int Hits(Node t) => Tree.ById(t, Ids.FinderSymbolName).Count(n => Tree.Visible(n) && n.Name == "EURUSD");
@@ -69,7 +74,7 @@ public sealed class GateScenarios : Scenario
     });
 
     [Test, Order(4)]
-    public Task S04_New_order_window_opens_and_closes() => Run("C218710", "Order window opens and closes without an order", async () =>
+    public Task S04_New_order_window_opens_and_closes() => Run("C218710", "Order window opens and closes without an order", Mac ? MacS04 : async () =>
     {
         await Click(Id(Ids.NewOrder));
         try
@@ -85,7 +90,7 @@ public sealed class GateScenarios : Scenario
     });
 
     [Test, Order(5)]
-    public Task S05_Quick_trade_prices_are_readable() => Run("C229131", "Sell and Buy prices read as numbers (no order)", async () =>
+    public Task S05_Quick_trade_prices_are_readable() => Run("C229131", "Sell and Buy prices read as numbers (no order)", Mac ? MacS05 : async () =>
     {
         var t = await Read();
         decimal? Price(string button) => Tree.ById(t, button).Select(b =>
@@ -98,7 +103,7 @@ public sealed class GateScenarios : Scenario
     });
 
     [Test, Order(6)]
-    public Task S06_Positions_show_SL_and_TP() => Run("C218661", "Positions grid has SL/TP columns and rows (no modify)", async () =>
+    public Task S06_Positions_show_SL_and_TP() => Run("C218661", "Positions grid has SL/TP columns and rows (no modify)", Mac ? MacS06 : async () =>
     {
         await Click(Id(Ids.PositionsTab));
         var t = await ReadUntil(t => Tree.ById(t, Ids.PositionsGrid).Any(Tree.Visible));
@@ -114,7 +119,7 @@ public sealed class GateScenarios : Scenario
     });
 
     [Test, Order(7)]
-    public Task S07_Each_position_has_a_close_button() => Run("C218664", "Close button per position is present (not pressed)", async () =>
+    public Task S07_Each_position_has_a_close_button() => Run("C218664", "Close button per position is present (not pressed)", Mac ? MacS07 : async () =>
     {
         await Click(Id(Ids.PositionsTab));
         var t = await Read();
@@ -126,7 +131,7 @@ public sealed class GateScenarios : Scenario
     });
 
     [Test, Order(8)]
-    public Task S08_Balance_and_equity_are_numbers() => Run("C219628", "Balance and equity read as numbers", async () =>
+    public Task S08_Balance_and_equity_are_numbers() => Run("C219628", "Balance and equity read as numbers", Mac ? MacS08 : async () =>
     {
         var t = await Read();
         var balance = Tree.Money(Tree.BalanceValue(t, "Balance"));
@@ -141,7 +146,7 @@ public sealed class GateScenarios : Scenario
     });
 
     [Test, Order(9)]
-    public Task S09_History_tab_has_rows() => Run("SRE_History", "History tab shows rows", async () =>
+    public Task S09_History_tab_has_rows() => Run("SRE_History", "History tab shows rows", Mac ? MacS09 : async () =>
     {
         await Click(Id(Ids.HistoryTab));
         static int Rows(Node t) => Tree.ById(t, Ids.HistoryGrid).Where(Tree.Visible)
@@ -152,7 +157,7 @@ public sealed class GateScenarios : Scenario
     });
 
     [Test, Order(10)]
-    public Task S10_Chart_limit_controls_are_readable() => Run("SRE_LimitViaChart", "Chart limit-order controls and volume read (no order)", async () =>
+    public Task S10_Chart_limit_controls_are_readable() => Run("SRE_LimitViaChart", "Chart limit-order controls and volume read (no order)", Mac ? MacS10 : async () =>
     {
         var t = await Read();
         // One pair per chart in the workspace; the first visible chart is enough for a read.
@@ -164,7 +169,7 @@ public sealed class GateScenarios : Scenario
     });
 
     [Test, Order(11)]
-    public Task S11_Change_chart_period_and_restore() => Run("C219419", "Change chart period, then restore it", async () =>
+    public Task S11_Change_chart_period_and_restore() => Run("C219419", "Change chart period, then restore it", Mac ? MacS11 : async () =>
     {
         // Every chart has its own period button; the chart is picked by its symbol (within + has, rule 15).
         // The chart's own list has minutes and hours only, so the chart is one whose period that list can put back
@@ -226,7 +231,7 @@ public sealed class GateScenarios : Scenario
     });
 
     [Test, Order(12)]
-    public Task S12_Switch_colour_theme_and_back() => Run("C218896", "Switch colour theme, then back", async () =>
+    public Task S12_Switch_colour_theme_and_back() => Run("C218896", "Switch colour theme, then back", Mac ? MacS12 : async () =>
     {
         var before = await Luminance();
         await Click(Id(Ids.SwitchTheme));
@@ -248,7 +253,7 @@ public sealed class GateScenarios : Scenario
     });
 
     [Test, Order(13)]
-    public Task S13_cBot_list_offers_add_instance() => Run("C219044", "Algo opens its cBots page (Add instance is web content)", async () =>
+    public Task S13_cBot_list_offers_add_instance() => Run("C219044", "Algo opens its cBots page (Add instance is web content)", Mac ? MacS13 : async () =>
     {
         // 5.12: Algo is a WebView2 page; its DOM is in UIA under RootWebArea, but reading web content is a later phase
         // (ADR 0006, item 6). The gate checks that Trade gives way to a visible web root; Add instance is a known limit.
@@ -261,7 +266,7 @@ public sealed class GateScenarios : Scenario
     });
 
     [Test, Order(14)]
-    public Task S14_All_symbols_category_expands_and_collapses() => Run("C239439", "All symbols: a category expands and collapses", async () =>
+    public Task S14_All_symbols_category_expands_and_collapses() => Run("C239439", "All symbols: a category expands and collapses", Mac ? MacS14 : async () =>
     {
         // A category is an Expander named after its asset class ("Forex (Spot)" on this broker); its header is a
         // WatchlistToggleButton_AId with that name, a ToggleButton whose state is the category's. Its rows are no
@@ -290,7 +295,7 @@ public sealed class GateScenarios : Scenario
     private const string Forex = "Forex (Spot)";
 
     [Test, Order(15)]
-    public Task S15_Hotkey_hides_and_shows_main_menu() => Run("C249043", "Ctrl+Q collapses and expands the main menu", async () =>
+    public Task S15_Hotkey_hides_and_shows_main_menu() => Run("C249043", "Ctrl+Q collapses and expands the main menu", Mac ? MacS15 : async () =>
     {
         // 5.12: "show/hide menu" collapses the left sidebar to its icons; the toggle's UIA Name says which. expect text
         // reads "" on this button (the Name is not its text), so the Name is read from the tree.
