@@ -32,6 +32,9 @@ public static class AccountGuard
     /// Null fields mean "not readable"; disagreeing copies make both fields null.
     public static AccountSeen Read(Node root)
     {
+        // cTrader for Mac: one selector, its texts in one group (MacAccount).
+        if (MacAccount.Present(root))
+            return new AccountSeen(TypeOf(MacAccount.Type(root)), LabelOf(MacAccount.Number(root)));
         var types = Distinct(Tree.ById(root, Ids.AccountType).Select(n => TypeOf(n.Name ?? n.Value)));
         var numbers = Distinct(Tree.ById(root, Ids.AccountNumber).Select(n => LabelOf(n.Name ?? n.Value)));
         return new AccountSeen(types.Count == 1 ? types[0] : null, numbers.Count == 1 ? numbers[0] : null);

@@ -56,7 +56,7 @@ public sealed partial class MacPlatform : IPointerInput, IWindowFocus
         {
             for (var depth = 0; depth < MaxHitDepth; depth++)
             {
-                if (CF.CFEqual(e.Handle, t.Element.Handle)) return new Hit(depth == 0 ? HitKind.Target : HitKind.Inside);
+                if (CF.CFEqual(e.Handle, t.Element.Handle)) return new Hit(Classify(depth, hitIsAncestor: false));
                 var up = Copy(e.Handle, Parent, "AXParent");
                 if (up is null) break;
                 e.Dispose();
@@ -67,8 +67,41 @@ public sealed partial class MacPlatform : IPointerInput, IWindowFocus
         {
             e.Dispose();
         }
-        return new Hit(HitKind.Other, Describe(hit.Handle));
+        return Classify(onTargetAt: null, hitIsAncestor: IsAncestor(hit.Handle, t.Element.Handle))
+            is HitKind.Inside ? new Hit(HitKind.Inside) : new Hit(HitKind.Other, Describe(hit.Handle));
     });
+
+    /// What a hit test means. <paramref name="onTargetAt"/>: how many AXParent steps from the element at the point
+    /// up to the target, null when the target is not above it. Fact mac.ax.hit-test-ancestor: AppKit's hit test can
+    /// stop at a container above the target (cTrader's sidebar answers with its AXSplitGroup over its own search
+    /// field), so an ancestor of the target at the point does not cover it: the point is inside that ancestor and on
+    /// the target's frame, and nothing else answered there.
+    internal static HitKind Classify(int? onTargetAt, bool hitIsAncestor) => onTargetAt switch
+    {
+        0 => HitKind.Target,
+        > 0 => HitKind.Inside,
+        _ => hitIsAncestor ? HitKind.Inside : HitKind.Other,
+    };
+
+    private static bool IsAncestor(IntPtr ancestor, IntPtr element)
+    {
+        var e = Copy(element, Parent, "AXParent");
+        try
+        {
+            for (var depth = 0; e is not null && depth < MaxHitDepth; depth++)
+            {
+                if (CF.CFEqual(e.Handle, ancestor)) return true;
+                var up = Copy(e.Handle, Parent, "AXParent");
+                e.Dispose();
+                e = up;
+            }
+            return false;
+        }
+        finally
+        {
+            e?.Dispose();
+        }
+    }
 
     /// The target's window to the top of its app's windows (AXRaise). Does not activate the app.
     public void Raise(NodeId target, Budget b) => _thread.Run(() =>

@@ -52,6 +52,18 @@ Read-only by construction:
 
 Keys: only Escape, Control+Q, Control+A and Backspace, through the client's focus-confirmed `PressAsync` (`Keys` in `Scenario.cs`).
 
+## macOS (cTrader for Mac, Tart VM)
+
+The same 15 scenarios run on cTrader for Mac (ADR 0009: one set on both OSes). The app has its own AXIdentifiers, so each
+scenario has a macOS twin in [GateScenarios.Mac.cs](GateScenarios.Mac.cs) that checks the same result through the Mac
+controls; the differences (Cancel closes the order window, the main-menu hotkey is Cmd+Shift+M, a click on the open app
+toggles the sidebar) are in [docs/ctrader-stand.md](../../../../docs/ctrader-stand.md#стенд-macos-tart-vm). Inside the VM:
+
+    PANTOMIMA_CTRADER=1 PANTOMIMA_DRIVER=<signed NativeAOT driver> PANTOMIMA_CTRADER_ACCOUNT=<demo number> \
+      dotnet test clients/dotnet-e/tests/Pantomima.Client.CTrader --filter FullyQualifiedName~GateScenarios
+
+The behaviour scenarios S16–S30 read Windows ids and are ignored on macOS.
+
 ## Two paths (ADR 0009)
 
 This suite is the **UI-test path**: it drives cTrader as a user does, so a scenario cannot pass on something a user

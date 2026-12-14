@@ -62,8 +62,11 @@ internal static class AxRoles
     /// decide, as a fact with a test). A direct child of an AXList is a list item; a row of an AXTable with
     /// one column and no header is a list item too (a plain list drawn by NSTableView); a row of any other
     /// table stays a row, and so does an outline row (E has no tree item role).
+    /// A list inside a list is not an item (fact mac.ax.collection-sections): NSCollectionView puts its items in
+    /// an AXSectionList with a zero frame, so as an item it would read as an off-screen row and hide its items.
     public static Role Map(string? axRole, string? axSubrole, ItemContext context) => context switch
     {
+        ItemContext.List when axRole == "AXList" => Role.List,
         ItemContext.List => Role.Listitem,
         ItemContext.ListTable when axRole == "AXRow" && axSubrole != "AXOutlineRow" => Role.Listitem,
         _ => Map(axRole, axSubrole),

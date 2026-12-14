@@ -9,14 +9,14 @@
 ### mac.tcc.responsible-process
 - **Факт:** право Accessibility TCC проверяет у «ответственного» процесса: у приложения, из которого всё запущено (Terminal, IDE, Claude, хост MCP), а не у `dotnet`, testhost или самого драйвера. Сам драйвер проверяется, только когда над ним нет приложения (задача launchd). Окно с запросом права не появляется, если звать `AXIsProcessTrusted` без опции запроса.
 - **Источник:** бейк-офф 9 декабря (`spikes/stack-bakeoff/results/macos-tcc.md`, логи `tccd` в Tart-VM); A `ResponsibleProcess.cs`, `EnvironmentPreflight.cs`.
-- **Проверка:** e2e на Tart-VM: драйвер, запущенный из Terminal без права у Terminal, возвращает `PermissionDenied` с подсказкой, где названо ответственное приложение; после выдачи права Terminal — снимок проходит.
-- **Статус:** подтверждён 9 декабря (macOS 26.6.2, Tart).
+- **Проверка:** `TartTccTests.The_permission_belongs_to_the_process_that_started_the_driver` на Tart-VM (`scripts/env/macos/tart-gate.sh`): NativeAOT-драйвер без своего права, запущенный тестом (над ним `tart-guest-agent` с правами), не сообщает о нехватке Accessibility в `hello`; тот же бинарник задачей launchd сообщает.
+- **Статус:** подтверждён 9 декабря (macOS 26.6.2, Tart), тестом 10 декабря (macOS 27.2, Tart).
 
 ### mac.tcc.cdhash
 - **Факт:** право, выданное ad-hoc подписанному бинарнику, привязано к его cdhash: любое изменение кода (и `codesign -f -s -`) даёт новый cdhash, и право слетает. Пересборка без изменений даёт тот же cdhash. Чтобы право переживало обновления, бинарник подписывают стабильным сертификатом: тогда designated requirement — идентификатор плюс сертификат, а не хэш.
 - **Источник:** бейк-офф 9 декабря (`macos-tcc.md`, таблица «Does a rebuild or re-sign drop a grant»); ADR 0006, работа (4) фазы 0.
-- **Проверка:** e2e на Tart-VM: бинарник, подписанный стабильным сертификатом, получает право через профиль PPPC; после изменения строки в коде и пересборки право сохраняется. Ad-hoc бинарник в том же тесте право теряет.
-- **Статус:** подтверждён 9 декабря: ad-hoc в бейк-оффе, стабильный самоподписанный сертификат в Tart-VM для single-file и NativeAOT (`docs/environment.md`, «Результаты проверки»; скрипты `scripts/env/macos/`).
+- **Проверка:** `TartTccTests.A_grant_to_the_signing_identity_outlives_a_rebuild_and_a_grant_to_an_ad_hoc_build_does_not` на Tart-VM (`scripts/env/macos/tart-gate.sh`): две NativeAOT-сборки драйвера с разным кодом (разный cdhash), право по пути с требованием подписи (`tcc.sh`, та же запись, что ставит PPPC); сборка B под правом сборки A работает, она же ad-hoc — нет, снова подписанная сертификатом — снова да. Права читаются из `hello` драйвера, запущенного задачей launchd.
+- **Статус:** подтверждён 9 декабря: ad-hoc в бейк-оффе, стабильный самоподписанный сертификат в Tart-VM для single-file и NativeAOT (`docs/environment.md`, «Результаты проверки»; скрипты `scripts/env/macos/`); тестом на самом драйвере 10 декабря (macOS 27.2, Tart).
 
 ### mac.tcc.screen-recording
 - **Факт:** снимок окна требует права Screen Recording у того же ответственного процесса. Без права `CGWindowListCreateImage` возвращает пустое изображение или только обои, а не ошибку.
@@ -73,6 +73,12 @@
 - **Источник:** проба 10 декабря (тот же вызов на главном и на фоновом потоке дал одинаковый ответ).
 - **Проверка:** `KeyboardTests.Chords_and_text_do_not_depend_on_the_layout`: драйвер читает раскладку на своём платформенном потоке.
 - **Статус:** подтверждён 10 декабря.
+
+### mac.ax.hit-test-ancestor
+- **Факт:** `AXUIElementCopyElementAtPosition` может остановиться на контейнере выше цели: у cTrader for Mac в точке поля поиска Market Watch отвечает `AXSplitGroup` всего окна, а не само поле, хотя поле видно и клик по нему работает. Поэтому предок цели в точке клика не считается перекрытием (как `InTopWindowAt` на Windows): точка внутри рамки цели, и ничего другого там не ответило.
+- **Источник:** cTrader for Mac 0.1.227 на Tart-VM, 10 декабря: клик указателем по `MarketWatch_SearchField` отказывал с «covered by AXSplitGroup».
+- **Проверка:** `AxTranslationTests.A_hit_test_that_stops_at_an_ancestor_is_on_the_target`; сценарий cTrader S03 на Tart-VM кликает в поле поиска указателем.
+- **Статус:** подтверждён 10 декабря (Tart).
 
 ### mac.input.first-mouse
 - **Факт:** первый клик мышью в окно неактивного приложения AppKit по умолчанию только активирует его и не доходит до контрола (`NSView.acceptsFirstMouse` = NO). Поэтому клик указателем сначала выводит приложение под точкой вперёд (`AXFrontmost`), а уже потом шлёт события.
@@ -190,6 +196,12 @@
 - **Проверка:** `AdapterTests.A_one_column_table_without_a_header_is_a_list` (экран `list` даёт `listitem`, экран `rows` — `row`, в дереве и у найденной строки), `AdapterTests.Children_of_an_ax_list_are_list_items` (экран `effects`), `AxTranslationTests.The_parent_decides_list_items`; тест паритета сцены (`check.py`, `ax_item_role`).
 - **Статус:** подтверждён 10 декабря (CI macos-latest).
 
+### mac.ax.collection-sections
+- **Факт:** у `NSCollectionView` в AX три уровня: `AXList` (подроль `AXCollectionList`), в нём `AXList` с подролью `AXSectionList`, у которого рамка 0×0, `disabled` и `collapsed`, и уже в нём элементы с настоящими рамками. По правилу `mac.role.listitem` секция была бы `listitem` с пустой рамкой, то есть строкой за экраном, и чтение не заходило бы в её детей. Поэтому список внутри списка остаётся `list`, а элементами считаются его дети.
+- **Источник:** cTrader for Mac 0.1.227 на Tart-VM, 10 декабря: вкладки TradeWatch (Positions, Orders, History…) и вкладки панели символа; в дампе пробы Algo (`docs/probes/algo/macos/00-trade.txt`) та же структура.
+- **Проверка:** `AxTranslationTests.A_collection_section_is_a_list_and_its_children_are_items`; сценарии cTrader S06, S07 и S09 на Tart-VM выбирают вкладку TradeWatch по её имени.
+- **Статус:** подтверждён 10 декабря (Tart).
+
 ## Окна, меню и процессы
 
 ### mac.menu.bar-on-app
@@ -243,5 +255,5 @@
 ### mac.dotnet.native-aot
 - **Факт:** NativeAOT для osx-arm64 собирается на Mac (19 с, 8,9 МБ); с Linux ILC проходит, падает только финальная линковка (нет Apple SDK).
 - **Источник:** бейк-офф 9 декабря (`RUN-macos.md`); спайк N NOTES.
-- **Проверка:** CI-сборка NativeAOT на macos-latest и контракт-сьют на ней (решение о NativeAOT для macOS — фаза 4).
-- **Статус:** подтверждён 9 декабря (Tart).
+- **Проверка:** CI-сборка NativeAOT на macos-latest и контракт-сьют на ней; 15 сценариев cTrader на Tart-VM на подписанной NativeAOT-сборке. Решение поставлять macOS-драйвер только через NativeAOT записано в ADR 0006, фаза 4.
+- **Статус:** подтверждён 9 декабря (Tart); 14 декабря на драйвере E: 9,4 МБ, `hello` за 20 мс, около 16 МБ памяти (Tart, macOS 27.2).

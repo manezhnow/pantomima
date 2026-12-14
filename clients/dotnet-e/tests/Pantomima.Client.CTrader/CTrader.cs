@@ -42,6 +42,12 @@ public sealed class CTrader
         }
         Safety.Verified();
 
+        if (OperatingSystem.IsMacOS())
+        {
+            await StartInTradeOnMac();
+            return;
+        }
+
         // cTrader reopens the app it was closed in (Algo, Copy...). The scenarios start in Trade.
         await Safety.Click(App.GetByTestId(Ids.TradeTab), TimeSpan.FromSeconds(10));
         await App.GetByTestId(Ids.PositionsTab).ExpectVisibleAsync(TimeSpan.FromSeconds(15));
@@ -54,6 +60,14 @@ public sealed class CTrader
             await Safety.Click(App.GetByTestId(Ids.SidebarToggle));
             await App.GetByTestId(Ids.MarketWatchScroll).ExpectVisibleAsync(TimeSpan.FromSeconds(5));
         }
+    }
+
+    /// cTrader for Mac: Trade with its sidebar open (its app titles show), Watchlists and Positions.
+    private static async Task StartInTradeOnMac()
+    {
+        Recorder.Meta["sidebarAtStart"] = GateScenarios.MacOpen((await App.SnapshotAsync()).Tree) ? "open" : "collapsed";
+        await GateScenarios.MacOpenApp("Trade");
+        await Safety.Click(App.Locator(new Selector(TestId: MacIds.TradeWatchTab, Name: "Positions")), TimeSpan.FromSeconds(15));
     }
 
     [OneTimeTearDown]
@@ -69,6 +83,12 @@ public sealed class CTrader
     {
         if (Environment.GetEnvironmentVariable("PANTOMIMA_CTRADER_PID") is { Length: > 0 } s)
             return int.Parse(s, CultureInfo.InvariantCulture);
+        if (OperatingSystem.IsMacOS())
+        {
+            // cTrader for Mac runs as cTrader.Mac; a stand VM has one.
+            var mac = Process.GetProcessesByName("cTrader.Mac");
+            return mac.Length == 1 ? mac[0].Id : throw new InvalidOperationException($"{mac.Length} processes named cTrader.Mac; set PANTOMIMA_CTRADER_PID");
+        }
         var found = Process.GetProcessesByName("cTrader");
         var stand = found.Where(p => p.MainWindowTitle.StartsWith(StandProfile + " - ", StringComparison.Ordinal)).ToList();
         if (stand.Count == 1) return stand[0].Id;
@@ -139,7 +159,7 @@ public static class Safety
     /// Controls that change the active account. Never clicked by a scenario.
     public static readonly IReadOnlySet<string> AccountControls = new HashSet<string>(StringComparer.Ordinal)
     {
-        Ids.AccountSelector, Ids.AccountType, Ids.AccountNumber, Ids.AccountDetails, "AccountType_AId",
+        Ids.AccountSelector, Ids.AccountType, Ids.AccountNumber, Ids.AccountDetails, "AccountType_AId", MacIds.AccountSelector,
     };
 
     public static async Task<ActionResult> Click(Locator locator, TimeSpan? timeout = null)
@@ -159,21 +179,28 @@ public static class Safety
     /// is allowed only inside a named window (`within`), never on its own (it closed cTrader once, S26).
     public const string CloseButton = "TitleBar_CloseButton_AId";
 
-    /// Why a click on <paramref name="selector"/> is not harmless, or null when it is.
+    /// Why a click on <paramref name="selector"/> is not harmless, or null when it is. The target is known by its own
+    /// id or (cTrader for Mac: segments, a table) by the id of a control it is within; every id on that chain is checked.
     public static string? Refusal(Selector selector)
     {
         ArgumentNullException.ThrowIfNull(selector);
-        if (selector.TestId is not { } id)
+        var ids = Chain(selector).Select(x => x.TestId).OfType<string>().ToList();
+        if (ids.Count == 0)
             return "scenarios click only by AutomationId, so the deny-list can see the target";
-        if (Forbidden.Contains(id))
+        if (ids.Any(i => Forbidden.Contains(i) || MacIds.Forbidden.Contains(i)))
             return "this control trades; the cTrader scenarios are read-only";
         // The account selector opens the list of every account of the login, Live ones included: one click there
         // and the next one can switch the run onto a real account.
-        if (AccountControls.Contains(id))
+        if (ids.Any(AccountControls.Contains))
             return "the account selector is off limits; the stand stays on its pinned demo account";
-        if (id == CloseButton && selector.Within is null)
+        if (selector.TestId == CloseButton && selector.Within is null)
             return "close button only inside a named window";
         return null;
+    }
+
+    private static IEnumerable<Selector> Chain(Selector s)
+    {
+        for (Selector? x = s; x is not null; x = x.Within) yield return x;
     }
 
     /// Types into a field as a user does: a pointer click into it, Control+A, then the text through the keyboard (or
@@ -182,10 +209,10 @@ public static class Safety
     public static async Task<ActionResult> Fill(Locator locator, string value, TimeSpan? timeout = null)
     {
         ArgumentNullException.ThrowIfNull(value);
-        if (locator.Selector.TestId is not { } id || Forbidden.Contains(id) || AccountControls.Contains(id) || id == Ids.Volume)
+        if (locator.Selector.TestId is not { } id || Forbidden.Contains(id) || MacIds.Forbidden.Contains(id) || AccountControls.Contains(id) || id == Ids.Volume)
             Assert.Fail($"{locator}: not a harmless text field");
         await Keys.ClickToFocus(locator, timeout);
-        await Keys.Press(CTrader.App, "Control+A");
+        await Keys.Press(CTrader.App, Keys.SelectAll);
         return value.Length == 0 ? await Keys.Press(CTrader.App, "Backspace") : await CTrader.App.TypeAsync(value);
     }
 
@@ -200,6 +227,9 @@ public static class Safety
     {
         await RequireDemoAsync(Recheck);
         if (!Categories.Contains(name)) Assert.Fail($"'{name}' is not a Market Watch category");
+        if (OperatingSystem.IsMacOS())
+            return await app.Locator(new Selector(TestId: MacIds.CategoryToggle,
+                Within: new Selector(TestId: MacIds.CategoryBox, Has: new Selector(Name: name)))).ClickAsync(ClickVia.Pointer, Scenario.Timeout);
         return await app.Locator(new Selector(TestId: Ids.CategoryToggle, Name: name)).ClickAsync(ClickVia.Pointer, Scenario.Timeout);
     }
 }

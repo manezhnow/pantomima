@@ -135,11 +135,17 @@ public abstract class Scenario : PantomimaTest
 }
 
 /// Keys go through the E client (keyboard.press: SendInput or CGEvent into the focused window, refused without the
-/// focus). Safety: no chord here may trade; the suite sends only Escape, Control+Q (show or hide the main menu), and
-/// Control+A and Backspace, which <see cref="Safety.Fill"/> and the behaviour scenarios press only into a text field.
+/// focus). Safety: no chord here may trade; the suite sends only Escape, Control+Q (show or hide the main menu; on the
+/// Mac Command+Shift+M), and Control+A (Command+A) and Backspace, which <see cref="Safety.Fill"/> and the behaviour scenarios press only into a text field.
 public static class Keys
 {
-    private static readonly HashSet<string> Allowed = new(StringComparer.Ordinal) { "Escape", "Control+Q", "Control+A", "Backspace" };
+    private static readonly HashSet<string> Allowed = new(StringComparer.Ordinal) { "Escape", "Control+Q", "Control+A", "Backspace", MacMenu, "Meta+A" };
+
+    /// cTrader for Mac's default "Show/hide left-side menu" (Settings → Hotkeys), the twin of Control+Q.
+    public const string MacMenu = "Meta+Shift+M";
+
+    /// Select all in a text field: Command+A on the Mac.
+    public static string SelectAll => OperatingSystem.IsMacOS() ? "Meta+A" : "Control+A";
 
     public static async Task<ActionResult> Press(App app, string chord)
     {

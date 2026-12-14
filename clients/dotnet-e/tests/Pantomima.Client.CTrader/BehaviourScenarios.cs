@@ -12,6 +12,13 @@ namespace Pantomima.Client.CTrader;
 [NonParallelizable]
 public sealed class BehaviourScenarios : Scenario
 {
+    /// S16–S29 read Windows AutomationIds; their macOS twins are not written (the gate needs S01–S15 only).
+    [OneTimeSetUp]
+    public void WindowsOnly()
+    {
+        if (OperatingSystem.IsMacOS()) Assert.Ignore("S16–S29 use cTrader's Windows ids; the macOS gate is S01–S15 (GateScenarios.Mac.cs)");
+    }
+
     [TearDown]
     public async Task BackToTrade()
     {
